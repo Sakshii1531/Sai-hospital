@@ -1,0 +1,29 @@
+import { env } from './config/env.js';
+import { logger } from './core/logger.js';
+import { handleShutdown } from './core/shutdown.js';
+import { connectDatabase, disconnectDatabase } from './infra/database.js';
+import { closeQueues, startWorker } from './infra/queue.js';
+import { closeRedis, isRedisConfigured } from './infra/redis.js';
+import { emailQueue, processEmailJob } from './modules/notifications/index.js';
+
+/**
+ * Background job process. Deployed separately from the API so heavy or slow
+ * jobs never compete with HTTP requests, and each can scale on its own.
+ */
+if (!isRedisConfigured()) {
+  logger.fatal('REDIS_URL is not set: the worker needs Redis to process background jobs');
+  process.exit(1);
+}
+
+await connectDatabase(env.MONGODB_URI);
+
+const workers = [startWorker(emailQueue, processEmailJob)];
+
+logger.info({ queues: workers.map((w) => w.name) }, 'Worker started');
+
+handleShutdown([
+  () => Promise.all(workers.map((worker) => worker.close())),
+  closeQueues,
+  closeRedis,
+  disconnectDatabase,
+]);

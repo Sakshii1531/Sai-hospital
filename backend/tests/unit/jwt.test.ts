@@ -1,0 +1,38 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  signAccessToken,
+  signRefreshToken,
+  verifyAccessToken,
+  verifyRefreshToken,
+} from '../../src/core/auth/jwt.js';
+
+describe('access tokens', () => {
+  it('round-trips the principal', () => {
+    const token = signAccessToken({ id: 'user-1', role: 'doctor' });
+    expect(verifyAccessToken(token)).toEqual({ id: 'user-1', role: 'doctor' });
+  });
+
+  it('rejects tampered or malformed tokens', () => {
+    const token = signAccessToken({ id: 'user-1', role: 'patient' });
+    expect(verifyAccessToken(`${token}x`)).toBeNull();
+    expect(verifyAccessToken('not-a-jwt')).toBeNull();
+  });
+});
+
+describe('refresh tokens', () => {
+  it('carries the user id and a unique jti', () => {
+    const a = signRefreshToken('user-1');
+    const b = signRefreshToken('user-1');
+    expect(verifyRefreshToken(a.token)).toEqual({ userId: 'user-1', jti: a.jti });
+    expect(a.jti).not.toBe(b.jti);
+    expect(a.expiresAt.getTime()).toBeGreaterThan(Date.now());
+  });
+
+  it('cannot be used in place of the other token type', () => {
+    const refresh = signRefreshToken('user-1').token;
+    const access = signAccessToken({ id: 'user-1', role: 'admin' });
+    expect(verifyAccessToken(refresh)).toBeNull();
+    expect(verifyRefreshToken(access)).toBeNull();
+  });
+});

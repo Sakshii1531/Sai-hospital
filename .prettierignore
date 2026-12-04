@@ -1,0 +1,6 @@
+node_modules
+dist
+coverage
+package-lock.json
+backend/openapi.json
+frontend/src/types/api.generated.ts

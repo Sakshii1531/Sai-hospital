@@ -4,7 +4,16 @@ import swaggerUi from 'swagger-ui-express';
 
 import { API_V1_PREFIX } from '../config/constants.js';
 import { registry } from '../core/openapi/registry.js';
+import { registerAppointmentDocs } from '../modules/appointments/index.js';
 import { registerAuthDocs } from '../modules/auth/index.js';
+import { registerBranchDocs } from '../modules/branches/index.js';
+import { registerDashboardDocs } from '../modules/dashboard/index.js';
+import { registerDepartmentDocs } from '../modules/departments/index.js';
+import { registerDiagnosticsDocs } from '../modules/diagnostics/index.js';
+import { registerDoctorDocs } from '../modules/doctors/index.js';
+import { registerLabOrderDocs } from '../modules/lab-orders/index.js';
+import { registerMembershipsDocs } from '../modules/memberships/index.js';
+import { registerPaymentDocs } from '../modules/payments/index.js';
 import { registerUserDocs } from '../modules/users/index.js';
 
 let document: ReturnType<OpenApiGeneratorV31['generateDocument']> | undefined;
@@ -13,6 +22,15 @@ export function getOpenApiDocument() {
   if (!document) {
     registerAuthDocs();
     registerUserDocs();
+    registerBranchDocs();
+    registerDepartmentDocs();
+    registerDoctorDocs();
+    registerDiagnosticsDocs();
+    registerMembershipsDocs();
+    registerAppointmentDocs();
+    registerLabOrderDocs();
+    registerPaymentDocs();
+    registerDashboardDocs();
 
     document = new OpenApiGeneratorV31(registry.definitions).generateDocument({
       openapi: '3.1.0',

@@ -1,3 +1,10 @@
 export { GuestOnly, RequireAuth } from './components/RouteGuards';
 export { homePathFor } from './home-path';
-export { useAuth, useLogout, useRestoreSession } from './hooks/use-auth';
+export {
+  useAuth,
+  useChangePassword,
+  useLogout,
+  useLogoutAll,
+  useRestoreSession,
+  useUpdateProfile,
+} from './hooks/use-auth';

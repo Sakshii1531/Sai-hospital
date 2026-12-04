@@ -1,0 +1,60 @@
+import { Router } from 'express';
+
+import { authenticate, authorize } from '../../core/middleware/authenticate.js';
+import { validate } from '../../core/middleware/validate.js';
+import { paymentController } from './payment.controller.js';
+import {
+  checkoutSchema,
+  counterPaymentSchema,
+  listPaymentsQuerySchema,
+  myPaymentsQuerySchema,
+  revenueQuerySchema,
+  verifyPaymentSchema,
+} from './payment.validators.js';
+
+export const paymentRouter = Router();
+
+// Called by Razorpay's servers: no user token; authenticated by its signature over the raw body
+// (app.ts keeps this path's body raw).
+paymentRouter.post('/webhook', paymentController.webhook);
+
+// Whether online payment is on, and Razorpay's public key id: shown on the public website.
+paymentRouter.get('/config', paymentController.config);
+
+paymentRouter.use(authenticate);
+paymentRouter.post(
+  '/checkout',
+  authorize('patient'),
+  validate({ body: checkoutSchema }),
+  paymentController.checkout,
+);
+paymentRouter.post(
+  '/verify',
+  authorize('patient'),
+  validate({ body: verifyPaymentSchema }),
+  paymentController.verify,
+);
+paymentRouter.get(
+  '/mine',
+  authorize('patient'),
+  validate({ query: myPaymentsQuerySchema }),
+  paymentController.listMine,
+);
+paymentRouter.post(
+  '/counter',
+  authorize('admin'),
+  validate({ body: counterPaymentSchema }),
+  paymentController.recordCounter,
+);
+paymentRouter.get(
+  '/revenue',
+  authorize('admin'),
+  validate({ query: revenueQuerySchema }),
+  paymentController.revenue,
+);
+paymentRouter.get(
+  '/',
+  authorize('admin'),
+  validate({ query: listPaymentsQuerySchema }),
+  paymentController.list,
+);

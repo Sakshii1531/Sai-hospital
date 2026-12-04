@@ -6,7 +6,7 @@ import {
   registry,
   successResponse,
 } from '../../core/openapi/registry.js';
-import { listUsersQuerySchema, UserSchema } from './user.validators.js';
+import { listUsersQuerySchema, updateProfileSchema, UserSchema } from './user.validators.js';
 
 export function registerUserDocs() {
   const User = registry.register('User', UserSchema);
@@ -19,6 +19,22 @@ export function registerUserDocs() {
     summary: 'Get the authenticated user',
     security,
     responses: { 200: successResponse(User), 401: errorResponses[401] },
+  });
+
+  registry.registerPath({
+    method: 'patch',
+    path: '/users/me',
+    tags: ['Users'],
+    summary: 'Update your own profile. Send "" to clear an optional field.',
+    security,
+    request: {
+      body: {
+        content: {
+          'application/json': { schema: registry.register('UpdateProfileRequest', updateProfileSchema) },
+        },
+      },
+    },
+    responses: { 200: successResponse(User), 401: errorResponses[401], 422: errorResponses[422] },
   });
 
   registry.registerPath({

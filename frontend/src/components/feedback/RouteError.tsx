@@ -9,7 +9,9 @@ export function RouteError() {
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center gap-4 p-6 text-center">
-      <h1 className="text-2xl font-semibold">{notFound ? 'Page not found' : 'Something went wrong'}</h1>
+      <h1 className="text-xl font-semibold tracking-tight">
+        {notFound ? 'Page not found' : 'Something went wrong'}
+      </h1>
       <p className="text-slate-600">
         {notFound
           ? "The page you're looking for doesn't exist."

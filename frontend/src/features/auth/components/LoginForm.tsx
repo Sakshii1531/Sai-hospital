@@ -40,7 +40,7 @@ export function LoginForm() {
         error={errors.password?.message}
         {...register('password')}
       />
-      <Button type="submit" className="w-full" isLoading={login.isPending}>
+      <Button type="submit" size="lg" className="w-full" isLoading={login.isPending}>
         Sign in
       </Button>
     </form>

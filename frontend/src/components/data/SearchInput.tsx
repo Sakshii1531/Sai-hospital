@@ -1,0 +1,37 @@
+import { Search } from 'lucide-react';
+import { useEffect, useState } from 'react';
+
+/** Search box that reports its value after the user pauses typing. */
+export function SearchInput({
+  value,
+  onChange,
+  placeholder = 'Search…',
+  delay = 300,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  delay?: number;
+}) {
+  const [draft, setDraft] = useState(value);
+
+  useEffect(() => {
+    if (draft === value) return;
+    const timer = setTimeout(() => onChange(draft.trim()), delay);
+    return () => clearTimeout(timer);
+  }, [draft, value, delay, onChange]);
+
+  return (
+    <label className="flex h-10 w-full items-center lg:h-9 gap-2 rounded-md border border-slate-300 bg-white px-2.5 shadow-xs focus-within:border-brand-500 focus-within:ring-2 focus-within:ring-brand-100 sm:w-64">
+      <Search className="size-4 text-slate-500" aria-hidden="true" />
+      <input
+        type="search"
+        aria-label={placeholder}
+        placeholder={placeholder}
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        className="min-w-0 flex-1 bg-transparent text-sm outline-none"
+      />
+    </label>
+  );
+}

@@ -33,8 +33,11 @@ export function refreshSession(): Promise<boolean> {
       return true;
     })
     .catch(() => {
+      // Only a session that ended has private data cached. A visitor who was never signed in
+      // (public website) keeps the public data that is loading.
+      const wasSignedIn = useAuthStore.getState().status === 'authenticated';
       useAuthStore.getState().clearSession();
-      queryClient.clear();
+      if (wasSignedIn) queryClient.clear();
       return false;
     })
     .finally(() => {
@@ -73,7 +76,10 @@ export const http = {
   async patch<T>(url: string, body?: unknown, config?: AxiosRequestConfig) {
     return (await apiClient.patch<ApiSuccess<T>>(url, body, config)).data.data;
   },
-  async delete(url: string, config?: AxiosRequestConfig) {
-    await apiClient.delete(url, config);
+  async put<T>(url: string, body?: unknown, config?: AxiosRequestConfig) {
+    return (await apiClient.put<ApiSuccess<T>>(url, body, config)).data.data;
+  },
+  async delete<T = void>(url: string, config?: AxiosRequestConfig) {
+    return (await apiClient.delete<ApiSuccess<T>>(url, config)).data?.data as T;
   },
 };

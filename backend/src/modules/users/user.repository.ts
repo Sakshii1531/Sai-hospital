@@ -32,12 +32,37 @@ export const userRepository = {
     return UserModel.findById(id).lean<User>().exec();
   },
 
+  findByIdWithPassword(id: string) {
+    return UserModel.findById(id).select('+passwordHash').lean<User>().exec();
+  },
+
+  update(id: string, set: Partial<User>, unset: string[]) {
+    return UserModel.findByIdAndUpdate(
+      id,
+      {
+        ...(Object.keys(set).length && { $set: set }),
+        ...(unset.length && { $unset: Object.fromEntries(unset.map((k) => [k, 1])) }),
+      },
+      { new: true, runValidators: true },
+    )
+      .lean<User>()
+      .exec();
+  },
+
+  async setPasswordHash(id: string, passwordHash: string) {
+    await UserModel.updateOne({ _id: id }, { passwordHash, passwordChangedAt: new Date() }).exec();
+  },
+
   findByEmailWithPassword(email: string) {
     return UserModel.findOne({ email: email.toLowerCase() }).select('+passwordHash').lean<User>().exec();
   },
 
   async existsByEmail(email: string) {
     return (await UserModel.exists({ email: email.toLowerCase() })) !== null;
+  },
+
+  countByRole(role: Role) {
+    return UserModel.countDocuments({ role }).exec();
   },
 
   async create(data: NewUser): Promise<User> {

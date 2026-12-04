@@ -1,216 +1,323 @@
-import { CalendarDays, FileText, FolderHeart, MapPin, Pill, Plus, Video } from 'lucide-react';
+import {
+  ArrowRight,
+  BadgePercent,
+  CalendarClock,
+  CalendarPlus,
+  ChevronRight,
+  Clock,
+  FileText,
+  FlaskConical,
+  Hash,
+  MapPin,
+  Receipt,
+  ShieldCheck,
+  Stethoscope,
+  UserRoundPen,
+} from 'lucide-react';
+import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 
-import { EmptyState } from '@/components/feedback';
-import { Avatar, Badge, Button, Panel } from '@/components/ui';
-import { formatCurrency, formatDate, formatTime } from '@/lib/format';
+import { Avatar, buttonStyles } from '@/components/ui';
+import { AppointmentStatusBadge } from '@/features/appointments';
+import { LabOrderStatusBadge } from '@/features/lab-orders';
+import { cn } from '@/lib/cn';
+import { formatCurrency, formatDate, formatTimeOfDay } from '@/lib/format';
+import type { Appointment, LabOrder, Membership, User } from '@/types/api';
 
-import { appointmentStatus, reportStatus } from '../status';
-import type { BillingSummary, LabReport, PatientAppointment, Prescription } from '../types';
+/** White section with a title row and an optional "see all" link. */
+export function Section({
+  title,
+  to,
+  linkLabel = 'See all',
+  children,
+  className,
+}: {
+  title: string;
+  to?: string;
+  linkLabel?: string;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <section className={cn('rounded-xl border border-slate-200 bg-white', className)}>
+      <div className="flex items-center justify-between gap-3 px-4 pt-4 pb-2 sm:px-5">
+        <h2 className="text-[15px] font-semibold text-slate-900">{title}</h2>
+        {to && (
+          <Link
+            to={to}
+            className="inline-flex items-center gap-0.5 text-sm font-medium text-brand-700 hover:text-brand-800"
+          >
+            {linkLabel}
+            <ChevronRight className="size-4" aria-hidden="true" />
+          </Link>
+        )}
+      </div>
+      <div className="px-4 pb-4 sm:px-5">{children}</div>
+    </section>
+  );
+}
 
-const rowClass = 'flex items-center gap-3.5 border-t border-slate-100 py-3.5';
+function EmptyLine({ icon: Icon, text, action }: { icon: typeof Clock; text: string; action?: ReactNode }) {
+  return (
+    <div className="flex flex-col items-center gap-2 py-6 text-center">
+      <span className="flex size-10 items-center justify-center rounded-full bg-slate-100 text-slate-400">
+        <Icon className="size-5" aria-hidden="true" />
+      </span>
+      <p className="text-sm text-slate-500">{text}</p>
+      {action}
+    </div>
+  );
+}
 
-export function NextAppointmentCard({ appointment }: { appointment: PatientAppointment | null }) {
-  if (!appointment) {
+/** The next visit, front and centre. */
+export function NextAppointmentCard({ appointment: a }: { appointment?: Appointment }) {
+  if (!a) {
     return (
-      <div className="flex flex-col items-start justify-center gap-4 rounded-2xl bg-brand-600 p-6 text-white">
-        <p className="text-lg font-semibold">No upcoming appointments</p>
-        <Link to="/book" className="rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-brand-700">
-          Book an appointment
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-brand-600 to-brand-800 p-5 text-white sm:p-6">
+        <Stethoscope
+          className="absolute -right-4 -bottom-6 size-36 text-white/10"
+          strokeWidth={1.25}
+          aria-hidden="true"
+        />
+        <p className="text-xs font-medium tracking-wide text-brand-100 uppercase">No upcoming visits</p>
+        <p className="mt-1.5 max-w-sm text-lg font-semibold">
+          Book a consultation with one of our specialists
+        </p>
+        <Link
+          to="/book"
+          className="relative mt-5 inline-flex h-10 items-center gap-2 rounded-lg bg-white px-4 text-sm font-semibold text-brand-700 hover:bg-brand-50"
+        >
+          <CalendarPlus className="size-4" aria-hidden="true" />
+          Book appointment
         </Link>
       </div>
     );
   }
   return (
-    <div className="flex flex-col gap-5 rounded-2xl bg-brand-600 p-5 text-white sm:p-6">
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-xs font-semibold tracking-wider text-brand-100 uppercase">
-          Next appointment
+    <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-brand-600 to-brand-800 p-5 text-white sm:p-6">
+      <Stethoscope
+        className="absolute -right-4 -bottom-6 size-36 text-white/10"
+        strokeWidth={1.25}
+        aria-hidden="true"
+      />
+      <div className="relative flex items-center justify-between gap-3">
+        <p className="text-xs font-medium tracking-wide text-brand-100 uppercase">Next appointment</p>
+        <span className="inline-flex items-center gap-1 text-sm font-semibold">
+          <Hash className="size-3.5 text-brand-200" aria-hidden="true" />
+          Token {a.token}
         </span>
-        {appointment.token && (
-          <span className="rounded-full bg-brand-700 px-3 py-1 text-xs font-semibold">
-            Token {appointment.token}
-          </span>
-        )}
       </div>
-      <div className="flex items-center gap-4">
-        <Avatar name={appointment.doctorName} size="lg" />
-        <div>
-          <p className="text-xl font-bold">{appointment.doctorName}</p>
-          <p className="text-sm text-brand-100">{appointment.department}</p>
+      <div className="relative mt-4 flex items-center gap-3.5">
+        <Avatar name={a.doctor.name} size="lg" className="bg-white/15 text-white ring-white/30" />
+        <div className="min-w-0">
+          <p className="truncate text-lg font-semibold">{a.doctor.name}</p>
+          <p className="truncate text-sm text-brand-100">{a.department.name}</p>
         </div>
       </div>
-      <div className="flex flex-wrap gap-x-6 gap-y-2 rounded-xl bg-brand-700 px-4 py-3 text-sm font-medium">
-        <span className="flex items-center gap-2">
-          <CalendarDays className="size-4" aria-hidden="true" />
-          {formatDate(appointment.startsAt, { weekday: 'short', day: 'numeric', month: 'short' })} ·{' '}
-          {formatTime(appointment.startsAt)}
-        </span>
-        <span className="flex items-center gap-2">
-          <MapPin className="size-4" aria-hidden="true" />
-          {appointment.location}
-        </span>
-      </div>
-      <div className="flex flex-wrap gap-2.5">
-        <Button className="bg-white text-brand-700 hover:bg-brand-50">View details</Button>
-        <Button variant="ghost" className="border border-brand-300 text-white hover:bg-brand-700">
-          Reschedule
-        </Button>
-      </div>
+      <dl className="relative mt-4 grid gap-2 rounded-xl bg-black/15 p-3 text-sm sm:grid-cols-2">
+        <div className="flex items-center gap-2">
+          <dt className="sr-only">When</dt>
+          <CalendarClock className="size-4 shrink-0 text-brand-200" aria-hidden="true" />
+          <dd>
+            {formatDate(a.date, { weekday: 'short', day: 'numeric', month: 'short' })} ·{' '}
+            {formatTimeOfDay(a.time)}
+          </dd>
+        </div>
+        <div className="flex items-center gap-2">
+          <dt className="sr-only">Where</dt>
+          <MapPin className="size-4 shrink-0 text-brand-200" aria-hidden="true" />
+          <dd className="truncate">{a.branch.name}</dd>
+        </div>
+      </dl>
+      <Link
+        to="/appointments"
+        className="relative mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-white hover:underline"
+      >
+        Manage appointment
+        <ArrowRight className="size-4" aria-hidden="true" />
+      </Link>
     </div>
   );
 }
 
-const quickActions = [
-  {
-    to: '/book',
-    title: 'Book appointment',
-    sub: 'Find a doctor',
-    icon: Plus,
-    tone: 'bg-brand-50 text-brand-700',
-  },
-  { to: '/book', title: 'Video consult', sub: 'Talk from home', icon: Video, tone: 'bg-sky-50 text-sky-700' },
-  {
-    to: '/prescriptions',
-    title: 'Medicines',
-    sub: 'Refill & orders',
-    icon: Pill,
-    tone: 'bg-green-50 text-green-700',
-  },
-  {
-    to: '/reports',
-    title: 'Health records',
-    sub: 'Reports & files',
-    icon: FolderHeart,
-    tone: 'bg-orange-50 text-orange-700',
-  },
+const QUICK_ACTIONS = [
+  { to: '/book', label: 'Book visit', icon: CalendarPlus, tone: 'bg-brand-50 text-brand-700' },
+  { to: '/tests', label: 'Lab tests', icon: FlaskConical, tone: 'bg-violet-50 text-violet-700' },
+  { to: '/lab-orders', label: 'Reports', icon: FileText, tone: 'bg-sky-50 text-sky-700' },
+  { to: '/billing', label: 'Bills', icon: Receipt, tone: 'bg-amber-50 text-amber-700' },
 ];
 
 export function QuickActions() {
   return (
-    <div className="grid grid-cols-4 gap-3 sm:grid-cols-2">
-      {quickActions.map(({ to, title, sub, icon: Icon, tone }) => (
+    <nav aria-label="Quick actions" className="grid grid-cols-4 gap-2 sm:gap-3">
+      {QUICK_ACTIONS.map(({ to, label, icon: Icon, tone }) => (
         <Link
-          key={title}
+          key={to}
           to={to}
-          className="flex flex-col items-center gap-2 text-center text-xs font-medium text-slate-900 sm:items-start sm:rounded-2xl sm:border sm:border-slate-200 sm:bg-white sm:p-4 sm:text-left sm:hover:border-brand-300"
+          className="flex flex-col items-center gap-2 rounded-xl border border-slate-200 bg-white p-3 text-center text-xs font-medium text-slate-800 transition-colors hover:border-brand-200 hover:bg-brand-50/30 sm:flex-row sm:p-4 sm:text-left sm:text-sm"
         >
-          <span
-            className={`flex size-14 items-center justify-center rounded-2xl sm:size-10 sm:rounded-xl ${tone}`}
-          >
+          <span className={cn('flex size-10 shrink-0 items-center justify-center rounded-xl', tone)}>
             <Icon className="size-5" aria-hidden="true" />
           </span>
-          <span className="sm:text-[15px] sm:font-semibold">{title}</span>
-          <span className="hidden text-[13px] text-slate-600 sm:-mt-1.5 sm:block">{sub}</span>
+          {label}
         </Link>
       ))}
+    </nav>
+  );
+}
+
+function DateBlock({ date }: { date: string }) {
+  return (
+    <div className="flex w-12 shrink-0 flex-col items-center rounded-lg border border-slate-200 bg-slate-50 py-1">
+      <span className="text-[10px] font-semibold tracking-wide text-slate-500 uppercase">
+        {formatDate(date, { month: 'short' })}
+      </span>
+      <span className="text-lg leading-tight font-semibold text-slate-900">
+        {formatDate(date, { day: 'numeric' })}
+      </span>
     </div>
   );
 }
 
-export function UpcomingAppointments({ items }: { items: PatientAppointment[] }) {
+export function UpcomingVisits({ items }: { items: Appointment[] }) {
   return (
-    <Panel
-      title="Upcoming appointments"
-      action={
-        <Link to="/book" className="text-sm font-semibold">
-          Book new
-        </Link>
-      }
-    >
+    <Section title="Upcoming visits" to="/appointments">
       {items.length === 0 ? (
-        <EmptyState title="No upcoming appointments" />
+        <EmptyLine icon={CalendarClock} text="Nothing else scheduled." />
       ) : (
-        items.map((a) => (
-          <div key={a.id} className={rowClass}>
-            <div className="w-13 shrink-0 rounded-xl bg-slate-100 py-1.5 text-center">
-              <p className="text-xs font-semibold text-slate-600 uppercase">
-                {formatDate(a.startsAt, { month: 'short' })}
-              </p>
-              <p className="text-xl font-bold">{formatDate(a.startsAt, { day: 'numeric' })}</p>
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="font-semibold">{a.doctorName}</p>
-              <p className="truncate text-[13px] text-slate-600">
-                {a.department} · {formatTime(a.startsAt)} · {a.location}
-              </p>
-            </div>
-            <Badge tone={appointmentStatus[a.status].tone}>{appointmentStatus[a.status].label}</Badge>
-          </div>
-        ))
+        <ul className="divide-y divide-slate-100">
+          {items.map((a) => (
+            <li key={a.id} className="flex items-center gap-3 py-3">
+              <DateBlock date={a.date} />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium text-slate-900">{a.doctor.name}</p>
+                <p className="flex items-center gap-1 truncate text-xs text-slate-500">
+                  <Clock className="size-3 shrink-0" aria-hidden="true" />
+                  {formatTimeOfDay(a.time)} · {a.department.name}
+                </p>
+              </div>
+              <AppointmentStatusBadge status={a.status} />
+            </li>
+          ))}
+        </ul>
       )}
-    </Panel>
+    </Section>
   );
 }
 
-export function LabReports({ items }: { items: LabReport[] }) {
+export function RecentLabOrders({ items }: { items: LabOrder[] }) {
   return (
-    <Panel
-      title="Lab reports"
-      action={
-        <Link to="/reports" className="text-sm font-semibold">
-          View all
-        </Link>
-      }
-    >
-      {items.map((r) => (
-        <div key={r.id} className={rowClass}>
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700">
-            <FileText className="size-[18px]" aria-hidden="true" />
+    <Section title="Lab orders" to="/lab-orders">
+      {items.length === 0 ? (
+        <EmptyLine
+          icon={FlaskConical}
+          text="No lab tests ordered yet."
+          action={
+            <Link to="/tests" className={buttonStyles({ variant: 'secondary', size: 'sm' })}>
+              Browse tests
+            </Link>
+          }
+        />
+      ) : (
+        <ul className="divide-y divide-slate-100">
+          {items.map((o) => (
+            <li key={o.id}>
+              <Link to="/lab-orders" className="flex items-center gap-3 py-3">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-violet-50 text-violet-700">
+                  <FlaskConical className="size-5" aria-hidden="true" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium text-slate-900">
+                    {o.items.map((i) => i.name).join(', ')}
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    {formatDate(o.date, { day: 'numeric', month: 'short' })} · {formatCurrency(o.total)}
+                  </p>
+                </div>
+                <LabOrderStatusBadge status={o.status} />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Section>
+  );
+}
+
+export function MembershipSummary({
+  membership,
+  cheapestPlan,
+}: {
+  membership?: Membership;
+  cheapestPlan?: number;
+}) {
+  if (membership) {
+    return (
+      <Link
+        to="/membership"
+        className="flex items-center gap-3.5 rounded-xl border border-brand-200 bg-brand-50 p-4 hover:bg-brand-100/60"
+      >
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-white">
+          <ShieldCheck className="size-5" aria-hidden="true" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold text-slate-900">{membership.plan.name} member</span>
+          <span className="block text-sm text-slate-600">
+            Valid until {membership.endsAt && formatDate(membership.endsAt)}
+            {membership.freeConsultationsLeft > 0 &&
+              ` · ${membership.freeConsultationsLeft} free visits left`}
           </span>
-          <div className="min-w-0 flex-1">
-            <p className="font-semibold">{r.name}</p>
-            <p className="text-[13px] text-slate-600">Collected {formatDate(r.collectedAt)}</p>
-          </div>
-          <Badge tone={reportStatus[r.status].tone}>{reportStatus[r.status].label}</Badge>
-        </div>
-      ))}
-    </Panel>
-  );
-}
-
-export function Prescriptions({ items }: { items: Prescription[] }) {
+        </span>
+        <ChevronRight className="size-5 text-brand-700" aria-hidden="true" />
+      </Link>
+    );
+  }
+  if (cheapestPlan === undefined) return null;
   return (
-    <Panel
-      title="Active prescriptions"
-      action={
-        <Link to="/prescriptions" className="text-sm font-semibold">
-          History
-        </Link>
-      }
+    <Link
+      to="/membership"
+      className="flex items-center gap-3.5 rounded-xl border border-amber-200 bg-amber-50 p-4 hover:bg-amber-100/60"
     >
-      {items.map((p) => (
-        <div key={p.id} className="flex justify-between gap-3 border-t border-slate-100 py-3.5">
-          <div>
-            <p className="font-semibold">{p.medicine}</p>
-            <p className="text-[13px] text-slate-600">{p.dosage}</p>
-          </div>
-          <p className="text-[13px] whitespace-nowrap text-slate-600">{p.daysLeft} days left</p>
-        </div>
-      ))}
-    </Panel>
+      <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-white">
+        <BadgePercent className="size-5" aria-hidden="true" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold text-slate-900">Save with a membership</span>
+        <span className="block text-sm text-slate-600">
+          Discounts on visits and tests, from {formatCurrency(cheapestPlan)}
+        </span>
+      </span>
+      <ChevronRight className="size-5 text-amber-700" aria-hidden="true" />
+    </Link>
   );
 }
 
-export function Billing({ billing }: { billing: BillingSummary }) {
+/** Nudges the patient to fill in the details doctors need. */
+export function ProfilePrompt({ user }: { user: User }) {
+  const missing = [
+    !user.phone && 'phone number',
+    !user.dateOfBirth && 'date of birth',
+    !user.bloodGroup && 'blood group',
+    !user.emergencyContactPhone && 'emergency contact',
+  ].filter((x): x is string => Boolean(x));
+  if (missing.length === 0) return null;
+  const done = 4 - missing.length;
   return (
-    <Panel title="Bills & payments">
-      <div className="mt-2 flex flex-col gap-3.5">
-        <div className="rounded-xl bg-orange-50 p-4">
-          <p className="text-[13px] font-semibold text-orange-800">Outstanding balance</p>
-          <p className="mt-1 text-3xl font-bold">{formatCurrency(billing.outstanding)}</p>
-          <p className="text-[13px] text-orange-900">
-            Invoice {billing.invoiceNo} · due {formatDate(billing.dueDate)}
-          </p>
-        </div>
-        <Button disabled={billing.outstanding === 0}>Pay now</Button>
-        {billing.lastPayment && (
-          <p className="text-[13px] text-slate-600">
-            Last paid {formatCurrency(billing.lastPayment.amount)} on {formatDate(billing.lastPayment.paidAt)}{' '}
-            · {billing.lastPayment.method}
-          </p>
-        )}
-      </div>
-    </Panel>
+    <Link
+      to="/profile"
+      className="flex items-center gap-3.5 rounded-xl border border-slate-200 bg-white p-4 hover:border-brand-200"
+    >
+      <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700">
+        <UserRoundPen className="size-5" aria-hidden="true" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold text-slate-900">Complete your health profile</span>
+        <span className="block truncate text-sm text-slate-600">Add your {missing.join(', ')}</span>
+        <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-slate-100" aria-hidden="true">
+          <span className="block h-full rounded-full bg-sky-500" style={{ width: `${(done / 4) * 100}%` }} />
+        </span>
+      </span>
+      <ChevronRight className="size-5 text-slate-400" aria-hidden="true" />
+    </Link>
   );
 }

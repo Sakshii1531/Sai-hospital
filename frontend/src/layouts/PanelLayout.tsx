@@ -1,14 +1,15 @@
-import { LogOut, Plus } from 'lucide-react';
-import { Suspense, type ReactNode } from 'react';
-import { NavLink, Outlet } from 'react-router';
+import { ChevronRight, LogOut } from 'lucide-react';
+import { Suspense, useState, type ReactNode } from 'react';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 
 import { PageLoader } from '@/components/feedback';
-import { Avatar, Button } from '@/components/ui';
+import { Avatar, Spinner } from '@/components/ui';
 import { site } from '@/config/site';
 import { useAuth, useLogout } from '@/features/auth';
 import { cn } from '@/lib/cn';
 
-import type { NavItem } from './navigation';
+import { filterNav, findCurrentItem, type NavItem } from './navigation';
+import { SidebarSearch } from './SidebarSearch';
 
 interface PanelLayoutProps {
   variant: 'patient' | 'admin';
@@ -17,6 +18,20 @@ interface PanelLayoutProps {
   sidebarFooter?: ReactNode;
 }
 
+/** Consecutive nav items sharing a `section` become one group. */
+function groupNav(nav: NavItem[]) {
+  const groups: Array<{ section?: string; items: NavItem[] }> = [];
+  for (const item of nav) {
+    const last = groups.at(-1);
+    if (last && last.section === item.section) last.items.push(item);
+    else groups.push({ section: item.section, items: [item] });
+  }
+  return groups;
+}
+
+/** The nav item for the current URL, for the header breadcrumb. */
+const useCurrentItem = (nav: NavItem[]) => findCurrentItem(nav, useLocation().pathname);
+
 /**
  * Signed-in shell shared by both panels.
  * Desktop: sidebar + header. Phone: compact header + bottom tab bar (the "app" view).
@@ -24,96 +39,124 @@ interface PanelLayoutProps {
 export function PanelLayout({ variant, subtitle, nav, sidebarFooter }: PanelLayoutProps) {
   const { user } = useAuth();
   const logout = useLogout();
-  const dark = variant === 'admin';
   const rootPath = nav[0]?.to;
+  const current = useCurrentItem(nav);
+  const isAdmin = variant === 'admin';
+  const navigate = useNavigate();
+  const [search, setSearch] = useState('');
+  const shown = filterNav(nav, search);
+  const openFirst = () => {
+    if (!shown[0]) return;
+    navigate(shown[0].to);
+    setSearch('');
+  };
 
   return (
     <div className="min-h-screen lg:flex">
-      <aside
-        className={cn(
-          'sticky top-0 hidden h-screen w-64 shrink-0 flex-col gap-7 overflow-y-auto px-4 py-6 lg:flex',
-          dark ? 'bg-slate-900' : 'border-r border-slate-200 bg-white',
+      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-slate-200 bg-white lg:flex">
+        <div className="flex h-14 shrink-0 items-center border-b border-slate-200 px-4">
+          <Brand subtitle={subtitle} />
+        </div>
+        {isAdmin && (
+          <div className="shrink-0 px-3 pt-3">
+            <SidebarSearch value={search} onChange={setSearch} onSubmit={openFirst} />
+          </div>
         )}
-      >
-        <Brand subtitle={subtitle} dark={dark} />
-        <nav aria-label="Main" className="flex flex-col gap-1 text-sm font-medium">
-          {nav.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.to === rootPath}
-              className={({ isActive }) =>
-                cn(
-                  'flex items-center gap-3 rounded-lg px-3 py-2.5 transition-colors',
-                  dark
-                    ? isActive
-                      ? 'bg-slate-800 text-white'
-                      : 'text-slate-300 hover:bg-slate-800 hover:text-white'
-                    : isActive
-                      ? 'bg-brand-50 text-brand-700'
-                      : 'text-slate-700 hover:bg-slate-100',
-                )
-              }
-            >
-              <item.icon className="size-[18px]" aria-hidden="true" />
-              {item.label}
-            </NavLink>
+        <nav aria-label="Main" className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
+          {shown.length === 0 && (
+            <p className="px-2 text-[13px] text-slate-500">No menu item matches “{search.trim()}”.</p>
+          )}
+          {groupNav(shown).map((group, i) => (
+            <div key={group.section ?? i}>
+              {group.section && (
+                <p className="mb-1 px-2 text-[11px] font-medium tracking-wide text-slate-400 uppercase">
+                  {group.section}
+                </p>
+              )}
+              <ul className="space-y-px">
+                {group.items.map((item) => (
+                  <li key={item.to}>
+                    <NavLink
+                      to={item.to}
+                      end={item.to === rootPath}
+                      onClick={() => setSearch('')}
+                      className={({ isActive }) =>
+                        cn(
+                          'relative flex h-8 items-center gap-2.5 rounded-md px-2 text-[13px] transition-colors',
+                          isActive
+                            ? 'bg-slate-100 font-medium text-slate-900 before:absolute before:inset-y-1.5 before:-left-3 before:w-0.5 before:rounded-r before:bg-brand-600'
+                            : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900',
+                        )
+                      }
+                    >
+                      {({ isActive }) => (
+                        <>
+                          <item.icon
+                            className={cn('size-4', isActive ? 'text-brand-600' : 'text-slate-400')}
+                            aria-hidden="true"
+                          />
+                          <span className="truncate">{item.label}</span>
+                          {item.comingSoon && (
+                            <span className="ml-auto text-[11px] text-slate-400">Soon</span>
+                          )}
+                        </>
+                      )}
+                    </NavLink>
+                  </li>
+                ))}
+              </ul>
+            </div>
           ))}
         </nav>
-        {sidebarFooter && <div className="mt-auto">{sidebarFooter}</div>}
+        {sidebarFooter && <div className="border-t border-slate-200 p-3">{sidebarFooter}</div>}
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col pb-20 lg:pb-0">
-        <header
-          className={cn(
-            'sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b px-4 lg:justify-end lg:px-8',
-            dark
-              ? 'border-slate-800 bg-slate-900 lg:border-slate-200 lg:bg-white'
-              : 'border-slate-200 bg-white',
-          )}
-        >
+        <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-4 border-b border-slate-200 bg-white/95 px-4 backdrop-blur lg:px-6">
           <div className="lg:hidden">
-            <Brand subtitle={subtitle} dark={dark} />
+            <Brand subtitle={subtitle} />
           </div>
+          <nav aria-label="Breadcrumb" className="hidden min-w-0 items-center gap-1.5 text-[13px] lg:flex">
+            <span className="text-slate-500">{subtitle}</span>
+            {current && (
+              <>
+                <ChevronRight className="size-3.5 text-slate-300" aria-hidden="true" />
+                <span className="truncate font-medium text-slate-900">{current.label}</span>
+              </>
+            )}
+          </nav>
           {user && (
             <div className="flex items-center gap-3">
-              <div className="hidden text-right sm:block">
-                <p
-                  className={cn(
-                    'text-sm font-medium',
-                    dark ? 'text-white lg:text-slate-900' : 'text-slate-900',
-                  )}
-                >
-                  {user.name}
-                </p>
-                <p
-                  className={cn(
-                    'text-xs capitalize',
-                    dark ? 'text-slate-400 lg:text-slate-600' : 'text-slate-600',
-                  )}
-                >
-                  {user.role}
-                </p>
+              <div className="hidden text-right leading-tight sm:block">
+                <p className="text-[13px] font-medium text-slate-900">{user.name}</p>
+                <p className="text-xs text-slate-500 capitalize">{user.role}</p>
               </div>
               <Avatar name={user.name} size="sm" />
-              <Button
-                variant="ghost"
-                size="sm"
+              <span className="hidden h-6 w-px bg-slate-200 sm:block" aria-hidden="true" />
+              <button
+                type="button"
+                title="Sign out"
                 aria-label="Sign out"
-                isLoading={logout.isPending}
+                disabled={logout.isPending}
                 onClick={() => logout.mutate()}
-                className={cn(
-                  dark && 'text-slate-300 hover:bg-slate-800 lg:text-slate-700 lg:hover:bg-slate-100',
-                )}
+                className="inline-flex size-8 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-60"
               >
-                {!logout.isPending && <LogOut className="size-4" aria-hidden="true" />}
-                <span className="hidden sm:inline">Sign out</span>
-              </Button>
+                {logout.isPending ? (
+                  <Spinner className="size-4" />
+                ) : (
+                  <LogOut className="size-4" aria-hidden="true" />
+                )}
+              </button>
             </div>
           )}
         </header>
 
-        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 lg:px-8 lg:py-8">
+        <main
+          className={cn(
+            'mx-auto w-full flex-1 px-4 py-5 lg:px-6 lg:py-6',
+            isAdmin ? 'max-w-[1440px]' : 'max-w-6xl',
+          )}
+        >
           <Suspense fallback={<PageLoader />}>
             <Outlet />
           </Suspense>
@@ -134,12 +177,12 @@ export function PanelLayout({ variant, subtitle, nav, sidebarFooter }: PanelLayo
               end={item.to === rootPath}
               className={({ isActive }) =>
                 cn(
-                  'flex min-h-14 flex-col items-center justify-center gap-1 text-[11px] font-semibold',
+                  'flex min-h-14 flex-col items-center justify-center gap-1 text-[11px] font-medium',
                   isActive ? 'text-brand-600' : 'text-slate-500',
                 )
               }
             >
-              <item.icon className="size-[22px]" aria-hidden="true" />
+              <item.icon className="size-5" aria-hidden="true" />
               {item.mobileLabel}
             </NavLink>
           ))}
@@ -148,15 +191,15 @@ export function PanelLayout({ variant, subtitle, nav, sidebarFooter }: PanelLayo
   );
 }
 
-function Brand({ subtitle, dark }: { subtitle: string; dark: boolean }) {
+function Brand({ subtitle }: { subtitle: string }) {
   return (
-    <div className="flex items-center gap-2.5 lg:px-2">
-      <span className="flex size-9 items-center justify-center rounded-[10px] bg-brand-600 text-white">
-        <Plus className="size-5" strokeWidth={3} aria-hidden="true" />
+    <div className="flex items-center gap-2.5">
+      <span className="flex size-7 items-center justify-center rounded-md bg-brand-600 text-[13px] font-semibold text-white">
+        {site.name.charAt(0)}
       </span>
       <div className="leading-tight">
-        <p className={cn('font-bold', dark ? 'text-white' : 'text-slate-900')}>{site.name}</p>
-        <p className={cn('text-xs', dark ? 'text-slate-400' : 'text-slate-600')}>{subtitle}</p>
+        <p className="text-sm font-semibold text-slate-900">{site.name}</p>
+        <p className="text-[11px] text-slate-500">{subtitle}</p>
       </div>
     </div>
   );

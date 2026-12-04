@@ -5,7 +5,7 @@ import { env, isProduction } from '../../config/env.js';
 import { sendNoContent, sendSuccess } from '../../core/http/response.js';
 import { currentUser } from '../../core/middleware/authenticate.js';
 import { authService, type AuthResult, type ClientContext } from './auth.service.js';
-import type { LoginInput, RegisterInput } from './auth.validators.js';
+import type { ChangePasswordInput, LoginInput, RegisterInput } from './auth.validators.js';
 
 // The refresh token lives in an httpOnly cookie scoped to the auth routes:
 // JavaScript can't read it and it isn't sent with any other request.
@@ -49,6 +49,17 @@ export const authController = {
     await authService.logout(readRefreshToken(req));
     res.clearCookie(REFRESH_TOKEN_COOKIE, cookieOptions);
     sendNoContent(res);
+  },
+
+  async changePassword(req: Request, res: Response) {
+    sendAuthResult(
+      res,
+      await authService.changePassword(
+        currentUser(req).id,
+        req.body as ChangePasswordInput,
+        clientContext(req),
+      ),
+    );
   },
 
   async logoutAll(req: Request, res: Response) {

@@ -17,6 +17,17 @@ export function authenticate(req: Request, _res: Response, next: NextFunction) {
   next();
 }
 
+/**
+ * For routes visitors may use without signing in (the public website's catalogue): signs the
+ * request in when it carries a token, otherwise lets it through anonymously. A token that is
+ * present but invalid is still rejected, so the client knows to refresh it.
+ * Every route behind this that changes data or shows personal data needs `authorize(...)`.
+ */
+export function optionalAuthenticate(req: Request, res: Response, next: NextFunction) {
+  if (!req.headers.authorization) return next();
+  authenticate(req, res, next);
+}
+
 /** Allows the request only for the given roles. Use after `authenticate`. */
 export function authorize(...roles: Role[]) {
   return (req: Request, _res: Response, next: NextFunction) => {

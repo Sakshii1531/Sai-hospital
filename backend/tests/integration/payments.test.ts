@@ -1,0 +1,415 @@
+import { createHmac } from 'node:crypto';
+import { rm } from 'node:fs/promises';
+
+import request from 'supertest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { createApp } from '../../src/app.js';
+import { hospitalToday } from '../../src/core/time/hospital-time.js';
+import { hashPassword } from '../../src/modules/auth/password.js';
+import { UserModel } from '../../src/modules/users/user.model.js';
+import { useTestDatabase } from '../helpers/db.js';
+
+vi.mock('../../src/modules/notifications/index.js', () => ({
+  notificationService: { sendWelcomeEmail: vi.fn() },
+}));
+
+// Same values as vitest.config.ts
+const KEY_SECRET = 'test-razorpay-secret';
+const WEBHOOK_SECRET = 'test-webhook-secret';
+
+useTestDatabase();
+const app = createApp();
+const as = (token: string) => ({ Authorization: `Bearer ${token}` });
+const PDF = Buffer.from('%PDF-1.4\n% test report\n');
+
+async function tokenFor(role: 'admin' | 'patient', email = `${role}@example.com`) {
+  await UserModel.create({
+    name: `${role} user`,
+    email,
+    role,
+    passwordHash: await hashPassword('password123'),
+  });
+  const res = await request(app).post('/api/v1/auth/login').send({ email, password: 'password123' });
+  return { token: res.body.data.accessToken as string, id: res.body.data.user.id as string };
+}
+
+const tomorrow = () => {
+  const d = new Date(`${hospitalToday()}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+};
+
+/** Razorpay's Orders API, faked: returns an order for whatever amount was asked. */
+function mockRazorpayOrders() {
+  let n = 0;
+  return vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+    const body = JSON.parse(String(init?.body)) as { amount: number; receipt: string };
+    n += 1;
+    return new Response(
+      JSON.stringify({
+        id: `order_test${n}`,
+        amount: body.amount,
+        currency: 'INR',
+        receipt: body.receipt,
+        status: 'created',
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } },
+    );
+  });
+}
+
+const checkoutSignature = (orderId: string, paymentId: string) =>
+  createHmac('sha256', KEY_SECRET).update(`${orderId}|${paymentId}`).digest('hex');
+
+describe('payments, memberships and lab orders', () => {
+  let admin: string;
+  let patient: { token: string; id: string };
+  let branchId: string;
+  let doctorId: string;
+  let planId: string;
+  let testIds: string[];
+
+  beforeEach(async () => {
+    admin = (await tokenFor('admin')).token;
+    patient = await tokenFor('patient');
+    mockRazorpayOrders();
+
+    branchId = (
+      await request(app)
+        .post('/api/v1/branches')
+        .set(as(admin))
+        .send({ name: 'Main', code: 'MAIN', address: '12 MG Road', city: 'Pune', phone: '+91 20 1234 5678' })
+    ).body.data.id;
+    const departmentId = (
+      await request(app).post('/api/v1/departments').set(as(admin)).send({ name: 'General' })
+    ).body.data.id;
+    doctorId = (
+      await request(app)
+        .post('/api/v1/doctors')
+        .set(as(admin))
+        .send({
+          name: 'Dr. Asha Rao',
+          branchId,
+          departmentId,
+          qualification: 'MBBS',
+          experienceYears: 5,
+          consultationFee: 500,
+          slotMinutes: 15,
+          schedule: [0, 1, 2, 3, 4, 5, 6].map((day) => ({ day, start: '09:00', end: '12:00' })),
+        })
+    ).body.data.id;
+    planId = (
+      await request(app)
+        .post('/api/v1/memberships/plans')
+        .set(as(admin))
+        .send({
+          name: 'Gold',
+          price: 1999,
+          validityDays: 365,
+          benefits: [
+            { key: 'consultation_discount', type: 'percent', value: 20 },
+            { key: 'diagnostics_discount', type: 'flat', value: 150 },
+            { key: 'free_consultations', value: 1 },
+            { key: 'free_health_checkups', value: 1 },
+            { key: 'priority_appointments' },
+          ],
+        })
+    ).body.data.id;
+    testIds = await Promise.all(
+      [
+        { name: 'Complete blood count', code: 'CBC', price: 400 },
+        { name: 'Lipid profile', code: 'LIPID', price: 600 },
+      ].map(
+        async (t) =>
+          (
+            await request(app)
+              .post('/api/v1/diagnostics/tests')
+              .set(as(admin))
+              .send({ ...t, category: 'Pathology', turnaroundHours: 12, branchIds: [branchId] })
+          ).body.data.id as string,
+      ),
+    );
+  });
+
+  afterEach(() => vi.restoreAllMocks());
+  afterAll(() => rm('tests/.uploads', { recursive: true, force: true }));
+
+  const book = (time: string) =>
+    request(app)
+      .post('/api/v1/appointments')
+      .set(as(patient.token))
+      .send({ doctorId, date: tomorrow(), time });
+
+  it('sells a membership online and applies its benefits to bookings', async () => {
+    const config = await request(app).get('/api/v1/payments/config').set(as(patient.token)).expect(200);
+    expect(config.body.data).toEqual({ onlineEnabled: true, razorpayKeyId: 'rzp_test_dummykey' });
+
+    const membership = await request(app)
+      .post('/api/v1/memberships/purchase')
+      .set(as(patient.token))
+      .send({ planId })
+      .expect(201);
+    expect(membership.body.data.status).toBe('pending');
+
+    const checkout = await request(app)
+      .post('/api/v1/payments/checkout')
+      .set(as(patient.token))
+      .send({ purpose: 'membership', referenceId: membership.body.data.id })
+      .expect(201);
+    expect(checkout.body.data).toMatchObject({ amountPaise: 199900, currency: 'INR' });
+    const orderId = checkout.body.data.razorpayOrderId as string;
+
+    // A forged confirmation is rejected
+    await request(app)
+      .post('/api/v1/payments/verify')
+      .set(as(patient.token))
+      .send({ razorpayOrderId: orderId, razorpayPaymentId: 'pay_1', razorpaySignature: 'a'.repeat(64) })
+      .expect(400);
+
+    const verified = await request(app)
+      .post('/api/v1/payments/verify')
+      .set(as(patient.token))
+      .send({
+        razorpayOrderId: orderId,
+        razorpayPaymentId: 'pay_1',
+        razorpaySignature: checkoutSignature(orderId, 'pay_1'),
+      })
+      .expect(200);
+    expect(verified.body.data).toMatchObject({ status: 'paid', method: 'online', amount: 1999 });
+
+    const mine = await request(app).get('/api/v1/memberships/mine').set(as(patient.token)).expect(200);
+    expect(mine.body.data[0]).toMatchObject({ status: 'active', freeConsultationsLeft: 1 });
+
+    // Buying a second plan while one is active is refused
+    await request(app)
+      .post('/api/v1/memberships/purchase')
+      .set(as(patient.token))
+      .send({ planId })
+      .expect(409);
+
+    // 1st booking uses the free consultation; cancelling gives it back
+    const free = await book('09:00').expect(201);
+    expect(free.body.data).toMatchObject({
+      fee: 0,
+      discount: 500,
+      freeConsultation: true,
+      priority: true,
+      paymentStatus: 'waived',
+    });
+    await request(app)
+      .post(`/api/v1/appointments/${free.body.data.id}/cancel`)
+      .set(as(patient.token))
+      .expect(200);
+    const again = await book('09:15').expect(201);
+    expect(again.body.data.freeConsultation).toBe(true);
+
+    // Then the 20% discount applies
+    const discounted = await book('09:30').expect(201);
+    expect(discounted.body.data).toMatchObject({
+      baseFee: 500,
+      discount: 100,
+      fee: 400,
+      paymentStatus: 'unpaid',
+    });
+  });
+
+  it('takes counter payments once, and never twice for the same item', async () => {
+    const appointment = (await book('10:00').expect(201)).body.data;
+    expect(appointment.fee).toBe(500);
+
+    const paid = await request(app)
+      .post('/api/v1/payments/counter')
+      .set(as(admin))
+      .send({ purpose: 'appointment', referenceId: appointment.id, method: 'cash' })
+      .expect(201);
+    expect(paid.body.data).toMatchObject({
+      status: 'paid',
+      method: 'cash',
+      amount: 500,
+      recordedBy: { name: 'admin user' },
+    });
+    expect(paid.body.data.receiptNo).toMatch(/^RCPT-\d{8}-[A-F0-9]{6}$/);
+
+    await request(app)
+      .post('/api/v1/payments/counter')
+      .set(as(admin))
+      .send({ purpose: 'appointment', referenceId: appointment.id, method: 'upi' })
+      .expect(400);
+    await request(app)
+      .post('/api/v1/payments/checkout')
+      .set(as(patient.token))
+      .send({ purpose: 'appointment', referenceId: appointment.id })
+      .expect(400);
+
+    const after = await request(app).get(`/api/v1/appointments/${appointment.id}`).set(as(patient.token));
+    expect(after.body.data.paymentStatus).toBe('paid');
+    // Paid appointments are cancelled by the front desk (refund), not by the patient
+    await request(app)
+      .post(`/api/v1/appointments/${appointment.id}/cancel`)
+      .set(as(patient.token))
+      .expect(400);
+
+    // Patients can only record payments through Razorpay
+    await request(app)
+      .post('/api/v1/payments/counter')
+      .set(as(patient.token))
+      .send({ purpose: 'appointment', referenceId: appointment.id, method: 'cash' })
+      .expect(403);
+
+    const revenue = await request(app).get('/api/v1/payments/revenue').set(as(admin)).expect(200);
+    expect(revenue.body.data).toMatchObject({
+      total: 500,
+      count: 1,
+      byMethod: { cash: 500 },
+      byPurpose: { appointment: 500 },
+    });
+    const overview = await request(app).get('/api/v1/dashboard/overview').set(as(admin)).expect(200);
+    expect(overview.body.data.revenueToday.total).toBe(500);
+    expect(overview.body.data.kpis.revenueMonth).toBe(500);
+
+    const receipts = await request(app).get('/api/v1/payments/mine').set(as(patient.token)).expect(200);
+    expect(receipts.body.data).toHaveLength(1);
+  });
+
+  it('settles a payment from the Razorpay webhook when the browser never confirmed it', async () => {
+    const appointment = (await book('10:30').expect(201)).body.data;
+    const checkout = await request(app)
+      .post('/api/v1/payments/checkout')
+      .set(as(patient.token))
+      .send({ purpose: 'appointment', referenceId: appointment.id })
+      .expect(201);
+
+    const body = JSON.stringify({
+      event: 'payment.captured',
+      payload: { payment: { entity: { id: 'pay_wh', order_id: checkout.body.data.razorpayOrderId } } },
+    });
+    const send = (signature: string) =>
+      request(app)
+        .post('/api/v1/payments/webhook')
+        .set('Content-Type', 'application/json')
+        .set('X-Razorpay-Signature', signature)
+        .send(body);
+
+    await send('b'.repeat(64)).expect(400);
+    await send(createHmac('sha256', WEBHOOK_SECRET).update(body).digest('hex')).expect(200);
+    // Razorpay retries webhooks: a second delivery changes nothing
+    await send(createHmac('sha256', WEBHOOK_SECRET).update(body).digest('hex')).expect(200);
+
+    const after = await request(app).get(`/api/v1/appointments/${appointment.id}`).set(as(patient.token));
+    expect(after.body.data.paymentStatus).toBe('paid');
+    const payments = await request(app).get('/api/v1/payments?status=paid').set(as(admin));
+    expect(payments.body.data).toHaveLength(1);
+  });
+
+  it('runs a lab order from ordering to a paid, downloadable report', async () => {
+    const order = await request(app)
+      .post('/api/v1/diagnostics/orders')
+      .set(as(patient.token))
+      .send({ branchId, testIds, date: tomorrow() })
+      .expect(201);
+    expect(order.body.data).toMatchObject({ subtotal: 1000, discount: 0, total: 1000, status: 'ordered' });
+    expect(order.body.data.orderNo).toMatch(/^LAB-\d{6}-[A-F0-9]{6}$/);
+    const id = order.body.data.id as string;
+
+    // Front desk moves it along and uploads the report; only real PDFs/images are accepted
+    await request(app)
+      .patch(`/api/v1/diagnostics/orders/${id}/status`)
+      .set(as(admin))
+      .send({ status: 'sample_collected' })
+      .expect(200);
+    await request(app)
+      .post(`/api/v1/diagnostics/orders/${id}/reports`)
+      .set(as(admin))
+      .attach('file', Buffer.from('MZ not a pdf'), 'report.pdf')
+      .expect(400);
+    const uploaded = await request(app)
+      .post(`/api/v1/diagnostics/orders/${id}/reports`)
+      .set(as(admin))
+      .attach('file', PDF, 'CBC report.pdf')
+      .expect(201);
+    expect(uploaded.body.data.status).toBe('report_ready');
+    const reportId = uploaded.body.data.reports[0].id as string;
+
+    // Unpaid: the patient sees that a report exists, but can't open it
+    const unpaid = await request(app).get(`/api/v1/diagnostics/orders/${id}`).set(as(patient.token));
+    expect(unpaid.body.data).toMatchObject({ reports: [], reportsLocked: true });
+    await request(app)
+      .get(`/api/v1/diagnostics/orders/${id}/reports/${reportId}/link`)
+      .set(as(patient.token))
+      .expect(403);
+
+    await request(app)
+      .post('/api/v1/payments/counter')
+      .set(as(admin))
+      .send({ purpose: 'lab_order', referenceId: id, method: 'card' })
+      .expect(201);
+
+    const link = await request(app)
+      .get(`/api/v1/diagnostics/orders/${id}/reports/${reportId}/link`)
+      .set(as(patient.token))
+      .expect(200);
+    const url = new URL(link.body.data.url as string);
+    const file = await request(app)
+      .get(url.pathname + url.search)
+      .expect(200);
+    expect(file.headers['content-type']).toBe('application/pdf');
+    expect(
+      Buffer.from(file.body as Buffer)
+        .subarray(0, 4)
+        .toString(),
+    ).toBe('%PDF');
+
+    // A tampered link is useless
+    url.searchParams.set('name', 'other.pdf');
+    await request(app)
+      .get(url.pathname + url.search)
+      .expect(404);
+
+    // Other patients can't see the order
+    const other = await tokenFor('patient', 'other@example.com');
+    await request(app).get(`/api/v1/diagnostics/orders/${id}`).set(as(other.token)).expect(404);
+  });
+
+  it('applies the membership lab discount and rejects tests a branch does not offer', async () => {
+    await request(app)
+      .post('/api/v1/memberships')
+      .set(as(admin))
+      .send({ patientId: patient.id, planId, method: 'cash' })
+      .expect(201);
+
+    const order = await request(app)
+      .post('/api/v1/diagnostics/orders')
+      .set(as(patient.token))
+      .send({ branchId, testIds, date: tomorrow() })
+      .expect(201);
+    // Flat ₹150 off the order
+    expect(order.body.data).toMatchObject({ subtotal: 1000, discount: 150, total: 850 });
+
+    const otherBranch = (
+      await request(app)
+        .post('/api/v1/branches')
+        .set(as(admin))
+        .send({ name: 'East', code: 'EAST', address: '5 Ring Road', city: 'Pune', phone: '+91 20 9999 0000' })
+    ).body.data.id;
+    await request(app)
+      .post('/api/v1/diagnostics/orders')
+      .set(as(patient.token))
+      .send({ branchId: otherBranch, testIds, date: tomorrow() })
+      .expect(400);
+
+    const members = await request(app).get('/api/v1/memberships?status=active').set(as(admin)).expect(200);
+    expect(members.body.data).toHaveLength(1);
+    expect(members.body.data[0]).toMatchObject({ freeCheckups: 1, freeCheckupsLeft: 1 });
+
+    // The front desk redeems the one free health check-up; a second is refused
+    const memberId = members.body.data[0].id as string;
+    const used = await request(app)
+      .post(`/api/v1/memberships/${memberId}/checkups`)
+      .set(as(admin))
+      .expect(200);
+    expect(used.body.data.freeCheckupsLeft).toBe(0);
+    await request(app).post(`/api/v1/memberships/${memberId}/checkups`).set(as(admin)).expect(400);
+    await request(app).post(`/api/v1/memberships/${memberId}/checkups`).set(as(patient.token)).expect(403);
+  });
+});

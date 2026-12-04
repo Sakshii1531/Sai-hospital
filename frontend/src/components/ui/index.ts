@@ -1,9 +1,16 @@
 export { Alert } from './Alert';
 export { Avatar } from './Avatar';
 export { Badge, type BadgeTone } from './Badge';
+export { BottomSheet } from './BottomSheet';
 export { Button } from './Button';
 export { buttonStyles } from './button-styles';
 export { Card } from './Card';
+export { SelectField, Switch, TextAreaField } from './fields';
+export { Modal } from './Modal';
+export { PageHeader } from './PageHeader';
 export { Panel } from './Panel';
 export { Spinner } from './Spinner';
+export { Stat, StatGroup } from './Stat';
+export { StickyActionBar } from './StickyActionBar';
 export { TextField } from './TextField';
+export { Tooltip } from './Tooltip';

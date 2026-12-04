@@ -3,7 +3,7 @@ import { AppError } from '../../core/errors.js';
 import { logger } from '../../core/logger.js';
 import { notificationService } from '../notifications/index.js';
 import { userService, type UserDto } from '../users/index.js';
-import type { LoginInput, RegisterInput } from './auth.validators.js';
+import type { ChangePasswordInput, LoginInput, RegisterInput } from './auth.validators.js';
 import { hashPassword, verifyPassword } from './password.js';
 import { sessionRepository } from './session.repository.js';
 
@@ -67,7 +67,8 @@ export const authService = {
    * 1. The JWT must be valid (signature, expiry, issuer, audience, type).
    * 2. Its session is consumed atomically; a new refresh token replaces it.
    * 3. A valid JWT whose session is already gone was used before: either an attacker or
-   *    the real user holds a stolen copy. Revoke every session of that user.
+   *    the real user holds a stolen copy. Revoke every session of that user. (Unless the
+   *    token predates a password change, which revoked it deliberately.)
    */
   async refresh(refreshToken: string | undefined, client: ClientContext) {
     if (!refreshToken) throw AppError.unauthorized('Missing refresh token');
@@ -77,6 +78,9 @@ export const authService = {
 
     const session = await sessionRepository.consume(claims.jti, claims.userId);
     if (!session) {
+      // Revoked on purpose by a password change (e.g. the user's other device): just refuse it.
+      const changedAt = await userService.passwordChangedAt(claims.userId);
+      if (changedAt && claims.issuedAt * 1000 <= changedAt.getTime()) throw sessionExpired();
       await sessionRepository.deleteAllForUser(claims.userId);
       logger.warn(
         { userId: claims.userId, ip: client.ip },
@@ -94,6 +98,23 @@ export const authService = {
   async logout(refreshToken: string | undefined) {
     const claims = refreshToken ? verifyRefreshToken(refreshToken) : null;
     if (claims) await sessionRepository.deleteByJti(claims.jti);
+  },
+
+  /**
+   * Changes the password after checking the current one, then signs out every device
+   * (anyone who knew the old password) and starts a fresh session for this one.
+   */
+  async changePassword(userId: string, input: ChangePasswordInput, client: ClientContext) {
+    const credentials = await userService.findCredentialsById(userId);
+    if (!credentials?.isActive) throw sessionExpired();
+    if (!(await verifyPassword(input.currentPassword, credentials.passwordHash))) {
+      throw AppError.badRequest('Your current password is not correct', [
+        { path: 'currentPassword', message: 'Your current password is not correct' },
+      ]);
+    }
+    await userService.setPasswordHash(userId, await hashPassword(input.newPassword));
+    await sessionRepository.deleteAllForUser(userId);
+    return issueTokens(await userService.getById(userId), client);
   },
 
   /** Signs the user out on every device. */

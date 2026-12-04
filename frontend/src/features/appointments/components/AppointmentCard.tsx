@@ -1,0 +1,86 @@
+import { Clock, Gift, Hash, MapPin, Stethoscope } from 'lucide-react';
+import type { ReactNode } from 'react';
+
+import { ItemPaymentBadge } from '@/features/payments';
+import { cn } from '@/lib/cn';
+import { formatCurrency, formatDate, formatTimeOfDay } from '@/lib/format';
+import type { Appointment } from '@/types/api';
+
+import { AppointmentStatusBadge } from './AppointmentStatusBadge';
+
+export function AppointmentCard({
+  appointment: a,
+  actions,
+}: {
+  appointment: Appointment;
+  actions?: ReactNode;
+}) {
+  const inactive = a.status === 'cancelled' || a.status === 'no_show';
+  return (
+    <article className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+      <div className="flex gap-3.5 p-4 sm:p-5">
+        <div
+          className={cn(
+            'flex w-14 shrink-0 flex-col items-center justify-center rounded-lg py-2',
+            inactive ? 'bg-slate-100 text-slate-500' : 'bg-brand-50 text-brand-800',
+          )}
+        >
+          <span className="text-[11px] font-semibold tracking-wide uppercase">
+            {formatDate(a.date, { month: 'short' })}
+          </span>
+          <span className="text-xl leading-tight font-semibold">
+            {formatDate(a.date, { day: 'numeric' })}
+          </span>
+          <span className="text-[11px]">{formatDate(a.date, { weekday: 'short' })}</span>
+        </div>
+
+        <div className="min-w-0 flex-1 space-y-2">
+          <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+            <div className="min-w-0">
+              <p className="truncate font-semibold text-slate-900">{a.doctor.name}</p>
+              <p className="flex items-center gap-1 truncate text-sm text-slate-500">
+                <Stethoscope className="size-3.5 shrink-0" aria-hidden="true" />
+                {a.department.name}
+              </p>
+            </div>
+            <AppointmentStatusBadge status={a.status} />
+          </div>
+
+          <dl className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-600">
+            <div className="flex items-center gap-1.5">
+              <dt className="sr-only">Time</dt>
+              <Clock className="size-4 text-slate-400" aria-hidden="true" />
+              <dd>{formatTimeOfDay(a.time)}</dd>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <dt className="sr-only">Token</dt>
+              <Hash className="size-4 text-slate-400" aria-hidden="true" />
+              <dd>Token {a.token}</dd>
+            </div>
+            <div className="flex min-w-0 items-center gap-1.5">
+              <dt className="sr-only">Branch</dt>
+              <MapPin className="size-4 shrink-0 text-slate-400" aria-hidden="true" />
+              <dd className="truncate">{a.branch.name}</dd>
+            </div>
+          </dl>
+
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+            <span className="font-semibold text-slate-900">
+              {a.fee === 0 ? 'No charge' : formatCurrency(a.fee)}
+            </span>
+            {a.discount > 0 && (
+              <span className="inline-flex items-center gap-1 text-xs text-brand-700">
+                <Gift className="size-3.5" aria-hidden="true" />
+                {a.freeConsultation
+                  ? 'Free consultation from your membership'
+                  : `${formatCurrency(a.discount)} membership saving`}
+              </span>
+            )}
+            {!inactive && a.fee > 0 && <ItemPaymentBadge status={a.paymentStatus} />}
+          </div>
+        </div>
+      </div>
+      {actions && <div className="border-t border-slate-100 bg-slate-50/60 px-4 py-3 sm:px-5">{actions}</div>}
+    </article>
+  );
+}

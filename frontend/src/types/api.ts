@@ -2,12 +2,33 @@
  * API contract types. Schemas come from the backend's OpenAPI document via
  * `npm run api:types`. Never hand-write a type the backend already defines.
  */
-import type { components } from './api.generated';
+import type { components, paths } from './api.generated';
 
 export type Schemas = components['schemas'];
 
+/** Query params of a GET endpoint, e.g. `QueryOf<'/doctors'>`. */
+export type QueryOf<P extends keyof paths> = paths[P] extends { get: { parameters: { query?: infer Q } } }
+  ? NonNullable<Q>
+  : never;
+
 export type User = Schemas['User'];
 export type Role = User['role'];
+export type Branch = Schemas['Branch'];
+export type Department = Schemas['Department'];
+export type Doctor = Schemas['Doctor'];
+export type DiagnosticTest = Schemas['DiagnosticTest'];
+export type MembershipPlan = Schemas['MembershipPlan'];
+export type PlanBenefit = MembershipPlan['benefits'][number];
+export type BenefitKey = PlanBenefit['key'];
+export type Appointment = Schemas['Appointment'];
+export type AppointmentStatus = Appointment['status'];
+export type Membership = Schemas['Membership'];
+export type LabOrder = Schemas['LabOrder'];
+export type LabOrderStatus = LabOrder['status'];
+export type Payment = Schemas['Payment'];
+export type PaymentMethod = Payment['method'];
+export type PaymentPurpose = Payment['purpose'];
+export type Revenue = Schemas['Revenue'];
 export type PaginationMeta = Schemas['PaginationMeta'];
 export type ApiErrorBody = Schemas['ApiError']['error'];
 

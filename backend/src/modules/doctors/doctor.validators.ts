@@ -1,0 +1,100 @@
+import { z } from 'zod';
+
+import { paginationQuerySchema } from '../../core/http/pagination.js';
+import {
+  amountSchema,
+  emailSchema,
+  isActiveQuerySchema,
+  nameRefSchema,
+  objectIdSchema,
+  phoneSchema,
+  searchQuerySchema,
+  timeSchema,
+} from '../../core/http/schemas.js';
+import { toMinutes } from '../../core/time/hospital-time.js';
+
+export const scheduleWindowSchema = z
+  .object({
+    day: z.number().int().min(0).max(6),
+    start: timeSchema,
+    end: timeSchema,
+  })
+  .refine((w) => toMinutes(w.start) < toMinutes(w.end), {
+    message: 'End must be after start',
+    path: ['end'],
+  });
+
+const scheduleSchema = z
+  .array(scheduleWindowSchema)
+  .max(28)
+  .refine(
+    (windows) =>
+      windows.every((a, i) =>
+        windows.every(
+          (b, j) =>
+            i === j ||
+            a.day !== b.day ||
+            toMinutes(a.end) <= toMinutes(b.start) ||
+            toMinutes(b.end) <= toMinutes(a.start),
+        ),
+      ),
+    'Schedule windows on the same day must not overlap',
+  );
+
+export const DoctorSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  email: z.string().optional(),
+  phone: z.string().optional(),
+  branch: nameRefSchema,
+  department: nameRefSchema,
+  qualification: z.string(),
+  specialization: z.string().optional(),
+  experienceYears: z.number().int(),
+  consultationFee: z.number().int(),
+  slotMinutes: z.number().int(),
+  schedule: z.array(z.object({ day: z.number().int(), start: z.string(), end: z.string() })),
+  bio: z.string().optional(),
+  /** Absolute URL, or a path relative to the API base URL (e.g. "/media/doctors/x.jpg"). */
+  photoUrl: z.string().optional(),
+  isActive: z.boolean(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type DoctorDto = z.infer<typeof DoctorSchema>;
+
+// No .default() here: Zod applies defaults even inside .partial(), so a PATCH of
+// { isActive } would also reset unspecified fields. Defaults go on the create schema only.
+const doctorFields = z.object({
+  name: z.string().trim().min(2).max(100),
+  email: emailSchema.optional(),
+  phone: phoneSchema.optional(),
+  branchId: objectIdSchema,
+  departmentId: objectIdSchema,
+  qualification: z.string().trim().min(2).max(150),
+  specialization: z.string().trim().max(150).optional(),
+  experienceYears: z.number().int().min(0).max(70),
+  consultationFee: amountSchema,
+  slotMinutes: z.number().int().min(5).max(120),
+  schedule: scheduleSchema,
+  bio: z.string().trim().max(1000).optional(),
+});
+export const createDoctorSchema = doctorFields.extend({
+  slotMinutes: doctorFields.shape.slotMinutes.default(15),
+  schedule: doctorFields.shape.schedule.default([]),
+});
+export type CreateDoctorInput = z.infer<typeof createDoctorSchema>;
+
+export const updateDoctorSchema = doctorFields
+  .partial()
+  .extend({ isActive: z.boolean().optional() })
+  .refine((v) => Object.keys(v).length > 0, 'Nothing to update');
+export type UpdateDoctorInput = z.infer<typeof updateDoctorSchema>;
+
+export const listDoctorsQuerySchema = paginationQuerySchema.extend({
+  branchId: objectIdSchema.optional(),
+  departmentId: objectIdSchema.optional(),
+  search: searchQuerySchema,
+  isActive: isActiveQuerySchema,
+});
+export type ListDoctorsQuery = z.infer<typeof listDoctorsQuerySchema>;

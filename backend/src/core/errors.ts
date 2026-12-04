@@ -46,3 +46,7 @@ export class AppError extends Error {
     return new AppError(409, ErrorCode.CONFLICT, message);
   }
 }
+
+/** MongoDB unique-index violation (E11000). */
+export const isDuplicateKeyError = (err: unknown) =>
+  typeof err === 'object' && err !== null && 'code' in err && err.code === 11000;

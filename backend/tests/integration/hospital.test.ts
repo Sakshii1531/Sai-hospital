@@ -1,0 +1,407 @@
+import request from 'supertest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { createApp } from '../../src/app.js';
+import { hospitalToday } from '../../src/core/time/hospital-time.js';
+import { hashPassword } from '../../src/modules/auth/password.js';
+import { AppointmentModel } from '../../src/modules/appointments/appointment.model.js';
+import { UserModel } from '../../src/modules/users/user.model.js';
+import { useTestDatabase } from '../helpers/db.js';
+
+vi.mock('../../src/modules/notifications/index.js', () => ({
+  notificationService: { sendWelcomeEmail: vi.fn() },
+}));
+
+useTestDatabase();
+const app = createApp();
+
+async function tokenFor(role: 'admin' | 'patient', email = `${role}@example.com`) {
+  await UserModel.create({
+    name: `${role} user`,
+    email,
+    role,
+    passwordHash: await hashPassword('password123'),
+  });
+  const res = await request(app).post('/api/v1/auth/login').send({ email, password: 'password123' });
+  return { token: res.body.data.accessToken as string, id: res.body.data.user.id as string };
+}
+
+const daysFromToday = (days: number) => {
+  const d = new Date(`${hospitalToday()}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+};
+
+describe('hospital setup and booking', () => {
+  let admin: string;
+  let patient: { token: string; id: string };
+  let doctorId: string;
+  const as = (token: string) => ({ Authorization: `Bearer ${token}` });
+
+  beforeEach(async () => {
+    admin = (await tokenFor('admin')).token;
+    patient = await tokenFor('patient');
+
+    const branch = await request(app)
+      .post('/api/v1/branches')
+      .set(as(admin))
+      .send({
+        name: 'Sai Hospital Main',
+        code: 'main',
+        address: '12 MG Road',
+        city: 'Pune',
+        phone: '+91 20 1234 5678',
+      })
+      .expect(201);
+    expect(branch.body.data.code).toBe('MAIN');
+
+    const department = await request(app)
+      .post('/api/v1/departments')
+      .set(as(admin))
+      .send({ name: 'Cardiology' })
+      .expect(201);
+
+    const everyDay = [0, 1, 2, 3, 4, 5, 6].map((day) => ({ day, start: '09:00', end: '10:00' }));
+    const doctor = await request(app)
+      .post('/api/v1/doctors')
+      .set(as(admin))
+      .send({
+        name: 'Dr. Arjun Mehta',
+        branchId: branch.body.data.id,
+        departmentId: department.body.data.id,
+        qualification: 'MD, DM Cardiology',
+        experienceYears: 14,
+        consultationFee: 800,
+        slotMinutes: 20,
+        schedule: everyDay,
+      })
+      .expect(201);
+    doctorId = doctor.body.data.id;
+    expect(doctor.body.data.branch.name).toBe('Sai Hospital Main');
+  });
+
+  it('only lets admins change the catalogue', async () => {
+    await request(app)
+      .post('/api/v1/departments')
+      .set(as(patient.token))
+      .send({ name: 'Neurology' })
+      .expect(403);
+  });
+
+  it('opens the catalogue to website visitors, read-only', async () => {
+    await request(app)
+      .patch(`/api/v1/doctors/${doctorId}`)
+      .set(as(admin))
+      .send({ email: 'arjun@example.com', phone: '+91 98765 00000' })
+      .expect(200);
+
+    // Signed out: active doctors without their personal contact details
+    const doctors = await request(app).get('/api/v1/doctors').expect(200);
+    expect(doctors.body.data).toHaveLength(1);
+    expect(doctors.body.data[0]).toMatchObject({ name: 'Dr. Arjun Mehta', consultationFee: 800 });
+    expect(doctors.body.data[0]).not.toHaveProperty('email');
+    expect(doctors.body.data[0]).not.toHaveProperty('phone');
+    await request(app).get(`/api/v1/doctors/${doctorId}`).expect(200);
+    for (const path of [
+      '/branches',
+      '/departments',
+      '/diagnostics/tests',
+      '/diagnostics/tests/categories',
+      '/memberships/plans',
+    ])
+      await request(app).get(`/api/v1${path}`).expect(200);
+
+    // Admins still see contact details
+    const forAdmin = await request(app).get(`/api/v1/doctors/${doctorId}`).set(as(admin)).expect(200);
+    expect(forAdmin.body.data.email).toBe('arjun@example.com');
+
+    // Inactive records stay hidden, even when asked for
+    await request(app)
+      .patch(`/api/v1/doctors/${doctorId}`)
+      .set(as(admin))
+      .send({ isActive: false })
+      .expect(200);
+    expect((await request(app).get('/api/v1/doctors?isActive=false').expect(200)).body.data).toHaveLength(0);
+    await request(app).get(`/api/v1/doctors/${doctorId}`).expect(404);
+
+    // Nothing to change, and nothing personal, without signing in
+    await request(app).post('/api/v1/departments').send({ name: 'Neurology' }).expect(401);
+    await request(app).patch(`/api/v1/doctors/${doctorId}`).send({ isActive: true }).expect(401);
+    await request(app).get('/api/v1/memberships').expect(401);
+    await request(app).get('/api/v1/memberships/mine').expect(401);
+    await request(app).get('/api/v1/appointments/mine').expect(401);
+    // A bad token is still rejected, so the app knows to refresh it
+    await request(app).get('/api/v1/doctors').set(as('not-a-token')).expect(401);
+  });
+
+  it('rejects duplicate department names, case-insensitively', async () => {
+    await request(app).post('/api/v1/departments').set(as(admin)).send({ name: 'cardiology' }).expect(409);
+  });
+
+  it('rejects overlapping schedule windows', async () => {
+    const res = await request(app)
+      .patch(`/api/v1/doctors/${doctorId}`)
+      .set(as(admin))
+      .send({
+        schedule: [
+          { day: 1, start: '09:00', end: '12:00' },
+          { day: 1, start: '11:00', end: '13:00' },
+        ],
+      })
+      .expect(422);
+    expect(JSON.stringify(res.body.error.details)).toMatch(/overlap/);
+  });
+
+  it('hides inactive doctors from patients but not from admins', async () => {
+    const patched = await request(app)
+      .patch(`/api/v1/doctors/${doctorId}`)
+      .set(as(admin))
+      .send({ isActive: false })
+      .expect(200);
+    // A partial update must not reset fields that have create-time defaults.
+    expect(patched.body.data.schedule).toHaveLength(7);
+    expect(patched.body.data.slotMinutes).toBe(20);
+
+    const forPatient = await request(app)
+      .get('/api/v1/doctors?isActive=false')
+      .set(as(patient.token))
+      .expect(200);
+    expect(forPatient.body.data).toHaveLength(0);
+
+    const forAdmin = await request(app).get('/api/v1/doctors?isActive=false').set(as(admin)).expect(200);
+    expect(forAdmin.body.data).toHaveLength(1);
+  });
+
+  it("uploads, serves, replaces and removes a doctor's photo", async () => {
+    const png = Buffer.concat([
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      Buffer.alloc(64),
+    ]);
+    const jpg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(64)]);
+    const put = (token: string, file: Buffer, name: string) =>
+      request(app).put(`/api/v1/doctors/${doctorId}/photo`).set(as(token)).attach('photo', file, name);
+
+    await put(patient.token, png, 'face.png').expect(403);
+    // The real content decides, not the file name
+    await put(admin, Buffer.from('%PDF-1.4 not an image'), 'face.png').expect(400);
+    await request(app).put(`/api/v1/doctors/${doctorId}/photo`).set(as(admin)).expect(400);
+    await put(admin, Buffer.alloc(2 * 1024 * 1024 + 1, 0xff), 'huge.jpg').expect(400);
+
+    const first = await put(admin, png, 'face.png').expect(200);
+    const firstUrl = first.body.data.photoUrl as string;
+    expect(firstUrl).toMatch(/^\/media\/doctors\/[\w-]+\.png$/);
+
+    // Public: no token needed, cacheable, and patients see it on the doctor
+    const served = await request(app).get(`/api/v1${firstUrl}`).expect(200);
+    expect(served.headers['content-type']).toBe('image/png');
+    expect(served.headers['cache-control']).toContain('immutable');
+    const seen = await request(app).get(`/api/v1/doctors/${doctorId}`).set(as(patient.token)).expect(200);
+    expect(seen.body.data.photoUrl).toBe(firstUrl);
+
+    // Replacing deletes the old file
+    const second = await put(admin, jpg, 'new.jpg').expect(200);
+    expect(second.body.data.photoUrl).toMatch(/\.jpg$/);
+    await request(app).get(`/api/v1${firstUrl}`).expect(404);
+
+    const removed = await request(app).delete(`/api/v1/doctors/${doctorId}/photo`).set(as(admin)).expect(200);
+    expect(removed.body.data.photoUrl).toBeUndefined();
+    await request(app).get(`/api/v1${second.body.data.photoUrl}`).expect(404);
+
+    // /media never reaches outside the public folder
+    await request(app).get('/api/v1/media/..%2F..%2Fpackage.json').expect(404);
+  });
+
+  it('books from schedule-based availability and prevents double booking', async () => {
+    const date = daysFromToday(1);
+    const availability = await request(app)
+      .get(`/api/v1/appointments/availability?doctorId=${doctorId}&date=${date}`)
+      .set(as(patient.token))
+      .expect(200);
+    expect(availability.body.data.slots.map((s: { time: string }) => s.time)).toEqual([
+      '09:00',
+      '09:20',
+      '09:40',
+    ]);
+
+    const booked = await request(app)
+      .post('/api/v1/appointments')
+      .set(as(patient.token))
+      .send({ doctorId, date, time: '09:20' })
+      .expect(201);
+    expect(booked.body.data).toMatchObject({ time: '09:20', token: 1, fee: 800, status: 'booked' });
+
+    const other = await tokenFor('patient', 'second@example.com');
+    await request(app)
+      .post('/api/v1/appointments')
+      .set(as(other.token))
+      .send({ doctorId, date, time: '09:20' })
+      .expect(409);
+    await request(app)
+      .post('/api/v1/appointments')
+      .set(as(other.token))
+      .send({ doctorId, date, time: '09:10' })
+      .expect(400);
+
+    const after = await request(app)
+      .get(`/api/v1/appointments/availability?doctorId=${doctorId}&date=${date}`)
+      .set(as(patient.token));
+    expect(after.body.data.slots.find((s: { time: string }) => s.time === '09:20').available).toBe(false);
+
+    const mine = await request(app).get('/api/v1/appointments/mine').set(as(patient.token)).expect(200);
+    expect(mine.body.data).toHaveLength(1);
+    // Patients can't see other patients' appointments
+    await request(app).get(`/api/v1/appointments/${booked.body.data.id}`).set(as(other.token)).expect(404);
+  });
+
+  it('frees the slot when a patient cancels', async () => {
+    const date = daysFromToday(2);
+    const booked = await request(app)
+      .post('/api/v1/appointments')
+      .set(as(patient.token))
+      .send({ doctorId, date, time: '09:00' })
+      .expect(201);
+    await request(app)
+      .post(`/api/v1/appointments/${booked.body.data.id}/cancel`)
+      .set(as(patient.token))
+      .send({ reason: 'Travelling' })
+      .expect(200);
+    await request(app)
+      .post('/api/v1/appointments')
+      .set(as(patient.token))
+      .send({ doctorId, date, time: '09:00' })
+      .expect(201);
+  });
+
+  it('lets the front desk book for a patient and move it through its lifecycle', async () => {
+    const date = daysFromToday(1);
+    await request(app)
+      .post('/api/v1/appointments')
+      .set(as(admin))
+      .send({ doctorId, date, time: '09:40' })
+      .expect(400);
+    const booked = await request(app)
+      .post('/api/v1/appointments')
+      .set(as(admin))
+      .send({ doctorId, date, time: '09:40', patientId: patient.id })
+      .expect(201);
+    expect(booked.body.data.bookedBy).toBe('admin');
+
+    const id = booked.body.data.id;
+    const setStatus = (appointmentId: string, status: string) =>
+      request(app).patch(`/api/v1/appointments/${appointmentId}/status`).set(as(admin)).send({ status });
+
+    await setStatus(id, 'completed').expect(400);
+    // Too early: check-in opens on the day, no-show only after the appointment time
+    const early = await setStatus(id, 'checked_in').expect(400);
+    expect(early.body.error.message).toMatch(/on the appointment day/);
+    expect((await setStatus(id, 'no_show').expect(400)).body.error.message).toMatch(
+      /after the appointment time/,
+    );
+
+    // The appointment time arrives (moved to an hour ago today)
+    const moveTo = (appointmentId: string, date: string, startsAt: Date) =>
+      AppointmentModel.updateOne(
+        { _id: appointmentId },
+        { date, startsAt, endsAt: new Date(startsAt.getTime() + 15 * 60_000) },
+      );
+    await moveTo(id, hospitalToday(), new Date(Date.now() - 60 * 60_000));
+
+    // Marked no-show, then the patient turns up late: undo, check in, complete
+    await setStatus(id, 'no_show').expect(200);
+    await setStatus(id, 'checked_in').expect(400);
+    const undone = await setStatus(id, 'booked').expect(200);
+    expect(undone.body.data.status).toBe('booked');
+    await setStatus(id, 'checked_in').expect(200);
+    await setStatus(id, 'completed').expect(200);
+
+    const list = await request(app)
+      .get(`/api/v1/appointments?date=${hospitalToday()}&status=completed`)
+      .set(as(admin))
+      .expect(200);
+    expect(list.body.meta.total).toBe(1);
+
+    // A no-show from an earlier day can no longer be undone
+    const other = await request(app)
+      .post('/api/v1/appointments')
+      .set(as(admin))
+      .send({ doctorId, date, time: '09:00', patientId: patient.id })
+      .expect(201);
+    await moveTo(other.body.data.id, daysFromToday(-1), new Date(Date.now() - 26 * 60 * 60_000));
+    await setStatus(other.body.data.id, 'no_show').expect(200);
+    await setStatus(other.body.data.id, 'booked').expect(400);
+  });
+
+  it('builds the admin overview from live data', async () => {
+    const res = await request(app).get('/api/v1/dashboard/overview').set(as(admin)).expect(200);
+    expect(res.body.data.kpis).toMatchObject({ totalPatients: 1, activeDoctors: 1 });
+    expect(res.body.data.doctorsToday).toHaveLength(1);
+    await request(app).get('/api/v1/dashboard/overview').set(as(patient.token)).expect(403);
+  });
+
+  it('manages the diagnostics catalogue and membership plans', async () => {
+    const branches = await request(app).get('/api/v1/branches').set(as(admin));
+    const branchId = branches.body.data[0].id;
+
+    await request(app)
+      .post('/api/v1/diagnostics/tests')
+      .set(as(admin))
+      .send({
+        name: 'Complete blood count',
+        code: 'cbc',
+        category: 'Pathology',
+        turnaroundHours: 6,
+        price: 350,
+        branchIds: [branchId],
+      })
+      .expect(201);
+    const categories = await request(app).get('/api/v1/diagnostics/tests/categories').set(as(patient.token));
+    expect(categories.body.data).toEqual(['Pathology']);
+
+    const plans = (body: object) =>
+      request(app)
+        .post('/api/v1/memberships/plans')
+        .set(as(admin))
+        .send({ name: 'gold  VIP', price: 2999, validityDays: 365, ...body });
+
+    // Only catalogue benefits, each with the value its kind needs
+    await plans({ benefits: [] }).expect(422);
+    await plans({ benefits: [{ key: 'spa_access' }] }).expect(422);
+    await plans({ benefits: [{ key: 'consultation_discount', value: 20 }] }).expect(422);
+    await plans({ benefits: [{ key: 'consultation_discount', type: 'percent', value: 120 }] }).expect(422);
+    await plans({ benefits: [{ key: 'free_health_checkups' }] }).expect(422);
+    await plans({ benefits: [{ key: 'emergency_support', value: 3 }] }).expect(422);
+    await plans({
+      benefits: [{ key: 'emergency_support' }, { key: 'emergency_support' }],
+    }).expect(422);
+
+    const plan = await plans({
+      benefits: [
+        { key: 'emergency_support' },
+        { key: 'hospitalisation_discount', type: 'flat', value: 5000 },
+        { key: 'consultation_discount', type: 'percent', value: 20 },
+      ],
+    }).expect(201);
+    // Name is capitalised word by word (acronyms kept); benefits stored in catalogue order
+    expect(plan.body.data.name).toBe('Gold VIP');
+    expect(plan.body.data.benefits).toEqual([
+      { key: 'consultation_discount', type: 'percent', value: 20 },
+      { key: 'hospitalisation_discount', type: 'flat', value: 5000 },
+      { key: 'emergency_support' },
+    ]);
+
+    const toggled = await request(app)
+      .patch(`/api/v1/memberships/plans/${plan.body.data.id}`)
+      .set(as(admin))
+      .send({ isActive: false })
+      .expect(200);
+    expect(toggled.body.data).toMatchObject({ isActive: false });
+    expect(toggled.body.data.benefits).toHaveLength(3);
+
+    const renamed = await request(app)
+      .patch(`/api/v1/memberships/plans/${plan.body.data.id}`)
+      .set(as(admin))
+      .send({ name: 'family care' })
+      .expect(200);
+    expect(renamed.body.data.name).toBe('Family Care');
+  });
+});

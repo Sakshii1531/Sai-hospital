@@ -49,14 +49,39 @@ const envSchema = z.object({
   RATE_LIMIT_MAX: z.coerce.number().int().positive().default(300),
 
   API_DOCS_ENABLED: z.stringbool().default(true),
+
+  // Razorpay (optional). Without keys, online payment is switched off and only counter payments work.
+  // Use test-mode keys (rzp_test_...) outside production.
+  RAZORPAY_KEY_ID: z.string().min(1).optional(),
+  RAZORPAY_KEY_SECRET: z.string().min(1).optional(),
+  RAZORPAY_WEBHOOK_SECRET: z.string().min(1).optional(),
+
+  // Lab report storage: Cloudinary when configured, otherwise the local UPLOAD_DIR folder.
+  CLOUDINARY_CLOUD_NAME: z.string().min(1).optional(),
+  CLOUDINARY_API_KEY: z.string().min(1).optional(),
+  CLOUDINARY_API_SECRET: z.string().min(1).optional(),
+  UPLOAD_DIR: z.string().min(1).default('uploads'),
+  MAX_UPLOAD_MB: z.coerce.number().int().min(1).max(50).default(10),
 });
+
+const withoutEmpty = Object.fromEntries(Object.entries(process.env).filter(([, v]) => v !== ''));
 
 const parsed = envSchema
   .refine((e) => e.JWT_ACCESS_SECRET !== e.JWT_REFRESH_SECRET, {
     path: ['JWT_REFRESH_SECRET'],
     message: 'JWT_REFRESH_SECRET must be different from JWT_ACCESS_SECRET',
   })
-  .safeParse(process.env);
+  .refine((e) => Boolean(e.RAZORPAY_KEY_ID) === Boolean(e.RAZORPAY_KEY_SECRET), {
+    path: ['RAZORPAY_KEY_SECRET'],
+    message: 'Set both RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET, or neither',
+  })
+  .refine(
+    (e) =>
+      [e.CLOUDINARY_CLOUD_NAME, e.CLOUDINARY_API_KEY, e.CLOUDINARY_API_SECRET].filter(Boolean).length % 3 ===
+      0,
+    { path: ['CLOUDINARY_API_SECRET'], message: 'Set all three CLOUDINARY_* variables, or none' },
+  )
+  .safeParse(withoutEmpty);
 
 if (!parsed.success) {
   // The logger depends on env, so report config errors directly and stop.

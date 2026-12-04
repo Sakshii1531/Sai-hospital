@@ -15,6 +15,8 @@ export interface AuthUser {
 export interface RefreshTokenClaims {
   userId: string;
   jti: string;
+  /** When the token was issued (seconds since the epoch). */
+  issuedAt: number;
 }
 
 type TokenType = 'access' | 'refresh';
@@ -72,5 +74,5 @@ export function signRefreshToken(userId: string): { token: string; jti: string; 
 export function verifyRefreshToken(token: string): RefreshTokenClaims | null {
   const payload = verify(token, env.JWT_REFRESH_SECRET, 'refresh');
   if (!payload || typeof payload.jti !== 'string') return null;
-  return { userId: payload.sub!, jti: payload.jti };
+  return { userId: payload.sub!, jti: payload.jti, issuedAt: payload.iat ?? 0 };
 }

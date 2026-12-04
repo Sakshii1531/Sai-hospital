@@ -3,7 +3,7 @@ import { AppError } from '../../core/errors.js';
 import { buildPaginationMeta } from '../../core/http/pagination.js';
 import type { User } from './user.model.js';
 import { userRepository, type NewUser } from './user.repository.js';
-import type { ListUsersQuery, UserDto } from './user.validators.js';
+import type { ListUsersQuery, UpdateProfileInput, UserDto } from './user.validators.js';
 
 export function toUserDto(user: User): UserDto {
   return {
@@ -12,6 +12,13 @@ export function toUserDto(user: User): UserDto {
     email: user.email,
     role: user.role,
     isActive: user.isActive,
+    ...(user.phone && { phone: user.phone }),
+    ...(user.dateOfBirth && { dateOfBirth: user.dateOfBirth }),
+    ...(user.gender && { gender: user.gender }),
+    ...(user.bloodGroup && { bloodGroup: user.bloodGroup }),
+    ...(user.address && { address: user.address }),
+    ...(user.emergencyContactName && { emergencyContactName: user.emergencyContactName }),
+    ...(user.emergencyContactPhone && { emergencyContactPhone: user.emergencyContactPhone }),
     createdAt: user.createdAt.toISOString(),
     updatedAt: user.updatedAt.toISOString(),
   };
@@ -43,6 +50,39 @@ export const userService = {
     }
     return toUserDto(await userRepository.create(data));
   },
+
+  /** Own profile: "" clears a field, an omitted field is left as it is. */
+  async updateProfile(id: string, input: UpdateProfileInput): Promise<UserDto> {
+    const set: Record<string, string> = {};
+    const unset: string[] = [];
+    for (const [key, value] of Object.entries(input)) {
+      if (value === undefined) continue;
+      if (value === '') unset.push(key);
+      else set[key] = value;
+    }
+    const user = await userRepository.update(id, set, unset);
+    if (!user) throw AppError.notFound('User not found');
+    return toUserDto(user);
+  },
+
+  async findCredentialsById(id: string): Promise<UserCredentials | null> {
+    const user = await userRepository.findByIdWithPassword(id);
+    if (!user) return null;
+    return {
+      id: user._id.toString(),
+      role: user.role,
+      isActive: user.isActive,
+      passwordHash: user.passwordHash,
+    };
+  },
+
+  setPasswordHash: (id: string, passwordHash: string) => userRepository.setPasswordHash(id, passwordHash),
+
+  async passwordChangedAt(id: string) {
+    return (await userRepository.findById(id))?.passwordChangedAt;
+  },
+
+  countByRole: (role: Role) => userRepository.countByRole(role),
 
   async findCredentialsByEmail(email: string): Promise<UserCredentials | null> {
     const user = await userRepository.findByEmailWithPassword(email);

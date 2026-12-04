@@ -4,12 +4,16 @@ import { sendSuccess } from '../../core/http/response.js';
 import type { IdParams } from '../../core/http/schemas.js';
 import { currentUser } from '../../core/middleware/authenticate.js';
 import { userService } from './user.service.js';
-import type { ListUsersQuery } from './user.validators.js';
+import type { ListUsersQuery, UpdateProfileInput } from './user.validators.js';
 
 /** Controllers translate HTTP <-> service calls. Inputs are already validated. */
 export const userController = {
   async me(req: Request, res: Response) {
     sendSuccess(res, await userService.getById(currentUser(req).id));
+  },
+
+  async updateMe(req: Request, res: Response) {
+    sendSuccess(res, await userService.updateProfile(currentUser(req).id, req.body as UpdateProfileInput));
   },
 
   async list(req: Request, res: Response) {

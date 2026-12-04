@@ -1,0 +1,54 @@
+import type { Request, Response } from 'express';
+
+import { sendSuccess } from '../../core/http/response.js';
+import { currentUser } from '../../core/middleware/authenticate.js';
+import { paymentService } from './payment.service.js';
+import type {
+  CheckoutInput,
+  CounterPaymentInput,
+  ListPaymentsQuery,
+  MyPaymentsQuery,
+  RevenueQuery,
+  VerifyPaymentInput,
+} from './payment.validators.js';
+
+export const paymentController = {
+  config(_req: Request, res: Response) {
+    sendSuccess(res, paymentService.config());
+  },
+  async checkout(req: Request, res: Response) {
+    sendSuccess(res, await paymentService.checkout(req.body as CheckoutInput, currentUser(req)), {
+      status: 201,
+    });
+  },
+  async verify(req: Request, res: Response) {
+    sendSuccess(res, await paymentService.verify(req.body as VerifyPaymentInput, currentUser(req)));
+  },
+  async webhook(req: Request, res: Response) {
+    const signature = req.headers['x-razorpay-signature'];
+    await paymentService.handleWebhook(
+      Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0),
+      typeof signature === 'string' ? signature : undefined,
+    );
+    res.json({ received: true });
+  },
+  async recordCounter(req: Request, res: Response) {
+    sendSuccess(res, await paymentService.recordCounter(req.body as CounterPaymentInput, currentUser(req)), {
+      status: 201,
+    });
+  },
+  async list(req: Request, res: Response) {
+    const { items, meta } = await paymentService.list(req.query as unknown as ListPaymentsQuery);
+    sendSuccess(res, items, { meta });
+  },
+  async listMine(req: Request, res: Response) {
+    const { items, meta } = await paymentService.listMine(
+      currentUser(req).id,
+      req.query as unknown as MyPaymentsQuery,
+    );
+    sendSuccess(res, items, { meta });
+  },
+  async revenue(req: Request, res: Response) {
+    sendSuccess(res, await paymentService.revenue(req.query as unknown as RevenueQuery));
+  },
+};

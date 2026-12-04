@@ -9,3 +9,7 @@ coverage
 .idea
 .vscode/*
 !.vscode/extensions.json
+
+# Uploaded files (local storage)
+backend/uploads/
+backend/tests/.uploads/

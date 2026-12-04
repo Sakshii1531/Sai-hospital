@@ -24,7 +24,11 @@ describe('refresh tokens', () => {
   it('carries the user id and a unique jti', () => {
     const a = signRefreshToken('user-1');
     const b = signRefreshToken('user-1');
-    expect(verifyRefreshToken(a.token)).toEqual({ userId: 'user-1', jti: a.jti });
+    expect(verifyRefreshToken(a.token)).toEqual({
+      userId: 'user-1',
+      jti: a.jti,
+      issuedAt: expect.closeTo(Date.now() / 1000, -1),
+    });
     expect(a.jti).not.toBe(b.jti);
     expect(a.expiresAt.getTime()).toBeGreaterThan(Date.now());
   });

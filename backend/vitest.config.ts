@@ -17,6 +17,10 @@ export default defineConfig({
       JWT_ACCESS_SECRET: 'test-access-secret-that-is-at-least-32-chars',
       JWT_REFRESH_SECRET: 'test-refresh-secret-that-is-at-least-32-chars',
       BCRYPT_ROUNDS: '4',
+      RAZORPAY_KEY_ID: 'rzp_test_dummykey',
+      RAZORPAY_KEY_SECRET: 'test-razorpay-secret',
+      RAZORPAY_WEBHOOK_SECRET: 'test-webhook-secret',
+      UPLOAD_DIR: 'tests/.uploads',
     },
   },
 });

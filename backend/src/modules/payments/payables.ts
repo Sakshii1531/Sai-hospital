@@ -1,0 +1,44 @@
+import { AppError } from '../../core/errors.js';
+import type { PaymentPurpose } from './payment.model.js';
+
+/** What the payments module needs to know about an item before taking money for it. */
+export interface PayableInfo {
+  patientId: string;
+  branchId?: string;
+  /** Whole rupees. */
+  amount: number;
+  description: string;
+  /** Why it can't be paid now (already paid, cancelled...); undefined when it can. */
+  notPayableReason?: string;
+}
+
+/**
+ * Implemented by each module that sells something (appointments, memberships, lab orders).
+ * Modules register themselves, so payments never imports them and there are no import cycles.
+ */
+export interface PayableHandler {
+  describe(referenceId: string): Promise<PayableInfo | null>;
+  /** Called after the money is in. Must be idempotent: it can run more than once. */
+  markPaid(referenceId: string): Promise<void>;
+}
+
+const handlers = new Map<PaymentPurpose, PayableHandler>();
+
+export function registerPayable(purpose: PaymentPurpose, handler: PayableHandler) {
+  handlers.set(purpose, handler);
+}
+
+export function payableHandler(purpose: PaymentPurpose) {
+  const handler = handlers.get(purpose);
+  if (!handler) throw new Error(`No payable handler registered for "${purpose}"`);
+  return handler;
+}
+
+/** Loads the item, checking it exists, belongs to the patient (if given) and can be paid. */
+export async function loadPayable(purpose: PaymentPurpose, referenceId: string, patientId?: string) {
+  const info = await payableHandler(purpose).describe(referenceId);
+  if (!info || (patientId && info.patientId !== patientId)) throw AppError.notFound('Item not found');
+  if (info.notPayableReason) throw AppError.badRequest(info.notPayableReason);
+  if (info.amount <= 0) throw AppError.badRequest('Nothing to pay');
+  return info;
+}

@@ -1,0 +1,197 @@
+import { DataTable, FilterSelect, Pagination, SearchInput, type Column } from '@/components/data';
+import { EmptyState, QueryState } from '@/components/feedback';
+import { Button, PageHeader, Stat, StatGroup } from '@/components/ui';
+import { useBranchOptions } from '@/features/branches';
+import { orUndefined, useListParams } from '@/hooks/use-list-params';
+import { formatCurrency, formatDate } from '@/lib/format';
+import { hospitalToday } from '@/lib/hospital-date';
+import type { Payment, PaymentMethod, PaymentPurpose } from '@/types/api';
+
+import { usePayments, useRevenue } from '../api';
+import { PaymentStatusBadge } from '../components/PaymentBadges';
+import { PAYMENT_METHOD_LABEL, PAYMENT_PURPOSE_LABEL, PAYMENT_RECORD_STATUS } from '../labels';
+
+const dateInputClass =
+  'h-9 rounded-md border border-slate-300 bg-white px-2.5 text-sm shadow-xs focus:border-brand-500 focus:ring-2 focus:ring-brand-100 focus:outline-none';
+
+const options = <K extends string>(labels: Record<K, string | { label: string }>) =>
+  (Object.entries(labels) as Array<[K, string | { label: string }]>).map(([value, l]) => ({
+    value,
+    label: typeof l === 'string' ? l : l.label,
+  }));
+
+export function PaymentsPage() {
+  const { page, get, set } = useListParams();
+  const branches = useBranchOptions();
+  const today = hospitalToday();
+  const from = get('from') || today;
+  const to = get('to') || from;
+  const branchId = orUndefined(get('branchId'));
+
+  const revenue = useRevenue({ from, to, branchId });
+  const query = usePayments({
+    page,
+    limit: 25,
+    from,
+    to,
+    branchId,
+    method: orUndefined(get('method')) as PaymentMethod | undefined,
+    purpose: orUndefined(get('purpose')) as PaymentPurpose | undefined,
+    status: orUndefined(get('status')) as Payment['status'] | undefined,
+    search: orUndefined(get('search')),
+  });
+
+  const columns: Column<Payment>[] = [
+    {
+      header: 'Receipt',
+      cell: (p) => (
+        <>
+          <p className="font-mono text-xs font-medium">{p.receiptNo}</p>
+          <p className="text-xs text-slate-500">
+            {formatDate(p.paidAt ?? p.createdAt, {
+              day: 'numeric',
+              month: 'short',
+              hour: 'numeric',
+              minute: '2-digit',
+            })}
+          </p>
+        </>
+      ),
+    },
+    {
+      header: 'Patient',
+      cell: (p) => (
+        <>
+          <p className="font-medium">{p.patient.name}</p>
+          <p className="text-xs text-slate-500">{p.patient.email}</p>
+        </>
+      ),
+    },
+    {
+      header: 'For',
+      cell: (p) => (
+        <>
+          <p>{p.description}</p>
+          <p className="text-xs text-slate-500">{p.branch?.name ?? 'All branches'}</p>
+        </>
+      ),
+    },
+    {
+      header: 'Method',
+      cell: (p) => (
+        <>
+          <p>{PAYMENT_METHOD_LABEL[p.method]}</p>
+          {(p.recordedBy || p.note || p.razorpayPaymentId) && (
+            <p className="text-xs text-slate-500">
+              {p.razorpayPaymentId ?? [p.recordedBy?.name, p.note].filter(Boolean).join(' · ')}
+            </p>
+          )}
+        </>
+      ),
+    },
+    {
+      header: 'Amount',
+      className: 'text-right',
+      cell: (p) => <span className="font-medium">{formatCurrency(p.amount)}</span>,
+    },
+    { header: 'Status', cell: (p) => <PaymentStatusBadge status={p.status} /> },
+  ];
+
+  return (
+    <div className="space-y-5">
+      <PageHeader title="Payments" description="Every receipt: online (Razorpay) and counter payments." />
+
+      <div className="flex flex-wrap items-center gap-2">
+        <input
+          type="date"
+          aria-label="From"
+          className={dateInputClass}
+          value={from}
+          max={today}
+          onChange={(e) => set({ from: e.target.value })}
+        />
+        <span className="text-sm text-slate-500">to</span>
+        <input
+          type="date"
+          aria-label="To"
+          className={dateInputClass}
+          value={to}
+          min={from}
+          max={today}
+          onChange={(e) => set({ to: e.target.value })}
+        />
+        <Button variant="secondary" onClick={() => set({ from: undefined, to: undefined })}>
+          Today
+        </Button>
+        <Button variant="secondary" onClick={() => set({ from: `${today.slice(0, 8)}01`, to: today })}>
+          This month
+        </Button>
+      </div>
+
+      <StatGroup className="grid-cols-2 lg:grid-cols-5">
+        <Stat
+          label="Received"
+          value={formatCurrency(revenue.data?.total ?? 0)}
+          note={`${revenue.data?.count ?? 0} payments`}
+        />
+        {(['online', 'cash', 'card', 'upi'] as const).map((m) => (
+          <Stat
+            key={m}
+            label={PAYMENT_METHOD_LABEL[m]}
+            value={formatCurrency(revenue.data?.byMethod[m] ?? 0)}
+          />
+        ))}
+      </StatGroup>
+
+      <div className="flex flex-wrap gap-2">
+        <SearchInput value={get('search')} onChange={(search) => set({ search })} placeholder="Receipt no." />
+        <FilterSelect
+          label="All branches"
+          value={get('branchId')}
+          onChange={(v) => set({ branchId: v })}
+          options={branches}
+        />
+        <FilterSelect
+          label="Any purpose"
+          value={get('purpose')}
+          onChange={(v) => set({ purpose: v })}
+          options={options(PAYMENT_PURPOSE_LABEL)}
+        />
+        <FilterSelect
+          label="Any method"
+          value={get('method')}
+          onChange={(v) => set({ method: v })}
+          options={options(PAYMENT_METHOD_LABEL)}
+        />
+        <FilterSelect
+          label="Any status"
+          value={get('status')}
+          onChange={(v) => set({ status: v })}
+          options={options(PAYMENT_RECORD_STATUS)}
+        />
+      </div>
+
+      <QueryState
+        query={query}
+        isEmpty={(d) => d.items.length === 0}
+        empty={
+          <EmptyState
+            title="No payments in this period"
+            description="Pick other dates or clear the filters."
+          />
+        }
+      >
+        {({ items, meta }) => (
+          <DataTable
+            columns={columns}
+            rows={items}
+            rowKey={(p) => p.id}
+            minWidth={1000}
+            dimmed={query.isPlaceholderData}
+            footer={<Pagination meta={meta} onPageChange={(p) => set({ page: p })} noun="payments" />}
+          />
+        )}
+      </QueryState>
+    </div>
+  );
+}

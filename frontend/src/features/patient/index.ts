@@ -1,2 +1,2 @@
-export { patientKeys } from './api/query-keys';
-export { usePatientOverview } from './hooks/use-patient';
+// Patient-app pages are loaded by the router; nothing else imports this feature.
+export {};

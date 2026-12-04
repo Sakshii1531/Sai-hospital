@@ -1,0 +1,95 @@
+import { z } from 'zod';
+
+import { paginationQuerySchema } from '../../core/http/pagination.js';
+import { dateOnlySchema, nameRefSchema, objectIdSchema } from '../../core/http/schemas.js';
+import {
+  COUNTER_METHODS,
+  PAYMENT_METHODS,
+  PAYMENT_PURPOSES,
+  PAYMENT_RECORD_STATUSES,
+} from './payment.model.js';
+
+export const PaymentSchema = z.object({
+  id: z.string(),
+  receiptNo: z.string(),
+  patient: z.object({ id: z.string(), name: z.string(), email: z.string() }),
+  purpose: z.enum(PAYMENT_PURPOSES),
+  referenceId: z.string(),
+  branch: nameRefSchema.optional(),
+  description: z.string(),
+  amount: z.number().int(),
+  method: z.enum(PAYMENT_METHODS),
+  status: z.enum(PAYMENT_RECORD_STATUSES),
+  razorpayPaymentId: z.string().optional(),
+  recordedBy: nameRefSchema.optional(),
+  note: z.string().optional(),
+  paidAt: z.string().optional(),
+  createdAt: z.string(),
+});
+export type PaymentDto = z.infer<typeof PaymentSchema>;
+
+export const PaymentConfigSchema = z.object({
+  onlineEnabled: z.boolean(),
+  razorpayKeyId: z.string().nullable(),
+});
+
+const itemSchema = z.object({ purpose: z.enum(PAYMENT_PURPOSES), referenceId: objectIdSchema });
+
+export const checkoutSchema = itemSchema;
+export type CheckoutInput = z.infer<typeof checkoutSchema>;
+
+/** What the browser needs to open Razorpay Checkout. */
+export const CheckoutSchema = z.object({
+  paymentId: z.string(),
+  razorpayKeyId: z.string(),
+  razorpayOrderId: z.string(),
+  amountPaise: z.number().int(),
+  currency: z.literal('INR'),
+  description: z.string(),
+  prefill: z.object({ name: z.string(), email: z.string() }),
+});
+export type CheckoutDto = z.infer<typeof CheckoutSchema>;
+
+export const verifyPaymentSchema = z.object({
+  razorpayOrderId: z.string().min(1).max(100),
+  razorpayPaymentId: z.string().min(1).max(100),
+  razorpaySignature: z.string().regex(/^[a-f\d]{64}$/i, 'Invalid signature'),
+});
+export type VerifyPaymentInput = z.infer<typeof verifyPaymentSchema>;
+
+export const counterPaymentSchema = itemSchema.extend({
+  method: z.enum(COUNTER_METHODS),
+  note: z.string().trim().max(300).optional(),
+});
+export type CounterPaymentInput = z.infer<typeof counterPaymentSchema>;
+
+const dateRange = {
+  /** Hospital-time dates, inclusive. */
+  from: dateOnlySchema.optional(),
+  to: dateOnlySchema.optional(),
+};
+
+export const listPaymentsQuerySchema = paginationQuerySchema.extend({
+  patientId: objectIdSchema.optional(),
+  branchId: objectIdSchema.optional(),
+  purpose: z.enum(PAYMENT_PURPOSES).optional(),
+  method: z.enum(PAYMENT_METHODS).optional(),
+  status: z.enum(PAYMENT_RECORD_STATUSES).optional(),
+  search: z.string().trim().min(1).max(50).optional(),
+  ...dateRange,
+});
+export type ListPaymentsQuery = z.infer<typeof listPaymentsQuerySchema>;
+
+export const myPaymentsQuerySchema = paginationQuerySchema;
+export type MyPaymentsQuery = z.infer<typeof myPaymentsQuerySchema>;
+
+export const revenueQuerySchema = z.object({ branchId: objectIdSchema.optional(), ...dateRange });
+export type RevenueQuery = z.infer<typeof revenueQuerySchema>;
+
+export const RevenueSchema = z.object({
+  total: z.number().int(),
+  count: z.number().int(),
+  byMethod: z.record(z.enum(PAYMENT_METHODS), z.number().int()),
+  byPurpose: z.record(z.enum(PAYMENT_PURPOSES), z.number().int()),
+});
+export type RevenueDto = z.infer<typeof RevenueSchema>;

@@ -72,3 +72,70 @@ export const errorResponses = {
   422: errorResponse('Validation failed'),
   429: errorResponse('Too many requests'),
 } satisfies Record<number, ResponseConfig>;
+
+/**
+ * Documents the standard catalogue endpoints of a resource in one call:
+ * GET list, GET by id, POST (admin), PATCH (admin).
+ */
+export function registerCrudDocs(opts: {
+  tag: string;
+  path: string;
+  entity: ZodType;
+  create: ZodType;
+  update: ZodType;
+  listQuery: z.ZodObject;
+  description?: string;
+}) {
+  const security = [{ [bearerAuth.name]: [] }];
+  const id = z.object({ id: z.string() });
+  const body = (schema: ZodType) => ({ content: { 'application/json': { schema } } });
+
+  registry.registerPath({
+    method: 'get',
+    path: opts.path,
+    tags: [opts.tag],
+    summary: `List ${opts.tag.toLowerCase()}`,
+    description: opts.description ?? 'Non-admins only receive active records.',
+    security,
+    request: { query: opts.listQuery },
+    responses: { 200: paginatedResponse(opts.entity), 401: errorResponses[401], 422: errorResponses[422] },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${opts.path}/{id}`,
+    tags: [opts.tag],
+    summary: 'Get one',
+    security,
+    request: { params: id },
+    responses: { 200: successResponse(opts.entity), 401: errorResponses[401], 404: errorResponses[404] },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: opts.path,
+    tags: [opts.tag],
+    summary: 'Create (admin)',
+    security,
+    request: { body: body(opts.create) },
+    responses: {
+      201: successResponse(opts.entity, 'Created'),
+      403: errorResponses[403],
+      409: errorResponses[409],
+      422: errorResponses[422],
+    },
+  });
+  registry.registerPath({
+    method: 'patch',
+    path: `${opts.path}/{id}`,
+    tags: [opts.tag],
+    summary: 'Update or (de)activate (admin)',
+    security,
+    request: { params: id, body: body(opts.update) },
+    responses: {
+      200: successResponse(opts.entity),
+      403: errorResponses[403],
+      404: errorResponses[404],
+      409: errorResponses[409],
+      422: errorResponses[422],
+    },
+  });
+}

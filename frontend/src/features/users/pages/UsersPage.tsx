@@ -1,70 +1,72 @@
-import { useState } from 'react';
-
+import { DataTable, FilterSelect, Pagination, SearchInput, type Column } from '@/components/data';
 import { EmptyState, QueryState } from '@/components/feedback';
-import { Button, Card } from '@/components/ui';
+import { Badge, PageHeader } from '@/components/ui';
+import { orUndefined, useListParams } from '@/hooks/use-list-params';
+import { formatDate } from '@/lib/format';
+import type { Role, User } from '@/types/api';
 
 import { useUsers } from '../hooks/use-users';
 
-const PAGE_SIZE = 20;
+const ROLE_OPTIONS: Array<{ value: Role; label: string }> = [
+  { value: 'admin', label: 'Admin' },
+  { value: 'staff', label: 'Staff' },
+  { value: 'doctor', label: 'Doctor' },
+  { value: 'patient', label: 'Patient' },
+];
 
+/** Login accounts of every role (who can sign in to which panel). */
 export function UsersPage() {
-  const [page, setPage] = useState(1);
-  const query = useUsers({ page, limit: PAGE_SIZE });
+  const { page, get, set } = useListParams();
+  const query = useUsers({
+    page,
+    limit: 20,
+    search: orUndefined(get('search')),
+    role: orUndefined(get('role')) as Role | undefined,
+  });
+
+  const columns: Column<User>[] = [
+    { header: 'Name', cell: (u) => <p className="font-medium">{u.name}</p> },
+    { header: 'Email', cell: (u) => <span className="text-slate-600">{u.email}</span> },
+    { header: 'Role', cell: (u) => <span className="capitalize">{u.role}</span> },
+    { header: 'Created', cell: (u) => formatDate(u.createdAt) },
+    {
+      header: 'Status',
+      cell: (u) => (
+        <Badge tone={u.isActive ? 'success' : 'neutral'}>{u.isActive ? 'Active' : 'Disabled'}</Badge>
+      ),
+    },
+  ];
 
   return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">Users</h1>
+    <div className="space-y-5">
+      <PageHeader title="User accounts" description="Everyone who can sign in, by role." />
+      <div className="flex flex-wrap gap-2">
+        <SearchInput
+          value={get('search')}
+          onChange={(search) => set({ search })}
+          placeholder="Search name or email"
+        />
+        <FilterSelect
+          label="All roles"
+          value={get('role')}
+          onChange={(role) => set({ role })}
+          options={ROLE_OPTIONS}
+        />
+      </div>
       <QueryState
         query={query}
-        isEmpty={(data) => data.items.length === 0}
-        empty={<EmptyState title="No users yet" />}
+        isEmpty={(d) => d.items.length === 0}
+        empty={<EmptyState title="No users found" />}
       >
         {({ items, meta }) => (
-          <Card className="overflow-x-auto p-0">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
-                <tr>
-                  <th className="px-4 py-3 font-medium">Name</th>
-                  <th className="px-4 py-3 font-medium">Email</th>
-                  <th className="px-4 py-3 font-medium">Role</th>
-                  <th className="px-4 py-3 font-medium">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {items.map((user) => (
-                  <tr key={user.id}>
-                    <td className="px-4 py-3">{user.name}</td>
-                    <td className="px-4 py-3 text-slate-600">{user.email}</td>
-                    <td className="px-4 py-3 capitalize">{user.role}</td>
-                    <td className="px-4 py-3">{user.isActive ? 'Active' : 'Disabled'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <div className="flex items-center justify-between border-t border-slate-200 px-4 py-3 text-sm">
-              <span className="text-slate-600">
-                Page {meta.page} of {Math.max(meta.totalPages, 1)} · {meta.total} users
-              </span>
-              <div className="flex gap-2">
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={page <= 1}
-                  onClick={() => setPage((p) => p - 1)}
-                >
-                  Previous
-                </Button>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={page >= meta.totalPages || query.isPlaceholderData}
-                  onClick={() => setPage((p) => p + 1)}
-                >
-                  Next
-                </Button>
-              </div>
-            </div>
-          </Card>
+          <DataTable
+            columns={columns}
+            rows={items}
+            rowKey={(u) => u.id}
+            minWidth={640}
+            dimmed={query.isPlaceholderData}
+            footer={<Pagination meta={meta} onPageChange={(p) => set({ page: p })} noun="users" />}
+          />
         )}
       </QueryState>
     </div>

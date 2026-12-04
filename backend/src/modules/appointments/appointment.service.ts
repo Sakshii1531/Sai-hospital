@@ -1,0 +1,302 @@
+import type { Types } from 'mongoose';
+
+import type { AuthUser } from '../../core/auth/jwt.js';
+import { AppError } from '../../core/errors.js';
+import { formatHospitalDate } from '../../core/time/hospital-time.js';
+import { buildPaginationMeta } from '../../core/http/pagination.js';
+import { toRef } from '../../core/http/refs.js';
+import {
+  fromMinutes,
+  hospitalDateTime,
+  hospitalTimeOf,
+  hospitalToday,
+  hospitalWeekday,
+  toMinutes,
+} from '../../core/time/hospital-time.js';
+import { doctorService } from '../doctors/index.js';
+import {
+  discountFor,
+  findBenefit,
+  hasBenefit,
+  membershipService,
+  type Membership,
+} from '../memberships/index.js';
+import { registerPayable } from '../payments/index.js';
+import { userService } from '../users/index.js';
+import type { Appointment, AppointmentStatus } from './appointment.model.js';
+import { appointmentRepository } from './appointment.repository.js';
+import type {
+  AppointmentDto,
+  AvailabilityDto,
+  AvailabilityQuery,
+  BookAppointmentInput,
+  ListAppointmentsQuery,
+  MyAppointmentsQuery,
+  UpdateAppointmentStatusInput,
+} from './appointment.validators.js';
+
+type Ref = Types.ObjectId | { _id: Types.ObjectId; name: string; email?: string };
+
+/** Furthest ahead a patient can book. */
+const MAX_DAYS_AHEAD = 60;
+
+/** Which status changes the front desk may make. no_show -> booked undoes a no-show. */
+const TRANSITIONS: Record<AppointmentStatus, AppointmentStatus[]> = {
+  booked: ['checked_in', 'cancelled', 'no_show'],
+  checked_in: ['completed', 'cancelled'],
+  completed: [],
+  cancelled: [],
+  no_show: ['booked'],
+};
+
+/** Timing rules on top of TRANSITIONS: why a change isn't allowed yet (or any more). */
+function timingProblem(a: Appointment, status: AppointmentStatus, now = new Date()) {
+  const today = hospitalToday(now);
+  const when = `${hospitalTimeOf(a.startsAt)}, ${formatHospitalDate(a.startsAt)}`;
+  if (status === 'no_show' && a.startsAt > now)
+    return `A no-show can only be marked after the appointment time (${when})`;
+  if (status === 'checked_in' && a.date > today)
+    return `Patients can be checked in on the appointment day (${formatHospitalDate(a.startsAt)})`;
+  if (status === 'booked' && a.date < today) return 'A no-show can only be undone on the appointment day';
+  return undefined;
+}
+
+export function toAppointmentDto(a: Appointment): AppointmentDto {
+  const patient = a.patientId as Ref;
+  const startsAt = a.startsAt.toISOString();
+  return {
+    id: a._id.toString(),
+    patient:
+      'name' in patient
+        ? { id: patient._id.toString(), name: patient.name, email: patient.email ?? '' }
+        : { id: patient.toString(), name: '', email: '' },
+    doctor: toRef(a.doctorId as Ref),
+    branch: toRef(a.branchId as Ref),
+    department: toRef(a.departmentId as Ref),
+    date: a.date,
+    time: hospitalTimeOf(a.startsAt),
+    startsAt,
+    endsAt: a.endsAt.toISOString(),
+    token: a.token,
+    baseFee: a.baseFee ?? a.fee,
+    discount: a.discount ?? 0,
+    fee: a.fee,
+    freeConsultation: a.usedFreeConsultation ?? false,
+    priority: a.priority ?? false,
+    paymentStatus: a.paymentStatus,
+    status: a.status,
+    ...(a.notes && { notes: a.notes }),
+    ...(a.cancelReason && { cancelReason: a.cancelReason }),
+    bookedBy: a.bookedBy,
+    createdAt: a.createdAt.toISOString(),
+  };
+}
+
+function daysBetween(from: string, to: string) {
+  return Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
+}
+
+async function computeSlots(doctorId: string, date: string, now = new Date()) {
+  const doctor = await doctorService.getBookable(doctorId);
+  const weekday = hospitalWeekday(date);
+  const taken = await appointmentRepository.takenSlots(doctorId, date);
+
+  const slots = doctor.schedule
+    .filter((w) => w.day === weekday)
+    .flatMap((w) => {
+      const times: string[] = [];
+      for (let m = toMinutes(w.start); m + doctor.slotMinutes <= toMinutes(w.end); m += doctor.slotMinutes) {
+        times.push(fromMinutes(m));
+      }
+      return times;
+    })
+    .sort()
+    .map((time) => {
+      const startsAt = hospitalDateTime(date, time);
+      return {
+        time,
+        startsAt: startsAt.toISOString(),
+        available: startsAt > now && !taken.has(startsAt.getTime()),
+      };
+    });
+
+  return { doctor, slots };
+}
+
+/**
+ * Consultation price after the patient's membership: a free consultation if any are left,
+ * otherwise the plan's consultation discount (percent or flat).
+ */
+async function priceFor(baseFee: number, membership: Membership | null) {
+  if (!membership) return { baseFee, discount: 0, fee: baseFee, usedFreeConsultation: false };
+  if (baseFee > 0 && (await membershipService.useFreeConsultation(membership._id))) {
+    return { baseFee, discount: baseFee, fee: 0, usedFreeConsultation: true, membershipId: membership._id };
+  }
+  const discount = discountFor(baseFee, findBenefit(membership.benefits, 'consultation_discount'));
+  return {
+    baseFee,
+    discount,
+    fee: baseFee - discount,
+    usedFreeConsultation: false,
+    ...(discount > 0 && { membershipId: membership._id }),
+  };
+}
+
+registerPayable('appointment', {
+  async describe(id) {
+    const a = await appointmentRepository.findById(id);
+    if (!a) return null;
+    const dto = toAppointmentDto(a);
+    const reason =
+      a.paymentStatus !== 'unpaid'
+        ? `This appointment is ${a.paymentStatus === 'paid' ? 'already paid' : 'not payable'}`
+        : a.status === 'cancelled' || a.status === 'no_show'
+          ? 'This appointment was cancelled'
+          : undefined;
+    return {
+      patientId: dto.patient.id,
+      branchId: dto.branch.id,
+      amount: a.fee,
+      description: `Consultation · ${dto.doctor.name} · ${formatHospitalDate(a.startsAt)}`,
+      ...(reason && { notPayableReason: reason }),
+    };
+  },
+  async markPaid(id) {
+    await appointmentRepository.markPaid(id);
+  },
+});
+
+export const appointmentService = {
+  async availability({ doctorId, date }: AvailabilityQuery): Promise<AvailabilityDto> {
+    const ahead = daysBetween(hospitalToday(), date);
+    if (ahead < 0 || ahead > MAX_DAYS_AHEAD) {
+      throw AppError.badRequest(`Pick a date between today and ${MAX_DAYS_AHEAD} days ahead`);
+    }
+    const { doctor, slots } = await computeSlots(doctorId, date);
+    return { doctorId, date, slotMinutes: doctor.slotMinutes, fee: doctor.consultationFee, slots };
+  },
+
+  async book(input: BookAppointmentInput, actor: AuthUser) {
+    const isAdmin = actor.role === 'admin';
+    if (isAdmin && !input.patientId)
+      throw AppError.badRequest('patientId is required when booking for a patient');
+    const patientId = isAdmin ? input.patientId! : actor.id;
+    if (isAdmin) {
+      const patient = await userService.getById(patientId);
+      if (patient.role !== 'patient' || !patient.isActive)
+        throw AppError.badRequest('Not an active patient account');
+    }
+
+    const { doctor, slots } = await computeSlots(input.doctorId, input.date);
+    const slot = slots.find((s) => s.time === input.time);
+    if (!slot) throw AppError.badRequest('The doctor does not consult at this time');
+    if (!slot.available) throw AppError.conflict('This slot is no longer available, please pick another');
+
+    const startsAt = new Date(slot.startsAt);
+    const membership = await membershipService.activeFor(patientId);
+    const price = await priceFor(doctor.consultationFee, membership);
+    const created = await appointmentRepository
+      .create({
+        patientId: patientId as unknown as Types.ObjectId,
+        doctorId: doctor.id as unknown as Types.ObjectId,
+        branchId: doctor.branch.id as unknown as Types.ObjectId,
+        departmentId: doctor.department.id as unknown as Types.ObjectId,
+        date: input.date,
+        startsAt,
+        endsAt: new Date(startsAt.getTime() + doctor.slotMinutes * 60_000),
+        token: (await appointmentRepository.countForDoctorOnDate(doctor.id, input.date)) + 1,
+        ...price,
+        priority: hasBenefit(membership?.benefits, 'priority_appointments'),
+        paymentStatus: price.fee === 0 ? 'waived' : 'unpaid',
+        ...(input.notes && { notes: input.notes }),
+        bookedBy: isAdmin ? 'admin' : 'patient',
+      })
+      .catch(async (err: unknown) => {
+        // Lost the slot to a concurrent booking: give the free consultation back.
+        if (price.usedFreeConsultation) await membershipService.releaseFreeConsultation(price.membershipId!);
+        throw err;
+      });
+    return toAppointmentDto(created);
+  },
+
+  async listMine(patientId: string, { page, limit, scope }: MyAppointmentsQuery) {
+    const now = new Date();
+    const filter =
+      scope === 'upcoming'
+        ? { patientId, startsAt: { $gte: now }, status: { $in: ['booked', 'checked_in'] } }
+        : {
+            patientId,
+            $or: [{ startsAt: { $lt: now } }, { status: { $in: ['completed', 'cancelled', 'no_show'] } }],
+          };
+    const { items, total } = await appointmentRepository.list(
+      filter,
+      { page, limit },
+      { startsAt: scope === 'upcoming' ? 1 : -1 },
+    );
+    return { items: items.map(toAppointmentDto), meta: buildPaginationMeta({ page, limit }, total) };
+  },
+
+  async list({ page, limit, ...filter }: ListAppointmentsQuery) {
+    const { items, total } = await appointmentRepository.list(filter, { page, limit });
+    return { items: items.map(toAppointmentDto), meta: buildPaginationMeta({ page, limit }, total) };
+  },
+
+  async getById(id: string, actor: AuthUser) {
+    const appointment = await appointmentRepository.findById(id);
+    const patient = appointment?.patientId as Ref | undefined;
+    const ownerId = patient && ('name' in patient ? patient._id.toString() : patient.toString());
+    if (!appointment || (actor.role !== 'admin' && ownerId !== actor.id)) {
+      throw AppError.notFound('Appointment not found');
+    }
+    return toAppointmentDto(appointment);
+  },
+
+  /** Patients cancel their own future bookings. */
+  async cancelOwn(id: string, actor: AuthUser, reason?: string) {
+    const appointment = await this.getById(id, actor);
+    if (appointment.status !== 'booked')
+      throw AppError.badRequest('Only booked appointments can be cancelled');
+    if (new Date(appointment.startsAt) <= new Date())
+      throw AppError.badRequest('This appointment has already started');
+    if (appointment.paymentStatus === 'paid') {
+      throw AppError.badRequest(
+        'This appointment is paid: please contact the hospital to cancel or reschedule',
+      );
+    }
+    return this.applyStatus(id, 'cancelled', reason);
+  },
+
+  /** Front desk / admin moves an appointment through its lifecycle. */
+  async updateStatus(id: string, { status, reason }: UpdateAppointmentStatusInput) {
+    const appointment = await appointmentRepository.findById(id);
+    if (!appointment) throw AppError.notFound('Appointment not found');
+    if (!TRANSITIONS[appointment.status].includes(status)) {
+      throw AppError.badRequest(
+        `Cannot change a ${appointment.status.replace('_', ' ')} appointment to ${status.replace('_', ' ')}`,
+      );
+    }
+    const problem = timingProblem(appointment, status);
+    if (problem) throw AppError.badRequest(problem);
+    return this.applyStatus(id, status, reason);
+  },
+
+  async applyStatus(id: string, status: AppointmentStatus, reason?: string) {
+    const before = await appointmentRepository.findById(id);
+    if (status === 'cancelled' && before?.usedFreeConsultation && before.membershipId) {
+      await membershipService.releaseFreeConsultation(before.membershipId);
+    }
+    const updated = await appointmentRepository.updateById(id, {
+      status,
+      ...(status === 'cancelled' && {
+        holdsSlot: false,
+        ...(reason && { cancelReason: reason }),
+        ...(before?.usedFreeConsultation && { usedFreeConsultation: false }),
+      }),
+    });
+    if (!updated) throw AppError.notFound('Appointment not found');
+    return toAppointmentDto(updated);
+  },
+
+  statusCounts: (filter: Record<string, unknown>) => appointmentRepository.statusCounts(filter),
+  doctorQueues: (date: string, branchId?: string) => appointmentRepository.doctorQueues(date, branchId),
+};

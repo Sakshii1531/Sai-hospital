@@ -34,13 +34,36 @@ backend/src/
 │   └── shutdown.ts
 ├── infra/                # connections to external systems
 │   ├── database.ts       # Mongoose
-│   ├── redis.ts          # ioredis (producer + worker connections)
-│   └── queue.ts          # defineQueue / startWorker (BullMQ)
+│   ├── redis.ts          # ioredis (optional: without REDIS_URL, jobs are skipped)
+│   ├── queue.ts          # defineQueue / startWorker (BullMQ)
+│   └── crud-repository.ts # list/get/create/update helpers shared by catalogue modules
 └── modules/
     ├── auth/             # register, login, refresh, logout, sessions
     ├── users/            # user model and admin queries
+    ├── branches/         # hospital locations
+    ├── departments/      # specialities (shared by branches)
+    ├── doctors/          # doctor profiles, fee, slot length, weekly OPD hours (per branch)
+    ├── diagnostics/      # one test catalogue: pathology, radiology, … (per branch)
+    ├── memberships/      # plans, and patients' memberships (purchase, benefits)
+    ├── appointments/     # availability from schedules, booking, status lifecycle
+    ├── lab-orders/       # diagnostic orders, status, report files (/diagnostics/orders)
+    ├── payments/         # Razorpay + counter payments, receipts, revenue
+    ├── files/            # signed download links for locally stored files
+    ├── dashboard/        # admin overview aggregates
     └── notifications/    # email queue + processor
 ```
+
+**Hospital domain rules**
+
+- Branch-scoped: doctors, diagnostic tests (via `branchIds`), appointments. Shared across branches: patients,
+  departments, membership plans. Admin lists and the dashboard filter by `branchId`.
+- All dates and times are hospital time (IST, `core/time/hospital-time.ts`). Schedules are `HH:mm` per weekday;
+  dates are `YYYY-MM-DD`.
+- Slots are generated from the doctor's schedule and `slotMinutes`. Double booking is prevented by a unique
+  partial index on `{ doctorId, startsAt }` where `holdsSlot: true`; cancelling clears `holdsSlot`.
+- Records are deactivated, never deleted (`isActive`). Non-admins only ever see active records.
+- Update schemas are built from field definitions _without_ `.default()`: Zod applies defaults even inside
+  `.partial()`, so a PATCH of `{ isActive }` would otherwise reset other fields.
 
 ### Inside a module
 
@@ -113,6 +136,26 @@ startWorker(reportQueue, processReportJob);
 Jobs retry 3 times with exponential backoff. The API never runs processors. `worker.ts` runs as its own process
 (`node dist/worker.js`), so it scales independently.
 
+### Payments
+
+- One `Payment` collection for every channel. `purpose` + `referenceId` point at what was paid for
+  (`appointment`, `membership`, `lab_order`); a unique partial index on them (where `status: paid`) means
+  an item can never be paid twice, whichever way the money comes in.
+- Modules that sell something register a **payable** handler (`registerPayable`) with `describe()`
+  (amount, owner, whether it can be paid) and an idempotent `markPaid()`. Payments never imports them.
+- Online (Razorpay, `infra/razorpay.ts`, no SDK): `POST /payments/checkout` creates a Razorpay order →
+  the browser opens Checkout → `POST /payments/verify` checks the HMAC signature and settles. The
+  `/payments/webhook` (raw body, signature header) settles payments whose browser never came back.
+  A second payment for an already paid item is kept as `refund_due`.
+- Counter: `POST /payments/counter` (admin) records cash / card machine / UPI QR, with who took it.
+- Razorpay is optional: without keys, `GET /payments/config` reports `onlineEnabled: false` and the
+  UI only offers counter payment.
+- Membership benefits are applied by the server at booking/ordering time: a free consultation first,
+  else the plan's discount. Prices are snapshotted on the appointment / order.
+- Lab reports are stored privately (`infra/storage.ts`): Cloudinary `authenticated` raw files when
+  configured, else `UPLOAD_DIR`. Downloads use 5-minute signed links; patients get them only for paid
+  orders. Uploads are checked by their first bytes (PDF/JPG/PNG), not the declared type.
+
 ### API versioning
 
 All routes live under `/api/v1`. A breaking change gets a new router (`api/v2.ts`) that reuses the same services.
@@ -182,6 +225,12 @@ app → layouts → features → components / lib / stores / types
 - `http.get<T>()` and friends unwrap the `{ success, data }` envelope; `http.getPage<T>()` returns `{ items, meta }`.
 - Query keys are hierarchical (`usersKeys.list(params)`), so `invalidateQueries({ queryKey: usersKeys.all })`
   refreshes a whole feature.
+- Standard REST resources use `createResource<Item, Create, Update, Params>(path)` (`lib/resource.ts`), which
+  returns typed `useList / useOne / useCreate / useUpdate` hooks. Param types come from the spec:
+  `QueryOf<'/doctors'>`.
+- Admin list pages keep filters and the page number in the URL (`useListParams`), so a filtered view survives a
+  reload and can be shared as a link. Tables use `components/data` (`DataTable`, `Pagination`, `SearchInput`,
+  `FilterSelect`, `ActiveToggle`); create/edit forms open in a `Modal` via `useEditor`.
 
 ### Loading, error and empty states
 
@@ -193,15 +242,17 @@ app → layouts → features → components / lib / stores / types
 
 ### Panels and routing
 
-| Area        | URLs                                 | Guard                                                    |
-| ----------- | ------------------------------------ | -------------------------------------------------------- |
-| Patient app | `/`, `/book`, `/login`, `/register`  | `RequireAuth roles={['patient']} loginPath="/login"`     |
-| Admin panel | `/admin`, `/admin/*`, `/admin/login` | `RequireAuth roles={['admin']} loginPath="/admin/login"` |
+| Area        | URLs                                                                          | Guard                                                    |
+| ----------- | ----------------------------------------------------------------------------- | -------------------------------------------------------- |
+| Patient app | `/`, `/book`, `/appointments`, `/tests`, `/membership`, `/login`, `/register` | `RequireAuth roles={['patient']} loginPath="/login"`     |
+| Admin panel | `/admin`, `/admin/*`, `/admin/login`                                          | `RequireAuth roles={['admin']} loginPath="/admin/login"` |
 
 After sign-in each role lands on its own panel (`homePathFor`). Nav entries are defined once in
 `layouts/navigation.ts`; entries marked `comingSoon` get a placeholder route until their feature exists.
-Features without a backend module yet (`patient`, `admin`) read from `api/*.mock.ts` behind the same
-`xxxApi` functions the real endpoints will use, so swapping to real data changes only the `api/` file.
+Admin pages: `/admin` (dashboard), `/admin/appointments`, `/admin/patients`, `/admin/doctors`,
+`/admin/departments`, `/admin/branches`, `/admin/diagnostics`, `/admin/memberships`, `/admin/users`.
+Plus `/admin/lab-orders`, `/admin/members`, `/admin/payments`; the patient app adds `/lab-orders` and
+`/billing`. Settings is `comingSoon`.
 
 ### Session lifecycle
 
@@ -244,6 +295,6 @@ won't compile if a form schema no longer matches.
 
 **A frontend feature:**
 
-1. `features/appointments/` with `api/`, `hooks/` and `pages/` (plus `components/` and `schemas.ts` as needed) and `index.ts`.
-2. Add the route in `app/router.tsx` (lazy) and, if needed, a nav item in `AppLayout`.
+1. `features/x/` with `api.ts` (usually `createResource`), `pages/`, `components/` as needed, and `index.ts`.
+2. Add the route in `app/router.tsx` (lazy) and a nav item in `layouts/navigation.ts`.
 3. Use generated types from `@/types/api`, never hand-written copies of API shapes.

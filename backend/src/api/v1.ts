@@ -1,6 +1,17 @@
 import { Router } from 'express';
 
+import { appointmentRouter } from '../modules/appointments/index.js';
 import { authRouter } from '../modules/auth/index.js';
+import { branchRouter } from '../modules/branches/index.js';
+import { dashboardRouter } from '../modules/dashboard/index.js';
+import { departmentRouter } from '../modules/departments/index.js';
+import { diagnosticsRouter } from '../modules/diagnostics/index.js';
+import { doctorRouter } from '../modules/doctors/index.js';
+import { filesRouter } from '../modules/files/files.routes.js';
+import { mediaRouter } from '../modules/files/media.routes.js';
+import { labOrderRouter } from '../modules/lab-orders/index.js';
+import { membershipsRouter } from '../modules/memberships/index.js';
+import { paymentRouter } from '../modules/payments/index.js';
 import { userRouter } from '../modules/users/index.js';
 
 /** Version 1 of the public API. Breaking changes go into a new `v2.ts` router. */
@@ -8,3 +19,14 @@ export const v1Router = Router();
 
 v1Router.use('/auth', authRouter);
 v1Router.use('/users', userRouter);
+v1Router.use('/branches', branchRouter);
+v1Router.use('/departments', departmentRouter);
+v1Router.use('/doctors', doctorRouter);
+v1Router.use('/diagnostics/orders', labOrderRouter);
+v1Router.use('/diagnostics', diagnosticsRouter);
+v1Router.use('/memberships', membershipsRouter);
+v1Router.use('/appointments', appointmentRouter);
+v1Router.use('/payments', paymentRouter);
+v1Router.use('/dashboard', dashboardRouter);
+v1Router.use('/files', filesRouter);
+v1Router.use('/media', mediaRouter);

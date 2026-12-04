@@ -52,7 +52,7 @@ export function RegisterForm() {
         error={errors.confirmPassword?.message}
         {...register('confirmPassword')}
       />
-      <Button type="submit" className="w-full" isLoading={registerUser.isPending}>
+      <Button type="submit" size="lg" className="w-full" isLoading={registerUser.isPending}>
         Create account
       </Button>
     </form>

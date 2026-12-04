@@ -115,6 +115,89 @@ describe('auth flow', () => {
   });
 });
 
+describe('own profile and password', () => {
+  const signUp = async () => {
+    const res = await request(app).post('/api/v1/auth/register').send(credentials).expect(201);
+    return { token: res.body.data.accessToken as string, cookie: refreshCookie(res)! };
+  };
+
+  it('updates, clears and validates profile fields', async () => {
+    const { token } = await signUp();
+    const auth = { Authorization: `Bearer ${token}` };
+
+    const updated = await request(app)
+      .patch('/api/v1/users/me')
+      .set(auth)
+      .send({
+        name: 'Asha P.',
+        phone: '+91 98765 43210',
+        dateOfBirth: '1990-04-12',
+        gender: 'female',
+        bloodGroup: 'O+',
+        address: '12 MG Road, Pune',
+        emergencyContactName: 'Ravi Patel',
+        emergencyContactPhone: '+91 91234 56789',
+      })
+      .expect(200);
+    expect(updated.body.data).toMatchObject({ name: 'Asha P.', bloodGroup: 'O+', dateOfBirth: '1990-04-12' });
+
+    // "" clears a field; email and role cannot be changed here
+    const cleared = await request(app)
+      .patch('/api/v1/users/me')
+      .set(auth)
+      .send({ address: '', email: 'other@example.com', role: 'admin' })
+      .expect(200);
+    expect(cleared.body.data).not.toHaveProperty('address');
+    expect(cleared.body.data).toMatchObject({
+      email: 'asha@example.com',
+      role: 'patient',
+      phone: '+91 98765 43210',
+    });
+
+    await request(app).patch('/api/v1/users/me').set(auth).send({ bloodGroup: 'Z+' }).expect(422);
+    await request(app).patch('/api/v1/users/me').set(auth).send({ dateOfBirth: '2999-01-01' }).expect(422);
+    await request(app).patch('/api/v1/users/me').set(auth).send({}).expect(422);
+    await request(app).patch('/api/v1/users/me').send({ name: 'No token' }).expect(401);
+  });
+
+  it('changes the password and signs out other devices', async () => {
+    const { token, cookie: thisDevice } = await signUp();
+    const otherDevice = refreshCookie(
+      await request(app)
+        .post('/api/v1/auth/login')
+        .send({ email: credentials.email, password: credentials.password })
+        .expect(200),
+    )!;
+    const change = (body: object) =>
+      request(app).post('/api/v1/auth/change-password').set('Authorization', `Bearer ${token}`).send(body);
+
+    const wrong = await change({ currentPassword: 'not-it', newPassword: 'brand-new-pass' }).expect(400);
+    expect(wrong.body.error.details[0].path).toBe('currentPassword');
+    await change({ currentPassword: credentials.password, newPassword: credentials.password }).expect(422);
+
+    const changed = await change({
+      currentPassword: credentials.password,
+      newPassword: 'brand-new-pass',
+    }).expect(200);
+    const fresh = refreshCookie(changed)!;
+    expect(fresh).toBeTruthy();
+
+    // Old sessions are gone; the fresh one works
+    await request(app).post('/api/v1/auth/refresh').set('Cookie', otherDevice).expect(401);
+    await request(app).post('/api/v1/auth/refresh').set('Cookie', fresh).expect(200);
+    expect(thisDevice).not.toBe(fresh);
+
+    await request(app)
+      .post('/api/v1/auth/login')
+      .send({ email: credentials.email, password: credentials.password })
+      .expect(401);
+    await request(app)
+      .post('/api/v1/auth/login')
+      .send({ email: credentials.email, password: 'brand-new-pass' })
+      .expect(200);
+  });
+});
+
 describe('authorization', () => {
   async function loginAs(role: 'admin' | 'patient') {
     const email = `${role}@example.com`;

@@ -1,0 +1,99 @@
+import type { z } from 'zod';
+
+import { idParamsSchema } from '../../core/http/schemas.js';
+import {
+  bearerAuth,
+  errorResponses,
+  paginatedResponse,
+  registry,
+  successResponse,
+} from '../../core/openapi/registry.js';
+import {
+  AppointmentSchema,
+  AvailabilitySchema,
+  availabilityQuerySchema,
+  bookAppointmentSchema,
+  cancelAppointmentSchema,
+  listAppointmentsQuerySchema,
+  myAppointmentsQuerySchema,
+  updateAppointmentStatusSchema,
+} from './appointment.validators.js';
+
+export function registerAppointmentDocs() {
+  const Appointment = registry.register('Appointment', AppointmentSchema);
+  const Availability = registry.register('Availability', AvailabilitySchema);
+  const BookRequest = registry.register('BookAppointmentRequest', bookAppointmentSchema);
+  const StatusRequest = registry.register('UpdateAppointmentStatusRequest', updateAppointmentStatusSchema);
+  const security = [{ [bearerAuth.name]: [] }];
+  const json = (schema: z.ZodType) => ({ content: { 'application/json': { schema } } });
+  const tags = ['Appointments'];
+
+  registry.registerPath({
+    method: 'get',
+    path: '/appointments/availability',
+    tags,
+    summary: "A doctor's bookable slots on a date (hospital time)",
+    security,
+    request: { query: availabilityQuerySchema },
+    responses: { 200: successResponse(Availability), 400: errorResponses[400], 404: errorResponses[404] },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/appointments',
+    tags,
+    summary: 'Book a slot (patients for themselves; admins pass patientId)',
+    security,
+    request: { body: json(BookRequest) },
+    responses: {
+      201: successResponse(Appointment, 'Booked'),
+      400: errorResponses[400],
+      409: errorResponses[409],
+      422: errorResponses[422],
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/appointments/mine',
+    tags,
+    summary: "The signed-in patient's appointments",
+    security,
+    request: { query: myAppointmentsQuerySchema },
+    responses: { 200: paginatedResponse(Appointment) },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/appointments',
+    tags,
+    summary: 'All appointments with filters (admin)',
+    security,
+    request: { query: listAppointmentsQuerySchema },
+    responses: { 200: paginatedResponse(Appointment), 403: errorResponses[403] },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/appointments/{id}',
+    tags,
+    summary: 'One appointment (own, or any for admin)',
+    security,
+    request: { params: idParamsSchema },
+    responses: { 200: successResponse(Appointment), 404: errorResponses[404] },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/appointments/{id}/cancel',
+    tags,
+    summary: 'Cancel own upcoming appointment (patient)',
+    security,
+    request: { params: idParamsSchema, body: json(cancelAppointmentSchema) },
+    responses: { 200: successResponse(Appointment), 400: errorResponses[400], 404: errorResponses[404] },
+  });
+  registry.registerPath({
+    method: 'patch',
+    path: '/appointments/{id}/status',
+    tags,
+    summary: 'Check in / complete / cancel / mark no-show (admin)',
+    security,
+    request: { params: idParamsSchema, body: json(StatusRequest) },
+    responses: { 200: successResponse(Appointment), 400: errorResponses[400], 404: errorResponses[404] },
+  });
+}

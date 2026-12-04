@@ -1,0 +1,62 @@
+import type { Request, Response } from 'express';
+
+import { API_V1_PREFIX } from '../../config/constants.js';
+import { sendSuccess } from '../../core/http/response.js';
+import type { IdParams } from '../../core/http/schemas.js';
+import { currentUser } from '../../core/middleware/authenticate.js';
+import { labOrderService } from './lab-order.service.js';
+import type {
+  CancelLabOrderInput,
+  CreateLabOrderInput,
+  ListLabOrdersQuery,
+  MyLabOrdersQuery,
+  ReportParams,
+  UpdateLabOrderStatusInput,
+} from './lab-order.validators.js';
+
+/** This API's public base URL, as the client reached it (honours TRUST_PROXY). */
+const apiBaseUrl = (req: Request) => `${req.protocol}://${req.get('host')}${API_V1_PREFIX}`;
+
+export const labOrderController = {
+  async create(req: Request, res: Response) {
+    sendSuccess(res, await labOrderService.create(req.body as CreateLabOrderInput, currentUser(req)), {
+      status: 201,
+    });
+  },
+  async listMine(req: Request, res: Response) {
+    const { items, meta } = await labOrderService.listMine(
+      currentUser(req).id,
+      req.query as unknown as MyLabOrdersQuery,
+    );
+    sendSuccess(res, items, { meta });
+  },
+  async list(req: Request, res: Response) {
+    const { items, meta } = await labOrderService.list(req.query as unknown as ListLabOrdersQuery);
+    sendSuccess(res, items, { meta });
+  },
+  async getById(req: Request, res: Response) {
+    const { id } = req.params as IdParams;
+    sendSuccess(res, await labOrderService.getById(id, currentUser(req)));
+  },
+  async cancel(req: Request, res: Response) {
+    const { id } = req.params as IdParams;
+    const { reason } = req.body as CancelLabOrderInput;
+    sendSuccess(res, await labOrderService.cancelOwn(id, currentUser(req), reason));
+  },
+  async updateStatus(req: Request, res: Response) {
+    const { id } = req.params as IdParams;
+    sendSuccess(res, await labOrderService.updateStatus(id, req.body as UpdateLabOrderStatusInput));
+  },
+  async addReport(req: Request, res: Response) {
+    const { id } = req.params as IdParams;
+    sendSuccess(res, await labOrderService.addReport(id, req.file, currentUser(req)), { status: 201 });
+  },
+  async removeReport(req: Request, res: Response) {
+    const { id, reportId } = req.params as ReportParams;
+    sendSuccess(res, await labOrderService.removeReport(id, reportId));
+  },
+  async reportLink(req: Request, res: Response) {
+    const { id, reportId } = req.params as ReportParams;
+    sendSuccess(res, await labOrderService.reportLink(id, reportId, currentUser(req), apiBaseUrl(req)));
+  },
+};

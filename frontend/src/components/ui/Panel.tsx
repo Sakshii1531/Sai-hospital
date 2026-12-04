@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 
 import { cn } from '@/lib/cn';
 
-/** Titled white card used for dashboard sections. */
+/** Titled white section used on dashboards: a header bar, then the content. */
 export function Panel({
   title,
   action,
@@ -15,12 +15,12 @@ export function Panel({
   className?: string;
 }) {
   return (
-    <section className={cn('rounded-2xl border border-slate-200 bg-white p-5', className)}>
-      <div className="mb-2 flex items-center justify-between gap-3">
-        <h2 className="text-[17px] font-semibold">{title}</h2>
+    <section className={cn('rounded-lg border border-slate-200 bg-white', className)}>
+      <div className="flex min-h-11 items-center justify-between gap-3 border-b border-slate-200 px-4 py-2">
+        <h2 className="text-sm font-semibold text-slate-900">{title}</h2>
         {action}
       </div>
-      {children}
+      <div className="px-4 py-2 [&>*:first-child]:border-t-0">{children}</div>
     </section>
   );
 }

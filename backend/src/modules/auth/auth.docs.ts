@@ -1,5 +1,5 @@
 import { bearerAuth, errorResponses, registry, successResponse } from '../../core/openapi/registry.js';
-import { AuthResultSchema, loginSchema, registerSchema } from './auth.validators.js';
+import { AuthResultSchema, changePasswordSchema, loginSchema, registerSchema } from './auth.validators.js';
 
 export function registerAuthDocs() {
   const AuthResult = registry.register('AuthResult', AuthResultSchema);
@@ -62,5 +62,28 @@ export function registerAuthDocs() {
     summary: 'End every session of the current user (all devices)',
     security: [{ [bearerAuth.name]: [] }],
     responses: { 204: { description: 'All sessions ended' }, 401: errorResponses[401] },
+  });
+
+  registry.registerPath({
+    method: 'post',
+    path: '/auth/change-password',
+    tags: ['Auth'],
+    summary: 'Change your password; signs out every other device',
+    description: `Starts a fresh session for this device. ${cookieNote}`,
+    security: [{ [bearerAuth.name]: [] }],
+    request: {
+      body: {
+        content: {
+          'application/json': { schema: registry.register('ChangePasswordRequest', changePasswordSchema) },
+        },
+      },
+    },
+    responses: {
+      200: successResponse(AuthResult),
+      400: errorResponses[400],
+      401: errorResponses[401],
+      422: errorResponses[422],
+      429: errorResponses[429],
+    },
   });
 }

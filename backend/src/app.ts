@@ -32,6 +32,8 @@ export function createApp() {
     }),
   );
   app.use(securityMiddleware);
+  // Razorpay webhooks are verified against the exact bytes sent, so keep that body raw.
+  app.use(`${API_V1_PREFIX}/payments/webhook`, express.raw({ type: '*/*', limit: '1mb' }));
   app.use(express.json({ limit: '1mb' }));
   app.use(cookieParser());
 

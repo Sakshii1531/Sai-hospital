@@ -155,12 +155,13 @@ export function BookAppointmentPage() {
   const confirm = () =>
     book.mutate(
       { doctorId: picked.doctorId, date: picked.date, time: picked.time },
-      { onSuccess: () => navigate('/appointments', { state: { booked: true } }) },
+      { onSuccess: () => navigate('/app/appointments', { state: { booked: true } }) },
     );
 
   return (
     <div className="space-y-4 pb-24 lg:space-y-5 lg:pb-0">
       <PageHeader
+        hideTitleOnMobile
         title="Book appointment"
         description="Choose a speciality, a doctor and a time that suits you."
       />

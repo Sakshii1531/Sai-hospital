@@ -11,7 +11,7 @@ export function StickyActionBar({ children, className }: { children: ReactNode; 
   return (
     <div
       className={cn(
-        'fixed inset-x-0 bottom-(--tabbar-h) z-20 border-t border-slate-200 bg-white/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur',
+        'fixed inset-x-0 bottom-(--tabbar-h) z-20 border-t border-slate-200 bg-white/95 px-4 pt-3 pb-[calc(0.75rem+var(--sticky-safe,env(safe-area-inset-bottom)))] backdrop-blur',
         'lg:sticky lg:bottom-4 lg:rounded-xl lg:border lg:pb-3 lg:shadow-lg',
         className,
       )}

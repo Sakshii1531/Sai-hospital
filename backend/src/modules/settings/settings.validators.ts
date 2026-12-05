@@ -1,0 +1,53 @@
+import { z } from 'zod';
+
+import { emailSchema, phoneSchema } from '../../core/http/schemas.js';
+
+/** Everything here is public: the website shows it to visitors. */
+export const SiteSettingsSchema = z.object({
+  supportPhone: z.string().optional(),
+  emergencyPhone: z.string().optional(),
+  supportEmail: z.string().optional(),
+  supportHours: z.string().optional(),
+  chatEnabled: z.boolean(),
+  instagramUrl: z.string().optional(),
+  xUrl: z.string().optional(),
+  facebookUrl: z.string().optional(),
+  linkedinUrl: z.string().optional(),
+  /** Home banner picture: absolute (Cloudinary) or relative to the API base (local). */
+  heroImageUrl: z.string().optional(),
+  /** Picture beside the FAQ section, same URL rules as heroImageUrl. */
+  faqImageUrl: z.string().optional(),
+  updatedAt: z.string().optional(),
+});
+export type SiteSettingsDto = z.infer<typeof SiteSettingsSchema>;
+
+/** A value sets the field, "" clears it, leaving it out keeps it. */
+const clearable = <T extends z.ZodType>(schema: T) => schema.or(z.literal('')).optional();
+
+/** Emergency lines can be short codes (108, 112) as well as full numbers. */
+const emergencyNumberSchema = z
+  .string()
+  .trim()
+  .regex(/^\+?[\d\s-]{3,20}$/, 'Enter a phone number or short code such as 108');
+
+/** A full https:// link to a social profile. */
+const profileUrl = z
+  .string()
+  .trim()
+  .max(300)
+  .pipe(z.url({ protocol: /^https$/, error: 'Enter the full link, starting with https://' }));
+
+export const updateSettingsSchema = z
+  .object({
+    supportPhone: clearable(phoneSchema),
+    emergencyPhone: clearable(emergencyNumberSchema),
+    supportEmail: clearable(emailSchema),
+    supportHours: clearable(z.string().trim().max(120)),
+    chatEnabled: z.boolean().optional(),
+    instagramUrl: clearable(profileUrl),
+    xUrl: clearable(profileUrl),
+    facebookUrl: clearable(profileUrl),
+    linkedinUrl: clearable(profileUrl),
+  })
+  .refine((v) => Object.keys(v).length > 0, 'Nothing to update');
+export type UpdateSettingsInput = z.infer<typeof updateSettingsSchema>;

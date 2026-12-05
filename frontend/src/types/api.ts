@@ -29,6 +29,8 @@ export type Payment = Schemas['Payment'];
 export type PaymentMethod = Payment['method'];
 export type PaymentPurpose = Payment['purpose'];
 export type Revenue = Schemas['Revenue'];
+export type SiteSettings = Schemas['SiteSettings'];
+export type Faq = Schemas['Faq'];
 export type PaginationMeta = Schemas['PaginationMeta'];
 export type ApiErrorBody = Schemas['ApiError']['error'];
 
@@ -42,3 +44,6 @@ export interface Paginated<T> {
   items: T[];
   meta: PaginationMeta;
 }
+export type SupportConversation = Schemas['SupportConversation'];
+export type SupportMessage = Schemas['SupportMessage'];
+export type StartChatResult = Schemas['StartChatResult'];

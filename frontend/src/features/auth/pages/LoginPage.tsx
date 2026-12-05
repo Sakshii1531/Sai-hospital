@@ -11,7 +11,7 @@ export function LoginPage() {
       <LoginForm />
       <p className="mt-6 text-center text-sm text-slate-600">
         New patient?{' '}
-        <Link to="/register" state={state} className="font-medium text-brand-600 hover:underline">
+        <Link to="/app/register" state={state} className="font-medium text-brand-600 hover:underline">
           Create an account
         </Link>
       </p>

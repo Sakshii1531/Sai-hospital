@@ -26,14 +26,14 @@ export function FindDoctorPage() {
   return (
     <div className="space-y-6">
       <div>
-        <p className="flex items-center gap-2 text-sm font-semibold text-brand-600">
+        <p className="hidden items-center gap-2 text-sm font-semibold text-brand-600 lg:flex">
           <Stethoscope className="size-4" aria-hidden="true" />
           Find a doctor
         </p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
+        <h1 className="sr-only mt-1 text-2xl lg:not-sr-only font-semibold tracking-tight text-slate-900 sm:text-3xl">
           {department ? `${department.label} specialists` : 'Our doctors'}
         </h1>
-        <p className="mt-1.5 text-slate-600">
+        <p className="text-sm text-slate-600 lg:mt-1.5 lg:text-base">
           See qualifications, consulting days and fees, then book a visit.
         </p>
       </div>
@@ -78,7 +78,7 @@ export function FindDoctorPage() {
             <p className="text-sm text-slate-500">
               {meta.total} doctor{meta.total === 1 ? '' : 's'}
             </p>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="grid grid-cols-1 gap-x-5 gap-y-4 md:grid-cols-2 xl:grid-cols-3">
               {items.map((d) => (
                 <DoctorCard key={d.id} doctor={d} />
               ))}

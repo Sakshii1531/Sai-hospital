@@ -1,0 +1,223 @@
+import request from 'supertest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { createApp } from '../../src/app.js';
+import { hashPassword } from '../../src/modules/auth/password.js';
+import { UserModel } from '../../src/modules/users/user.model.js';
+import { useTestDatabase } from '../helpers/db.js';
+
+vi.mock('../../src/modules/notifications/index.js', () => ({
+  notificationService: { sendWelcomeEmail: vi.fn() },
+}));
+
+useTestDatabase();
+const app = createApp();
+
+async function tokenFor(role: 'admin' | 'patient', email = `${role}@example.com`, name = `${role} user`) {
+  await UserModel.create({ name, email, role, passwordHash: await hashPassword('password123') });
+  const res = await request(app).post('/api/v1/auth/login').send({ email, password: 'password123' });
+  return res.body.data.accessToken as string;
+}
+const as = (token: string) => ({ Authorization: `Bearer ${token}` });
+
+describe('site settings', () => {
+  let admin: string;
+  let patient: string;
+  beforeEach(async () => {
+    admin = await tokenFor('admin');
+    patient = await tokenFor('patient');
+  });
+
+  it('are public to read, admin-only to change, and clearable', async () => {
+    const defaults = await request(app).get('/api/v1/settings').expect(200);
+    expect(defaults.body.data).toEqual({ chatEnabled: true });
+
+    const saved = await request(app)
+      .patch('/api/v1/settings')
+      .set(as(admin))
+      .send({
+        supportPhone: '+91 20 4000 1000',
+        emergencyPhone: '108',
+        supportEmail: 'Help@SaiHospital.example',
+        supportHours: 'Mon–Sat, 9 AM – 8 PM',
+      })
+      .expect(200);
+    expect(saved.body.data).toMatchObject({
+      supportPhone: '+91 20 4000 1000',
+      supportEmail: 'help@saihospital.example',
+    });
+
+    // Visitors (no token) see the same contacts
+    const publicView = await request(app).get('/api/v1/settings').expect(200);
+    expect(publicView.body.data).toMatchObject({
+      emergencyPhone: '108',
+      supportHours: 'Mon–Sat, 9 AM – 8 PM',
+    });
+
+    const cleared = await request(app)
+      .patch('/api/v1/settings')
+      .set(as(admin))
+      .send({ supportEmail: '' })
+      .expect(200);
+    expect(cleared.body.data).not.toHaveProperty('supportEmail');
+
+    await request(app).patch('/api/v1/settings').set(as(patient)).send({ chatEnabled: false }).expect(403);
+    await request(app).patch('/api/v1/settings').send({ chatEnabled: false }).expect(401);
+    await request(app).patch('/api/v1/settings').set(as(admin)).send({ supportPhone: 'call me' }).expect(422);
+  });
+});
+
+describe('support chat', () => {
+  let admin: string;
+  let patient: string;
+  beforeEach(async () => {
+    admin = await tokenFor('admin', 'admin@example.com', 'Reception Desk');
+    patient = await tokenFor('patient', 'priya@example.com', 'Priya Sharma');
+  });
+
+  it('runs a guest chat end to end with the admin', async () => {
+    // A guest must say who they are
+    await request(app).post('/api/v1/support/conversations').send({ message: 'Hello' }).expect(400);
+
+    const started = await request(app)
+      .post('/api/v1/support/conversations')
+      .send({ name: 'Ravi Kumar', phone: '+91 98765 43210', message: 'Is the cardiologist in on Saturday?' })
+      .expect(201);
+    const { conversation, token } = started.body.data;
+    expect(token).toEqual(expect.any(String));
+    expect(conversation).toMatchObject({
+      name: 'Ravi Kumar',
+      isPatient: false,
+      status: 'open',
+      unreadForSupport: 1,
+    });
+    const guest = { 'X-Chat-Token': token as string };
+
+    // Only the token holder (or staff) can open it; a wrong token looks like a missing chat
+    await request(app).get(`/api/v1/support/conversations/${conversation.id}/messages`).expect(404);
+    await request(app)
+      .get(`/api/v1/support/conversations/${conversation.id}/messages`)
+      .set('X-Chat-Token', 'not-the-token')
+      .expect(404);
+    await request(app)
+      .get(`/api/v1/support/conversations/${conversation.id}/messages`)
+      .set(as(patient))
+      .expect(404);
+
+    // Staff see it waiting, read it (clears their unread), and reply
+    expect((await request(app).get('/api/v1/support/unread').set(as(admin)).expect(200)).body.data).toEqual({
+      conversations: 1,
+      messages: 1,
+    });
+    const list = await request(app).get('/api/v1/support/conversations').set(as(admin)).expect(200);
+    expect(list.body.data[0]).toMatchObject({
+      id: conversation.id,
+      lastMessage: 'Is the cardiologist in on Saturday?',
+    });
+    await request(app)
+      .get(`/api/v1/support/conversations/${conversation.id}/messages`)
+      .set(as(admin))
+      .expect(200);
+    const reply = await request(app)
+      .post(`/api/v1/support/conversations/${conversation.id}/messages`)
+      .set(as(admin))
+      .send({ body: 'Yes, Dr. Mehta consults 10 AM to 1 PM on Saturdays.' })
+      .expect(201);
+    expect(reply.body.data).toMatchObject({ sender: 'support', authorName: 'Reception Desk' });
+    expect((await request(app).get('/api/v1/support/unread').set(as(admin))).body.data.conversations).toBe(0);
+
+    // The guest sees the reply; reading clears their unread count
+    const before = await request(app)
+      .get(`/api/v1/support/conversations/${conversation.id}`)
+      .set(guest)
+      .expect(200);
+    expect(before.body.data.unreadForVisitor).toBe(1);
+    const thread = await request(app)
+      .get(`/api/v1/support/conversations/${conversation.id}/messages`)
+      .set(guest)
+      .expect(200);
+    expect(thread.body.data.map((m: { sender: string }) => m.sender)).toEqual(['visitor', 'support']);
+    const after = await request(app).get(`/api/v1/support/conversations/${conversation.id}`).set(guest);
+    expect(after.body.data.unreadForVisitor).toBe(0);
+
+    // Polling for new messages only
+    const since = thread.body.data[1].createdAt as string;
+    await new Promise((r) => setTimeout(r, 5));
+    await request(app)
+      .post(`/api/v1/support/conversations/${conversation.id}/messages`)
+      .set(guest)
+      .send({ body: 'Thank you!' })
+      .expect(201);
+    const fresh = await request(app)
+      .get(`/api/v1/support/conversations/${conversation.id}/messages?after=${encodeURIComponent(since)}`)
+      .set(guest)
+      .expect(200);
+    expect(fresh.body.data.map((m: { body: string }) => m.body)).toEqual(['Thank you!']);
+
+    // Closing, then a new visitor message reopens it
+    const closed = await request(app)
+      .patch(`/api/v1/support/conversations/${conversation.id}`)
+      .set(as(admin))
+      .send({ status: 'closed' })
+      .expect(200);
+    expect(closed.body.data.status).toBe('closed');
+    await request(app)
+      .post(`/api/v1/support/conversations/${conversation.id}/messages`)
+      .set(guest)
+      .send({ body: 'One more question' })
+      .expect(201);
+    expect(
+      (await request(app).get(`/api/v1/support/conversations/${conversation.id}`).set(guest)).body.data
+        .status,
+    ).toBe('open');
+
+    // Visitors cannot use staff routes
+    await request(app).get('/api/v1/support/conversations').set(guest).expect(401);
+    await request(app)
+      .patch(`/api/v1/support/conversations/${conversation.id}`)
+      .set(as(patient))
+      .send({ status: 'closed' })
+      .expect(403);
+  });
+
+  it('lets a signed-in patient chat from their account and keeps one open chat', async () => {
+    const first = await request(app)
+      .post('/api/v1/support/conversations')
+      .set(as(patient))
+      .send({ message: 'I need my lab report' })
+      .expect(201);
+    expect(first.body.data.token).toBeUndefined();
+    expect(first.body.data.conversation).toMatchObject({
+      name: 'Priya Sharma',
+      isPatient: true,
+      email: 'priya@example.com',
+    });
+
+    const second = await request(app)
+      .post('/api/v1/support/conversations')
+      .set(as(patient))
+      .send({ message: 'It was ordered yesterday' })
+      .expect(201);
+    expect(second.body.data.conversation.id).toBe(first.body.data.conversation.id);
+    expect(second.body.data.messages).toHaveLength(2);
+
+    const mine = await request(app).get('/api/v1/support/conversations/mine').set(as(patient)).expect(200);
+    expect(mine.body.data.id).toBe(first.body.data.conversation.id);
+
+    // Staff don't start chats from the website
+    await request(app)
+      .post('/api/v1/support/conversations')
+      .set(as(admin))
+      .send({ message: 'Hi' })
+      .expect(403);
+  });
+
+  it('refuses visitor messages while chat is switched off', async () => {
+    await request(app).patch('/api/v1/settings').set(as(admin)).send({ chatEnabled: false }).expect(200);
+    const res = await request(app)
+      .post('/api/v1/support/conversations')
+      .send({ name: 'Ravi', phone: '+91 98765 43210', message: 'Hello?' })
+      .expect(403);
+    expect(res.body.error.message).toMatch(/offline/);
+  });
+});

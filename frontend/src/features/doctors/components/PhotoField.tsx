@@ -3,6 +3,7 @@ import { useId, useState } from 'react';
 
 import { Avatar, Button, buttonStyles } from '@/components/ui';
 import { cn } from '@/lib/cn';
+import { readAsDataUrl } from '@/lib/crop';
 
 import { PHOTO_SOURCE_MAX_MB, PHOTO_TYPES } from '../api';
 import { PhotoCropper } from './PhotoCropper';
@@ -22,14 +23,6 @@ export type PhotoChange =
   | { kind: 'new'; file: File; preview: string; original: Original }
   /** Cropper open; `before` is restored on Cancel. The form must not save in this state. */
   | { kind: 'cropping'; original: Original; before: Exclude<PhotoChange, { kind: 'cropping' }> };
-
-const readAsDataUrl = (file: File) =>
-  new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result as string);
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(file);
-  });
 
 /** Profile photo picker with a crop step; the form uploads the cropped photo on save. */
 export function PhotoField({

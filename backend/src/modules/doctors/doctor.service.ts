@@ -4,7 +4,7 @@ import { AppError } from '../../core/errors.js';
 import { buildPaginationMeta } from '../../core/http/pagination.js';
 import { toRef } from '../../core/http/refs.js';
 import { searchFilter } from '../../infra/crud-repository.js';
-import { storage } from '../../infra/storage.js';
+import { imageExtension, storage } from '../../infra/storage.js';
 import { branchService } from '../branches/index.js';
 import { departmentService } from '../departments/index.js';
 import type { Doctor } from './doctor.model.js';
@@ -37,20 +37,6 @@ export const toDoctorDto = (d: Doctor): DoctorDto => ({
   createdAt: d.createdAt.toISOString(),
   updatedAt: d.updatedAt.toISOString(),
 });
-
-/** Accepted photo formats, recognised by their first bytes (not the name or declared type). */
-const PHOTO_TYPES = [
-  { extension: '.jpg', matches: (b: Buffer) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff },
-  {
-    extension: '.png',
-    matches: (b: Buffer) => b.subarray(0, 4).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47])),
-  },
-  {
-    extension: '.webp',
-    matches: (b: Buffer) =>
-      b.subarray(0, 4).toString('latin1') === 'RIFF' && b.subarray(8, 12).toString('latin1') === 'WEBP',
-  },
-];
 
 async function assertReferences(input: { branchId?: string; departmentId?: string }) {
   if (input.branchId) await branchService.assertAssignable(input.branchId);
@@ -92,15 +78,15 @@ export const doctorService = {
   /** Replaces the doctor's photo; the old file is deleted once the new one is saved. */
   async setPhoto(id: string, file: { buffer: Buffer } | undefined) {
     if (!file) throw AppError.badRequest('Attach a photo');
-    const type = PHOTO_TYPES.find((t) => t.matches(file.buffer));
-    if (!type) throw AppError.badRequest('Upload a JPG, PNG or WebP image');
+    const extension = imageExtension(file.buffer);
+    if (!extension) throw AppError.badRequest('Upload a JPG, PNG or WebP image');
 
     const existing = await doctorRepository.findById(id);
     if (!existing) throw AppError.notFound('Doctor not found');
 
     const photo = await storage.savePublicImage(file.buffer, {
       folder: 'doctors',
-      extension: type.extension,
+      extension,
     });
     const doctor = await doctorRepository.updateById(id, { photo } as Partial<Doctor>);
     if (!doctor) {

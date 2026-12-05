@@ -4,9 +4,12 @@ import { ComingSoon, RouteError } from '@/components/feedback';
 import { GuestOnly, RequireAuth } from '@/features/auth';
 import { AdminLayout } from '@/layouts/AdminLayout';
 import { AuthLayout } from '@/layouts/AuthLayout';
-import { AccountLayout } from '@/layouts/AccountLayout';
+import { AppAuthLayout } from '@/layouts/AppAuthLayout';
+import { AppLayout } from '@/layouts/AppLayout';
 import { adminNav, type NavItem } from '@/layouts/navigation';
 import { ContainedPage, SiteLayout } from '@/layouts/SiteLayout';
+
+import { MovedToApp } from './MovedToApp';
 
 /** Routes for nav entries whose module isn't built yet. */
 const comingSoonRoutes = (nav: NavItem[]): RouteObject[] =>
@@ -19,33 +22,10 @@ export const router = createBrowserRouter([
   {
     errorElement: <RouteError />,
     children: [
-      // ── Patient website: http://localhost:5173/ ───────────────────────────
-      {
-        element: <GuestOnly />,
-        children: [
-          {
-            element: <AuthLayout />,
-            children: [
-              {
-                path: '/login',
-                lazy: async () => ({
-                  Component: (await import('@/features/auth/pages/LoginPage')).LoginPage,
-                }),
-              },
-              {
-                path: '/register',
-                lazy: async () => ({
-                  Component: (await import('@/features/auth/pages/RegisterPage')).RegisterPage,
-                }),
-              },
-            ],
-          },
-        ],
-      },
+      // ── Hospital website (public): http://localhost:5173/ ─────────────────
       {
         element: <SiteLayout />,
         children: [
-          // Public pages: anyone can browse.
           {
             index: true,
             lazy: async () => ({ Component: (await import('@/features/site/pages/HomePage')).HomePage }),
@@ -62,13 +42,13 @@ export const router = createBrowserRouter([
               {
                 path: '/tests',
                 lazy: async () => ({
-                  Component: (await import('@/features/patient/pages/LabTestsPage')).LabTestsPage,
+                  Component: (await import('@/features/site/pages/SiteLabTestsPage')).SiteLabTestsPage,
                 }),
               },
               {
                 path: '/membership',
                 lazy: async () => ({
-                  Component: (await import('@/features/patient/pages/MembershipPage')).MembershipPage,
+                  Component: (await import('@/features/site/pages/SiteMembershipPage')).SiteMembershipPage,
                 }),
               },
               {
@@ -77,56 +57,96 @@ export const router = createBrowserRouter([
                   Component: (await import('@/features/site/pages/ContactPage')).ContactPage,
                 }),
               },
-              // Signed-in patients only.
+            ],
+          },
+        ],
+      },
+      // Older patient links (before the app moved to /app) keep working.
+      ...['login', 'register', 'book', 'appointments', 'lab-orders', 'billing', 'profile'].map((path) => ({
+        path: `/${path}`,
+        element: <MovedToApp path={`/app/${path}`} />,
+      })),
+      { path: '/account', element: <MovedToApp path="/app" /> },
+
+      // ── Patient app (phone-first): http://localhost:5173/app ──────────────
+      {
+        element: <GuestOnly />,
+        children: [
+          {
+            element: <AppAuthLayout />,
+            children: [
               {
-                element: <RequireAuth roles={['patient']} loginPath="/login" />,
-                children: [
-                  {
-                    path: '/book',
-                    lazy: async () => ({
-                      Component: (await import('@/features/appointments/pages/BookAppointmentPage'))
-                        .BookAppointmentPage,
-                    }),
-                  },
-                  {
-                    element: <AccountLayout />,
-                    children: [
-                      {
-                        path: '/account',
-                        lazy: async () => ({
-                          Component: (await import('@/features/patient/pages/PatientDashboardPage'))
-                            .PatientDashboardPage,
-                        }),
-                      },
-                      {
-                        path: '/appointments',
-                        lazy: async () => ({
-                          Component: (await import('@/features/appointments/pages/MyAppointmentsPage'))
-                            .MyAppointmentsPage,
-                        }),
-                      },
-                      {
-                        path: '/lab-orders',
-                        lazy: async () => ({
-                          Component: (await import('@/features/lab-orders/pages/MyLabOrdersPage'))
-                            .MyLabOrdersPage,
-                        }),
-                      },
-                      {
-                        path: '/billing',
-                        lazy: async () => ({
-                          Component: (await import('@/features/payments/pages/BillingPage')).BillingPage,
-                        }),
-                      },
-                      {
-                        path: '/profile',
-                        lazy: async () => ({
-                          Component: (await import('@/features/patient/pages/ProfilePage')).ProfilePage,
-                        }),
-                      },
-                    ],
-                  },
-                ],
+                path: '/app/login',
+                lazy: async () => ({
+                  Component: (await import('@/features/auth/pages/LoginPage')).LoginPage,
+                }),
+              },
+              {
+                path: '/app/register',
+                lazy: async () => ({
+                  Component: (await import('@/features/auth/pages/RegisterPage')).RegisterPage,
+                }),
+              },
+            ],
+          },
+        ],
+      },
+      {
+        element: <RequireAuth roles={['patient']} loginPath="/app/login" />,
+        children: [
+          {
+            element: <AppLayout />,
+            children: [
+              {
+                path: '/app',
+                lazy: async () => ({
+                  Component: (await import('@/features/patient/pages/PatientDashboardPage'))
+                    .PatientDashboardPage,
+                }),
+              },
+              {
+                path: '/app/book',
+                lazy: async () => ({
+                  Component: (await import('@/features/appointments/pages/BookAppointmentPage'))
+                    .BookAppointmentPage,
+                }),
+              },
+              {
+                path: '/app/appointments',
+                lazy: async () => ({
+                  Component: (await import('@/features/appointments/pages/MyAppointmentsPage'))
+                    .MyAppointmentsPage,
+                }),
+              },
+              {
+                path: '/app/lab-orders',
+                lazy: async () => ({
+                  Component: (await import('@/features/lab-orders/pages/MyLabOrdersPage')).MyLabOrdersPage,
+                }),
+              },
+              {
+                path: '/app/tests',
+                lazy: async () => ({
+                  Component: (await import('@/features/patient/pages/LabTestsPage')).LabTestsPage,
+                }),
+              },
+              {
+                path: '/app/membership',
+                lazy: async () => ({
+                  Component: (await import('@/features/patient/pages/MembershipPage')).MembershipPage,
+                }),
+              },
+              {
+                path: '/app/billing',
+                lazy: async () => ({
+                  Component: (await import('@/features/payments/pages/BillingPage')).BillingPage,
+                }),
+              },
+              {
+                path: '/app/profile',
+                lazy: async () => ({
+                  Component: (await import('@/features/patient/pages/ProfilePage')).ProfilePage,
+                }),
               },
             ],
           },
@@ -138,7 +158,7 @@ export const router = createBrowserRouter([
         element: <GuestOnly />,
         children: [
           {
-            element: <AuthLayout variant="admin" />,
+            element: <AuthLayout />,
             children: [
               {
                 path: '/admin/login',
@@ -229,6 +249,30 @@ export const router = createBrowserRouter([
                 path: '/admin/payments',
                 lazy: async () => ({
                   Component: (await import('@/features/payments/pages/PaymentsPage')).PaymentsPage,
+                }),
+              },
+              {
+                path: '/admin/support',
+                lazy: async () => ({
+                  Component: (await import('@/features/support/pages/SupportInboxPage')).SupportInboxPage,
+                }),
+              },
+              {
+                path: '/admin/newsletter',
+                lazy: async () => ({
+                  Component: (await import('@/features/newsletter/pages/SubscribersPage')).SubscribersPage,
+                }),
+              },
+              {
+                path: '/admin/faqs',
+                lazy: async () => ({
+                  Component: (await import('@/features/faqs/pages/FaqsPage')).FaqsPage,
+                }),
+              },
+              {
+                path: '/admin/settings',
+                lazy: async () => ({
+                  Component: (await import('@/features/settings/pages/SettingsPage')).SettingsPage,
                 }),
               },
               ...comingSoonRoutes(adminNav),

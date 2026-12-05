@@ -2,6 +2,7 @@ import {
   BadgePercent,
   Building2,
   CalendarDays,
+  CalendarPlus,
   FileText,
   FlaskConical,
   IdCard,
@@ -9,6 +10,9 @@ import {
   House,
   Layers,
   LayoutDashboard,
+  Mail,
+  MessageCircleQuestion,
+  MessagesSquare,
   Phone,
   Receipt,
   Settings,
@@ -65,13 +69,31 @@ export const siteNav: NavItem[] = [
   { to: '/contact', label: 'Contact', icon: Phone },
 ];
 
-/** Signed-in patients' "My account" area. */
-export const accountNav: NavItem[] = [
-  { to: '/account', label: 'Overview', icon: LayoutDashboard },
-  { to: '/appointments', label: 'Appointments', icon: CalendarDays },
-  { to: '/lab-orders', label: 'Lab reports', icon: FileText },
-  { to: '/billing', label: 'Bills', icon: Receipt },
-  { to: '/profile', label: 'Profile', icon: User },
+/**
+ * The patient app (/app). Items with a `mobileLabel` are the bottom tabs on phones (max 4);
+ * the rest live in the "More" sheet.
+ */
+export const appNav: NavItem[] = [
+  { to: '/app', label: 'Home', mobileLabel: 'Home', icon: House, section: 'Care' },
+  { to: '/app/book', label: 'Book appointment', mobileLabel: 'Book', icon: CalendarPlus, section: 'Care' },
+  {
+    to: '/app/appointments',
+    label: 'My appointments',
+    mobileLabel: 'Visits',
+    icon: CalendarDays,
+    section: 'Care',
+  },
+  {
+    to: '/app/lab-orders',
+    label: 'Lab orders & reports',
+    mobileLabel: 'Reports',
+    icon: FileText,
+    section: 'Health records',
+  },
+  { to: '/app/tests', label: 'Lab tests', icon: FlaskConical, section: 'Health records' },
+  { to: '/app/membership', label: 'Membership', icon: BadgePercent, section: 'Account' },
+  { to: '/app/billing', label: 'Bills & payments', icon: Receipt, section: 'Account' },
+  { to: '/app/profile', label: 'My profile', icon: User, section: 'Account' },
 ];
 
 export const adminNav: NavItem[] = [
@@ -98,6 +120,13 @@ export const adminNav: NavItem[] = [
     icon: TestTubes,
     section: 'Operations',
     keywords: 'tests reports samples diagnostics',
+  },
+  {
+    to: '/admin/support',
+    label: 'Support chat',
+    icon: MessagesSquare,
+    section: 'Operations',
+    keywords: 'messages contact us inbox enquiries help',
   },
   {
     to: '/admin/patients',
@@ -157,6 +186,20 @@ export const adminNav: NavItem[] = [
     keywords: 'benefits discounts packages subscriptions',
   },
   {
+    to: '/admin/faqs',
+    label: 'FAQs',
+    icon: MessageCircleQuestion,
+    section: 'Setup',
+    keywords: 'questions answers website help frequently asked',
+  },
+  {
+    to: '/admin/newsletter',
+    label: 'Newsletter',
+    icon: Mail,
+    section: 'Setup',
+    keywords: 'subscribers emails mailing list sign ups',
+  },
+  {
     to: '/admin/users',
     label: 'User accounts',
     icon: ShieldCheck,
@@ -167,7 +210,6 @@ export const adminNav: NavItem[] = [
     to: '/admin/settings',
     label: 'Settings',
     icon: Settings,
-    comingSoon: true,
     section: 'Administration',
     keywords: 'configuration preferences',
   },

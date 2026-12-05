@@ -16,6 +16,10 @@ interface PanelLayoutProps {
   subtitle: string;
   nav: NavItem[];
   sidebarFooter?: ReactNode;
+  /** Counts shown beside nav items, by path (e.g. unread support chats). */
+  badges?: Record<string, number>;
+  /** Extra controls in the header, before the signed-in user. */
+  headerActions?: ReactNode;
 }
 
 /** Consecutive nav items sharing a `section` become one group. */
@@ -36,7 +40,14 @@ const useCurrentItem = (nav: NavItem[]) => findCurrentItem(nav, useLocation().pa
  * Signed-in shell shared by both panels.
  * Desktop: sidebar + header. Phone: compact header + bottom tab bar (the "app" view).
  */
-export function PanelLayout({ variant, subtitle, nav, sidebarFooter }: PanelLayoutProps) {
+export function PanelLayout({
+  variant,
+  subtitle,
+  nav,
+  sidebarFooter,
+  badges,
+  headerActions,
+}: PanelLayoutProps) {
   const { user } = useAuth();
   const logout = useLogout();
   const rootPath = nav[0]?.to;
@@ -96,6 +107,14 @@ export function PanelLayout({ variant, subtitle, nav, sidebarFooter }: PanelLayo
                             aria-hidden="true"
                           />
                           <span className="truncate">{item.label}</span>
+                          {(badges?.[item.to] ?? 0) > 0 && (
+                            <span
+                              className="ml-auto flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red-600 px-1.5 text-[11px] font-semibold text-white"
+                              aria-label={`${badges![item.to]} waiting`}
+                            >
+                              {badges![item.to]! > 99 ? '99+' : badges![item.to]}
+                            </span>
+                          )}
                           {item.comingSoon && (
                             <span className="ml-auto text-[11px] text-slate-400">Soon</span>
                           )}
@@ -127,6 +146,7 @@ export function PanelLayout({ variant, subtitle, nav, sidebarFooter }: PanelLayo
           </nav>
           {user && (
             <div className="flex items-center gap-3">
+              {headerActions}
               <div className="hidden text-right leading-tight sm:block">
                 <p className="text-[13px] font-medium text-slate-900">{user.name}</p>
                 <p className="text-xs text-slate-500 capitalize">{user.role}</p>

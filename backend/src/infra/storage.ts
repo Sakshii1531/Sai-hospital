@@ -33,6 +33,24 @@ export interface StoredFile {
 
 const LINK_TTL_SECONDS = 5 * 60;
 
+/** Accepted public image formats, recognised by their first bytes (not the name or declared type). */
+const IMAGE_SIGNATURES = [
+  { extension: '.jpg', matches: (b: Buffer) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff },
+  {
+    extension: '.png',
+    matches: (b: Buffer) => b.subarray(0, 4).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47])),
+  },
+  {
+    extension: '.webp',
+    matches: (b: Buffer) =>
+      b.subarray(0, 4).toString('latin1') === 'RIFF' && b.subarray(8, 12).toString('latin1') === 'WEBP',
+  },
+];
+
+/** The file extension of a JPG, PNG or WebP image, or null for anything else. */
+export const imageExtension = (buffer: Buffer) =>
+  IMAGE_SIGNATURES.find((t) => t.matches(buffer))?.extension ?? null;
+
 const useCloudinary = Boolean(env.CLOUDINARY_CLOUD_NAME);
 if (useCloudinary) {
   cloudinary.config({
@@ -77,12 +95,13 @@ export const storage = {
   },
 
   /**
-   * Saves an image anyone may view. Cloudinary also crops it to a 512px square around the face;
-   * locally it is stored as uploaded (the UI crops it with CSS).
+   * Saves an image anyone may view. With `fit: 'avatar'` (the default) Cloudinary crops it to a
+   * 512px square around the face; `fit: 'banner'` only scales it down to 1400px, keeping its shape
+   * and transparency. Locally it is stored as uploaded (the UI sizes it with CSS).
    */
   async savePublicImage(
     buffer: Buffer,
-    { folder, extension }: { folder: string; extension: string },
+    { folder, extension, fit = 'avatar' }: { folder: string; extension: string; fit?: 'avatar' | 'banner' },
   ): Promise<PublicImage> {
     const id = randomUUID();
     if (useCloudinary) {
@@ -94,7 +113,10 @@ export const storage = {
               type: 'upload',
               folder: `sai-hospital/${folder}`,
               public_id: id,
-              transformation: [{ width: 512, height: 512, crop: 'fill', gravity: 'face' }],
+              transformation:
+                fit === 'avatar'
+                  ? [{ width: 512, height: 512, crop: 'fill', gravity: 'face' }]
+                  : [{ width: 1400, height: 1400, crop: 'limit' }],
             },
             (error, res) => (error || !res ? reject(error ?? new Error('Upload failed')) : resolve(res)),
           )

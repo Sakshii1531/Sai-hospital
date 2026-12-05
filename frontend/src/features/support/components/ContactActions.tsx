@@ -1,0 +1,189 @@
+import { Clock, MessageSquareText, Phone, X } from 'lucide-react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+
+import { BottomSheet } from '@/components/ui';
+import { useContacts } from '@/features/settings';
+import { cn } from '@/lib/cn';
+
+import { useVisitorUnread } from '../api';
+import { useNewMessageAlert } from '../alerts';
+import { CallSupport } from './CallSupport';
+import { SupportChat } from './SupportChat';
+
+type Panel = 'chat' | 'call' | null;
+
+const TITLES = { chat: 'Chat with us', call: 'Call support' } as const;
+
+/**
+ * The chat / call card, centred on the screen over a dimmed page. A native <dialog>: focus stays
+ * inside, Esc closes it; a click on the dimmed backdrop closes it too.
+ */
+function CenteredCard({
+  open,
+  title,
+  onClose,
+  children,
+}: {
+  open: boolean;
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+
+  useEffect(() => {
+    const dialog = ref.current;
+    if (!dialog) return;
+    if (open && !dialog.open) dialog.showModal?.();
+    else if (!open && dialog.open) dialog.close?.();
+  }, [open]);
+
+  return (
+    <dialog
+      ref={ref}
+      onClose={onClose}
+      onClick={(e) => e.target === e.currentTarget && onClose()}
+      aria-labelledby={titleId}
+      className="m-auto w-[min(28rem,calc(100vw-2rem))] overflow-hidden rounded-2xl bg-white p-0 text-left text-slate-900 shadow-2xl backdrop:bg-slate-900/50 backdrop:backdrop-blur-[2px] open:motion-safe:animate-[card-in_180ms_ease-out]"
+    >
+      {open && (
+        <div className="flex max-h-[85dvh] flex-col">
+          <div className="flex items-center justify-between gap-3 bg-brand-600 px-5 py-3.5 text-white">
+            <h2 id={titleId} className="font-semibold">
+              {title}
+            </h2>
+            <button
+              type="button"
+              aria-label="Close"
+              onClick={onClose}
+              className="rounded-md p-1 text-brand-100 hover:bg-white/10 hover:text-white"
+            >
+              <X className="size-5" aria-hidden="true" />
+            </button>
+          </div>
+          <div className="overflow-y-auto overscroll-contain p-5">{children}</div>
+        </div>
+      )}
+    </dialog>
+  );
+}
+
+/**
+ * Unread replies from support while the chat is closed: alerts the visitor (tab title and a
+ * system notification) and returns the count for the chat button's badge.
+ */
+function useReplyAlert(chatOpen: boolean, openChat: () => void) {
+  const conversation = useVisitorUnread();
+  const count = chatOpen ? 0 : (conversation?.unreadForVisitor ?? 0);
+  useNewMessageAlert({
+    key: 'visitor',
+    count: conversation ? conversation.unreadForVisitor : undefined,
+    active: !chatOpen,
+    title: 'New reply from support',
+    body: conversation?.lastSender === 'support' ? conversation.lastMessage : 'You have a new message.',
+    onClick: openChat,
+  });
+  return count;
+}
+
+/** A red count on a button's corner. */
+function UnreadDot({ count, className }: { count: number; className?: string }) {
+  if (count <= 0) return null;
+  return (
+    <span
+      className={cn(
+        'absolute flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] leading-none font-semibold text-white ring-2 ring-white',
+        className,
+      )}
+    >
+      {count > 9 ? '9+' : count}
+    </span>
+  );
+}
+
+const unreadLabel = (count: number) =>
+  count > 0 ? `, ${count} unread repl${count === 1 ? 'y' : 'ies'}` : '';
+
+/** Desktop website: the strip above the header with "Contact Us" and "Click to Call". */
+export function ContactBar() {
+  const { supportHours } = useContacts();
+  const [panel, setPanel] = useState<Panel>(null);
+  const [lastPanel, setLastPanel] = useState<Exclude<Panel, null>>('chat');
+
+  const openPanel = (key: Exclude<Panel, null>) => {
+    setLastPanel(key);
+    setPanel(key);
+  };
+  const unread = useReplyAlert(panel === 'chat', () => openPanel('chat'));
+
+  const action = (key: Exclude<Panel, null>, label: string, Icon: typeof Phone, count = 0) => (
+    <button
+      type="button"
+      aria-haspopup="dialog"
+      aria-label={`${label}${unreadLabel(count)}`}
+      onClick={() => openPanel(key)}
+      className="inline-flex h-10 items-center gap-2 text-sm font-semibold text-brand-700 transition-colors hover:text-brand-800"
+    >
+      <span className="relative">
+        <Icon className="size-[18px]" aria-hidden="true" />
+        <UnreadDot count={count} className="-top-2 -right-2.5" />
+      </span>
+      {label}
+    </button>
+  );
+
+  return (
+    <div className="border-b border-slate-200 bg-slate-50">
+      <div className="mx-auto flex h-10 w-full max-w-7xl items-center justify-between gap-6 px-8">
+        <p className="flex items-center gap-1.5 text-xs text-slate-500">
+          {supportHours && (
+            <>
+              <Clock className="size-3.5" aria-hidden="true" />
+              Support: {supportHours}
+            </>
+          )}
+        </p>
+        <div className="flex items-center gap-7">
+          {action('chat', 'Contact Us', MessageSquareText, unread)}
+          {action('call', 'Click to Call', Phone)}
+        </div>
+      </div>
+      <CenteredCard open={panel !== null} title={TITLES[lastPanel]} onClose={() => setPanel(null)}>
+        <div className="theme-site">
+          {lastPanel === 'chat' ? <SupportChat open={panel === 'chat'} /> : <CallSupport />}
+        </div>
+      </CenteredCard>
+    </div>
+  );
+}
+
+/** Phones and tablets (app header): chat and call icons that open bottom sheets. */
+export function ContactIconButtons() {
+  const [panel, setPanel] = useState<Panel>(null);
+  const unread = useReplyAlert(panel === 'chat', () => setPanel('chat'));
+  const icon = (key: Exclude<Panel, null>, label: string, Icon: typeof Phone, count = 0) => (
+    <button
+      type="button"
+      aria-label={`${label}${unreadLabel(count)}`}
+      aria-haspopup="dialog"
+      onClick={() => setPanel(key)}
+      className="relative inline-flex size-10 items-center justify-center rounded-full text-brand-700 active:bg-brand-50"
+    >
+      <Icon className="size-5" aria-hidden="true" />
+      <UnreadDot count={count} className="top-1 right-0.5" />
+    </button>
+  );
+  return (
+    <>
+      {icon('chat', 'Contact us (chat)', MessageSquareText, unread)}
+      {icon('call', 'Click to call', Phone)}
+      <BottomSheet open={panel !== null} onClose={() => setPanel(null)} title={panel ? TITLES[panel] : ''}>
+        <div className="theme-site">
+          {panel === 'chat' && <SupportChat open />}
+          {panel === 'call' && <CallSupport />}
+        </div>
+      </BottomSheet>
+    </>
+  );
+}

@@ -1,0 +1,74 @@
+import { z } from 'zod';
+
+import { paginationQuerySchema } from '../../core/http/pagination.js';
+import { emailSchema, phoneSchema } from '../../core/http/schemas.js';
+import { CONVERSATION_STATUSES, SENDERS } from './support.model.js';
+
+export const ConversationSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  phone: z.string().optional(),
+  email: z.string().optional(),
+  /** Started by a signed-in patient (not a website guest). */
+  isPatient: z.boolean(),
+  status: z.enum(CONVERSATION_STATUSES),
+  lastMessage: z.string(),
+  lastSender: z.enum(SENDERS),
+  lastMessageAt: z.string(),
+  unreadForSupport: z.number().int(),
+  unreadForVisitor: z.number().int(),
+  createdAt: z.string(),
+});
+export type ConversationDto = z.infer<typeof ConversationSchema>;
+
+export const MessageSchema = z.object({
+  id: z.string(),
+  sender: z.enum(SENDERS),
+  authorName: z.string().optional(),
+  body: z.string(),
+  createdAt: z.string(),
+});
+export type MessageDto = z.infer<typeof MessageSchema>;
+
+export const StartChatResultSchema = z.object({
+  conversation: ConversationSchema,
+  messages: z.array(MessageSchema),
+  /** Guests only, returned once: send it as the X-Chat-Token header from then on. */
+  token: z.string().optional(),
+});
+
+const messageBody = z.string().trim().min(1, 'Type a message').max(2000);
+
+/** Signed-in patients only send `message`; guests also give a name and phone. */
+export const startChatSchema = z.object({
+  name: z.string().trim().min(2, 'Enter your name').max(100).optional(),
+  phone: phoneSchema.optional(),
+  email: emailSchema.optional(),
+  message: messageBody,
+});
+export type StartChatInput = z.infer<typeof startChatSchema>;
+
+export const sendMessageSchema = z.object({ body: messageBody });
+export type SendMessageInput = z.infer<typeof sendMessageSchema>;
+
+export const messagesQuerySchema = z.object({
+  /** Only messages after this instant (for polling). */
+  after: z.iso.datetime().optional(),
+});
+export type MessagesQuery = z.infer<typeof messagesQuerySchema>;
+
+export const listConversationsQuerySchema = paginationQuerySchema.extend({
+  status: z.enum(CONVERSATION_STATUSES).optional(),
+  search: z.string().trim().min(1).max(100).optional(),
+});
+export type ListConversationsQuery = z.infer<typeof listConversationsQuerySchema>;
+
+export const updateConversationSchema = z.object({ status: z.enum(CONVERSATION_STATUSES) });
+export type UpdateConversationInput = z.infer<typeof updateConversationSchema>;
+
+export const UnreadSchema = z.object({
+  /** Conversations waiting for a staff reply. */
+  conversations: z.number().int(),
+  /** Visitor messages staff haven't read yet, across those conversations. */
+  messages: z.number().int(),
+});

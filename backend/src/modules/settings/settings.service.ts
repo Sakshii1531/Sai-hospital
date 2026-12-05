@@ -1,0 +1,85 @@
+import { AppError } from '../../core/errors.js';
+import { imageExtension, storage } from '../../infra/storage.js';
+import { SettingsModel, type SiteSettings } from './settings.model.js';
+import type { SiteSettingsDto, UpdateSettingsInput } from './settings.validators.js';
+
+/** Website pictures admins can upload: home banner and FAQ section. */
+export type SiteImageSlot = 'heroImage' | 'faqImage';
+
+const toDto = (s: SiteSettings | null): SiteSettingsDto => ({
+  ...(s?.supportPhone && { supportPhone: s.supportPhone }),
+  ...(s?.emergencyPhone && { emergencyPhone: s.emergencyPhone }),
+  ...(s?.supportEmail && { supportEmail: s.supportEmail }),
+  ...(s?.supportHours && { supportHours: s.supportHours }),
+  chatEnabled: s?.chatEnabled ?? true,
+  ...(s?.instagramUrl && { instagramUrl: s.instagramUrl }),
+  ...(s?.xUrl && { xUrl: s.xUrl }),
+  ...(s?.facebookUrl && { facebookUrl: s.facebookUrl }),
+  ...(s?.linkedinUrl && { linkedinUrl: s.linkedinUrl }),
+  ...(s?.heroImage && { heroImageUrl: s.heroImage.url }),
+  ...(s?.faqImage && { faqImageUrl: s.faqImage.url }),
+  ...(s?.updatedAt && { updatedAt: s.updatedAt.toISOString() }),
+});
+
+export const settingsService = {
+  async get(): Promise<SiteSettingsDto> {
+    return toDto(await SettingsModel.findOne({ key: 'site' }).lean<SiteSettings>().exec());
+  },
+
+  /** Raw flag for other modules (support chat). */
+  async isChatEnabled() {
+    return (await this.get()).chatEnabled;
+  },
+
+  async update(input: UpdateSettingsInput): Promise<SiteSettingsDto> {
+    const set: Record<string, unknown> = {};
+    const unset: Record<string, 1> = {};
+    for (const [key, value] of Object.entries(input)) {
+      if (value === undefined) continue;
+      if (value === '') unset[key] = 1;
+      else set[key] = value;
+    }
+    const saved = await SettingsModel.findOneAndUpdate(
+      { key: 'site' },
+      {
+        $setOnInsert: { key: 'site' },
+        ...(Object.keys(set).length && { $set: set }),
+        ...(Object.keys(unset).length && { $unset: unset }),
+      },
+      { upsert: true, new: true, runValidators: true },
+    )
+      .lean<SiteSettings>()
+      .exec();
+    return toDto(saved);
+  },
+
+  /** Replaces a website picture; the old file is deleted once the new one is saved. */
+  async setImage(slot: SiteImageSlot, file: { buffer: Buffer } | undefined): Promise<SiteSettingsDto> {
+    if (!file) throw AppError.badRequest('Attach an image');
+    const extension = imageExtension(file.buffer);
+    if (!extension) throw AppError.badRequest('Upload a JPG, PNG or WebP image');
+
+    const image = await storage.savePublicImage(file.buffer, { folder: 'site', extension, fit: 'banner' });
+    const previous = await SettingsModel.findOneAndUpdate(
+      { key: 'site' },
+      { $setOnInsert: { key: 'site' }, $set: { [slot]: image } },
+      { upsert: true, new: false },
+    )
+      .lean<SiteSettings>()
+      .exec();
+    if (previous?.[slot]) await storage.removePublicImage(previous[slot]).catch(() => undefined);
+    return this.get();
+  },
+
+  async removeImage(slot: SiteImageSlot): Promise<SiteSettingsDto> {
+    const previous = await SettingsModel.findOneAndUpdate(
+      { key: 'site' },
+      { $unset: { [slot]: 1 } },
+      { new: false },
+    )
+      .lean<SiteSettings>()
+      .exec();
+    if (previous?.[slot]) await storage.removePublicImage(previous[slot]).catch(() => undefined);
+    return this.get();
+  },
+};

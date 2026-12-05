@@ -10,5 +10,5 @@ export {
   usePurchaseMembership,
   useSellMembership,
 } from './memberships.api';
-export { describeBenefits } from './benefits';
+export { describeBenefits, formatValidity } from './benefits';
 export { consultationPrice } from './pricing';

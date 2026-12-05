@@ -52,7 +52,7 @@ export function Modal({ open, onClose, title, children, size = 'md' }: ModalProp
               <X className="size-5" aria-hidden="true" />
             </button>
           </div>
-          <div className="overflow-y-auto px-5 py-4">{children}</div>
+          <div className="overflow-y-auto overscroll-contain px-5 py-4">{children}</div>
         </div>
       )}
     </dialog>

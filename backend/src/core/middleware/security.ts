@@ -37,3 +37,13 @@ export const authRateLimiter = rateLimit({
   skip: () => isTest,
   handler: (_req, _res, next) => next(rateLimitError()),
 });
+
+/** Public forms that need no account (newsletter sign-up): stops one visitor flooding them. */
+export const publicFormRateLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 10,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  skip: () => isTest,
+  handler: (_req, _res, next) => next(rateLimitError()),
+});

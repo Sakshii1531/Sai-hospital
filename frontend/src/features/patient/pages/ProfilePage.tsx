@@ -292,7 +292,11 @@ export function ProfilePage() {
 
   return (
     <div className="space-y-4 lg:space-y-5">
-      <PageHeader title="My profile" description="Your details, health information and account security." />
+      <PageHeader
+        hideTitleOnMobile
+        title="My profile"
+        description="Your details, health information and account security."
+      />
 
       <div className="flex flex-col items-center gap-3 rounded-xl border border-slate-200 bg-white p-5 text-center sm:flex-row sm:text-left">
         <Avatar name={user.name} size="xl" />

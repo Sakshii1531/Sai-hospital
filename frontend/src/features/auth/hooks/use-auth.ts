@@ -2,18 +2,31 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 
 import { refreshSession } from '@/lib/api-client';
+import { listenForSessionChanges, shareSession, shareSignOut } from '@/lib/session-sync';
 import { useAuthStore } from '@/stores/auth-store';
+import type { User } from '@/types/api';
 
 import { authApi } from '../api/auth.api';
 
-export function useLogin() {
+/** Signs this tab in and tells the other open tabs (they switch to the same account). */
+function useStartSession() {
+  const queryClient = useQueryClient();
   const setSession = useAuthStore((s) => s.setSession);
-  return useMutation({ mutationFn: authApi.login, onSuccess: setSession });
+  return (session: { accessToken: string; user: User }) => {
+    const previous = useAuthStore.getState().user;
+    // A different account in this tab: nothing cached for the previous one may show.
+    if (previous && previous.id !== session.user.id) queryClient.clear();
+    setSession(session);
+    shareSession(session);
+  };
+}
+
+export function useLogin() {
+  return useMutation({ mutationFn: authApi.login, onSuccess: useStartSession() });
 }
 
 export function useRegister() {
-  const setSession = useAuthStore((s) => s.setSession);
-  return useMutation({ mutationFn: authApi.register, onSuccess: setSession });
+  return useMutation({ mutationFn: authApi.register, onSuccess: useStartSession() });
 }
 
 export function useLogout() {
@@ -25,6 +38,7 @@ export function useLogout() {
     onSettled: () => {
       clearSession();
       queryClient.clear();
+      shareSignOut();
     },
   });
 }
@@ -38,14 +52,14 @@ export function useLogoutAll() {
     onSuccess: () => {
       clearSession();
       queryClient.clear();
+      shareSignOut();
     },
   });
 }
 
 /** Changing the password signs out other devices; this one gets a fresh session. */
 export function useChangePassword() {
-  const setSession = useAuthStore((s) => s.setSession);
-  return useMutation({ mutationFn: authApi.changePassword, onSuccess: setSession });
+  return useMutation({ mutationFn: authApi.changePassword, onSuccess: useStartSession() });
 }
 
 export function useUpdateProfile() {
@@ -56,7 +70,9 @@ export function useUpdateProfile() {
 /** On app start, trade the refresh cookie (if any) for an access token. */
 export function useRestoreSession() {
   useEffect(() => {
+    const stopListening = listenForSessionChanges();
     void refreshSession();
+    return stopListening;
   }, []);
 }
 

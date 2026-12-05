@@ -21,7 +21,8 @@ export function RequireAuth({ roles, loginPath = '/login' }: RequireAuthProps) {
 
   if (status === 'loading') return <PageLoader />;
   if (status === 'unauthenticated' || !user) {
-    return <Navigate to={loginPath} replace state={{ from: location.pathname }} />;
+    // Keep the query too (e.g. /app/book?doctorId=…), so the visitor returns to the same choice.
+    return <Navigate to={loginPath} replace state={{ from: location.pathname + location.search }} />;
   }
   if (roles && !roles.includes(user.role)) return <AccessDenied homePath={homePathFor(user.role)} />;
   return <Outlet />;

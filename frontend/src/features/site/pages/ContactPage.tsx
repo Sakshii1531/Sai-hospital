@@ -3,29 +3,32 @@ import { Link } from 'react-router';
 
 import { QueryState } from '@/components/feedback';
 import { buttonStyles } from '@/components/ui';
-import { site } from '@/config/site';
 import { useBranches } from '@/features/branches';
+import { useContacts } from '@/features/settings';
 
 const mapLink = (address: string) =>
   `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
 
 /** Public: emergency number and every branch's address and phone. */
 export function ContactPage() {
+  const { emergencyPhone } = useContacts();
   const branches = useBranches({ page: 1, limit: 20 });
 
   return (
     <div className="space-y-8">
       <div>
-        <p className="text-sm font-semibold text-brand-600">Contact</p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
+        <p className="hidden text-sm font-semibold text-brand-600 lg:block">Contact</p>
+        <h1 className="sr-only mt-1 text-2xl lg:not-sr-only font-semibold tracking-tight text-slate-900 sm:text-3xl">
           We are here to help
         </h1>
-        <p className="mt-1.5 text-slate-600">Call a branch, find us on the map, or book your visit online.</p>
+        <p className="text-sm text-slate-600 lg:mt-1.5 lg:text-base">
+          Call a branch, find us on the map, or book your visit online.
+        </p>
       </div>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <a
-          href={`tel:${site.emergencyPhone}`}
+          href={`tel:${emergencyPhone}`}
           className="flex items-center gap-4 rounded-2xl bg-red-600 p-6 text-white hover:bg-red-700"
         >
           <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-white/15">
@@ -33,7 +36,7 @@ export function ContactPage() {
           </span>
           <span>
             <span className="block text-sm text-red-100">Emergency, 24 hours a day</span>
-            <span className="block text-xl font-semibold">{site.emergencyPhone}</span>
+            <span className="block text-xl font-semibold">{emergencyPhone}</span>
           </span>
         </a>
         <div className="flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-6">
@@ -46,7 +49,7 @@ export function ContactPage() {
               Choose a doctor and a time in about a minute.
             </span>
           </span>
-          <Link to="/book" className={buttonStyles()}>
+          <Link to="/app/book" className={buttonStyles()}>
             Book
           </Link>
         </div>

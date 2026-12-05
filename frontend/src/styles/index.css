@@ -1,10 +1,10 @@
 @import 'tailwindcss';
 
 @theme {
-  /* Native system UI font on every platform: Segoe UI (Windows), San Francisco (macOS/iOS), Roboto (Android). */
+  /* Inter everywhere (self-hosted via @fontsource-variable/inter); system fonts only as a fallback. */
   --font-sans:
-    system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif,
-    'Apple Color Emoji', 'Segoe UI Emoji';
+    'Inter Variable', Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+    sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji';
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
 
   /* Brand: a restrained clinical teal. */
@@ -18,9 +18,19 @@
   --color-brand-800: #0c444d;
 }
 
-/* Space reserved under fixed bottom bars (none on the website; kept for StickyActionBar). */
+/* Space reserved under fixed bottom bars: none on the website; the patient app's tab bar. */
 :root {
   --tabbar-h: 0px;
+}
+.app-shell {
+  --tabbar-h: calc(4rem + env(safe-area-inset-bottom));
+  /* The tab bar already covers the home-indicator area below a sticky action bar. */
+  --sticky-safe: 0px;
+}
+@media (width >= 64rem) {
+  .app-shell {
+    --tabbar-h: 0px;
+  }
 }
 
 /*
@@ -39,13 +49,58 @@
   --color-brand-800: #12333a;
 }
 
+/* App-style page change on phones: the new screen slides in slightly and fades up. */
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+}
+
+/* Centred dialog cards (contact / call): a gentle zoom-in. */
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
 @keyframes sheet-up {
   from {
     transform: translateY(100%);
   }
 }
 
+/* Smooth orbital rotation around the hero doctor circle, keeping items upright. */
+@keyframes orbit-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes orbit-counter {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
 @layer base {
+  html {
+    /* Keep the scrollbar's space, so locking the page (below) doesn't shift it sideways. */
+    scrollbar-gutter: stable;
+  }
+
+  /* While any pop-up is open (modal, centred card, bottom sheet), the page behind stays still. */
+  html:has(dialog:modal) {
+    overflow: hidden;
+  }
+
   body {
     @apply bg-slate-50 text-slate-900 antialiased;
   }

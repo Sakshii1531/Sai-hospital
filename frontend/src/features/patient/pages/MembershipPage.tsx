@@ -2,8 +2,8 @@ import { BadgeCheck, LogIn } from 'lucide-react';
 import { Link, useLocation } from 'react-router';
 
 import { Alert, Button, buttonStyles, Card, PageHeader } from '@/components/ui';
-import { site } from '@/config/site';
 import { useAuth } from '@/features/auth';
+import { useContacts } from '@/features/settings';
 import {
   describeBenefits,
   PATIENT_MEMBERSHIP_PAGE,
@@ -18,6 +18,7 @@ import { formatDate } from '@/lib/format';
 import type { Membership } from '@/types/api';
 
 function CurrentMembership({ membership: m }: { membership: Membership }) {
+  const { emergencyPhone } = useContacts();
   // Counted benefits show what is left; the rest as the plan describes them.
   const lines = describeBenefits(m.benefits).map((b) =>
     b.key === 'free_consultations'
@@ -48,8 +49,8 @@ function CurrentMembership({ membership: m }: { membership: Membership }) {
       {m.benefits.some((b) => b.key === 'emergency_support') && (
         <p className="mt-3 text-sm text-slate-700">
           Emergency line (24×7):{' '}
-          <a href={`tel:${site.emergencyPhone}`} className="font-semibold text-brand-700">
-            {site.emergencyPhone}
+          <a href={`tel:${emergencyPhone}`} className="font-semibold text-brand-700">
+            {emergencyPhone}
           </a>
         </p>
       )}
@@ -85,7 +86,7 @@ export function MembershipPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader {...PATIENT_MEMBERSHIP_PAGE} />
+      <PageHeader {...PATIENT_MEMBERSHIP_PAGE} hideTitleOnMobile />
       {active && <CurrentMembership membership={active} />}
       {pay.isSuccess && pay.data && (
         <Alert tone="success">Payment received. Your membership is now active.</Alert>
@@ -102,8 +103,8 @@ export function MembershipPage() {
           !active &&
           (!isPatient ? (
             <Link
-              to="/login"
-              state={{ from: location.pathname }}
+              to="/app/login"
+              state={{ from: location.pathname + location.search }}
               className={cn(buttonStyles({ variant: 'secondary' }), 'w-full')}
             >
               <LogIn className="size-4" aria-hidden="true" />

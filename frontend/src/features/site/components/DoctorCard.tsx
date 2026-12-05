@@ -1,57 +1,93 @@
-import { Award, CalendarDays, GraduationCap, MapPin } from 'lucide-react';
+import { Award, CalendarDays, CalendarPlus, MapPin, Phone } from 'lucide-react';
 import { Link } from 'react-router';
 
-import { Avatar, buttonStyles } from '@/components/ui';
+import { Avatar } from '@/components/ui';
 import { workingDays } from '@/features/doctors';
-import { cn } from '@/lib/cn';
+import { useContacts } from '@/features/settings';
 import { formatCurrency } from '@/lib/format';
 import { mediaUrl } from '@/lib/media';
 import type { Doctor } from '@/types/api';
 
 /** Booking link that opens the booking page with this doctor already chosen. */
 const bookDoctorPath = (d: Doctor) =>
-  `/book?${new URLSearchParams({ branchId: d.branch.id, departmentId: d.department.id, doctorId: d.id })}`;
+  `/app/book?${new URLSearchParams({ branchId: d.branch.id, departmentId: d.department.id, doctorId: d.id })}`;
 
-/** A doctor as shown on the public website. */
+const circleButton =
+  'flex size-13 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500';
+
+/**
+ * A doctor as shown on the public website: a profile card with the round photo overlapping its
+ * top-left corner, the name and tags beside it, a short description, and a wide "Book visit"
+ * button next to round call and directions buttons.
+ */
 export function DoctorCard({ doctor: d }: { doctor: Doctor }) {
+  const { supportPhone } = useContacts();
   return (
-    <article className="flex flex-col rounded-2xl border border-slate-200 bg-white p-5 transition-shadow hover:shadow-md">
-      <div className="flex items-start gap-4">
-        <Avatar name={d.name} src={mediaUrl(d.photoUrl)} size="xl" className="ring-4 ring-brand-50" />
-        <div className="min-w-0 flex-1 pt-1">
-          <h3 className="font-semibold leading-snug text-slate-900">{d.name}</h3>
-          <p className="mt-0.5 text-sm font-medium text-brand-700">{d.department.name}</p>
-          {d.specialization && (
-            <p className="mt-0.5 line-clamp-2 text-sm text-slate-500">{d.specialization}</p>
-          )}
+    <article className="pt-10">
+      <div className="flex h-full flex-col rounded-[2rem] bg-white px-5 pb-5 shadow-[0_20px_45px_-20px_rgba(15,23,42,0.28)] ring-1 ring-slate-200/70">
+        <div className="-mt-10 flex items-end gap-4">
+          <Avatar
+            name={d.name}
+            src={mediaUrl(d.photoUrl)}
+            className="size-24 shrink-0 bg-brand-50 text-2xl shadow-lg ring-4 shadow-slate-900/10 ring-white"
+          />
+          <div className="min-w-0 pb-1">
+            <h3 className="truncate text-xl leading-tight font-semibold tracking-tight text-slate-900">
+              {d.name}
+            </h3>
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
+              <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-[11px] font-medium text-brand-700">
+                {d.department.name}
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-medium text-amber-800">
+                <Award className="size-3" aria-hidden="true" />
+                {d.experienceYears} yrs exp
+              </span>
+            </div>
+          </div>
         </div>
-      </div>
-      <ul className="mt-4 mb-4 space-y-1.5 text-sm text-slate-600">
-        <li className="flex items-center gap-2">
-          <GraduationCap className="size-4 shrink-0 text-slate-400" aria-hidden="true" />
-          <span className="truncate">{d.qualification}</span>
-        </li>
-        <li className="flex items-center gap-2">
-          <Award className="size-4 shrink-0 text-slate-400" aria-hidden="true" />
-          {d.experienceYears} years of experience
-        </li>
-        <li className="flex items-center gap-2">
-          <CalendarDays className="size-4 shrink-0 text-slate-400" aria-hidden="true" />
-          {workingDays(d.schedule)}
-        </li>
-        <li className="flex items-center gap-2">
-          <MapPin className="size-4 shrink-0 text-slate-400" aria-hidden="true" />
-          <span className="truncate">{d.branch.name}</span>
-        </li>
-      </ul>
-      <div className="mt-auto flex items-center justify-between gap-3 border-t border-slate-100 pt-4">
-        <p>
-          <span className="block text-xs text-slate-500">Consultation fee</span>
-          <span className="text-lg font-semibold text-slate-900">{formatCurrency(d.consultationFee)}</span>
+
+        <p className="mt-4 line-clamp-2 text-sm leading-relaxed text-slate-500">
+          {[d.qualification, d.specialization].filter(Boolean).join(' · ')}
         </p>
-        <Link to={bookDoctorPath(d)} className={cn(buttonStyles())}>
-          Book visit
-        </Link>
+        <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
+          <li className="inline-flex items-center gap-1.5">
+            <CalendarDays className="size-3.5 text-slate-400" aria-hidden="true" />
+            {workingDays(d.schedule)}
+          </li>
+          <li className="inline-flex items-center gap-1.5">
+            <MapPin className="size-3.5 text-slate-400" aria-hidden="true" />
+            {d.branch.name}
+          </li>
+          <li className="font-semibold text-slate-800">{formatCurrency(d.consultationFee)} fee</li>
+        </ul>
+
+        <div className="mt-auto flex items-center gap-2.5 pt-5">
+          <Link
+            to={bookDoctorPath(d)}
+            aria-label={`Book a visit with ${d.name}`}
+            className="flex h-13 min-w-0 flex-1 items-center justify-center gap-2 rounded-full bg-brand-700 text-base font-medium text-white shadow-md shadow-brand-900/20 transition-colors hover:bg-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
+          >
+            <CalendarPlus className="size-5" aria-hidden="true" />
+            Book visit
+          </Link>
+          <a
+            href={`tel:${supportPhone}`}
+            aria-label="Call the hospital"
+            title="Call the hospital"
+            className={circleButton}
+          >
+            <Phone className="size-[18px]" aria-hidden="true" />
+          </a>
+          <Link
+            to="/contact"
+            aria-label={`Find ${d.branch.name}`}
+            title="Find the branch"
+            className={circleButton}
+          >
+            <MapPin className="size-[18px]" aria-hidden="true" />
+          </Link>
+        </div>
       </div>
     </article>
   );

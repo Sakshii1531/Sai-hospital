@@ -7,11 +7,15 @@ import { dashboardRouter } from '../modules/dashboard/index.js';
 import { departmentRouter } from '../modules/departments/index.js';
 import { diagnosticsRouter } from '../modules/diagnostics/index.js';
 import { doctorRouter } from '../modules/doctors/index.js';
+import { faqRouter } from '../modules/faqs/index.js';
 import { filesRouter } from '../modules/files/files.routes.js';
 import { mediaRouter } from '../modules/files/media.routes.js';
 import { labOrderRouter } from '../modules/lab-orders/index.js';
 import { membershipsRouter } from '../modules/memberships/index.js';
+import { newsletterRouter } from '../modules/newsletter/index.js';
 import { paymentRouter } from '../modules/payments/index.js';
+import { settingsRouter } from '../modules/settings/index.js';
+import { supportRouter } from '../modules/support/index.js';
 import { userRouter } from '../modules/users/index.js';
 
 /** Version 1 of the public API. Breaking changes go into a new `v2.ts` router. */
@@ -30,3 +34,7 @@ v1Router.use('/payments', paymentRouter);
 v1Router.use('/dashboard', dashboardRouter);
 v1Router.use('/files', filesRouter);
 v1Router.use('/media', mediaRouter);
+v1Router.use('/settings', settingsRouter);
+v1Router.use('/support', supportRouter);
+v1Router.use('/faqs', faqRouter);
+v1Router.use('/newsletter', newsletterRouter);

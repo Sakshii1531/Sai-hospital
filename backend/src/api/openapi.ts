@@ -11,9 +11,13 @@ import { registerDashboardDocs } from '../modules/dashboard/index.js';
 import { registerDepartmentDocs } from '../modules/departments/index.js';
 import { registerDiagnosticsDocs } from '../modules/diagnostics/index.js';
 import { registerDoctorDocs } from '../modules/doctors/index.js';
+import { registerFaqDocs } from '../modules/faqs/index.js';
 import { registerLabOrderDocs } from '../modules/lab-orders/index.js';
 import { registerMembershipsDocs } from '../modules/memberships/index.js';
+import { registerNewsletterDocs } from '../modules/newsletter/index.js';
 import { registerPaymentDocs } from '../modules/payments/index.js';
+import { registerSettingsDocs } from '../modules/settings/index.js';
+import { registerSupportDocs } from '../modules/support/index.js';
 import { registerUserDocs } from '../modules/users/index.js';
 
 let document: ReturnType<OpenApiGeneratorV31['generateDocument']> | undefined;
@@ -31,6 +35,10 @@ export function getOpenApiDocument() {
     registerLabOrderDocs();
     registerPaymentDocs();
     registerDashboardDocs();
+    registerSettingsDocs();
+    registerSupportDocs();
+    registerFaqDocs();
+    registerNewsletterDocs();
 
     document = new OpenApiGeneratorV31(registry.definitions).generateDocument({
       openapi: '3.1.0',

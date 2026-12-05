@@ -121,11 +121,12 @@ export function MyLabOrdersPage() {
   return (
     <div className="space-y-4 lg:space-y-5">
       <PageHeader
+        hideTitleOnMobile
         title="Lab orders & reports"
         description="Track your tests and download reports."
 
         actions={
-          <Link to="/tests" className={cn(buttonStyles(), 'hidden sm:inline-flex')}>
+          <Link to="/app/tests" className={cn(buttonStyles(), 'hidden sm:inline-flex')}>
             <FlaskConical className="size-4" aria-hidden="true" />
             Order tests
           </Link>
@@ -145,7 +146,7 @@ export function MyLabOrdersPage() {
             </span>
             <p className="font-medium text-slate-800">No lab orders yet</p>
             <p className="text-sm text-slate-500">Order tests online and skip the queue at the lab.</p>
-            <Link to="/tests" className={buttonStyles()}>
+            <Link to="/app/tests" className={buttonStyles()}>
               <FlaskConical className="size-4" aria-hidden="true" />
               Browse tests
             </Link>

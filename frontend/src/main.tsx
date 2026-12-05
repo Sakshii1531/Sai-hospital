@@ -1,3 +1,5 @@
+// Inter, served from this site (no third-party font requests). One variable file, all weights.
+import '@fontsource-variable/inter';
 import './styles/index.css';
 
 import { StrictMode } from 'react';

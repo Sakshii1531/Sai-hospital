@@ -35,7 +35,7 @@ export function BottomSheet({
       className="m-0 mt-auto w-full max-w-none rounded-t-2xl bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-900/40 open:animate-[sheet-up_200ms_ease-out]"
     >
       {open && (
-        <div className="max-h-[85dvh] overflow-y-auto pb-[env(safe-area-inset-bottom)]">
+        <div className="max-h-[85dvh] overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom)]">
           <div className="sticky top-0 z-10 bg-white px-5 pt-2 pb-3">
             <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-slate-300" aria-hidden="true" />
             <div className="flex items-center justify-between gap-4">

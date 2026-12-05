@@ -166,6 +166,7 @@ export function LabTestsPage() {
   return (
     <div className={cn('space-y-4 lg:space-y-5', basket.length > 0 && 'pb-24 lg:pb-0')}>
       <PageHeader
+        hideTitleOnMobile
         title="Lab tests"
         description="Blood tests, scans and more, with prices and how to prepare."
       />
@@ -211,7 +212,7 @@ export function LabTestsPage() {
           </Button>
           <Button
             onClick={() =>
-              isPatient ? setOrdering(true) : navigate('/login', { state: { from: location.pathname } })
+              isPatient ? setOrdering(true) : navigate('/app/login', { state: { from: location.pathname } })
             }
           >
             {isPatient ? 'Order tests' : 'Sign in to order'}
@@ -225,7 +226,7 @@ export function LabTestsPage() {
           onCancel={() => setOrdering(false)}
           onDone={() => {
             setBasket([]);
-            navigate('/lab-orders', { state: { ordered: true } });
+            navigate('/app/lab-orders', { state: { ordered: true } });
           }}
         />
       </Modal>

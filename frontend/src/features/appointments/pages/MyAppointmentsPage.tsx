@@ -1,4 +1,5 @@
-import { CalendarPlus, CalendarX2, History } from 'lucide-react';
+import { CalendarClock, CalendarPlus, CalendarX2, History } from 'lucide-react';
+import { useState } from 'react';
 import { Link, useLocation } from 'react-router';
 
 import { Pagination } from '@/components/data';
@@ -8,9 +9,12 @@ import { PayOnlineButton } from '@/features/payments';
 import { useListParams } from '@/hooks/use-list-params';
 import { getErrorMessage } from '@/lib/api-error';
 import { cn } from '@/lib/cn';
+import { formatDate, formatTimeOfDay } from '@/lib/format';
+import type { Appointment } from '@/types/api';
 
 import { useCancelAppointment, useMyAppointments } from '../api';
 import { AppointmentCard } from '../components/AppointmentCard';
+import { RescheduleModal } from '../components/RescheduleModal';
 
 const TABS = [
   { value: 'upcoming', label: 'Upcoming', icon: CalendarPlus },
@@ -23,6 +27,8 @@ export function MyAppointmentsPage() {
   const query = useMyAppointments({ page, limit: 10, scope });
   const cancel = useCancelAppointment();
   const justBooked = (useLocation().state as { booked?: boolean } | null)?.booked;
+  const [moving, setMoving] = useState<Appointment | null>(null);
+  const [moved, setMoved] = useState<Appointment | null>(null);
 
   const onCancel = (id: string) => {
     if (window.confirm('Cancel this appointment? The slot will be released for other patients.'))
@@ -46,6 +52,12 @@ export function MyAppointmentsPage() {
         <Alert tone="success">Your appointment is booked. Please arrive 10 minutes early.</Alert>
       )}
       {cancel.isError && <Alert tone="error">{getErrorMessage(cancel.error)}</Alert>}
+      {moved && (
+        <Alert tone="success">
+          Rescheduled to {formatDate(moved.date, { weekday: 'short', day: 'numeric', month: 'short' })},{' '}
+          {formatTimeOfDay(moved.time)} · Token {moved.token}.
+        </Alert>
+      )}
 
       <div
         role="tablist"
@@ -102,7 +114,7 @@ export function MyAppointmentsPage() {
                   actions={
                     scope === 'upcoming' &&
                     a.status === 'booked' &&
-                    a.paymentStatus !== 'paid' && (
+                    (a.paymentStatus !== 'paid' || a.canReschedule) && (
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         {a.paymentStatus === 'unpaid' ? (
                           <PayOnlineButton
@@ -115,15 +127,25 @@ export function MyAppointmentsPage() {
                         ) : (
                           <span />
                         )}
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="text-red-700 hover:bg-red-50"
-                          isLoading={cancel.isPending && cancel.variables.id === a.id}
-                          onClick={() => onCancel(a.id)}
-                        >
-                          Cancel appointment
-                        </Button>
+                        <div className="flex flex-wrap gap-1">
+                          {a.canReschedule && (
+                            <Button size="sm" variant="secondary" onClick={() => setMoving(a)}>
+                              <CalendarClock className="size-3.5" aria-hidden="true" />
+                              Reschedule
+                            </Button>
+                          )}
+                          {a.paymentStatus !== 'paid' && (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="text-red-700 hover:bg-red-50"
+                              isLoading={cancel.isPending && cancel.variables.id === a.id}
+                              onClick={() => onCancel(a.id)}
+                            >
+                              Cancel
+                            </Button>
+                          )}
+                        </div>
                       </div>
                     )
                   }
@@ -136,6 +158,11 @@ export function MyAppointmentsPage() {
           </div>
         )}
       </QueryState>
+      <RescheduleModal
+        appointment={moving}
+        onClose={() => setMoving(null)}
+        onDone={(updated) => setMoved(updated)}
+      />
     </div>
   );
 }

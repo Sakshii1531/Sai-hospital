@@ -1,4 +1,4 @@
-import { Clock, Gift, Hash, MapPin, Stethoscope } from 'lucide-react';
+import { Clock, Gift, Hash, History, MapPin, Stethoscope } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import { ItemPaymentBadge } from '@/features/payments';
@@ -63,6 +63,20 @@ export function AppointmentCard({
               <dd className="truncate">{a.branch.name}</dd>
             </div>
           </dl>
+
+          {a.originalStartsAt && !inactive && (
+            <p className="flex items-center gap-1.5 text-xs text-slate-500">
+              <History className="size-3.5" aria-hidden="true" />
+              Rescheduled from{' '}
+              {formatDate(a.originalStartsAt, {
+                weekday: 'short',
+                day: 'numeric',
+                month: 'short',
+                hour: 'numeric',
+                minute: '2-digit',
+              }).replace(/(am|pm)/, (m) => m.toUpperCase())}
+            </p>
+          )}
 
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
             <span className="font-semibold text-slate-900">

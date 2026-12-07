@@ -24,6 +24,11 @@ export const AppointmentSchema = z.object({
   status: z.enum(APPOINTMENT_STATUSES),
   notes: z.string().optional(),
   cancelReason: z.string().optional(),
+  rescheduleCount: z.number().int(),
+  /** Whether the patient may still move this visit themselves. */
+  canReschedule: z.boolean(),
+  /** The first slot booked, when the visit was rescheduled. */
+  originalStartsAt: z.string().optional(),
   bookedBy: z.enum(['patient', 'admin']),
   createdAt: z.string(),
 });
@@ -71,6 +76,9 @@ export const cancelAppointmentSchema = z
   .object({ reason: z.string().trim().max(300).optional() })
   .default({}); // the body is optional
 export type CancelAppointmentInput = z.infer<typeof cancelAppointmentSchema>;
+
+export const rescheduleAppointmentSchema = z.object({ date: dateOnlySchema, time: timeSchema });
+export type RescheduleAppointmentInput = z.infer<typeof rescheduleAppointmentSchema>;
 
 export const updateAppointmentStatusSchema = z.object({
   /** "booked" undoes a no-show. */

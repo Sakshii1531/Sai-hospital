@@ -272,6 +272,54 @@ describe('hospital setup and booking', () => {
       .expect(201);
   });
 
+  it('reschedules a visit to a free slot, keeping its fee, up to the patient limit', async () => {
+    const day1 = daysFromToday(1);
+    const day2 = daysFromToday(2);
+    const book = (token: string, date: string, time: string) =>
+      request(app).post('/api/v1/appointments').set(as(token)).send({ doctorId, date, time });
+    const move = (token: string, id: string, date: string, time: string) =>
+      request(app).post(`/api/v1/appointments/${id}/reschedule`).set(as(token)).send({ date, time });
+
+    const visit = (await book(patient.token, day1, '09:00').expect(201)).body.data;
+    expect(visit).toMatchObject({ rescheduleCount: 0, canReschedule: true });
+    const other = await tokenFor('patient', 'second@example.com');
+    await book(other.token, day1, '09:20').expect(201);
+
+    // Not onto a taken slot, the same slot, or a time the doctor isn't in; not someone else's visit
+    await move(patient.token, visit.id, day1, '09:20').expect(409);
+    await move(patient.token, visit.id, day1, '09:00').expect(400);
+    await move(patient.token, visit.id, day1, '11:00').expect(400);
+    await move(other.token, visit.id, day1, '09:40').expect(404);
+
+    // Same day keeps the token; another day takes the next token there
+    const moved = (await move(patient.token, visit.id, day1, '09:40').expect(200)).body.data;
+    expect(moved).toMatchObject({
+      time: '09:40',
+      token: 1,
+      fee: 800,
+      rescheduleCount: 1,
+      canReschedule: true,
+    });
+    expect(moved.originalStartsAt).toBe(visit.startsAt);
+    const slots = await request(app)
+      .get(`/api/v1/appointments/availability?doctorId=${doctorId}&date=${day1}`)
+      .set(as(patient.token));
+    expect(slots.body.data.slots.find((s: { time: string }) => s.time === '09:00').available).toBe(true);
+
+    const again = (await move(patient.token, visit.id, day2, '09:00').expect(200)).body.data;
+    expect(again).toMatchObject({ date: day2, rescheduleCount: 2, canReschedule: false });
+    expect(again.originalStartsAt).toBe(visit.startsAt); // still the first booking
+    await move(patient.token, visit.id, day2, '09:20').expect(400); // patient limit reached
+
+    // The front desk can still move it
+    const byDesk = await move(admin, visit.id, day2, '09:20').expect(200);
+    expect(byDesk.body.data).toMatchObject({ time: '09:20', rescheduleCount: 3 });
+
+    // Cancelled visits can't be moved
+    await request(app).post(`/api/v1/appointments/${visit.id}/cancel`).set(as(patient.token)).expect(200);
+    await move(admin, visit.id, day2, '09:40').expect(400);
+  });
+
   it('lets the front desk book for a patient and move it through its lifecycle', async () => {
     const date = daysFromToday(1);
     await request(app)

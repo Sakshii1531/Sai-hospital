@@ -32,6 +32,7 @@ import type {
   BookAppointmentInput,
   ListAppointmentsQuery,
   MyAppointmentsQuery,
+  RescheduleAppointmentInput,
   UpdateAppointmentStatusInput,
 } from './appointment.validators.js';
 
@@ -39,6 +40,13 @@ type Ref = Types.ObjectId | { _id: Types.ObjectId; name: string; email?: string 
 
 /** Furthest ahead a patient can book. */
 const MAX_DAYS_AHEAD = 60;
+
+/** How many times a patient may move a visit themselves; after that, the front desk can. */
+export const MAX_PATIENT_RESCHEDULES = 2;
+
+/** Whether the patient can still move this visit themselves (booked, not started, under the limit). */
+const patientCanReschedule = (a: Appointment, now = new Date()) =>
+  a.status === 'booked' && a.startsAt > now && (a.rescheduleCount ?? 0) < MAX_PATIENT_RESCHEDULES;
 
 /** Which status changes the front desk may make. no_show -> booked undoes a no-show. */
 const TRANSITIONS: Record<AppointmentStatus, AppointmentStatus[]> = {
@@ -87,6 +95,9 @@ export function toAppointmentDto(a: Appointment): AppointmentDto {
     status: a.status,
     ...(a.notes && { notes: a.notes }),
     ...(a.cancelReason && { cancelReason: a.cancelReason }),
+    rescheduleCount: a.rescheduleCount ?? 0,
+    canReschedule: patientCanReschedule(a),
+    ...(a.originalStartsAt && { originalStartsAt: a.originalStartsAt.toISOString() }),
     bookedBy: a.bookedBy,
     createdAt: a.createdAt.toISOString(),
   };
@@ -142,6 +153,13 @@ async function priceFor(baseFee: number, membership: Membership | null) {
   };
 }
 
+function checkBookingWindow(date: string) {
+  const ahead = daysBetween(hospitalToday(), date);
+  if (ahead < 0 || ahead > MAX_DAYS_AHEAD) {
+    throw AppError.badRequest(`Pick a date between today and ${MAX_DAYS_AHEAD} days ahead`);
+  }
+}
+
 registerPayable('appointment', {
   async describe(id) {
     const a = await appointmentRepository.findById(id);
@@ -168,10 +186,7 @@ registerPayable('appointment', {
 
 export const appointmentService = {
   async availability({ doctorId, date }: AvailabilityQuery): Promise<AvailabilityDto> {
-    const ahead = daysBetween(hospitalToday(), date);
-    if (ahead < 0 || ahead > MAX_DAYS_AHEAD) {
-      throw AppError.badRequest(`Pick a date between today and ${MAX_DAYS_AHEAD} days ahead`);
-    }
+    checkBookingWindow(date);
     const { doctor, slots } = await computeSlots(doctorId, date);
     return { doctorId, date, slotMinutes: doctor.slotMinutes, fee: doctor.consultationFee, slots };
   },
@@ -260,10 +275,55 @@ export const appointmentService = {
       throw AppError.badRequest('This appointment has already started');
     if (appointment.paymentStatus === 'paid') {
       throw AppError.badRequest(
-        'This appointment is paid: please contact the hospital to cancel or reschedule',
+        'This appointment is paid: reschedule it instead, or contact the hospital to cancel',
       );
     }
     return this.applyStatus(id, 'cancelled', reason);
+  },
+
+  /**
+   * Moves a booked visit to another slot with the same doctor. Fee, payment and membership
+   * benefits stay as booked. Patients: their own visits, before they start, up to
+   * MAX_PATIENT_RESCHEDULES times. Admins (front desk): any booked visit, any number of times.
+   */
+  async reschedule(id: string, { date, time }: RescheduleAppointmentInput, actor: AuthUser) {
+    const isAdmin = actor.role === 'admin';
+    const current = await this.getById(id, actor); // 404 unless it's the patient's own (or an admin)
+    const appointment = (await appointmentRepository.findById(id))!;
+    const doctorId = current.doctor.id;
+    if (appointment.status !== 'booked')
+      throw AppError.badRequest('Only booked appointments can be rescheduled');
+    if (!isAdmin) {
+      if (appointment.startsAt <= new Date())
+        throw AppError.badRequest('This appointment has already started');
+      if ((appointment.rescheduleCount ?? 0) >= MAX_PATIENT_RESCHEDULES) {
+        throw AppError.badRequest(
+          `This visit was already moved ${MAX_PATIENT_RESCHEDULES} times: please contact the hospital to change it`,
+        );
+      }
+    }
+    checkBookingWindow(date);
+
+    const { doctor, slots } = await computeSlots(doctorId, date);
+    const slot = slots.find((s) => s.time === time);
+    if (!slot) throw AppError.badRequest('The doctor does not consult at this time');
+    const startsAt = new Date(slot.startsAt);
+    if (startsAt.getTime() === appointment.startsAt.getTime())
+      throw AppError.badRequest('Pick a different time from the current one');
+    if (!slot.available) throw AppError.conflict('This slot is no longer available, please pick another');
+
+    const updated = await appointmentRepository.moveSlot(id, appointment.startsAt, {
+      date,
+      startsAt,
+      endsAt: new Date(startsAt.getTime() + doctor.slotMinutes * 60_000),
+      token:
+        date === appointment.date
+          ? appointment.token
+          : (await appointmentRepository.countForDoctorOnDate(doctorId, date)) + 1,
+      ...(!appointment.originalStartsAt && { originalStartsAt: appointment.startsAt }),
+    });
+    if (!updated) throw AppError.conflict('This appointment was changed meanwhile, please try again');
+    return toAppointmentDto(updated);
   },
 
   /** Front desk / admin moves an appointment through its lifecycle. */

@@ -2819,6 +2819,79 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/appointments/{id}/reschedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Move a booked visit to another slot with the same doctor; fee and payment are kept (patient: own, up to 2 times; admin: any) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["RescheduleAppointmentRequest"];
+                };
+            };
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["Appointment"];
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/appointments/{id}/status": {
         parameters: {
             query?: never;
@@ -6391,6 +6464,9 @@ export interface components {
             status: "booked" | "checked_in" | "completed" | "cancelled" | "no_show";
             notes?: string;
             cancelReason?: string;
+            rescheduleCount: number;
+            canReschedule: boolean;
+            originalStartsAt?: string;
             /** @enum {string} */
             bookedBy: "patient" | "admin";
             createdAt: string;
@@ -6412,6 +6488,10 @@ export interface components {
             time: string;
             notes?: string;
             patientId?: string;
+        };
+        RescheduleAppointmentRequest: {
+            date: string;
+            time: string;
         };
         UpdateAppointmentStatusRequest: {
             /** @enum {string} */
@@ -6636,6 +6716,9 @@ export interface components {
                 status: "booked" | "checked_in" | "completed" | "cancelled" | "no_show";
                 notes?: string;
                 cancelReason?: string;
+                rescheduleCount: number;
+                canReschedule: boolean;
+                originalStartsAt?: string;
                 /** @enum {string} */
                 bookedBy: "patient" | "admin";
                 createdAt: string;

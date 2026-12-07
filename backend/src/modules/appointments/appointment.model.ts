@@ -35,6 +35,10 @@ export interface Appointment {
   holdsSlot: boolean;
   notes?: string;
   cancelReason?: string;
+  /** How many times the visit was moved to another slot (patients may do this a few times). */
+  rescheduleCount: number;
+  /** The original slot, kept after the first reschedule. */
+  originalStartsAt?: Date;
   bookedBy: 'patient' | 'admin';
   createdAt: Date;
   updatedAt: Date;
@@ -61,6 +65,8 @@ const appointmentSchema = new Schema<Appointment>(
     holdsSlot: { type: Boolean, default: true },
     notes: { type: String, trim: true },
     cancelReason: { type: String, trim: true },
+    rescheduleCount: { type: Number, default: 0, min: 0 },
+    originalStartsAt: { type: Date },
     bookedBy: { type: String, enum: ['patient', 'admin'], required: true },
   },
   { timestamps: true },

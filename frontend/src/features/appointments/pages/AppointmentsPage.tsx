@@ -18,6 +18,7 @@ import { AdminBookingForm } from '../components/AdminBookingForm';
 import { AppointmentActionButton } from '../components/AppointmentActionButton';
 import { AppointmentPayment } from '../components/AppointmentPayment';
 import { AppointmentStatusBadge } from '../components/AppointmentStatusBadge';
+import { RescheduleModal } from '../components/RescheduleModal';
 import { PriorityBadge } from '../components/PriorityBadge';
 import { APPOINTMENT_STATUS_OPTIONS, appointmentActions } from '../status';
 
@@ -41,6 +42,7 @@ export function AppointmentsPage() {
   const setStatus = useSetAppointmentStatus();
   const [booking, setBooking] = useState(false);
   const [paying, setPaying] = useState<CounterPaymentItem | null>(null);
+  const [moving, setMoving] = useState<Appointment | null>(null);
 
   const columns: Column<Appointment>[] = [
     {
@@ -115,6 +117,13 @@ export function AppointmentsPage() {
                 }
               >
                 Take payment
+              </Button>
+            </Tooltip>
+          )}
+          {a.status === 'booked' && (
+            <Tooltip content="Move to another date or time with the same doctor. Fee and payment stay as they are.">
+              <Button size="sm" variant="ghost" onClick={() => setMoving(a)}>
+                Reschedule
               </Button>
             </Tooltip>
           )}
@@ -224,6 +233,7 @@ export function AppointmentsPage() {
         )}
       </QueryState>
       <RecordPaymentModal item={paying} onClose={() => setPaying(null)} />
+      <RescheduleModal appointment={moving} onClose={() => setMoving(null)} asStaff />
       <Modal open={booking} onClose={() => setBooking(false)} title="New appointment" size="lg">
         <AdminBookingForm onDone={() => setBooking(false)} />
       </Modal>

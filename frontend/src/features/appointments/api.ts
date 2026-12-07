@@ -22,6 +22,8 @@ export const appointmentsApi = {
   book: (body: Schemas['BookAppointmentRequest']) => http.post<Appointment>('/appointments', body),
   cancel: ({ id, reason }: { id: string; reason?: string }) =>
     http.post<Appointment>(`/appointments/${id}/cancel`, { reason }),
+  reschedule: ({ id, ...body }: { id: string } & Schemas['RescheduleAppointmentRequest']) =>
+    http.post<Appointment>(`/appointments/${id}/reschedule`, body),
   setStatus: ({ id, ...body }: { id: string } & Schemas['UpdateAppointmentStatusRequest']) =>
     http.patch<Appointment>(`/appointments/${id}/status`, body),
 };
@@ -70,4 +72,5 @@ function useAppointmentMutation<TVars>(mutationFn: (vars: TVars) => Promise<Appo
 
 export const useBookAppointment = () => useAppointmentMutation(appointmentsApi.book);
 export const useCancelAppointment = () => useAppointmentMutation(appointmentsApi.cancel);
+export const useRescheduleAppointment = () => useAppointmentMutation(appointmentsApi.reschedule);
 export const useSetAppointmentStatus = () => useAppointmentMutation(appointmentsApi.setStatus);

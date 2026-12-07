@@ -10,6 +10,7 @@ import {
   cancelAppointmentSchema,
   listAppointmentsQuerySchema,
   myAppointmentsQuerySchema,
+  rescheduleAppointmentSchema,
   updateAppointmentStatusSchema,
 } from './appointment.validators.js';
 
@@ -46,6 +47,12 @@ appointmentRouter.post(
   authorize('patient'),
   validate({ params: idParamsSchema, body: cancelAppointmentSchema }),
   appointmentController.cancel,
+);
+appointmentRouter.post(
+  '/:id/reschedule',
+  authorize('patient', 'admin'),
+  validate({ params: idParamsSchema, body: rescheduleAppointmentSchema }),
+  appointmentController.reschedule,
 );
 appointmentRouter.patch(
   '/:id/status',

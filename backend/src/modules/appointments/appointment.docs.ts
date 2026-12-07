@@ -16,6 +16,7 @@ import {
   cancelAppointmentSchema,
   listAppointmentsQuerySchema,
   myAppointmentsQuerySchema,
+  rescheduleAppointmentSchema,
   updateAppointmentStatusSchema,
 } from './appointment.validators.js';
 
@@ -23,6 +24,7 @@ export function registerAppointmentDocs() {
   const Appointment = registry.register('Appointment', AppointmentSchema);
   const Availability = registry.register('Availability', AvailabilitySchema);
   const BookRequest = registry.register('BookAppointmentRequest', bookAppointmentSchema);
+  const RescheduleRequest = registry.register('RescheduleAppointmentRequest', rescheduleAppointmentSchema);
   const StatusRequest = registry.register('UpdateAppointmentStatusRequest', updateAppointmentStatusSchema);
   const security = [{ [bearerAuth.name]: [] }];
   const json = (schema: z.ZodType) => ({ content: { 'application/json': { schema } } });
@@ -86,6 +88,21 @@ export function registerAppointmentDocs() {
     security,
     request: { params: idParamsSchema, body: json(cancelAppointmentSchema) },
     responses: { 200: successResponse(Appointment), 400: errorResponses[400], 404: errorResponses[404] },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/appointments/{id}/reschedule',
+    tags,
+    summary:
+      'Move a booked visit to another slot with the same doctor; fee and payment are kept (patient: own, up to 2 times; admin: any)',
+    security,
+    request: { params: idParamsSchema, body: json(RescheduleRequest) },
+    responses: {
+      200: successResponse(Appointment),
+      400: errorResponses[400],
+      404: errorResponses[404],
+      409: errorResponses[409],
+    },
   });
   registry.registerPath({
     method: 'patch',

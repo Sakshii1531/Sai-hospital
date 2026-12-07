@@ -1,7 +1,7 @@
 import { Types } from 'mongoose';
 
 import { crudRepository } from '../../infra/crud-repository.js';
-import { AppointmentModel, type AppointmentStatus } from './appointment.model.js';
+import { AppointmentModel, type Appointment, type AppointmentStatus } from './appointment.model.js';
 
 const populate = [
   { path: 'patientId', select: 'name email' },
@@ -22,6 +22,25 @@ export const appointmentRepository = {
 
   async markPaid(id: string) {
     await AppointmentModel.updateOne({ _id: id, paymentStatus: 'unpaid' }, { paymentStatus: 'paid' }).exec();
+  },
+
+  /**
+   * Moves a booking to a new slot, only if it's still booked at `fromStartsAt` (no lost updates).
+   * The unique slot index rejects a slot taken meanwhile (E11000, reported as a conflict).
+   */
+  moveSlot(
+    id: string,
+    fromStartsAt: Date,
+    to: { date: string; startsAt: Date; endsAt: Date; token: number; originalStartsAt?: Date },
+  ) {
+    return AppointmentModel.findOneAndUpdate(
+      { _id: id, status: 'booked', startsAt: fromStartsAt },
+      { $set: to, $inc: { rescheduleCount: 1 } },
+      { new: true },
+    )
+      .populate(populate)
+      .lean<Appointment>()
+      .exec();
   },
 
   countForDoctorOnDate(doctorId: string, date: string) {

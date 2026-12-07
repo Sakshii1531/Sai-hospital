@@ -10,6 +10,7 @@ import type {
   CancelAppointmentInput,
   ListAppointmentsQuery,
   MyAppointmentsQuery,
+  RescheduleAppointmentInput,
   UpdateAppointmentStatusInput,
 } from './appointment.validators.js';
 
@@ -41,6 +42,13 @@ export const appointmentController = {
     const { id } = req.params as IdParams;
     const { reason } = req.body as CancelAppointmentInput;
     sendSuccess(res, await appointmentService.cancelOwn(id, currentUser(req), reason));
+  },
+  async reschedule(req: Request, res: Response) {
+    const { id } = req.params as IdParams;
+    sendSuccess(
+      res,
+      await appointmentService.reschedule(id, req.body as RescheduleAppointmentInput, currentUser(req)),
+    );
   },
   async updateStatus(req: Request, res: Response) {
     const { id } = req.params as IdParams;

@@ -67,6 +67,21 @@ export function useUpdateProfile() {
   return useMutation({ mutationFn: authApi.updateProfile, onSuccess: setUser });
 }
 
+/** Upload, replace (file) or remove (null) your own profile photo. */
+export function useSetMyPhoto() {
+  const setUser = useAuthStore((s) => s.setUser);
+  return useMutation({ mutationFn: authApi.setPhoto, onSuccess: setUser });
+}
+
+/** Emails a reset link (the server answers the same whether or not the account exists). */
+export function useForgotPassword() {
+  return useMutation({ mutationFn: authApi.forgotPassword });
+}
+
+export function useResetPassword() {
+  return useMutation({ mutationFn: authApi.resetPassword });
+}
+
 /** On app start, trade the refresh cookie (if any) for an access token. */
 export function useRestoreSession() {
   useEffect(() => {

@@ -1,4 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from 'react-router';
 
 import { http } from '@/lib/api-client';
 import { CheckoutDismissed, openRazorpayCheckout } from '@/lib/razorpay';
@@ -9,13 +10,24 @@ export const paymentKeys = {
   config: ['payments', 'config'] as const,
   list: (params: QueryOf<'/payments'>) => ['payments', 'list', params] as const,
   mine: (params: QueryOf<'/payments/mine'>) => ['payments', 'mine', params] as const,
+  one: (id: string) => ['payments', 'one', id] as const,
+  payable: (item: PayableItem) => ['payments', 'payable', item.purpose, item.referenceId] as const,
   revenue: (params: QueryOf<'/payments/revenue'>) => ['payments', 'revenue', params] as const,
 };
+
+export interface PayableItem {
+  purpose: PaymentPurpose;
+  referenceId: string;
+}
 
 export const paymentsApi = {
   config: () => http.get<Schemas['PaymentConfig']>('/payments/config'),
   checkout: (body: Schemas['CheckoutRequest']) => http.post<Schemas['Checkout']>('/payments/checkout', body),
   verify: (body: Schemas['VerifyPaymentRequest']) => http.post<Payment>('/payments/verify', body),
+  payable: (item: PayableItem) => http.get<Schemas['Payable']>('/payments/payable', { params: item }),
+  mineOne: (id: string) => http.get<Payment>(`/payments/mine/${id}`),
+  completeMock: (id: string, outcome: 'success' | 'failure') =>
+    http.post<Payment>(`/payments/mock/${id}/complete`, { outcome }),
   counter: (body: Schemas['CounterPaymentRequest']) => http.post<Payment>('/payments/counter', body),
   list: (params: QueryOf<'/payments'>) => http.getPage<Payment>('/payments', { params }),
   mine: (params: QueryOf<'/payments/mine'>) => http.getPage<Payment>('/payments/mine', { params }),
@@ -25,6 +37,16 @@ export const paymentsApi = {
 /** Whether Razorpay is configured on the server. */
 export function usePaymentConfig() {
   return useQuery({ queryKey: paymentKeys.config, queryFn: paymentsApi.config, staleTime: Infinity });
+}
+
+/** An item's amount and whether the patient can pay it now. */
+export function usePayable(item: PayableItem) {
+  return useQuery({ queryKey: paymentKeys.payable(item), queryFn: () => paymentsApi.payable(item) });
+}
+
+/** One of the patient's payments (the result screen). */
+export function useMyPayment(id: string) {
+  return useQuery({ queryKey: paymentKeys.one(id), queryFn: () => paymentsApi.mineOne(id) });
 }
 
 export function usePayments(params: QueryOf<'/payments'>) {
@@ -63,16 +85,33 @@ function useRefreshAll() {
     });
 }
 
+/** The test gateway's success / failure buttons. */
+export function useCompleteMockPayment() {
+  const refresh = useRefreshAll();
+  return useMutation({
+    mutationFn: ({ id, outcome }: { id: string; outcome: 'success' | 'failure' }) =>
+      paymentsApi.completeMock(id, outcome),
+    onSettled: refresh,
+  });
+}
+
 /**
- * Online payment, end to end: create the order on our server, let the patient pay in Razorpay
- * Checkout, then have the server verify the signed result. Resolves to null if the patient closes
- * the window.
+ * Online payment, end to end: create the order on our server, let the patient pay, then show the
+ * result screen.
+ * - Razorpay: Checkout opens over the page and the server verifies its signed result. Resolves to
+ *   null if the patient closes the window.
+ * - Mock gateway (no Razorpay keys, outside production): opens the test payment page instead.
  */
 export function usePayOnline() {
   const refresh = useRefreshAll();
+  const navigate = useNavigate();
   return useMutation({
-    mutationFn: async (item: { purpose: PaymentPurpose; referenceId: string }) => {
+    mutationFn: async (item: PayableItem) => {
       const checkout = await paymentsApi.checkout(item);
+      if (checkout.gateway === 'mock') {
+        await navigate(`/pay/gateway/${checkout.paymentId}`);
+        return null;
+      }
       try {
         const result = await openRazorpayCheckout({
           keyId: checkout.razorpayKeyId,
@@ -81,11 +120,13 @@ export function usePayOnline() {
           description: checkout.description,
           prefill: checkout.prefill,
         });
-        return await paymentsApi.verify({
+        const payment = await paymentsApi.verify({
           razorpayOrderId: result.razorpay_order_id,
           razorpayPaymentId: result.razorpay_payment_id,
           razorpaySignature: result.razorpay_signature,
         });
+        await navigate(`/pay/result/${payment.id}`);
+        return payment;
       } catch (error) {
         if (error instanceof CheckoutDismissed) return null;
         throw error;

@@ -49,11 +49,31 @@
   --color-brand-800: #12333a;
 }
 
-/* App-style page change on phones: the new screen slides in slightly and fades up. */
-@keyframes page-in {
+/* The payment result's tick / cross: pops in with a little overshoot. */
+@keyframes pop-in {
   from {
     opacity: 0;
-    transform: translateX(12px);
+    transform: scale(0.5);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Mobile app: each new screen glides in from the right and fades up. */
+@keyframes screen-in {
+  from {
+    opacity: 0;
+    transform: translate3d(16px, 0, 0);
+  }
+}
+
+/* Status pills (offline, update available) rise from the bottom. */
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.96);
   }
 }
 
@@ -103,6 +123,28 @@
 
   body {
     @apply bg-slate-50 text-slate-900 antialiased;
+    /* No grey flash on tap (iOS / Android): buttons show their own pressed state. */
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Taps act at once (no double-tap-to-zoom wait) on controls. */
+  a,
+  button,
+  [role='button'],
+  label,
+  summary {
+    touch-action: manipulation;
+  }
+
+  /* Installed app: no rubber-band bounce revealing a blank page behind the app, and no long-press
+   * callout on links and images, like a native app. Text stays selectable. */
+  html.standalone,
+  html.standalone body {
+    overscroll-behavior-y: none;
+  }
+  html.standalone a,
+  html.standalone img {
+    -webkit-touch-callout: none;
   }
 
   /* Figures line up in columns, totals and KPIs. */

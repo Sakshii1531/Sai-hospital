@@ -11,6 +11,15 @@ vi.mock('../../src/modules/notifications/index.js', () => ({
   notificationService: { sendWelcomeEmail: vi.fn() },
 }));
 
+// Capture outgoing email instead of sending it.
+const mail = vi.hoisted(() => ({ sent: [] as Array<{ to: string; subject: string; text: string }> }));
+vi.mock('../../src/infra/mailer.js', () => ({
+  sendMail: vi.fn(async (message: { to: string; subject: string; text: string }) => {
+    mail.sent.push(message);
+  }),
+  isMailConfigured: () => true,
+}));
+
 useTestDatabase();
 const app = createApp();
 
@@ -224,5 +233,66 @@ describe('authorization', () => {
   it('rejects malformed ids before hitting the database', async () => {
     const token = await loginAs('admin');
     await request(app).get('/api/v1/users/not-an-id').set('Authorization', `Bearer ${token}`).expect(422);
+  });
+});
+
+describe('forgot and reset password', () => {
+  const resetToken = () => {
+    const text = mail.sent.at(-1)?.text ?? '';
+    return new URL(text.match(/https?:\/\/\S+/)![0]).searchParams.get('token')!;
+  };
+  // The email is sent in the background; give it a tick.
+  const flush = () => new Promise((r) => setTimeout(r, 10));
+
+  it('emails a one-time link that sets a new password and signs out every device', async () => {
+    mail.sent.length = 0;
+    const registered = await request(app).post('/api/v1/auth/register').send(credentials).expect(201);
+    const oldSession = refreshCookie(registered)!;
+
+    await request(app).post('/api/v1/auth/forgot-password').send({ email: 'ASHA@example.com' }).expect(204);
+    await flush();
+    expect(mail.sent).toHaveLength(1);
+    expect(mail.sent[0]!.to).toBe('asha@example.com');
+    const token = resetToken();
+
+    await request(app)
+      .post('/api/v1/auth/reset-password')
+      .send({ token, newPassword: 'brand-new-pass' })
+      .expect(204);
+
+    // The old password and the old session no longer work; the new password does.
+    await request(app).post('/api/v1/auth/refresh').set('Cookie', oldSession).expect(401);
+    await request(app).post('/api/v1/auth/login').send({ ...credentials }).expect(401);
+    await request(app)
+      .post('/api/v1/auth/login')
+      .send({ email: credentials.email, password: 'brand-new-pass' })
+      .expect(200);
+
+    // A link works once.
+    const reused = await request(app)
+      .post('/api/v1/auth/reset-password')
+      .send({ token, newPassword: 'another-pass-1' })
+      .expect(400);
+    expect(reused.body.error.message).toMatch(/invalid or has expired/);
+  });
+
+  it('answers the same for unknown emails and sends nothing', async () => {
+    mail.sent.length = 0;
+    await request(app).post('/api/v1/auth/forgot-password').send({ email: 'nobody@example.com' }).expect(204);
+    await flush();
+    expect(mail.sent).toHaveLength(0);
+  });
+
+  it('rejects an expired link', async () => {
+    mail.sent.length = 0;
+    await request(app).post('/api/v1/auth/register').send(credentials).expect(201);
+    await request(app).post('/api/v1/auth/forgot-password').send({ email: credentials.email }).expect(204);
+    await flush();
+    const token = resetToken();
+    await UserModel.updateOne({}, { passwordResetExpiresAt: new Date(Date.now() - 1000) });
+    await request(app)
+      .post('/api/v1/auth/reset-password')
+      .send({ token, newPassword: 'brand-new-pass' })
+      .expect(400);
   });
 });

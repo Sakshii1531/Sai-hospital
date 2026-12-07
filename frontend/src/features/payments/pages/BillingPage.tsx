@@ -37,7 +37,6 @@ export function BillingPage() {
   return (
     <div className="space-y-4 lg:space-y-5">
       <PageHeader
-        hideTitleOnMobile
         title="Bills & payments"
         description="Receipts for consultations, lab tests and memberships."
       />

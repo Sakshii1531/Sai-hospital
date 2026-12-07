@@ -6,7 +6,13 @@ import type { SiteSettingsDto, UpdateSettingsInput } from './settings.validators
 /** Website pictures admins can upload: home banner and FAQ section. */
 export type SiteImageSlot = 'heroImage' | 'faqImage';
 
+/** Used until an admin saves a name in Settings. */
+export const DEFAULT_HOSPITAL_NAME = 'Sai Hospital';
+
 const toDto = (s: SiteSettings | null): SiteSettingsDto => ({
+  hospitalName: s?.hospitalName || DEFAULT_HOSPITAL_NAME,
+  ...(s?.heroTitle && { heroTitle: s.heroTitle }),
+  ...(s?.heroText && { heroText: s.heroText }),
   ...(s?.supportPhone && { supportPhone: s.supportPhone }),
   ...(s?.emergencyPhone && { emergencyPhone: s.emergencyPhone }),
   ...(s?.supportEmail && { supportEmail: s.supportEmail }),
@@ -24,6 +30,11 @@ const toDto = (s: SiteSettings | null): SiteSettingsDto => ({
 export const settingsService = {
   async get(): Promise<SiteSettingsDto> {
     return toDto(await SettingsModel.findOne({ key: 'site' }).lean<SiteSettings>().exec());
+  },
+
+  /** The hospital's name for other modules (emails). */
+  async hospitalName() {
+    return (await this.get()).hospitalName;
   },
 
   /** Raw flag for other modules (support chat). */

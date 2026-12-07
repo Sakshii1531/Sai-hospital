@@ -2,12 +2,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import {
   CalendarDays,
   HeartPulse,
-  KeyRound,
-  LogOut,
   Mail,
-  MonitorSmartphone,
   Phone,
-  ShieldCheck,
   UserRound,
   type LucideIcon,
 } from 'lucide-react';
@@ -15,12 +11,14 @@ import { useState, type ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
-import { Alert, Avatar, Button, PageHeader, SelectField, TextAreaField, TextField } from '@/components/ui';
-import { useAuth, useChangePassword, useLogout, useLogoutAll, useUpdateProfile } from '@/features/auth';
+import { Alert, Button, PageHeader, SelectField, TextAreaField, TextField } from '@/components/ui';
+import { useAuth, useUpdateProfile } from '@/features/auth';
 import { applyServerErrors } from '@/lib/form';
 import { formatDate } from '@/lib/format';
 import { hospitalToday } from '@/lib/hospital-date';
 import type { User } from '@/types/api';
+
+import { ProfilePhoto } from '../components/ProfilePhoto';
 
 const GENDERS = [
   { value: 'female', label: 'Female' },
@@ -48,17 +46,6 @@ const profileSchema = z.object({
 });
 type ProfileValues = z.infer<typeof profileSchema>;
 
-const passwordSchema = z
-  .object({
-    currentPassword: z.string().min(1, 'Enter your current password'),
-    newPassword: z.string().min(8, 'At least 8 characters').max(72),
-    confirmPassword: z.string(),
-  })
-  .refine((v) => v.newPassword === v.confirmPassword, {
-    message: 'The passwords do not match',
-    path: ['confirmPassword'],
-  });
-type PasswordValues = z.infer<typeof passwordSchema>;
 
 function Section({
   icon: Icon,
@@ -219,87 +206,19 @@ function ProfileForm({ user }: { user: User }) {
   );
 }
 
-function PasswordForm() {
-  const change = useChangePassword();
-  const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
-  const {
-    register,
-    handleSubmit,
-    setError,
-    reset,
-    formState: { errors },
-  } = useForm<PasswordValues>({ resolver: zodResolver(passwordSchema) });
-
-  const onSubmit = handleSubmit(({ currentPassword, newPassword }) => {
-    setMessage(null);
-    change.mutate(
-      { currentPassword, newPassword },
-      {
-        onSuccess: () => {
-          reset();
-          setMessage({ tone: 'success', text: 'Password changed. Other devices have been signed out.' });
-        },
-        onError: (error) => {
-          const text = applyServerErrors(error, setError);
-          if (text) setMessage({ tone: 'error', text });
-        },
-      },
-    );
-  });
-
-  return (
-    <form onSubmit={onSubmit} noValidate className="space-y-4">
-      <TextField
-        label="Current password"
-        type="password"
-        autoComplete="current-password"
-        error={errors.currentPassword?.message}
-        {...register('currentPassword')}
-      />
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <TextField
-          label="New password"
-          type="password"
-          autoComplete="new-password"
-          hint="At least 8 characters"
-          error={errors.newPassword?.message}
-          {...register('newPassword')}
-        />
-        <TextField
-          label="Confirm new password"
-          type="password"
-          autoComplete="new-password"
-          error={errors.confirmPassword?.message}
-          {...register('confirmPassword')}
-        />
-      </div>
-      {message && <Alert tone={message.tone}>{message.text}</Alert>}
-      <div className="flex justify-end">
-        <Button type="submit" variant="secondary" isLoading={change.isPending}>
-          <KeyRound className="size-4" aria-hidden="true" />
-          Change password
-        </Button>
-      </div>
-    </form>
-  );
-}
-
 export function ProfilePage() {
   const { user } = useAuth();
-  const logout = useLogout();
-  const logoutAll = useLogoutAll();
   if (!user) return null;
 
   return (
     <div className="space-y-4 lg:space-y-5">
       <PageHeader
-        hideTitleOnMobile
         title="My profile"
-        description="Your details, health information and account security."
+        description="Your photo, details and health information."
       />
 
       <div className="flex flex-col items-center gap-3 rounded-xl border border-slate-200 bg-white p-5 text-center sm:flex-row sm:text-left">
-        <Avatar name={user.name} size="xl" />
+        <ProfilePhoto user={user} />
         <div className="min-w-0 flex-1">
           <p className="text-lg font-semibold text-slate-900">{user.name}</p>
           <p className="flex items-center justify-center gap-1.5 text-sm text-slate-500 sm:justify-start">
@@ -327,43 +246,7 @@ export function ProfilePage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-5 lg:gap-5">
-        <div className="lg:col-span-3">
-          <ProfileForm user={user} />
-        </div>
-        <div className="space-y-4 lg:col-span-2 lg:space-y-5">
-          <Section
-            icon={ShieldCheck}
-            title="Password"
-            description="Changing it signs out your other devices."
-          >
-            <PasswordForm />
-          </Section>
-          <Section icon={MonitorSmartphone} title="Sessions">
-            <div className="space-y-2">
-              <Button
-                variant="secondary"
-                className="w-full"
-                isLoading={logout.isPending}
-                onClick={() => logout.mutate()}
-              >
-                <LogOut className="size-4" aria-hidden="true" />
-                Sign out
-              </Button>
-              <Button
-                variant="ghost"
-                className="w-full text-red-700 hover:bg-red-50"
-                isLoading={logoutAll.isPending}
-                onClick={() => {
-                  if (window.confirm('Sign out on every device, including this one?')) logoutAll.mutate();
-                }}
-              >
-                Sign out of all devices
-              </Button>
-            </div>
-          </Section>
-        </div>
-      </div>
+      <ProfileForm user={user} />
     </div>
   );
 }

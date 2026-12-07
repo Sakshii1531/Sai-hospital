@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 import { idParamsSchema } from '../../core/http/schemas.js';
 import {
   bearerAuth,
@@ -35,6 +37,31 @@ export function registerUserDocs() {
       },
     },
     responses: { 200: successResponse(User), 401: errorResponses[401], 422: errorResponses[422] },
+  });
+
+  registry.registerPath({
+    method: 'put',
+    path: '/users/me/photo',
+    tags: ['Users'],
+    summary: 'Upload or replace your profile photo: JPG, PNG or WebP, up to 2 MB',
+    security,
+    request: {
+      body: {
+        content: {
+          'multipart/form-data': { schema: z.object({ photo: z.string().openapi({ format: 'binary' }) }) },
+        },
+      },
+    },
+    responses: { 200: successResponse(User), 400: errorResponses[400], 401: errorResponses[401] },
+  });
+
+  registry.registerPath({
+    method: 'delete',
+    path: '/users/me/photo',
+    tags: ['Users'],
+    summary: 'Remove your profile photo',
+    security,
+    responses: { 200: successResponse(User), 401: errorResponses[401] },
   });
 
   registry.registerPath({

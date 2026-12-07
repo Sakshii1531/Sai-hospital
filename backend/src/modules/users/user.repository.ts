@@ -53,6 +53,31 @@ export const userRepository = {
     await UserModel.updateOne({ _id: id }, { passwordHash, passwordChangedAt: new Date() }).exec();
   },
 
+  async setPasswordResetToken(id: string, tokenHash: string, expiresAt: Date) {
+    await UserModel.updateOne(
+      { _id: id },
+      { passwordResetTokenHash: tokenHash, passwordResetExpiresAt: expiresAt },
+    ).exec();
+  },
+
+  /**
+   * Uses a reset token: sets the new password and clears the token in one atomic step, so a
+   * token works once. Returns the user's id, or null if the token is unknown or expired.
+   */
+  async resetPasswordByToken(tokenHash: string, passwordHash: string) {
+    const user = await UserModel.findOneAndUpdate(
+      { passwordResetTokenHash: tokenHash, passwordResetExpiresAt: { $gt: new Date() } },
+      {
+        $set: { passwordHash, passwordChangedAt: new Date() },
+        $unset: { passwordResetTokenHash: 1, passwordResetExpiresAt: 1 },
+      },
+    )
+      .select('_id isActive')
+      .lean<Pick<User, '_id' | 'isActive'>>()
+      .exec();
+    return user ? { id: user._id.toString(), isActive: user.isActive } : null;
+  },
+
   findByEmailWithPassword(email: string) {
     return UserModel.findOne({ email: email.toLowerCase() }).select('+passwordHash').lean<User>().exec();
   },

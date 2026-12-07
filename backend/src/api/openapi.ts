@@ -6,6 +6,7 @@ import { API_V1_PREFIX } from '../config/constants.js';
 import { registry } from '../core/openapi/registry.js';
 import { registerAppointmentDocs } from '../modules/appointments/index.js';
 import { registerAuthDocs } from '../modules/auth/index.js';
+import { registerBannerDocs } from '../modules/banners/index.js';
 import { registerBranchDocs } from '../modules/branches/index.js';
 import { registerDashboardDocs } from '../modules/dashboard/index.js';
 import { registerDepartmentDocs } from '../modules/departments/index.js';
@@ -16,6 +17,7 @@ import { registerLabOrderDocs } from '../modules/lab-orders/index.js';
 import { registerMembershipsDocs } from '../modules/memberships/index.js';
 import { registerNewsletterDocs } from '../modules/newsletter/index.js';
 import { registerPaymentDocs } from '../modules/payments/index.js';
+import { registerReviewDocs } from '../modules/reviews/index.js';
 import { registerSettingsDocs } from '../modules/settings/index.js';
 import { registerSupportDocs } from '../modules/support/index.js';
 import { registerUserDocs } from '../modules/users/index.js';
@@ -38,6 +40,8 @@ export function getOpenApiDocument() {
     registerSettingsDocs();
     registerSupportDocs();
     registerFaqDocs();
+    registerBannerDocs();
+    registerReviewDocs();
     registerNewsletterDocs();
 
     document = new OpenApiGeneratorV31(registry.definitions).generateDocument({

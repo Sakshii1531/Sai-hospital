@@ -86,7 +86,7 @@ export function MembershipPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader {...PATIENT_MEMBERSHIP_PAGE} hideTitleOnMobile />
+      <PageHeader {...PATIENT_MEMBERSHIP_PAGE} />
       {active && <CurrentMembership membership={active} />}
       {pay.isSuccess && pay.data && (
         <Alert tone="success">Payment received. Your membership is now active.</Alert>
@@ -103,7 +103,7 @@ export function MembershipPage() {
           !active &&
           (!isPatient ? (
             <Link
-              to="/app/login"
+              to="/login"
               state={{ from: location.pathname + location.search }}
               className={cn(buttonStyles({ variant: 'secondary' }), 'w-full')}
             >

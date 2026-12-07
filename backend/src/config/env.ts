@@ -55,6 +55,10 @@ const envSchema = z.object({
   RAZORPAY_KEY_ID: z.string().min(1).optional(),
   RAZORPAY_KEY_SECRET: z.string().min(1).optional(),
   RAZORPAY_WEBHOOK_SECRET: z.string().min(1).optional(),
+  // Without Razorpay keys, a built-in mock gateway (test success / failure screen) takes online
+  // payments instead. On by default outside production; set false to show "pay at the counter".
+  // Never turn it on in production: it marks items paid without taking any money.
+  MOCK_PAYMENTS: z.stringbool().optional(),
 
   // Lab report storage: Cloudinary when configured, otherwise the local UPLOAD_DIR folder.
   CLOUDINARY_CLOUD_NAME: z.string().min(1).optional(),
@@ -62,6 +66,24 @@ const envSchema = z.object({
   CLOUDINARY_API_SECRET: z.string().min(1).optional(),
   UPLOAD_DIR: z.string().min(1).default('uploads'),
   MAX_UPLOAD_MB: z.coerce.number().int().min(1).max(50).default(10),
+
+  // The website's public address, used in links inside emails (e.g. password reset).
+  APP_URL: z.url().default('http://localhost:5173'),
+  PASSWORD_RESET_TTL_MINUTES: z.coerce
+    .number()
+    .int()
+    .min(5)
+    .max(24 * 60)
+    .default(30),
+
+  // Outgoing email over SMTP (optional). Without SMTP_HOST, emails are not sent: in development
+  // their content (with any link) is written to the log instead, so flows can still be tested.
+  SMTP_HOST: z.string().min(1).optional(),
+  SMTP_PORT: z.coerce.number().int().positive().default(587),
+  SMTP_SECURE: z.stringbool().default(false),
+  SMTP_USER: z.string().min(1).optional(),
+  SMTP_PASS: z.string().min(1).optional(),
+  MAIL_FROM: z.string().min(1).default('Sai Hospital <no-reply@saihospital.local>'),
 });
 
 const withoutEmpty = Object.fromEntries(Object.entries(process.env).filter(([, v]) => v !== ''));

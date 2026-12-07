@@ -19,6 +19,7 @@ export const UserSchema = z.object({
   address: z.string().optional(),
   emergencyContactName: z.string().optional(),
   emergencyContactPhone: z.string().optional(),
+  photoUrl: z.string().optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });

@@ -5,6 +5,7 @@ import {
   CalendarPlus,
   FileText,
   FlaskConical,
+  GalleryHorizontalEnd,
   IdCard,
   TestTubes,
   House,
@@ -12,6 +13,7 @@ import {
   LayoutDashboard,
   Mail,
   MessageCircleQuestion,
+  Star,
   MessagesSquare,
   Phone,
   Receipt,
@@ -70,30 +72,42 @@ export const siteNav: NavItem[] = [
 ];
 
 /**
- * The patient app (/app). Items with a `mobileLabel` are the bottom tabs on phones (max 4);
+ * The installed patient app (/my-account and the other patient pages). Items with a `mobileLabel` are the bottom tabs on phones (max 4);
  * the rest live in the "More" sheet.
  */
 export const appNav: NavItem[] = [
-  { to: '/app', label: 'Home', mobileLabel: 'Home', icon: House, section: 'Care' },
-  { to: '/app/book', label: 'Book appointment', mobileLabel: 'Book', icon: CalendarPlus, section: 'Care' },
+  { to: '/my-account', label: 'Home', mobileLabel: 'Home', icon: House, section: 'Care' },
+  { to: '/book-appointment', label: 'Book appointment', mobileLabel: 'Book', icon: CalendarPlus, section: 'Care' },
   {
-    to: '/app/appointments',
+    to: '/my-appointments',
     label: 'My appointments',
     mobileLabel: 'Visits',
     icon: CalendarDays,
     section: 'Care',
   },
   {
-    to: '/app/lab-orders',
+    to: '/my-reports',
     label: 'Lab orders & reports',
     mobileLabel: 'Reports',
     icon: FileText,
     section: 'Health records',
   },
-  { to: '/app/tests', label: 'Lab tests', icon: FlaskConical, section: 'Health records' },
-  { to: '/app/membership', label: 'Membership', icon: BadgePercent, section: 'Account' },
-  { to: '/app/billing', label: 'Bills & payments', icon: Receipt, section: 'Account' },
-  { to: '/app/profile', label: 'My profile', icon: User, section: 'Account' },
+  { to: '/order-tests', label: 'Lab tests', icon: FlaskConical, section: 'Health records' },
+  { to: '/my-membership', label: 'Membership', icon: BadgePercent, section: 'Account' },
+  { to: '/my-bills', label: 'Bills & payments', icon: Receipt, section: 'Account' },
+  { to: '/my-profile', label: 'My profile', icon: User, section: 'Account' },
+];
+
+/**
+ * A signed-in patient's pages on the website: the "My account" menu in the header and the side
+ * menu on account pages. (Booking and ordering tests are actions, reached from buttons.)
+ */
+export const accountNav: NavItem[] = [
+  { to: '/my-profile', label: 'My profile', icon: User },
+  { to: '/my-appointments', label: 'My appointments', icon: CalendarDays },
+  { to: '/my-reports', label: 'My reports', icon: FileText },
+  { to: '/my-bills', label: 'My bills', icon: Receipt },
+  { to: '/my-membership', label: 'My membership', icon: BadgePercent },
 ];
 
 export const adminNav: NavItem[] = [
@@ -191,6 +205,20 @@ export const adminNav: NavItem[] = [
     icon: MessageCircleQuestion,
     section: 'Setup',
     keywords: 'questions answers website help frequently asked',
+  },
+  {
+    to: '/admin/banners',
+    label: 'Home banners',
+    icon: GalleryHorizontalEnd,
+    section: 'Setup',
+    keywords: 'carousel slider slides offers promotions app home mobile images',
+  },
+  {
+    to: '/admin/reviews',
+    label: 'Patient reviews',
+    icon: Star,
+    section: 'Setup',
+    keywords: 'testimonials ratings feedback website home',
   },
   {
     to: '/admin/newsletter',

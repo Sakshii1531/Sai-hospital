@@ -12,7 +12,11 @@ import {
   checkoutSchema,
   counterPaymentSchema,
   listPaymentsQuerySchema,
+  mockCompleteSchema,
   myPaymentsQuerySchema,
+  payableQuerySchema,
+  PayableSchema,
+  paymentIdParamsSchema,
   PaymentConfigSchema,
   PaymentSchema,
   revenueQuerySchema,
@@ -28,6 +32,8 @@ export function registerPaymentDocs() {
   const CheckoutRequest = registry.register('CheckoutRequest', checkoutSchema);
   const VerifyRequest = registry.register('VerifyPaymentRequest', verifyPaymentSchema);
   const CounterRequest = registry.register('CounterPaymentRequest', counterPaymentSchema);
+  const Payable = registry.register('Payable', PayableSchema);
+  const MockCompleteRequest = registry.register('MockCompleteRequest', mockCompleteSchema);
   const security = [{ [bearerAuth.name]: [] }];
   const json = (schema: z.ZodType) => ({ content: { 'application/json': { schema } } });
   const tags = ['Payments'];
@@ -48,6 +54,38 @@ export function registerPaymentDocs() {
     security,
     request: { body: json(CheckoutRequest) },
     responses: { 201: successResponse(Checkout), 400: errorResponses[400], 404: errorResponses[404] },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/payments/payable',
+    tags,
+    summary: "An item's amount and whether the patient can pay it now (patient)",
+    security,
+    request: { query: payableQuerySchema },
+    responses: { 200: successResponse(Payable), 404: errorResponses[404] },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/payments/mine/{id}',
+    tags,
+    summary: "One of the patient's own payments, any status (patient)",
+    security,
+    request: { params: paymentIdParamsSchema },
+    responses: { 200: successResponse(Payment), 404: errorResponses[404] },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/payments/mock/{id}/complete',
+    tags,
+    summary: 'Finish a payment on the mock test gateway with success or failure (patient, non-production)',
+    security,
+    request: { params: paymentIdParamsSchema, body: json(MockCompleteRequest) },
+    responses: {
+      200: successResponse(Payment),
+      400: errorResponses[400],
+      404: errorResponses[404],
+      409: errorResponses[409],
+    },
   });
   registry.registerPath({
     method: 'post',

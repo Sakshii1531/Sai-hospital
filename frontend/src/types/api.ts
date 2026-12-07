@@ -31,6 +31,8 @@ export type PaymentPurpose = Payment['purpose'];
 export type Revenue = Schemas['Revenue'];
 export type SiteSettings = Schemas['SiteSettings'];
 export type Faq = Schemas['Faq'];
+export type Banner = Schemas['Banner'];
+export type Review = Schemas['Review'];
 export type PaginationMeta = Schemas['PaginationMeta'];
 export type ApiErrorBody = Schemas['ApiError']['error'];
 

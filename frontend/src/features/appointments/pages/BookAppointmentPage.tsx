@@ -17,6 +17,7 @@ import { useBranchOptions } from '@/features/branches';
 import { useDepartmentOptions } from '@/features/departments';
 import { useDoctors } from '@/features/doctors';
 import { consultationPrice, useActiveMembership } from '@/features/memberships';
+import { payPath } from '@/features/payments';
 import { toApiError } from '@/lib/api-error';
 import { cn } from '@/lib/cn';
 import { formatCurrency, formatDate, formatTimeOfDay } from '@/lib/format';
@@ -155,13 +156,18 @@ export function BookAppointmentPage() {
   const confirm = () =>
     book.mutate(
       { doctorId: picked.doctorId, date: picked.date, time: picked.time },
-      { onSuccess: () => navigate('/app/appointments', { state: { booked: true } }) },
+      {
+        // Something to pay: straight to the payment screen. Free visits are done.
+        onSuccess: (appointment) =>
+          appointment.paymentStatus === 'unpaid' && appointment.fee > 0
+            ? navigate(payPath('appointment', appointment.id), { state: { booked: true } })
+            : navigate('/my-appointments', { state: { booked: true } }),
+      },
     );
 
   return (
     <div className="space-y-4 pb-24 lg:space-y-5 lg:pb-0">
       <PageHeader
-        hideTitleOnMobile
         title="Book appointment"
         description="Choose a speciality, a doctor and a time that suits you."
       />

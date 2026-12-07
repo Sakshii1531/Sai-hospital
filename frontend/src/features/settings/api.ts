@@ -41,6 +41,11 @@ export function useSetSiteImage(slot: 'hero-image' | 'faq-image') {
 
 export const useSetHeroImage = () => useSetSiteImage('hero-image');
 
+/** The hospital's name from Admin › Settings, or the built-in one until settings load. */
+export function useSiteName() {
+  return useSiteSettings().data?.hospitalName ?? site.name;
+}
+
 /**
  * Phone numbers and chat availability to show visitors (from Admin › Settings). Falls back to
  * the static site config until settings load, or if a number was never set.

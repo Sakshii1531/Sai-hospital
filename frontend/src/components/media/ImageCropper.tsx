@@ -59,6 +59,8 @@ interface ImageCropperProps {
   hint: ReactNode;
   applyLabel?: string;
   busy?: boolean;
+  /** Controls under the frame instead of beside it, for wide frames (e.g. banners). */
+  stacked?: boolean;
   onCancel: () => void;
   onApply: (image: CroppedImage) => void;
 }
@@ -85,6 +87,7 @@ export function ImageCropper({
   busy = false,
   onCancel,
   onApply,
+  stacked = false,
 }: ImageCropperProps) {
   const image = useRef<HTMLImageElement>(null);
   const drag = useRef<{ pointer: Point; offset: Point } | null>(null);
@@ -184,7 +187,12 @@ export function ImageCropper({
   const scale = layout ? scaleOf(layout) : 1;
   const pending = working || busy;
   return (
-    <div className="flex flex-col gap-4 rounded-md border border-slate-200 bg-slate-50 p-3 sm:flex-row">
+    <div
+      className={cn(
+        'flex flex-col gap-4 rounded-md border border-slate-200 bg-slate-50 p-3',
+        !stacked && 'sm:flex-row',
+      )}
+    >
       <div
         role="application"
         aria-label="Crop area. Drag or use the arrow keys to move the image, plus and minus to zoom."
@@ -195,7 +203,8 @@ export function ImageCropper({
         onPointerCancel={() => (drag.current = null)}
         onKeyDown={onKeyDown}
         className={cn(
-          'relative shrink-0 cursor-grab touch-none self-start overflow-hidden rounded-md select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 active:cursor-grabbing',
+          'relative shrink-0 cursor-grab touch-none overflow-hidden rounded-md select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 active:cursor-grabbing',
+          stacked ? 'self-center' : 'self-start',
           viewportClassName,
         )}
         style={{ width: view.width, height: view.height }}

@@ -4,10 +4,11 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 
 import { PageLoader } from '@/components/feedback';
 import { Avatar, Spinner } from '@/components/ui';
-import { site } from '@/config/site';
+import { useSiteName } from '@/features/settings';
 import { useAuth, useLogout } from '@/features/auth';
 import { cn } from '@/lib/cn';
 
+import { BackButton } from './BackButton';
 import { filterNav, findCurrentItem, type NavItem } from './navigation';
 import { SidebarSearch } from './SidebarSearch';
 
@@ -53,6 +54,7 @@ export function PanelLayout({
   const rootPath = nav[0]?.to;
   const current = useCurrentItem(nav);
   const isAdmin = variant === 'admin';
+  const isRoot = useLocation().pathname === rootPath;
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const shown = filterNav(nav, search);
@@ -132,10 +134,12 @@ export function PanelLayout({
 
       <div className="flex min-w-0 flex-1 flex-col pb-20 lg:pb-0">
         <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-4 border-b border-slate-200 bg-white/95 px-4 backdrop-blur lg:px-6">
-          <div className="lg:hidden">
+          <div className="flex min-w-0 items-center gap-1 lg:hidden">
+            {!isRoot && <BackButton fallback={rootPath ?? '/'} />}
             <Brand subtitle={subtitle} />
           </div>
           <nav aria-label="Breadcrumb" className="hidden min-w-0 items-center gap-1.5 text-[13px] lg:flex">
+            {!isRoot && <BackButton fallback={rootPath ?? '/'} className="mr-1 size-8" />}
             <span className="text-slate-500">{subtitle}</span>
             {current && (
               <>
@@ -212,13 +216,14 @@ export function PanelLayout({
 }
 
 function Brand({ subtitle }: { subtitle: string }) {
+  const siteName = useSiteName();
   return (
     <div className="flex items-center gap-2.5">
       <span className="flex size-7 items-center justify-center rounded-md bg-brand-600 text-[13px] font-semibold text-white">
-        {site.name.charAt(0)}
+        {siteName.charAt(0)}
       </span>
       <div className="leading-tight">
-        <p className="text-sm font-semibold text-slate-900">{site.name}</p>
+        <p className="text-sm font-semibold text-slate-900">{siteName}</p>
         <p className="text-[11px] text-slate-500">{subtitle}</p>
       </div>
     </div>

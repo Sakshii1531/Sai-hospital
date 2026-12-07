@@ -6,6 +6,11 @@ import type { PublicImage } from '../../infra/storage.js';
 export interface SiteSettings {
   _id: Types.ObjectId;
   key: 'site';
+  /** Name shown across the website, app and emails. */
+  hospitalName?: string;
+  /** Home banner heading and the line under it. */
+  heroTitle?: string;
+  heroText?: string;
   supportPhone?: string;
   emergencyPhone?: string;
   supportEmail?: string;
@@ -37,6 +42,9 @@ const publicImageSchema = new Schema<PublicImage>(
 const settingsSchema = new Schema<SiteSettings>(
   {
     key: { type: String, enum: ['site'], required: true, unique: true },
+    hospitalName: { type: String, trim: true, maxlength: 80 },
+    heroTitle: { type: String, trim: true, maxlength: 80 },
+    heroText: { type: String, trim: true, maxlength: 240 },
     supportPhone: { type: String, trim: true },
     emergencyPhone: { type: String, trim: true },
     supportEmail: { type: String, trim: true, lowercase: true },

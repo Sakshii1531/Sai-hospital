@@ -1,4 +1,5 @@
 export { paymentKeys, usePaymentConfig, usePayOnline } from './api';
+export { PAYABLE_PAGES, payPath } from './payable-pages';
 export { ItemPaymentBadge, PaymentStatusBadge } from './components/PaymentBadges';
 export { PayOnlineButton } from './components/PayOnlineButton';
 export { RecordPaymentModal, type CounterPaymentItem } from './components/RecordPaymentModal';

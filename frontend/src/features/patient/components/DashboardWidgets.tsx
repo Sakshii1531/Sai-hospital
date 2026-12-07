@@ -84,7 +84,7 @@ export function NextAppointmentCard({ appointment: a }: { appointment?: Appointm
           Book a consultation with one of our specialists
         </p>
         <Link
-          to="/app/book"
+          to="/book-appointment"
           className="relative mt-5 inline-flex h-10 items-center gap-2 rounded-lg bg-white px-4 text-sm font-semibold text-brand-700 hover:bg-brand-50"
         >
           <CalendarPlus className="size-4" aria-hidden="true" />
@@ -130,7 +130,7 @@ export function NextAppointmentCard({ appointment: a }: { appointment?: Appointm
         </div>
       </dl>
       <Link
-        to="/app/appointments"
+        to="/my-appointments"
         className="relative mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-white hover:underline"
       >
         Manage appointment
@@ -141,10 +141,10 @@ export function NextAppointmentCard({ appointment: a }: { appointment?: Appointm
 }
 
 const QUICK_ACTIONS = [
-  { to: '/app/book', label: 'Book visit', icon: CalendarPlus, tone: 'bg-brand-50 text-brand-700' },
-  { to: '/app/tests', label: 'Lab tests', icon: FlaskConical, tone: 'bg-violet-50 text-violet-700' },
-  { to: '/app/lab-orders', label: 'Reports', icon: FileText, tone: 'bg-sky-50 text-sky-700' },
-  { to: '/app/billing', label: 'Bills', icon: Receipt, tone: 'bg-amber-50 text-amber-700' },
+  { to: '/book-appointment', label: 'Book visit', icon: CalendarPlus, tone: 'bg-brand-50 text-brand-700' },
+  { to: '/order-tests', label: 'Lab tests', icon: FlaskConical, tone: 'bg-violet-50 text-violet-700' },
+  { to: '/my-reports', label: 'Reports', icon: FileText, tone: 'bg-sky-50 text-sky-700' },
+  { to: '/my-bills', label: 'Bills', icon: Receipt, tone: 'bg-amber-50 text-amber-700' },
 ];
 
 export function QuickActions() {
@@ -181,7 +181,7 @@ function DateBlock({ date }: { date: string }) {
 
 export function UpcomingVisits({ items }: { items: Appointment[] }) {
   return (
-    <Section title="Upcoming visits" to="/app/appointments">
+    <Section title="Upcoming visits" to="/my-appointments">
       {items.length === 0 ? (
         <EmptyLine icon={CalendarClock} text="Nothing else scheduled." />
       ) : (
@@ -207,13 +207,13 @@ export function UpcomingVisits({ items }: { items: Appointment[] }) {
 
 export function RecentLabOrders({ items }: { items: LabOrder[] }) {
   return (
-    <Section title="Lab orders" to="/app/lab-orders">
+    <Section title="Lab orders" to="/my-reports">
       {items.length === 0 ? (
         <EmptyLine
           icon={FlaskConical}
           text="No lab tests ordered yet."
           action={
-            <Link to="/app/tests" className={buttonStyles({ variant: 'secondary', size: 'sm' })}>
+            <Link to="/order-tests" className={buttonStyles({ variant: 'secondary', size: 'sm' })}>
               Browse tests
             </Link>
           }
@@ -222,7 +222,7 @@ export function RecentLabOrders({ items }: { items: LabOrder[] }) {
         <ul className="divide-y divide-slate-100">
           {items.map((o) => (
             <li key={o.id}>
-              <Link to="/app/lab-orders" className="flex items-center gap-3 py-3">
+              <Link to="/my-reports" className="flex items-center gap-3 py-3">
                 <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-violet-50 text-violet-700">
                   <FlaskConical className="size-5" aria-hidden="true" />
                 </span>
@@ -254,7 +254,7 @@ export function MembershipSummary({
   if (membership) {
     return (
       <Link
-        to="/app/membership"
+        to="/my-membership"
         className="flex items-center gap-3.5 rounded-xl border border-brand-200 bg-brand-50 p-4 hover:bg-brand-100/60"
       >
         <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-white">
@@ -275,7 +275,7 @@ export function MembershipSummary({
   if (cheapestPlan === undefined) return null;
   return (
     <Link
-      to="/app/membership"
+      to="/my-membership"
       className="flex items-center gap-3.5 rounded-xl border border-amber-200 bg-amber-50 p-4 hover:bg-amber-100/60"
     >
       <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-white">
@@ -304,7 +304,7 @@ export function ProfilePrompt({ user }: { user: User }) {
   const done = 4 - missing.length;
   return (
     <Link
-      to="/app/profile"
+      to="/my-profile"
       className="flex items-center gap-3.5 rounded-xl border border-slate-200 bg-white p-4 hover:border-brand-200"
     >
       <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700">

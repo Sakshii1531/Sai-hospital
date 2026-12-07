@@ -1,15 +1,36 @@
-import { createBrowserRouter, type RouteObject } from 'react-router';
+import { createBrowserRouter, Navigate, type RouteObject } from 'react-router';
 
 import { ComingSoon, RouteError } from '@/components/feedback';
 import { GuestOnly, RequireAuth } from '@/features/auth';
 import { AdminLayout } from '@/layouts/AdminLayout';
 import { AuthLayout } from '@/layouts/AuthLayout';
+import { useIsAppMode } from '@/hooks/use-installed-app';
+import { AccountFrame, AccountLayout, ActionFrame } from '@/layouts/AccountLayout';
 import { AppAuthLayout } from '@/layouts/AppAuthLayout';
-import { AppLayout } from '@/layouts/AppLayout';
 import { adminNav, type NavItem } from '@/layouts/navigation';
 import { ContainedPage, SiteLayout } from '@/layouts/SiteLayout';
 
-import { MovedToApp } from './MovedToApp';
+import { Moved } from './Moved';
+
+/** Old patient URLs and where those pages live now. */
+const MOVED: Record<string, string> = {
+  '/app': '/my-account',
+  '/app/login': '/login',
+  '/app/register': '/register',
+  '/app/book': '/book-appointment',
+  '/app/appointments': '/my-appointments',
+  '/app/lab-orders': '/my-reports',
+  '/app/tests': '/order-tests',
+  '/app/membership': '/my-membership',
+  '/app/billing': '/my-bills',
+  '/app/profile': '/my-profile',
+  '/account': '/my-account',
+  '/book': '/book-appointment',
+  '/appointments': '/my-appointments',
+  '/lab-orders': '/my-reports',
+  '/billing': '/my-bills',
+  '/profile': '/my-profile',
+};
 
 /** Routes for nav entries whose module isn't built yet. */
 const comingSoonRoutes = (nav: NavItem[]): RouteObject[] =>
@@ -59,16 +80,23 @@ export const router = createBrowserRouter([
               },
             ],
           },
+          {
+            // The mobile app's Profile tab (account pages, sign in, install…). Desktop: redirects.
+            path: '/me',
+            lazy: async () => ({
+              Component: (await import('@/features/site/pages/ProfileHubPage')).ProfileHubPage,
+            }),
+          },
+          {
+            // The mobile app's Help & FAQs screen (from Profile). Desktop: the home page's FAQs.
+            path: '/faqs',
+            lazy: async () => ({
+              Component: (await import('@/features/site/pages/HelpPage')).HelpPage,
+            }),
+          },
         ],
       },
-      // Older patient links (before the app moved to /app) keep working.
-      ...['login', 'register', 'book', 'appointments', 'lab-orders', 'billing', 'profile'].map((path) => ({
-        path: `/${path}`,
-        element: <MovedToApp path={`/app/${path}`} />,
-      })),
-      { path: '/account', element: <MovedToApp path="/app" /> },
-
-      // ── Patient app (phone-first): http://localhost:5173/app ──────────────
+      // ── Sign in and registration: http://localhost:5173/login ─────────────
       {
         element: <GuestOnly />,
         children: [
@@ -76,82 +104,150 @@ export const router = createBrowserRouter([
             element: <AppAuthLayout />,
             children: [
               {
-                path: '/app/login',
+                path: '/login',
                 lazy: async () => ({
                   Component: (await import('@/features/auth/pages/LoginPage')).LoginPage,
                 }),
               },
               {
-                path: '/app/register',
+                path: '/register',
                 lazy: async () => ({
                   Component: (await import('@/features/auth/pages/RegisterPage')).RegisterPage,
                 }),
               },
+              {
+                path: '/forgot-password',
+                lazy: async () => ({
+                  Component: (await import('@/features/auth/pages/ForgotPasswordPage')).ForgotPasswordPage,
+                }),
+              },
             ],
           },
         ],
       },
+      // The emailed reset link works whether or not someone is signed in on this browser.
       {
-        element: <RequireAuth roles={['patient']} loginPath="/app/login" />,
+        element: <AppAuthLayout />,
         children: [
           {
-            element: <AppLayout />,
+            path: '/reset-password',
+            lazy: async () => ({
+              Component: (await import('@/features/auth/pages/ResetPasswordPage')).ResetPasswordPage,
+            }),
+          },
+        ],
+      },
+
+      // ── A patient's own pages: http://localhost:5173/my-profile ───────────
+      // Part of the website in a browser; the app layout inside the installed app.
+      {
+        element: <RequireAuth roles={['patient']} loginPath="/login" />,
+        children: [
+          {
+            // The test payment gateway (no Razorpay keys, outside production): a full screen of its own.
+            path: '/pay/gateway/:paymentId',
+            lazy: async () => ({
+              Component: (await import('@/features/payments/pages/MockGatewayPage')).MockGatewayPage,
+            }),
+          },
+          {
+            element: <AccountLayout />,
             children: [
               {
-                path: '/app',
-                lazy: async () => ({
-                  Component: (await import('@/features/patient/pages/PatientDashboardPage'))
-                    .PatientDashboardPage,
-                }),
+                element: <AccountFrame />,
+                children: [
+                  {
+                    // The health dashboard in the app (phones, tablets, installed app); on the
+                    // desktop website the header's "My account" menu replaces it: the profile.
+                    path: '/my-account',
+                    lazy: async () => {
+                      const { PatientDashboardPage } =
+                        await import('@/features/patient/pages/PatientDashboardPage');
+                      return {
+                        Component: function MyAccount() {
+                          return useIsAppMode() ? (
+                            <PatientDashboardPage />
+                          ) : (
+                            <Navigate to="/my-profile" replace />
+                          );
+                        },
+                      };
+                    },
+                  },
+                  {
+                    path: '/my-profile',
+                    lazy: async () => ({
+                      Component: (await import('@/features/patient/pages/ProfilePage')).ProfilePage,
+                    }),
+                  },
+                  {
+                    path: '/my-appointments',
+                    lazy: async () => ({
+                      Component: (await import('@/features/appointments/pages/MyAppointmentsPage'))
+                        .MyAppointmentsPage,
+                    }),
+                  },
+                  {
+                    path: '/my-reports',
+                    lazy: async () => ({
+                      Component: (await import('@/features/lab-orders/pages/MyLabOrdersPage'))
+                        .MyLabOrdersPage,
+                    }),
+                  },
+                  {
+                    path: '/my-membership',
+                    lazy: async () => ({
+                      Component: (await import('@/features/patient/pages/MembershipPage')).MembershipPage,
+                    }),
+                  },
+                  {
+                    path: '/my-bills',
+                    lazy: async () => ({
+                      Component: (await import('@/features/payments/pages/BillingPage')).BillingPage,
+                    }),
+                  },
+                ],
               },
+              // Actions, not account pages: their own full-width page, without the account menu.
               {
-                path: '/app/book',
-                lazy: async () => ({
-                  Component: (await import('@/features/appointments/pages/BookAppointmentPage'))
-                    .BookAppointmentPage,
-                }),
-              },
-              {
-                path: '/app/appointments',
-                lazy: async () => ({
-                  Component: (await import('@/features/appointments/pages/MyAppointmentsPage'))
-                    .MyAppointmentsPage,
-                }),
-              },
-              {
-                path: '/app/lab-orders',
-                lazy: async () => ({
-                  Component: (await import('@/features/lab-orders/pages/MyLabOrdersPage')).MyLabOrdersPage,
-                }),
-              },
-              {
-                path: '/app/tests',
-                lazy: async () => ({
-                  Component: (await import('@/features/patient/pages/LabTestsPage')).LabTestsPage,
-                }),
-              },
-              {
-                path: '/app/membership',
-                lazy: async () => ({
-                  Component: (await import('@/features/patient/pages/MembershipPage')).MembershipPage,
-                }),
-              },
-              {
-                path: '/app/billing',
-                lazy: async () => ({
-                  Component: (await import('@/features/payments/pages/BillingPage')).BillingPage,
-                }),
-              },
-              {
-                path: '/app/profile',
-                lazy: async () => ({
-                  Component: (await import('@/features/patient/pages/ProfilePage')).ProfilePage,
-                }),
+                element: <ActionFrame />,
+                children: [
+                  {
+                    path: '/book-appointment',
+                    lazy: async () => ({
+                      Component: (await import('@/features/appointments/pages/BookAppointmentPage'))
+                        .BookAppointmentPage,
+                    }),
+                  },
+                  {
+                    // Pay for an item: right after booking a visit, or from "Pay" on an unpaid one.
+                    path: '/pay/:purpose/:referenceId',
+                    lazy: async () => ({
+                      Component: (await import('@/features/payments/pages/PayPage')).PayPage,
+                    }),
+                  },
+                  {
+                    path: '/pay/result/:paymentId',
+                    lazy: async () => ({
+                      Component: (await import('@/features/payments/pages/PaymentResultPage'))
+                        .PaymentResultPage,
+                    }),
+                  },
+                  {
+                    path: '/order-tests',
+                    lazy: async () => ({
+                      Component: (await import('@/features/patient/pages/LabTestsPage')).LabTestsPage,
+                    }),
+                  },
+                ],
               },
             ],
           },
         ],
       },
+
+      // Older links (/app/…, and /book, /profile… from before that) keep working.
+      ...Object.entries(MOVED).map(([from, to]) => ({ path: from, element: <Moved to={to} /> })),
 
       // ── Admin panel: http://localhost:5173/admin ──────────────────────────
       {
@@ -267,6 +363,18 @@ export const router = createBrowserRouter([
                 path: '/admin/faqs',
                 lazy: async () => ({
                   Component: (await import('@/features/faqs/pages/FaqsPage')).FaqsPage,
+                }),
+              },
+              {
+                path: '/admin/banners',
+                lazy: async () => ({
+                  Component: (await import('@/features/banners/pages/BannersPage')).BannersPage,
+                }),
+              },
+              {
+                path: '/admin/reviews',
+                lazy: async () => ({
+                  Component: (await import('@/features/reviews/pages/ReviewsPage')).ReviewsPage,
                 }),
               },
               {

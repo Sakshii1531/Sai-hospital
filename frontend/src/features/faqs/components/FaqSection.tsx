@@ -25,8 +25,8 @@ function FaqItem({ faq, open, onToggle }: { faq: Faq; open: boolean; onToggle: (
       className={cn(
         'border bg-white transition-[border-radius,box-shadow,border-color] duration-200',
         open
-          ? 'rounded-3xl border-brand-200 shadow-md shadow-brand-900/5'
-          : 'rounded-[1.75rem] border-slate-200 shadow-sm hover:border-slate-300 hover:shadow',
+          ? 'rounded-2xl border-brand-200 sm:rounded-3xl shadow-md shadow-brand-900/5'
+          : 'rounded-2xl border-slate-200 shadow-sm sm:rounded-[1.75rem] hover:border-slate-300 hover:shadow',
       )}
     >
       <h3>
@@ -36,7 +36,7 @@ function FaqItem({ faq, open, onToggle }: { faq: Faq; open: boolean; onToggle: (
           aria-expanded={open}
           aria-controls={`${id}-a`}
           onClick={onToggle}
-          className="flex w-full items-center justify-between gap-4 rounded-[1.75rem] px-6 py-4 text-left text-[15px] font-semibold text-slate-800 focus-visible:ring-2 focus-visible:ring-brand-300 focus-visible:outline-none sm:px-7"
+          className="flex w-full items-center justify-between gap-4 rounded-2xl px-4 py-3 text-left text-sm font-semibold sm:rounded-[1.75rem] sm:px-6 sm:py-4 sm:text-[15px] text-slate-800 focus-visible:ring-2 focus-visible:ring-brand-300 focus-visible:outline-none sm:px-7"
         >
           {faq.question}
           <ChevronDown
@@ -60,7 +60,7 @@ function FaqItem({ faq, open, onToggle }: { faq: Faq; open: boolean; onToggle: (
         inert={!open}
       >
         <div className="overflow-hidden">
-          <p className="px-6 pb-5 text-sm leading-relaxed whitespace-pre-line text-slate-600 sm:px-7">
+          <p className="px-4 pb-4 text-[13px] leading-relaxed sm:px-6 sm:pb-5 sm:text-sm whitespace-pre-line text-slate-600 sm:px-7">
             {faq.answer}
           </p>
         </div>
@@ -148,7 +148,7 @@ export function FaqSection({ className }: { className?: string }) {
         style={{
           transform: `perspective(1200px) rotateX(${tilt.x.toFixed(2)}deg) rotateY(${tilt.y.toFixed(2)}deg)`,
         }}
-        className="relative overflow-hidden rounded-[2rem] bg-white px-5 pt-10 pb-5 shadow-sm ring-1 ring-slate-900/5 transition-transform duration-150 ease-out will-change-transform motion-reduce:transform-none sm:px-10 sm:pt-14 sm:pb-6 lg:px-20"
+        className="relative overflow-hidden rounded-2xl bg-white px-3.5 pt-6 pb-4 shadow-md shadow-slate-900/5 sm:rounded-[2rem] ring-1 ring-slate-900/5 transition-transform duration-150 ease-out will-change-transform motion-reduce:transform-none sm:px-10 sm:pt-14 sm:pb-6 lg:px-20"
       >
         <div
           aria-hidden="true"
@@ -162,12 +162,12 @@ export function FaqSection({ className }: { className?: string }) {
         />
         <h2
           id="faqs-title"
-          className="relative text-center text-3xl font-bold tracking-tight text-brand-800 sm:text-4xl"
+          className="relative text-center text-xl font-semibold tracking-tight text-brand-800 sm:text-4xl sm:font-bold"
         >
           FAQs
         </h2>
-        <div className="relative mt-7 grid items-start gap-10 lg:grid-cols-2 lg:gap-14">
-          <ul className="space-y-6">
+        <div className="relative mt-4 grid items-start gap-10 sm:mt-7 lg:grid-cols-2 lg:gap-14">
+          <ul className="space-y-2.5 sm:space-y-6">
             {faqs.data.map((faq) => (
               <FaqItem
                 key={faq.id}

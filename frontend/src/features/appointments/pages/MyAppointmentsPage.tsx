@@ -32,12 +32,11 @@ export function MyAppointmentsPage() {
   return (
     <div className="space-y-4 lg:space-y-5">
       <PageHeader
-        hideTitleOnMobile
         title="My appointments"
         description="Your visits, tokens and payments."
 
         actions={
-          <Link to="/app/book" className={cn(buttonStyles(), 'hidden sm:inline-flex')}>
+          <Link to="/book-appointment" className={cn(buttonStyles(), 'hidden sm:inline-flex')}>
             <CalendarPlus className="size-4" aria-hidden="true" />
             Book new
           </Link>
@@ -85,7 +84,7 @@ export function MyAppointmentsPage() {
               {scope === 'upcoming' ? 'No upcoming appointments' : 'No past appointments'}
             </p>
             {scope === 'upcoming' && (
-              <Link to="/app/book" className={buttonStyles()}>
+              <Link to="/book-appointment" className={buttonStyles()}>
                 <CalendarPlus className="size-4" aria-hidden="true" />
                 Book an appointment
               </Link>

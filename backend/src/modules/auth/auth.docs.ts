@@ -1,5 +1,12 @@
 import { bearerAuth, errorResponses, registry, successResponse } from '../../core/openapi/registry.js';
-import { AuthResultSchema, changePasswordSchema, loginSchema, registerSchema } from './auth.validators.js';
+import {
+  AuthResultSchema,
+  changePasswordSchema,
+  forgotPasswordSchema,
+  loginSchema,
+  registerSchema,
+  resetPasswordSchema,
+} from './auth.validators.js';
 
 export function registerAuthDocs() {
   const AuthResult = registry.register('AuthResult', AuthResultSchema);
@@ -82,6 +89,43 @@ export function registerAuthDocs() {
       200: successResponse(AuthResult),
       400: errorResponses[400],
       401: errorResponses[401],
+      422: errorResponses[422],
+      429: errorResponses[429],
+    },
+  });
+
+  registry.registerPath({
+    method: 'post',
+    path: '/auth/forgot-password',
+    tags: ['Auth'],
+    summary: 'Email a password reset link',
+    description:
+      'Always answers 204, whether or not an account has this email, so the endpoint cannot be used to find accounts.',
+    request: {
+      body: {
+        content: {
+          'application/json': { schema: registry.register('ForgotPasswordRequest', forgotPasswordSchema) },
+        },
+      },
+    },
+    responses: { 204: { description: 'Accepted' }, 422: errorResponses[422], 429: errorResponses[429] },
+  });
+
+  registry.registerPath({
+    method: 'post',
+    path: '/auth/reset-password',
+    tags: ['Auth'],
+    summary: 'Set a new password with the token from the reset email; signs out every device',
+    request: {
+      body: {
+        content: {
+          'application/json': { schema: registry.register('ResetPasswordRequest', resetPasswordSchema) },
+        },
+      },
+    },
+    responses: {
+      204: { description: 'Password changed' },
+      400: errorResponses[400],
       422: errorResponses[422],
       429: errorResponses[429],
     },

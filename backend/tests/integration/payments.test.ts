@@ -5,6 +5,7 @@ import request from 'supertest';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createApp } from '../../src/app.js';
+import { env } from '../../src/config/env.js';
 import { hospitalToday } from '../../src/core/time/hospital-time.js';
 import { hashPassword } from '../../src/modules/auth/password.js';
 import { UserModel } from '../../src/modules/users/user.model.js';
@@ -143,7 +144,11 @@ describe('payments, memberships and lab orders', () => {
 
   it('sells a membership online and applies its benefits to bookings', async () => {
     const config = await request(app).get('/api/v1/payments/config').set(as(patient.token)).expect(200);
-    expect(config.body.data).toEqual({ onlineEnabled: true, razorpayKeyId: 'rzp_test_dummykey' });
+    expect(config.body.data).toEqual({
+      onlineEnabled: true,
+      gateway: 'razorpay',
+      razorpayKeyId: 'rzp_test_dummykey',
+    });
 
     const membership = await request(app)
       .post('/api/v1/memberships/purchase')
@@ -212,6 +217,93 @@ describe('payments, memberships and lab orders', () => {
       fee: 400,
       paymentStatus: 'unpaid',
     });
+  });
+
+  it('takes payments on the mock gateway when Razorpay is not configured', async () => {
+    const keys = { id: env.RAZORPAY_KEY_ID, secret: env.RAZORPAY_KEY_SECRET };
+    env.RAZORPAY_KEY_ID = undefined;
+    env.RAZORPAY_KEY_SECRET = undefined;
+    try {
+      const config = await request(app).get('/api/v1/payments/config').expect(200);
+      expect(config.body.data).toMatchObject({ onlineEnabled: true, gateway: 'mock' });
+
+      const appointment = (await book('11:00').expect(201)).body.data;
+      const item = { purpose: 'appointment', referenceId: appointment.id };
+      const payable = await request(app)
+        .get('/api/v1/payments/payable')
+        .query(item)
+        .set(as(patient.token))
+        .expect(200);
+      expect(payable.body.data).toMatchObject({ amount: 500, payable: true });
+
+      // A failed attempt leaves the visit unpaid; the patient can try again
+      const first = (
+        await request(app).post('/api/v1/payments/checkout').set(as(patient.token)).send(item).expect(201)
+      ).body.data;
+      expect(first).toMatchObject({ gateway: 'mock', amountPaise: 50000 });
+      expect(fetch).not.toHaveBeenCalled(); // no call to Razorpay
+      await request(app)
+        .post(`/api/v1/payments/mock/${first.paymentId}/complete`)
+        .set(as(admin))
+        .send({ outcome: 'failure' })
+        .expect(403);
+      const failed = await request(app)
+        .post(`/api/v1/payments/mock/${first.paymentId}/complete`)
+        .set(as(patient.token))
+        .send({ outcome: 'failure' })
+        .expect(200);
+      expect(failed.body.data.status).toBe('failed');
+      await request(app)
+        .post(`/api/v1/payments/mock/${first.paymentId}/complete`)
+        .set(as(patient.token))
+        .send({ outcome: 'success' })
+        .expect(409);
+
+      const second = (
+        await request(app).post('/api/v1/payments/checkout').set(as(patient.token)).send(item).expect(201)
+      ).body.data;
+      const paid = await request(app)
+        .post(`/api/v1/payments/mock/${second.paymentId}/complete`)
+        .set(as(patient.token))
+        .send({ outcome: 'success' })
+        .expect(200);
+      expect(paid.body.data).toMatchObject({ status: 'paid', method: 'online', amount: 500 });
+
+      const mine = await request(app)
+        .get(`/api/v1/payments/mine/${second.paymentId}`)
+        .set(as(patient.token))
+        .expect(200);
+      expect(mine.body.data.receiptNo).toMatch(/^RCPT-/);
+      const after = await request(app)
+        .get('/api/v1/payments/payable')
+        .query(item)
+        .set(as(patient.token))
+        .expect(200);
+      expect(after.body.data).toMatchObject({ payable: false, reason: 'This appointment is already paid' });
+
+      // Another patient can't see or complete it
+      const other = await tokenFor('patient', 'other@example.com');
+      await request(app).get(`/api/v1/payments/mine/${second.paymentId}`).set(as(other.token)).expect(404);
+      await request(app).get('/api/v1/payments/payable').query(item).set(as(other.token)).expect(404);
+    } finally {
+      env.RAZORPAY_KEY_ID = keys.id;
+      env.RAZORPAY_KEY_SECRET = keys.secret;
+    }
+  });
+
+  it('refuses the mock gateway when Razorpay is configured', async () => {
+    const appointment = (await book('11:15').expect(201)).body.data;
+    const checkout = await request(app)
+      .post('/api/v1/payments/checkout')
+      .set(as(patient.token))
+      .send({ purpose: 'appointment', referenceId: appointment.id })
+      .expect(201);
+    expect(checkout.body.data.gateway).toBe('razorpay');
+    await request(app)
+      .post(`/api/v1/payments/mock/${checkout.body.data.paymentId}/complete`)
+      .set(as(patient.token))
+      .send({ outcome: 'success' })
+      .expect(400);
   });
 
   it('takes counter payments once, and never twice for the same item', async () => {

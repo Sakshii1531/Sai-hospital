@@ -18,6 +18,7 @@ import {
 } from '../api';
 import { ContactsCard } from '../components/ContactsCard';
 import { SocialLinksCard } from '../components/SocialLinksCard';
+import { WebsiteTextCard } from '../components/WebsiteTextCard';
 
 export function SettingsPage() {
   const query = useSiteSettings();
@@ -30,6 +31,7 @@ export function SettingsPage() {
       <QueryState query={query}>
         {(settings) => (
           <div className="space-y-6">
+            <WebsiteTextCard settings={settings} />
             <ContactsCard settings={settings} />
             <SocialLinksCard settings={settings} />
             <HeroImageCard url={mediaUrl(settings.heroImageUrl)} />

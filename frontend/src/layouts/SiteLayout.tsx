@@ -1,38 +1,24 @@
-import {
-  ArrowUpRight,
-  BadgePercent,
-  CalendarPlus,
-  ChevronRight,
-  CircleUserRound,
-  FlaskConical,
-  House,
-  LayoutGrid,
-  LogIn,
-  MapPin,
-  Phone,
-  Stethoscope,
-  UserPlus,
-  type LucideIcon,
-} from 'lucide-react';
-import { Suspense, useEffect, useState, type ReactNode } from 'react';
+import { CalendarPlus, ChevronDown, ChevronRight, LogOut } from 'lucide-react';
+import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 
 import floatingPillsImg from '@/assets/hero/floating-pills.png';
 import { PageLoader } from '@/components/feedback';
 import { FacebookIcon, InstagramIcon, LinkedinIcon, XIcon } from '@/components/icons/SocialIcons';
-import { Avatar, BottomSheet, buttonStyles } from '@/components/ui';
-import { site } from '@/config/site';
-import { useAuth } from '@/features/auth';
+import { Avatar, buttonStyles, Spinner } from '@/components/ui';
+import { useAuth, useLogout } from '@/features/auth';
 import { useDepartments } from '@/features/departments';
 import { usePublicFaqs } from '@/features/faqs';
 import { NewsletterForm } from '@/features/newsletter';
-import { useContacts, useSiteSettings } from '@/features/settings';
-import { ContactBar, ContactIconButtons } from '@/features/support';
+import { useContacts, useSiteName, useSiteSettings } from '@/features/settings';
+import { ContactBar } from '@/features/support';
 import { useIsDesktop } from '@/hooks/use-media-query';
 import { cn } from '@/lib/cn';
+import { mediaUrl } from '@/lib/media';
 
 import { BackButton } from './BackButton';
-import { findCurrentItem, siteNav } from './navigation';
+import { MobileShell } from './mobile/MobileShell';
+import { accountNav, siteNav } from './navigation';
 
 /** Centred page width used by every section of the website. */
 export function Container({ children, className }: { children: ReactNode; className?: string }) {
@@ -49,74 +35,60 @@ export function ContainedPage() {
 }
 
 export function Logo({ light = false }: { light?: boolean }) {
+  const siteName = useSiteName();
   return (
-    <Link to="/" className="flex items-center gap-2.5" aria-label={`${site.name} home`}>
+    <Link to="/" className="flex items-center gap-2.5" aria-label={`${siteName} home`}>
       <span
         className={cn(
-          'flex size-9 items-center justify-center rounded-lg text-base font-bold',
+          'flex size-8 items-center justify-center rounded-lg text-sm font-bold',
           light ? 'bg-white text-brand-700' : 'bg-brand-600 text-white',
         )}
       >
-        {site.name.charAt(0)}
+        {siteName.charAt(0)}
       </span>
-      <span className={cn('text-lg font-semibold tracking-tight', light ? 'text-white' : 'text-slate-900')}>
-        {site.name}
+      <span className={cn('text-base font-semibold tracking-tight', light ? 'text-white' : 'text-slate-900')}>
+        {siteName}
       </span>
     </Link>
   );
 }
 
 /**
- * The public hospital website, with two separate presentations:
- * - desktop (lg and up): a classic website (top bar, header menu, footer);
- * - phones and tablets: an app (app header with back button, bottom navigation, "More" sheet,
- *   slide-in page changes, no footer).
- * Pages are shared; only the chrome around them differs, and each part renders for one only.
- * Patients' own pages live in the separate patient app (/app).
+ * The public hospital website, and on desktop a signed-in patient's pages too (see AccountLayout).
+ * - desktop (lg and up): a premium website: contact strip, floating pill header with the full
+ *   menu and account menu, spacious sections; Home ends with the full footer, inner pages with a
+ *   slim copyright strip;
+ * - phones and tablets: the mobile app (MobileShell): app bar, bottom tab bar, no website chrome.
  */
 export function SiteLayout() {
-  const { pathname } = useLocation();
+  const { pathname, hash } = useLocation();
   const isDesktop = useIsDesktop();
-  const [moreOpen, setMoreOpen] = useState(false);
 
-  // A new page starts at the top.
+  // A new page starts at the top (unless it links to a section).
   useEffect(() => {
-    window.scrollTo(0, 0);
-  }, [pathname]);
+    if (!hash) window.scrollTo(0, 0);
+  }, [pathname, hash]);
+
+  if (!isDesktop) return <MobileShell />;
 
   return (
-    <div className="theme-site app-shell flex min-h-dvh flex-col bg-white text-slate-900 lg:bg-brand-50/50">
-      {isDesktop ? (
-        <>
-          <ContactBar />
-          <SiteHeader />
-        </>
-      ) : (
-        <MobileAppHeader />
-      )}
-      <main className="flex-1 bg-brand-50/50 lg:bg-transparent pb-[calc(var(--tabbar-h)+0.5rem)] lg:pb-0">
+    <div className="theme-site flex min-h-dvh flex-col bg-brand-50/50 text-slate-900">
+      <ContactBar />
+      <SiteHeader />
+      <main className="flex-1">
         <Suspense fallback={<PageLoader />}>
-          {/* Keyed by page so each screen change plays the app-style entrance (phones only). */}
-          <div key={pathname} className="max-lg:motion-safe:animate-[page-in_220ms_ease-out]">
-            <Outlet />
-          </div>
+          <Outlet />
         </Suspense>
       </main>
-      {isDesktop ? (
-        <SiteFooter />
-      ) : (
-        <>
-          <MobileBottomNav moreOpen={moreOpen} onOpenMore={() => setMoreOpen(true)} />
-          <MoreSheet open={moreOpen} onClose={() => setMoreOpen(false)} />
-        </>
-      )}
+      {/* The full footer only on Home; inner pages end with a slim copyright strip. */}
+      {pathname === '/' ? <SiteFooter /> : <SlimFooter />}
     </div>
   );
 }
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
   cn(
-    'inline-flex h-9 items-center rounded-full px-4 text-sm font-medium transition-colors',
+    'inline-flex h-8 items-center rounded-full px-3.5 text-sm font-medium transition-colors',
     isActive ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
   );
 
@@ -126,11 +98,21 @@ const navLinkClass = ({ isActive }: { isActive: boolean }) =>
  */
 function SiteHeader() {
   const { user } = useAuth();
+  const isHome = useLocation().pathname === '/';
   return (
-    <header className="pointer-events-none sticky top-0 z-30 pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-3">
+    <header className="pointer-events-none sticky top-0 z-30 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-2">
       <Container>
-        <div className="pointer-events-auto flex h-16 items-center gap-6 rounded-full border border-slate-200/80 bg-white/85 pr-2.5 pl-3 shadow-lg shadow-slate-900/5 ring-1 ring-white/60 backdrop-blur-md">
-          <Logo />
+        <div className="pointer-events-auto flex h-13 items-center gap-6 rounded-full border border-slate-200/80 bg-white/85 pr-2 pl-2.5 shadow-lg shadow-slate-900/5 ring-1 ring-white/60 backdrop-blur-md">
+          <div className="flex items-center gap-2">
+            {/* Back arrow at the left of the navbar on every page except Home. */}
+            {!isHome && (
+              <BackButton
+                fallback="/"
+                className="ml-0 size-9 bg-brand-50 text-brand-700 hover:bg-brand-100 active:bg-brand-200"
+              />
+            )}
+            <Logo />
+          </div>
           <nav aria-label="Main" className="flex flex-1 items-center justify-center gap-1">
             {siteNav.map((item) => (
               <NavLink key={item.to} to={item.to} end={item.to === '/'} className={navLinkClass}>
@@ -139,14 +121,16 @@ function SiteHeader() {
             ))}
           </nav>
           <div className="flex items-center gap-2">
-            {user ? (
-              <OpenAppLink className="rounded-full" />
+            {user?.role === 'patient' ? (
+              <AccountMenu />
+            ) : user ? (
+              <AdminConsoleLink className="rounded-full" />
             ) : (
-              <Link to="/app/login" className={cn(buttonStyles({ variant: 'ghost' }), 'rounded-full')}>
+              <Link to="/login" className={cn(buttonStyles({ variant: 'ghost' }), 'rounded-full')}>
                 Sign in
               </Link>
             )}
-            <Link to="/app/book" className={cn(buttonStyles(), 'h-11 rounded-full px-5 lg:h-11')}>
+            <Link to="/book-appointment" className={cn(buttonStyles(), 'h-9 rounded-full px-4 lg:h-9')}>
               <CalendarPlus className="size-4" aria-hidden="true" />
               Book appointment
             </Link>
@@ -157,228 +141,165 @@ function SiteHeader() {
   );
 }
 
-/** Signed-in patients jump from the website into the patient app. */
-function OpenAppLink({ className, onClick }: { className?: string; onClick?: () => void }) {
+/** Signed-in staff jump from the website to the admin console. */
+function AdminConsoleLink({ className, onClick }: { className?: string; onClick?: () => void }) {
   const { user } = useAuth();
   if (!user) return null;
   return (
-    <Link
-      to={user.role === 'admin' ? '/admin' : '/app'}
-      onClick={onClick}
-      className={cn(buttonStyles({ variant: 'secondary' }), className)}
-    >
-      <Avatar name={user.name} size="sm" className="-ml-1.5 size-6 text-[10px]" />
-      {user.role === 'admin' ? 'Admin console' : 'Open app'}
-      <ArrowUpRight className="size-4 text-slate-400" aria-hidden="true" />
+    <Link to="/admin" onClick={onClick} className={cn(buttonStyles({ variant: 'secondary' }), className)}>
+      <Avatar name={user.name} src={mediaUrl(user.photoUrl)} size="sm" className="-ml-1.5 size-6 text-[10px]" />
+      Admin console
+      <ChevronRight className="size-4 text-slate-400" aria-hidden="true" />
     </Link>
   );
 }
 
-// ── Phones and tablets: the app ─────────────────────────────────────────────
-
-const touchRow = (active: boolean) =>
-  cn(
-    'flex min-h-12 items-center gap-3 rounded-xl px-3 text-[15px] font-medium transition-colors',
-    active ? 'bg-brand-50 text-brand-700' : 'text-slate-700 active:bg-slate-100',
-  );
-
-/** App header: logo on Home; a back button and the screen title everywhere else. */
-function MobileAppHeader() {
+/** Desktop: "My account" opens a menu with the patient's pages and Sign out. */
+function AccountMenu() {
   const { user } = useAuth();
+  const logout = useLogout();
   const { pathname } = useLocation();
-  const isHome = pathname === '/';
-  const title = findCurrentItem(siteNav, pathname)?.label ?? site.name;
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
 
+  // Close on a page change (state reset during render), a click outside, or Esc.
+  const [openPath, setOpenPath] = useState(pathname);
+  if (openPath !== pathname) {
+    setOpenPath(pathname);
+    setOpen(false);
+  }
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  if (!user) return null;
+  const inAccount = accountNav.some((item) => pathname.startsWith(item.to));
   return (
-    <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur">
-      <div className="flex h-14 items-center gap-1 px-3">
-        {isHome ? (
-          <div className="pl-1">
-            <Logo />
-          </div>
-        ) : (
-          <>
-            <BackButton fallback="/" />
-            <p className="truncate text-[17px] font-semibold text-slate-900" aria-hidden="true">
-              {title}
-            </p>
-          </>
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className={cn(
+          buttonStyles({ variant: 'secondary' }),
+          'rounded-full',
+          (open || inAccount) && 'border-brand-300 bg-brand-50',
         )}
-        <div className="ml-auto flex items-center gap-1">
-          <ContactIconButtons />
-          <Link
-            to={user ? (user.role === 'admin' ? '/admin' : '/app') : '/app/login'}
-            aria-label={user ? 'Open patient app' : 'Sign in'}
-            className="inline-flex size-10 items-center justify-center rounded-full text-slate-700 active:bg-slate-100"
-          >
-            {user ? (
-              <Avatar name={user.name} size="sm" />
-            ) : (
-              <CircleUserRound className="size-6" aria-hidden="true" />
-            )}
-          </Link>
-        </div>
-      </div>
-    </header>
-  );
-}
-
-const TABS = [
-  { to: '/', label: 'Home', icon: House },
-  { to: '/doctors', label: 'Doctors', icon: Stethoscope },
-  { to: '/tests', label: 'Tests', icon: FlaskConical },
-];
-
-/** Bottom navigation with a raised Book button in the middle. */
-function MobileBottomNav({ moreOpen, onOpenMore }: { moreOpen: boolean; onOpenMore: () => void }) {
-  const { pathname } = useLocation();
-  const inMore = ['/membership', '/contact'].includes(pathname);
-  const tab = (active: boolean) =>
-    cn(
-      'flex h-full w-full flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors',
-      active ? 'text-brand-700' : 'text-slate-500',
-    );
-  const icon = (Icon: LucideIcon, active: boolean) => (
-    <span className={cn('flex h-7 w-12 items-center justify-center rounded-full', active && 'bg-brand-50')}>
-      <Icon className="size-5" strokeWidth={active ? 2.25 : 1.75} aria-hidden="true" />
-    </span>
-  );
-
-  return (
-    <nav
-      aria-label="App navigation"
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"
-    >
-      <ul className="mx-auto grid h-16 max-w-xl grid-cols-5">
-        {TABS.slice(0, 2).map((t) => (
-          <li key={t.to}>
-            <NavLink to={t.to} end={t.to === '/'} className={({ isActive }) => tab(isActive)}>
-              {({ isActive }) => (
-                <>
-                  {icon(t.icon, isActive)}
-                  {t.label}
-                </>
-              )}
-            </NavLink>
-          </li>
-        ))}
-        <li className="flex justify-center">
-          <Link
-            to="/app/book"
-            aria-label="Book appointment"
-            className="flex flex-col items-center gap-1 text-[11px] font-semibold text-brand-700"
-          >
-            <span className="-mt-5 flex size-14 items-center justify-center rounded-full bg-brand-600 text-white shadow-lg shadow-brand-800/30 ring-4 ring-white active:scale-95">
-              <CalendarPlus className="size-6" aria-hidden="true" />
-            </span>
-            Book
-          </Link>
-        </li>
-        {TABS.slice(2).map((t) => (
-          <li key={t.to}>
-            <NavLink to={t.to} className={({ isActive }) => tab(isActive)}>
-              {({ isActive }) => (
-                <>
-                  {icon(t.icon, isActive)}
-                  {t.label}
-                </>
-              )}
-            </NavLink>
-          </li>
-        ))}
-        <li>
-          <button
-            type="button"
-            aria-haspopup="dialog"
-            aria-expanded={moreOpen}
-            onClick={onOpenMore}
-            className={tab(inMore)}
-          >
-            {icon(LayoutGrid, inMore)}
-            More
-          </button>
-        </li>
-      </ul>
-    </nav>
-  );
-}
-
-/** Everything else, in a sheet: more pages, account and the emergency number. */
-function MoreSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { emergencyPhone } = useContacts();
-  const { user } = useAuth();
-  const { pathname } = useLocation();
-  return (
-    <BottomSheet open={open} onClose={onClose} title="More">
-      <div className="theme-site space-y-4">
-        <div className="space-y-1">
-          {[
-            { to: '/membership', label: 'Membership plans', icon: BadgePercent },
-            { to: '/contact', label: 'Contact & branches', icon: MapPin },
-          ].map((item) => (
-            <Link key={item.to} to={item.to} onClick={onClose} className={touchRow(pathname === item.to)}>
-              <span className="flex size-9 items-center justify-center rounded-lg bg-brand-50 text-brand-700">
-                <item.icon className="size-5" aria-hidden="true" />
-              </span>
-              {item.label}
-              <ChevronRight className="ml-auto size-5 text-slate-300" aria-hidden="true" />
-            </Link>
-          ))}
-        </div>
-        <div className="border-t border-slate-100 pt-4">
-          {user ? (
-            <OpenAppLink className="h-12 w-full" onClick={onClose} />
-          ) : (
-            <div className="grid grid-cols-2 gap-2">
-              <Link to="/app/login" onClick={onClose} className={cn(buttonStyles({ size: 'lg' }), 'w-full')}>
-                <LogIn className="size-4" aria-hidden="true" />
-                Sign in
-              </Link>
-              <Link
-                to="/app/register"
-                onClick={onClose}
-                className={cn(buttonStyles({ variant: 'secondary', size: 'lg' }), 'w-full')}
-              >
-                <UserPlus className="size-4" aria-hidden="true" />
-                Register
-              </Link>
-            </div>
-          )}
-        </div>
-        <a
-          href={`tel:${emergencyPhone}`}
-          className="flex min-h-14 items-center gap-3 rounded-xl border border-red-100 bg-red-50 p-3 text-red-800"
+      >
+        <Avatar name={user.name} src={mediaUrl(user.photoUrl)} size="sm" className="-ml-1.5 size-6 text-[10px]" />
+        My account
+        <ChevronDown
+          className={cn('size-4 text-slate-400 transition-transform', open && 'rotate-180')}
+          aria-hidden="true"
+        />
+      </button>
+      {open && (
+        <div
+          role="menu"
+          className="absolute top-full right-0 z-40 mt-2 w-64 origin-top-right overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl shadow-slate-900/10 motion-safe:animate-[card-in_120ms_ease-out]"
         >
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-red-600 text-white">
-            <Phone className="size-5" aria-hidden="true" />
-          </span>
-          <span>
-            <span className="block text-xs font-medium text-red-700">Emergency · 24×7</span>
-            <span className="block font-semibold">{emergencyPhone}</span>
-          </span>
-        </a>
-      </div>
-    </BottomSheet>
+          <div className="flex items-center gap-3 border-b border-slate-100 bg-brand-50/60 px-4 py-3">
+            <Avatar name={user.name} src={mediaUrl(user.photoUrl)} size="sm" />
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold text-slate-900">{user.name}</p>
+              <p className="truncate text-xs text-slate-500">{user.email}</p>
+            </div>
+          </div>
+          <ul className="p-1.5">
+            {accountNav.map((item) => (
+              <li key={item.to}>
+                <NavLink
+                  to={item.to}
+                  role="menuitem"
+                  className={({ isActive }) =>
+                    cn(
+                      'flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm transition-colors',
+                      isActive ? 'bg-brand-50 font-medium text-brand-700' : 'text-slate-700 hover:bg-slate-50',
+                    )
+                  }
+                >
+                  <item.icon className="size-4 text-slate-400" aria-hidden="true" />
+                  {item.label}
+                </NavLink>
+              </li>
+            ))}
+          </ul>
+          <div className="border-t border-slate-100 p-1.5">
+            <button
+              type="button"
+              role="menuitem"
+              disabled={logout.isPending}
+              onClick={() => logout.mutate()}
+              className="flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-sm text-slate-700 transition-colors hover:bg-red-50 hover:text-red-700 disabled:opacity-60"
+            >
+              {logout.isPending ? <Spinner className="size-4" /> : <LogOut className="size-4" aria-hidden="true" />}
+              Sign out
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 
 const footerLink = 'text-sm text-slate-700 transition-colors hover:text-brand-700';
 
-function FooterColumn({ title, children }: { title: string; children: ReactNode }) {
+function FooterColumn({
+  title,
+  children,
+  className,
+}: {
+  title: string;
+  children: ReactNode;
+  className?: string;
+}) {
   return (
-    <div>
-      <h2 className="text-[1.75rem] leading-tight font-bold tracking-tight text-slate-900">{title}</h2>
-      <ul className="mt-4 space-y-4">{children}</ul>
+    <div className={className}>
+      <h2 className="text-base leading-tight font-semibold tracking-tight text-slate-900 lg:text-lg">{title}</h2>
+      <ul className="mt-2.5 space-y-2.5 lg:mt-3 lg:space-y-3">{children}</ul>
     </div>
   );
 }
 
 /**
- * Desktop website footer: a light band with link columns (site, specialities, FAQs, contact)
+ * Full website footer (Home page only, all screen sizes): a light band with link columns (site, specialities, FAQs, contact)
  * and the newsletter sign-up with social links; then a white band with the hospital's name, an
  * accessibility note and the copyright.
  */
+/** Inner website pages: one line with the copyright and the helpline. */
+function SlimFooter() {
+  const siteName = useSiteName();
+  const { supportPhone } = useContacts();
+  return (
+    <footer className="border-t border-slate-200 bg-white">
+      <Container className="flex flex-col items-center justify-between gap-1.5 py-4 text-center text-xs text-slate-500 sm:flex-row sm:text-left">
+        <p>
+          Copyright ©{new Date().getFullYear()} {siteName}. All rights reserved.
+        </p>
+        <p>
+          Need help? Call{' '}
+          <a href={`tel:${supportPhone}`} className="font-medium text-brand-700 hover:text-brand-800">
+            {supportPhone}
+          </a>
+        </p>
+      </Container>
+    </footer>
+  );
+}
+
 function SiteFooter() {
+  const siteName = useSiteName();
   const { supportPhone, emergencyPhone, supportEmail } = useContacts();
   const settings = useSiteSettings().data;
   const departments = useDepartments({ page: 1, limit: 5 });
@@ -395,8 +316,8 @@ function SiteFooter() {
   return (
     <footer>
       <div className="bg-slate-100">
-        <Container className="grid grid-cols-4 gap-x-10 gap-y-6 pt-6 pb-2 xl:grid-cols-[repeat(4,minmax(0,1fr))_minmax(0,1.7fr)]">
-          <FooterColumn title={site.name}>
+        <Container className="grid grid-cols-2 gap-x-6 gap-y-6 pt-7 pb-5 lg:grid-cols-4 lg:gap-x-10 lg:gap-y-6 lg:pt-6 lg:pb-2 xl:grid-cols-[repeat(4,minmax(0,1fr))_minmax(0,1.7fr)]">
+          <FooterColumn title={siteName}>
             {siteNav.map((item) => (
               <li key={item.to}>
                 <Link to={item.to} className={footerLink}>
@@ -405,7 +326,7 @@ function SiteFooter() {
               </li>
             ))}
             <li>
-              <Link to="/app/book" className={footerLink}>
+              <Link to="/book-appointment" className={footerLink}>
                 Book appointment
               </Link>
             </li>
@@ -426,7 +347,7 @@ function SiteFooter() {
             </li>
           </FooterColumn>
 
-          <FooterColumn title="FAQs">
+          <FooterColumn title="FAQs" className="hidden sm:block">
             {(faqs.data ?? []).slice(0, 5).map((f) => (
               <li key={f.id}>
                 <Link to={`/#faq-${f.id}`} className={cn(footerLink, 'line-clamp-2')}>
@@ -466,9 +387,9 @@ function SiteFooter() {
             </li>
           </FooterColumn>
 
-          <div className="relative col-span-4 xl:col-span-1">
-            <h2 className="text-3xl font-bold tracking-tight text-slate-900">Good news for your inbox</h2>
-            <p className="mt-2 text-base text-slate-700">
+          <div className="relative col-span-2 lg:col-span-4 xl:col-span-1">
+            <h2 className="text-lg font-semibold tracking-tight text-slate-900 lg:text-xl">Good news for your inbox</h2>
+            <p className="mt-1.5 text-sm text-slate-600">
               Sign up for our newsletter for health tips and offers.
             </p>
             <div className="mt-3 max-w-xl xl:max-w-none">
@@ -477,18 +398,18 @@ function SiteFooter() {
             <div className="mt-4 flex items-start justify-between gap-6">
               {socials.length > 0 && (
                 <div>
-                  <h2 className="text-2xl font-bold tracking-tight text-brand-600">Follow {site.name}</h2>
-                  <ul className="mt-5 flex items-center gap-5">
+                  <h2 className="text-base font-semibold tracking-tight text-brand-600 lg:text-lg">Follow {siteName}</h2>
+                  <ul className="mt-3 flex items-center gap-4 lg:gap-5">
                     {socials.map(({ url, label, Icon }) => (
                       <li key={label}>
                         <a
                           href={url}
                           target="_blank"
                           rel="noreferrer noopener"
-                          aria-label={`${site.name} on ${label}`}
+                          aria-label={`${siteName} on ${label}`}
                           className="text-slate-500 transition-colors hover:text-brand-700"
                         >
-                          <Icon className="size-7" />
+                          <Icon className="size-5 lg:size-6" />
                         </a>
                       </li>
                     ))}
@@ -509,11 +430,11 @@ function SiteFooter() {
       </div>
 
       <div className="bg-white">
-        <Container className="pt-4 pb-3">
-          <p className="text-xl font-bold tracking-tight text-brand-700">{site.name}</p>
+        <Container className="pt-5 pb-4 lg:pt-4 lg:pb-3">
+          <p className="text-base font-bold tracking-tight text-brand-700">{siteName}</p>
           <hr className="mt-2 border-slate-200" />
-          <p className="mt-2.5 max-w-5xl text-sm leading-relaxed text-slate-800">
-            {site.name} works to make its website accessible to all, including people with disabilities. If
+          <p className="mt-2.5 max-w-5xl text-xs leading-relaxed text-slate-600 lg:text-sm lg:text-slate-800">
+            {siteName} works to make its website accessible to all, including people with disabilities. If
             you are having difficulty using this website, please call{' '}
             <a href={`tel:${supportPhone}`} className="underline underline-offset-2 hover:text-brand-700">
               {supportPhone}
@@ -532,8 +453,8 @@ function SiteFooter() {
             )}{' '}
             so that we can help you another way.
           </p>
-          <p className="mt-3 text-sm font-bold text-slate-900">
-            Copyright ©{year} {site.name}. All rights reserved.
+          <p className="mt-3 text-xs font-semibold text-slate-900 lg:text-sm lg:font-bold">
+            Copyright ©{year} {siteName}. All rights reserved.
           </p>
         </Container>
       </div>

@@ -2,11 +2,72 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- viewport-fit=cover: the app draws under the notch / home indicator and pads with env(safe-area-inset-*). -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Sai Hospital</title>
+    <meta
+      name="description"
+      content="Book doctor appointments, order lab tests, see your reports and pay bills online at Sai Hospital."
+    />
+    <meta name="theme-color" content="#1e5059" />
+
+    <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+
+    <!-- Installed app (PWA): full screen on Android and iPhone home screens -->
+    <meta name="application-name" content="Sai Hospital" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Sai Hospital" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="format-detection" content="telephone=no" />
+
+    <!-- Link previews (WhatsApp, Facebook, X) -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Sai Hospital" />
+    <meta property="og:title" content="Sai Hospital" />
+    <meta
+      property="og:description"
+      content="Book doctor appointments, order lab tests, see your reports and pay bills online."
+    />
+    <meta property="og:image" content="/icons/icon-512.png" />
+    <meta name="twitter:card" content="summary" />
+
+    <script>
+      // Inside the installed app (Android, desktop, or iOS home screen): show the launch splash.
+      if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) {
+        document.documentElement.classList.add('standalone');
+      }
+    </script>
+    <style>
+      /* Launch splash: painted with the first byte of HTML, before the app's JS loads. Removed by main.tsx. */
+      #splash { display: none; }
+      .standalone #splash {
+        position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column;
+        align-items: center; justify-content: center; gap: 18px; background: #1e5059; color: #fff;
+        font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        transition: opacity 280ms ease-out, visibility 280ms;
+      }
+      #splash img { width: 88px; height: 88px; border-radius: 22px; box-shadow: 0 12px 32px rgb(0 0 0 / 0.28);
+        animation: splash-pop 520ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+      #splash p { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -0.01em;
+        animation: splash-fade 520ms 120ms ease-out both; }
+      #splash small { position: absolute; bottom: calc(env(safe-area-inset-bottom) + 28px);
+        font-size: 13px; color: #afd4d6; }
+      #splash.hide { opacity: 0; visibility: hidden; }
+      @keyframes splash-pop { from { transform: scale(0.7); opacity: 0; } }
+      @keyframes splash-fade { from { transform: translateY(6px); opacity: 0; } }
+      @media (prefers-reduced-motion: reduce) { #splash img, #splash p { animation: none; } }
+    </style>
   </head>
   <body>
+    <div id="splash" aria-hidden="true">
+      <img src="/icons/apple-touch-icon.png" alt="" />
+      <p>Sai Hospital</p>
+      <small>Care, in your pocket</small>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

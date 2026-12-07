@@ -16,6 +16,14 @@ export const userController = {
     sendSuccess(res, await userService.updateProfile(currentUser(req).id, req.body as UpdateProfileInput));
   },
 
+  async setMyPhoto(req: Request, res: Response) {
+    sendSuccess(res, await userService.setPhoto(currentUser(req).id, req.file));
+  },
+
+  async removeMyPhoto(req: Request, res: Response) {
+    sendSuccess(res, await userService.removePhoto(currentUser(req).id));
+  },
+
   async list(req: Request, res: Response) {
     const { items, meta } = await userService.list(req.query as unknown as ListUsersQuery);
     sendSuccess(res, items, { meta });

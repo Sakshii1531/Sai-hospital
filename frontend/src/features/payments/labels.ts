@@ -14,7 +14,7 @@ import type { BadgeTone } from '@/components/ui';
 import type { Payment, PaymentMethod, PaymentPurpose } from '@/types/api';
 
 export const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = {
-  online: 'Online (Razorpay)',
+  online: 'Online',
   cash: 'Cash',
   card: 'Card machine',
   upi: 'UPI at counter',

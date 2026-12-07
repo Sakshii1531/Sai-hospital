@@ -9,6 +9,7 @@ import { toRef } from '../../core/http/refs.js';
 import { logger } from '../../core/logger.js';
 import { hospitalDayRange, hospitalToday } from '../../core/time/hospital-time.js';
 import { escapeRegex } from '../../infra/crud-repository.js';
+import { env } from '../../config/env.js';
 import { isRazorpayConfigured, razorpay } from '../../infra/razorpay.js';
 import { userService } from '../users/index.js';
 import { loadPayable, payableHandler } from './payables.js';
@@ -19,8 +20,12 @@ import type {
   CheckoutInput,
   CounterPaymentInput,
   ListPaymentsQuery,
+  MockCompleteInput,
   MyPaymentsQuery,
+  PayableDto,
+  PayableQuery,
   PaymentDto,
+  PaymentGateway,
   RevenueDto,
   RevenueQuery,
   VerifyPaymentInput,
@@ -64,6 +69,15 @@ function instantRange(from?: string, to?: string) {
   return { from: start, to: end };
 }
 
+/** Razorpay when configured; otherwise the mock gateway where allowed; otherwise none. */
+export function paymentGateway(): PaymentGateway | null {
+  if (isRazorpayConfigured()) return 'razorpay';
+  return (env.MOCK_PAYMENTS ?? env.NODE_ENV !== 'production') ? 'mock' : null;
+}
+
+const MOCK_ORDER_PREFIX = 'mock_order_';
+const randomHex = () => randomBytes(8).toString('hex');
+
 async function getDto(id: Types.ObjectId | string) {
   const payment = await paymentRepository.findById(id.toString());
   if (!payment) throw AppError.notFound('Payment not found');
@@ -72,12 +86,52 @@ async function getDto(id: Types.ObjectId | string) {
 
 export const paymentService = {
   config() {
-    return { onlineEnabled: isRazorpayConfigured(), razorpayKeyId: razorpay.keyId };
+    const gateway = paymentGateway();
+    return { onlineEnabled: gateway !== null, gateway, razorpayKeyId: razorpay.keyId };
+  },
+
+  /** What the payment screen shows for an item of the patient's: amount, and whether it's payable. */
+  async payable({ purpose, referenceId }: PayableQuery, actor: AuthUser): Promise<PayableDto> {
+    const info = await payableHandler(purpose).describe(referenceId);
+    if (!info || info.patientId !== actor.id) throw AppError.notFound('Item not found');
+    const reason = info.notPayableReason ?? (info.amount <= 0 ? 'Nothing to pay' : undefined);
+    return {
+      purpose,
+      referenceId,
+      description: info.description,
+      amount: info.amount,
+      payable: !reason,
+      ...(reason && { reason }),
+    };
+  },
+
+  /** One of the patient's own payments, whatever its status (for the payment result screen). */
+  async getMine(id: string, actor: AuthUser) {
+    const payment = await paymentRepository.findById(id);
+    if (!payment || toPaymentDto(payment).patient.id !== actor.id)
+      throw AppError.notFound('Payment not found');
+    return toPaymentDto(payment);
+  },
+
+  /** The mock gateway's "Pay" / "Fail" buttons: settles or fails a pending mock payment. */
+  async completeMock(id: string, { outcome }: MockCompleteInput, actor: AuthUser) {
+    if (paymentGateway() !== 'mock') throw AppError.badRequest('The test payment gateway is switched off');
+    const payment = await paymentRepository.findById(id);
+    if (!payment || toPaymentDto(payment).patient.id !== actor.id)
+      throw AppError.notFound('Payment not found');
+    if (!payment.razorpayOrderId?.startsWith(MOCK_ORDER_PREFIX))
+      throw AppError.badRequest('Not a test payment');
+    if (payment.status !== 'pending') throw AppError.conflict('This payment is already complete');
+
+    if (outcome === 'success') await this.settleOnline(payment, `mock_pay_${randomHex()}`);
+    else await paymentRepository.setStatus(payment._id, 'pending', { status: 'failed' });
+    return getDto(payment._id);
   },
 
   /** Step 1 of online payment: a Razorpay order the browser opens Checkout with. */
   async checkout({ purpose, referenceId }: CheckoutInput, actor: AuthUser): Promise<CheckoutDto> {
-    if (!isRazorpayConfigured()) throw AppError.badRequest('Online payment is not available right now');
+    const gateway = paymentGateway();
+    if (!gateway) throw AppError.badRequest('Online payment is not available right now');
     const item = await loadPayable(purpose, referenceId, actor.id);
     const patient = await userService.getById(actor.id);
 
@@ -93,6 +147,21 @@ export const paymentService = {
       status: 'pending',
     });
 
+    if (gateway === 'mock') {
+      const orderId = `${MOCK_ORDER_PREFIX}${randomHex()}`;
+      await paymentRepository.updateById(payment._id.toString(), { razorpayOrderId: orderId });
+      return {
+        paymentId: payment._id.toString(),
+        gateway,
+        razorpayKeyId: '',
+        razorpayOrderId: orderId,
+        amountPaise: item.amount * 100,
+        currency: 'INR',
+        description: item.description,
+        prefill: { name: patient.name, email: patient.email },
+      };
+    }
+
     const order = await razorpay.createOrder({
       amountPaise: item.amount * 100,
       receipt: payment.receiptNo,
@@ -102,6 +171,7 @@ export const paymentService = {
 
     return {
       paymentId: payment._id.toString(),
+      gateway,
       razorpayKeyId: razorpay.keyId!,
       razorpayOrderId: order.id,
       amountPaise: order.amount,

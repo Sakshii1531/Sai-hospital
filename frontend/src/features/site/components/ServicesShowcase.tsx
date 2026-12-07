@@ -23,14 +23,14 @@ const SERVICES: Service[] = [
     lines: ['Doctor', 'consultations'],
     label: 'Book a doctor consultation',
     icon: CalendarCheck,
-    to: '/app/book',
+    to: '/book-appointment',
   },
   { lines: ['Lab', 'tests'], label: 'Browse lab tests', icon: FlaskConical, to: '/tests' },
   {
     lines: ['Online', 'reports'],
     label: 'See your lab reports online',
     icon: FileText,
-    to: '/app/lab-orders',
+    to: '/my-reports',
   },
   { lines: ['Membership', 'plans'], label: 'See membership plans', icon: BadgePercent, to: '/membership' },
 ];

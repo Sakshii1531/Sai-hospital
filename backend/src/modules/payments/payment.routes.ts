@@ -7,7 +7,10 @@ import {
   checkoutSchema,
   counterPaymentSchema,
   listPaymentsQuerySchema,
+  mockCompleteSchema,
   myPaymentsQuerySchema,
+  payableQuerySchema,
+  paymentIdParamsSchema,
   revenueQuerySchema,
   verifyPaymentSchema,
 } from './payment.validators.js';
@@ -33,6 +36,24 @@ paymentRouter.post(
   authorize('patient'),
   validate({ body: verifyPaymentSchema }),
   paymentController.verify,
+);
+paymentRouter.get(
+  '/payable',
+  authorize('patient'),
+  validate({ query: payableQuerySchema }),
+  paymentController.payable,
+);
+paymentRouter.post(
+  '/mock/:id/complete',
+  authorize('patient'),
+  validate({ params: paymentIdParamsSchema, body: mockCompleteSchema }),
+  paymentController.completeMock,
+);
+paymentRouter.get(
+  '/mine/:id',
+  authorize('patient'),
+  validate({ params: paymentIdParamsSchema }),
+  paymentController.getMine,
 );
 paymentRouter.get(
   '/mine',

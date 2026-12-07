@@ -4,6 +4,11 @@ import { emailSchema, phoneSchema } from '../../core/http/schemas.js';
 
 /** Everything here is public: the website shows it to visitors. */
 export const SiteSettingsSchema = z.object({
+  /** The saved name, or the default one. */
+  hospitalName: z.string(),
+  /** Home banner heading and text; the website uses its own wording when they are missing. */
+  heroTitle: z.string().optional(),
+  heroText: z.string().optional(),
   supportPhone: z.string().optional(),
   emergencyPhone: z.string().optional(),
   supportEmail: z.string().optional(),
@@ -39,6 +44,9 @@ const profileUrl = z
 
 export const updateSettingsSchema = z
   .object({
+    hospitalName: clearable(z.string().trim().min(2).max(80)),
+    heroTitle: clearable(z.string().trim().min(3).max(80)),
+    heroText: clearable(z.string().trim().min(3).max(240)),
     supportPhone: clearable(phoneSchema),
     emergencyPhone: clearable(emergencyNumberSchema),
     supportEmail: clearable(emailSchema),

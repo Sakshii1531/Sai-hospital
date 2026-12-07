@@ -7,7 +7,9 @@ import type {
   CheckoutInput,
   CounterPaymentInput,
   ListPaymentsQuery,
+  MockCompleteInput,
   MyPaymentsQuery,
+  PayableQuery,
   RevenueQuery,
   VerifyPaymentInput,
 } from './payment.validators.js';
@@ -20,6 +22,22 @@ export const paymentController = {
     sendSuccess(res, await paymentService.checkout(req.body as CheckoutInput, currentUser(req)), {
       status: 201,
     });
+  },
+  async payable(req: Request, res: Response) {
+    sendSuccess(res, await paymentService.payable(req.query as unknown as PayableQuery, currentUser(req)));
+  },
+  async getMine(req: Request, res: Response) {
+    sendSuccess(res, await paymentService.getMine(String(req.params.id), currentUser(req)));
+  },
+  async completeMock(req: Request, res: Response) {
+    sendSuccess(
+      res,
+      await paymentService.completeMock(
+        String(req.params.id),
+        req.body as MockCompleteInput,
+        currentUser(req),
+      ),
+    );
   },
   async verify(req: Request, res: Response) {
     sendSuccess(res, await paymentService.verify(req.body as VerifyPaymentInput, currentUser(req)));

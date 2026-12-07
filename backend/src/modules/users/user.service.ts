@@ -1,5 +1,6 @@
 import type { Role } from '../../core/auth/roles.js';
 import { AppError } from '../../core/errors.js';
+import { imageExtension, storage } from '../../infra/storage.js';
 import { buildPaginationMeta } from '../../core/http/pagination.js';
 import type { User } from './user.model.js';
 import { userRepository, type NewUser } from './user.repository.js';
@@ -19,6 +20,7 @@ export function toUserDto(user: User): UserDto {
     ...(user.address && { address: user.address }),
     ...(user.emergencyContactName && { emergencyContactName: user.emergencyContactName }),
     ...(user.emergencyContactPhone && { emergencyContactPhone: user.emergencyContactPhone }),
+    ...(user.photo && { photoUrl: user.photo.url }),
     createdAt: user.createdAt.toISOString(),
     updatedAt: user.updatedAt.toISOString(),
   };
@@ -78,11 +80,51 @@ export const userService = {
 
   setPasswordHash: (id: string, passwordHash: string) => userRepository.setPasswordHash(id, passwordHash),
 
+  setPasswordResetToken: (id: string, tokenHash: string, expiresAt: Date) =>
+    userRepository.setPasswordResetToken(id, tokenHash, expiresAt),
+
+  resetPasswordByToken: (tokenHash: string, passwordHash: string) =>
+    userRepository.resetPasswordByToken(tokenHash, passwordHash),
+
+  /** Replaces the user's own photo; the old file is deleted once the new one is saved. */
+  async setPhoto(id: string, file: { buffer: Buffer } | undefined): Promise<UserDto> {
+    if (!file) throw AppError.badRequest('Attach a photo');
+    const extension = imageExtension(file.buffer);
+    if (!extension) throw AppError.badRequest('Upload a JPG, PNG or WebP image');
+
+    const existing = await userRepository.findById(id);
+    if (!existing) throw AppError.notFound('User not found');
+
+    const photo = await storage.savePublicImage(file.buffer, { folder: 'users', extension });
+    const user = await userRepository.update(id, { photo }, []);
+    if (!user) {
+      await storage.removePublicImage(photo);
+      throw AppError.notFound('User not found');
+    }
+    if (existing.photo) await storage.removePublicImage(existing.photo).catch(() => undefined);
+    return toUserDto(user);
+  },
+
+  async removePhoto(id: string): Promise<UserDto> {
+    const existing = await userRepository.findById(id);
+    if (!existing) throw AppError.notFound('User not found');
+    if (!existing.photo) return toUserDto(existing);
+    const user = await userRepository.update(id, {}, ['photo']);
+    await storage.removePublicImage(existing.photo).catch(() => undefined);
+    return toUserDto(user!);
+  },
+
   async passwordChangedAt(id: string) {
     return (await userRepository.findById(id))?.passwordChangedAt;
   },
 
   countByRole: (role: Role) => userRepository.countByRole(role),
+
+  /** The account for an email address (any case), or null. */
+  async findByEmail(email: string): Promise<UserDto | null> {
+    const user = await userRepository.findByEmailWithPassword(email);
+    return user ? toUserDto(user) : null;
+  },
 
   async findCredentialsByEmail(email: string): Promise<UserCredentials | null> {
     const user = await userRepository.findByEmailWithPassword(email);

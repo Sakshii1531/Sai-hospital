@@ -6,7 +6,7 @@ import { useContacts } from '@/features/settings';
 import { cn } from '@/lib/cn';
 
 import { useVisitorUnread } from '../api';
-import { useNewMessageAlert } from '../alerts';
+import { setRowsChatOpen, useReplyAlert } from '../reply-alerts';
 import { CallSupport } from './CallSupport';
 import { SupportChat } from './SupportChat';
 
@@ -69,24 +69,6 @@ function CenteredCard({
   );
 }
 
-/**
- * Unread replies from support while the chat is closed: alerts the visitor (tab title and a
- * system notification) and returns the count for the chat button's badge.
- */
-function useReplyAlert(chatOpen: boolean, openChat: () => void) {
-  const conversation = useVisitorUnread();
-  const count = chatOpen ? 0 : (conversation?.unreadForVisitor ?? 0);
-  useNewMessageAlert({
-    key: 'visitor',
-    count: conversation ? conversation.unreadForVisitor : undefined,
-    active: !chatOpen,
-    title: 'New reply from support',
-    body: conversation?.lastSender === 'support' ? conversation.lastMessage : 'You have a new message.',
-    onClick: openChat,
-  });
-  return count;
-}
-
 /** A red count on a button's corner. */
 function UnreadDot({ count, className }: { count: number; className?: string }) {
   if (count <= 0) return null;
@@ -123,10 +105,10 @@ export function ContactBar() {
       aria-haspopup="dialog"
       aria-label={`${label}${unreadLabel(count)}`}
       onClick={() => openPanel(key)}
-      className="inline-flex h-10 items-center gap-2 text-sm font-semibold text-brand-700 transition-colors hover:text-brand-800"
+      className="inline-flex h-7 items-center gap-1.5 text-xs font-semibold text-brand-700 transition-colors hover:text-brand-800"
     >
       <span className="relative">
-        <Icon className="size-[18px]" aria-hidden="true" />
+        <Icon className="size-3.5" aria-hidden="true" />
         <UnreadDot count={count} className="-top-2 -right-2.5" />
       </span>
       {label}
@@ -135,7 +117,7 @@ export function ContactBar() {
 
   return (
     <div className="border-b border-slate-200 bg-slate-50">
-      <div className="mx-auto flex h-10 w-full max-w-7xl items-center justify-between gap-6 px-8">
+      <div className="mx-auto flex h-7 w-full max-w-7xl items-center justify-between gap-6 px-8">
         <p className="flex items-center gap-1.5 text-xs text-slate-500">
           {supportHours && (
             <>
@@ -144,7 +126,7 @@ export function ContactBar() {
             </>
           )}
         </p>
-        <div className="flex items-center gap-7">
+        <div className="flex items-center gap-6">
           {action('chat', 'Contact Us', MessageSquareText, unread)}
           {action('call', 'Click to Call', Phone)}
         </div>
@@ -184,6 +166,76 @@ export function ContactIconButtons() {
           {panel === 'call' && <CallSupport />}
         </div>
       </BottomSheet>
+    </>
+  );
+}
+
+/**
+ * Mobile app's Profile page: "Chat with us" and "Call support" as list rows (`<li>`s, for a
+ * grouped list), opening the same chat and call sheets. Shows the unread-reply count; alerts
+ * come from useSupportReplyAlerts (mounted by the app shell), so this doesn't alert again.
+ */
+export function ContactSupportRows() {
+  const { supportHours } = useContacts();
+  const [panel, setPanel] = useState<Panel>(null);
+  const conversation = useVisitorUnread();
+  // Tell the background alerts whether the chat is open here.
+  useEffect(() => {
+    setRowsChatOpen(panel === 'chat');
+    return () => setRowsChatOpen(false);
+  }, [panel]);
+  const unread = panel === 'chat' ? 0 : (conversation?.unreadForVisitor ?? 0);
+
+  const row = (
+    key: Exclude<Panel, null>,
+    label: string,
+    hint: string,
+    Icon: typeof Phone,
+    tone: string,
+    count = 0,
+  ) => (
+    <button
+      type="button"
+      aria-haspopup="dialog"
+      aria-label={`${label}${unreadLabel(count)}`}
+      onClick={() => setPanel(key)}
+      className="flex min-h-14 w-full items-center gap-3.5 px-3.5 py-2.5 text-left active:bg-slate-50"
+    >
+      <span className={cn('relative flex size-9 shrink-0 items-center justify-center rounded-xl', tone)}>
+        <Icon className="size-[18px]" aria-hidden="true" />
+        <UnreadDot count={count} className="-top-1.5 -right-1.5" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[15px] font-medium text-slate-900">{label}</span>
+        <span className="block truncate text-xs text-slate-500">{hint}</span>
+      </span>
+      {count > 0 && (
+        <span className="rounded-full bg-red-600 px-2 py-0.5 text-[11px] font-semibold text-white">New</span>
+      )}
+    </button>
+  );
+
+  return (
+    <>
+      <li>
+        {row(
+          'chat',
+          'Chat with us',
+          supportHours ? `Support team · ${supportHours}` : 'Message our support team',
+          MessageSquareText,
+          'bg-brand-50 text-brand-700',
+          unread,
+        )}
+      </li>
+      <li>
+        {row('call', 'Call support', 'Talk to the hospital desk', Phone, 'bg-emerald-50 text-emerald-700')}
+        <BottomSheet open={panel !== null} onClose={() => setPanel(null)} title={panel ? TITLES[panel] : ''}>
+          <div className="theme-site">
+            {panel === 'chat' && <SupportChat open />}
+            {panel === 'call' && <CallSupport />}
+          </div>
+        </BottomSheet>
+      </li>
     </>
   );
 }

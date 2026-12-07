@@ -30,7 +30,22 @@ describe('site settings', () => {
 
   it('are public to read, admin-only to change, and clearable', async () => {
     const defaults = await request(app).get('/api/v1/settings').expect(200);
-    expect(defaults.body.data).toEqual({ chatEnabled: true });
+    expect(defaults.body.data).toEqual({ chatEnabled: true, hospitalName: 'Sai Hospital' });
+
+    // Name and banner text: saved, then cleared back to the default
+    const named = await request(app)
+      .patch('/api/v1/settings')
+      .set(as(admin))
+      .send({ hospitalName: 'Sai Care Hospital', heroTitle: 'Care you can trust' })
+      .expect(200);
+    expect(named.body.data).toMatchObject({ hospitalName: 'Sai Care Hospital', heroTitle: 'Care you can trust' });
+    const unnamed = await request(app)
+      .patch('/api/v1/settings')
+      .set(as(admin))
+      .send({ hospitalName: '', heroTitle: '' })
+      .expect(200);
+    expect(unnamed.body.data.hospitalName).toBe('Sai Hospital');
+    expect(unnamed.body.data.heroTitle).toBeUndefined();
 
     const saved = await request(app)
       .patch('/api/v1/settings')

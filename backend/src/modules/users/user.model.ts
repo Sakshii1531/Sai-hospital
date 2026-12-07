@@ -2,6 +2,13 @@ import { Schema, model, type Types } from 'mongoose';
 
 import { DEFAULT_ROLE, ROLES, type Role } from '../../core/auth/roles.js';
 
+/** Profile photo in public storage (see infra/storage.ts). */
+export interface UserPhoto {
+  key: string;
+  provider: 'cloudinary' | 'local';
+  url: string;
+}
+
 export const GENDERS = ['female', 'male', 'other'] as const;
 export const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'] as const;
 
@@ -21,8 +28,12 @@ export interface User {
   address?: string;
   emergencyContactName?: string;
   emergencyContactPhone?: string;
+  photo?: UserPhoto;
   /** Sessions issued before this were revoked on purpose by a password change. */
   passwordChangedAt?: Date;
+  /** SHA-256 of the emailed reset token (the token itself is never stored), and its expiry. */
+  passwordResetTokenHash?: string;
+  passwordResetExpiresAt?: Date;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -41,7 +52,20 @@ const userSchema = new Schema<User>(
     address: { type: String, trim: true, maxlength: 300 },
     emergencyContactName: { type: String, trim: true, maxlength: 100 },
     emergencyContactPhone: { type: String, trim: true },
+    photo: {
+      type: new Schema<UserPhoto>(
+        {
+          key: { type: String, required: true },
+          provider: { type: String, enum: ['cloudinary', 'local'], required: true },
+          url: { type: String, required: true },
+        },
+        { _id: false },
+      ),
+      required: false,
+    },
     passwordChangedAt: { type: Date },
+    passwordResetTokenHash: { type: String, select: false, index: { sparse: true } },
+    passwordResetExpiresAt: { type: Date, select: false },
   },
   { timestamps: true },
 );

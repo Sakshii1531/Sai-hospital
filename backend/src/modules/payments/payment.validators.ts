@@ -28,8 +28,13 @@ export const PaymentSchema = z.object({
 });
 export type PaymentDto = z.infer<typeof PaymentSchema>;
 
+/** razorpay: real checkout; mock: the built-in test gateway (development / demos only). */
+export const PAYMENT_GATEWAYS = ['razorpay', 'mock'] as const;
+export type PaymentGateway = (typeof PAYMENT_GATEWAYS)[number];
+
 export const PaymentConfigSchema = z.object({
   onlineEnabled: z.boolean(),
+  gateway: z.enum(PAYMENT_GATEWAYS).nullable(),
   razorpayKeyId: z.string().nullable(),
 });
 
@@ -41,6 +46,8 @@ export type CheckoutInput = z.infer<typeof checkoutSchema>;
 /** What the browser needs to open Razorpay Checkout. */
 export const CheckoutSchema = z.object({
   paymentId: z.string(),
+  /** mock: send the patient to the test gateway page instead of opening Razorpay. */
+  gateway: z.enum(PAYMENT_GATEWAYS),
   razorpayKeyId: z.string(),
   razorpayOrderId: z.string(),
   amountPaise: z.number().int(),
@@ -56,6 +63,26 @@ export const verifyPaymentSchema = z.object({
   razorpaySignature: z.string().regex(/^[a-f\d]{64}$/i, 'Invalid signature'),
 });
 export type VerifyPaymentInput = z.infer<typeof verifyPaymentSchema>;
+
+export const mockCompleteSchema = z.object({ outcome: z.enum(['success', 'failure']) });
+export type MockCompleteInput = z.infer<typeof mockCompleteSchema>;
+
+export const paymentIdParamsSchema = z.object({ id: objectIdSchema });
+
+export const payableQuerySchema = itemSchema;
+export type PayableQuery = z.infer<typeof payableQuerySchema>;
+
+/** An item the patient may pay for, as the payment screen shows it. */
+export const PayableSchema = z.object({
+  purpose: z.enum(PAYMENT_PURPOSES),
+  referenceId: z.string(),
+  description: z.string(),
+  amount: z.number().int(),
+  payable: z.boolean(),
+  /** Why it can't be paid (already paid, cancelled...), when `payable` is false. */
+  reason: z.string().optional(),
+});
+export type PayableDto = z.infer<typeof PayableSchema>;
 
 export const counterPaymentSchema = itemSchema.extend({
   method: z.enum(COUNTER_METHODS),

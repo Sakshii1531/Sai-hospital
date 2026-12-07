@@ -43,7 +43,9 @@ function AlertsToggle() {
   if (permission === 'granted' || permission === 'unsupported') return null;
   if (permission === 'denied') {
     return (
-      <p className="text-xs text-slate-500">Desktop alerts are blocked in this browser&apos;s site settings.</p>
+      <p className="text-xs text-slate-500">
+        Desktop alerts are blocked in this browser&apos;s site settings.
+      </p>
     );
   }
   return (

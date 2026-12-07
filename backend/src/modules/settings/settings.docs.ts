@@ -9,14 +9,14 @@ export function registerSettingsDocs() {
     method: 'get',
     path: '/settings',
     tags: ['Settings'],
-    summary: 'Public hospital contacts and chat availability',
+    summary: 'Public hospital name, home banner text, contacts and chat availability',
     responses: { 200: successResponse(Settings) },
   });
   registry.registerPath({
     method: 'patch',
     path: '/settings',
     tags: ['Settings'],
-    summary: 'Update hospital contacts and chat availability (admin). Send "" to clear a field.',
+    summary: 'Update the hospital name, banner text, contacts and chat availability (admin). Send "" to clear a field.',
     security: [{ [bearerAuth.name]: [] }],
     request: {
       body: {

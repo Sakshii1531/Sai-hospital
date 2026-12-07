@@ -49,6 +49,13 @@ paymentRouter.post(
   validate({ params: paymentIdParamsSchema, body: mockCompleteSchema }),
   paymentController.completeMock,
 );
+// The PDF receipt of a paid payment: a patient's own, or any for admins.
+paymentRouter.get(
+  '/:id/receipt.pdf',
+  authorize('patient', 'admin'),
+  validate({ params: paymentIdParamsSchema }),
+  paymentController.receipt,
+);
 paymentRouter.get(
   '/mine/:id',
   authorize('patient'),

@@ -9,6 +9,7 @@ import type { Payment, PaymentMethod, PaymentPurpose } from '@/types/api';
 
 import { usePayments, useRevenue } from '../api';
 import { PaymentStatusBadge } from '../components/PaymentBadges';
+import { ReceiptButton } from '../components/ReceiptButton';
 import { PAYMENT_METHOD_LABEL, PAYMENT_PURPOSE_LABEL, PAYMENT_RECORD_STATUS } from '../labels';
 
 const dateInputClass =
@@ -95,6 +96,11 @@ export function PaymentsPage() {
       cell: (p) => <span className="font-medium">{formatCurrency(p.amount)}</span>,
     },
     { header: 'Status', cell: (p) => <PaymentStatusBadge status={p.status} /> },
+    {
+      header: '',
+      className: 'text-right',
+      cell: (p) => <ReceiptButton payment={p} variant="ghost" label="PDF" />,
+    },
   ];
 
   return (

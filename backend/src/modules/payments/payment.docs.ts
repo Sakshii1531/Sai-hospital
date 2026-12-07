@@ -74,6 +74,22 @@ export function registerPaymentDocs() {
     responses: { 200: successResponse(Payment), 404: errorResponses[404] },
   });
   registry.registerPath({
+    method: 'get',
+    path: '/payments/{id}/receipt.pdf',
+    tags,
+    summary: 'PDF receipt of a paid payment (patient: own only; admin: any)',
+    security,
+    request: { params: paymentIdParamsSchema },
+    responses: {
+      200: {
+        description: 'The receipt as a PDF file',
+        content: { 'application/pdf': { schema: { type: 'string', format: 'binary' } } },
+      },
+      400: errorResponses[400],
+      404: errorResponses[404],
+    },
+  });
+  registry.registerPath({
     method: 'post',
     path: '/payments/mock/{id}/complete',
     tags,

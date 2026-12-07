@@ -9,6 +9,7 @@ import { formatCurrency, formatDate } from '@/lib/format';
 import type { Payment } from '@/types/api';
 
 import { useMyPayment } from '../api';
+import { ReceiptButton } from '../components/ReceiptButton';
 import { PAYABLE_PAGES, payPath } from '../payable-pages';
 
 const primary = cn(buttonStyles({ size: 'lg' }), 'h-12 w-full rounded-xl text-[15px]');
@@ -39,7 +40,7 @@ function Result({ payment: p }: { payment: Payment }) {
         text={
           p.status === 'refund_due'
             ? 'This was already paid, so this payment will be refunded to you.'
-            : `${formatCurrency(p.amount)} paid. Your receipt is in Bills & payments.`
+            : `${formatCurrency(p.amount)} paid. Download your receipt below, or find it in Bills & payments.`
         }
       >
         <dl className="divide-y divide-slate-100 rounded-2xl bg-white text-sm shadow-sm ring-1 ring-slate-200/70">
@@ -62,6 +63,11 @@ function Result({ payment: p }: { payment: Payment }) {
             />
           )}
         </dl>
+        <ReceiptButton
+          payment={p}
+          size="lg"
+          className="flex w-full items-stretch [&>button]:h-12 [&>button]:w-full [&>button]:rounded-xl [&>button]:text-[15px]"
+        />
         <Link to={page.listPath} className={primary}>
           View {page.listLabel.toLowerCase()}
         </Link>

@@ -78,6 +78,15 @@ apiClient.interceptors.response.use(undefined, async (error) => {
     config._retried = true;
     if (await refreshSession()) return apiClient(config);
   }
+  // File downloads (responseType 'blob') get their JSON error body as a Blob: read it back.
+  const data: unknown = error.response?.data;
+  if (data instanceof Blob && data.type.includes('json')) {
+    try {
+      error.response.data = JSON.parse(await data.text());
+    } catch {
+      // not JSON after all: reported as an unknown error
+    }
+  }
   throw toApiError(error);
 });
 

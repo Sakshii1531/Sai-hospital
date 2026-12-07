@@ -9,6 +9,7 @@ import type { Payment, PaymentPurpose } from '@/types/api';
 
 import { useMyPayments } from '../api';
 import { PaymentStatusBadge } from '../components/PaymentBadges';
+import { ReceiptButton } from '../components/ReceiptButton';
 import { PAYMENT_METHOD_LABEL, PAYMENT_PURPOSE_LABEL } from '../labels';
 
 const PURPOSE_STYLE: Record<PaymentPurpose, { icon: LucideIcon; tone: string }> = {
@@ -79,9 +80,16 @@ export function BillingPage() {
                           </p>
                           <p className="mt-0.5 font-mono text-[11px] text-slate-400">{p.receiptNo}</p>
                         </div>
+                        <ReceiptButton
+                          payment={p}
+                          variant="ghost"
+                          label="Receipt"
+                          className="hidden sm:inline-flex"
+                        />
                         <div className="flex shrink-0 flex-col items-end gap-1">
                           <p className="font-semibold text-slate-900">{formatCurrency(p.amount)}</p>
                           <PaymentStatusBadge status={p.status} />
+                          <ReceiptButton payment={p} variant="ghost" label="Receipt" className="sm:hidden" />
                         </div>
                       </li>
                     );

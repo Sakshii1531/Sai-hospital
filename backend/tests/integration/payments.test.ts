@@ -364,6 +364,39 @@ describe('payments, memberships and lab orders', () => {
     expect(receipts.body.data).toHaveLength(1);
   });
 
+  it('issues PDF receipts for paid payments only, to the patient and admins', async () => {
+    const appointment = (await book('10:30').expect(201)).body.data;
+    const checkout = await request(app)
+      .post('/api/v1/payments/checkout')
+      .set(as(patient.token))
+      .send({ purpose: 'appointment', referenceId: appointment.id })
+      .expect(201);
+    const pendingId = checkout.body.data.paymentId as string;
+    // Not paid yet: no receipt
+    await request(app).get(`/api/v1/payments/${pendingId}/receipt.pdf`).set(as(patient.token)).expect(400);
+
+    const paid = await request(app)
+      .post('/api/v1/payments/counter')
+      .set(as(admin))
+      .send({ purpose: 'appointment', referenceId: appointment.id, method: 'cash' })
+      .expect(201);
+    const { id, receiptNo } = paid.body.data as { id: string; receiptNo: string };
+
+    const pdf = await request(app)
+      .get(`/api/v1/payments/${id}/receipt.pdf`)
+      .set(as(patient.token))
+      .responseType('blob')
+      .expect(200);
+    expect(pdf.headers['content-type']).toBe('application/pdf');
+    expect(pdf.headers['content-disposition']).toBe(`attachment; filename="receipt-${receiptNo}.pdf"`);
+    expect((pdf.body as Buffer).subarray(0, 5).toString()).toBe('%PDF-');
+
+    await request(app).get(`/api/v1/payments/${id}/receipt.pdf`).set(as(admin)).expect(200);
+    // Another patient can't see it
+    const other = await tokenFor('patient', 'someone.else@example.com');
+    await request(app).get(`/api/v1/payments/${id}/receipt.pdf`).set(as(other.token)).expect(404);
+  });
+
   it('settles a payment from the Razorpay webhook when the browser never confirmed it', async () => {
     const appointment = (await book('10:30').expect(201)).body.data;
     const checkout = await request(app)

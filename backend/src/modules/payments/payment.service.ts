@@ -14,6 +14,7 @@ import { isRazorpayConfigured, razorpay } from '../../infra/razorpay.js';
 import { userService } from '../users/index.js';
 import { loadPayable, payableHandler } from './payables.js';
 import type { Payment, PaymentPurpose } from './payment.model.js';
+import { hasReceipt, receiptFileName, receiptHeader, renderReceiptPdf } from './payment.receipt.js';
 import { paymentRepository } from './payment.repository.js';
 import type {
   CheckoutDto,
@@ -111,6 +112,19 @@ export const paymentService = {
     if (!payment || toPaymentDto(payment).patient.id !== actor.id)
       throw AppError.notFound('Payment not found');
     return toPaymentDto(payment);
+  },
+
+  /**
+   * The PDF receipt of a paid payment. Patients get their own only; admins any.
+   * Unpaid, failed and pending payments have no receipt.
+   */
+  async receipt(id: string, actor: AuthUser) {
+    const payment = await paymentRepository.findById(id);
+    const dto = payment && toPaymentDto(payment);
+    if (!dto || (actor.role !== 'admin' && dto.patient.id !== actor.id))
+      throw AppError.notFound('Payment not found');
+    if (!hasReceipt(dto)) throw AppError.badRequest('A receipt is issued only once the payment is made');
+    return { fileName: receiptFileName(dto), pdf: await renderReceiptPdf(dto, await receiptHeader(dto)) };
   },
 
   /** The mock gateway's "Pay" / "Fail" buttons: settles or fails a pending mock payment. */

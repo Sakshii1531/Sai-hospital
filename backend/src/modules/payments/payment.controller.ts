@@ -29,6 +29,13 @@ export const paymentController = {
   async getMine(req: Request, res: Response) {
     sendSuccess(res, await paymentService.getMine(String(req.params.id), currentUser(req)));
   },
+  async receipt(req: Request, res: Response) {
+    const { fileName, pdf } = await paymentService.receipt(String(req.params.id), currentUser(req));
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.send(pdf);
+  },
   async completeMock(req: Request, res: Response) {
     sendSuccess(
       res,

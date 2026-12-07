@@ -10,6 +10,7 @@ import {
   cancelAppointmentSchema,
   listAppointmentsQuerySchema,
   myAppointmentsQuerySchema,
+  queueBoardQuerySchema,
   rescheduleAppointmentSchema,
   updateAppointmentStatusSchema,
 } from './appointment.validators.js';
@@ -40,6 +41,25 @@ appointmentRouter.get(
   authorize('admin'),
   validate({ query: listAppointmentsQuerySchema }),
   appointmentController.list,
+);
+// Live queue: the front desk's board for a doctor, a patient's place in it, and "Call in".
+appointmentRouter.get(
+  '/queue',
+  authorize('admin'),
+  validate({ query: queueBoardQuerySchema }),
+  appointmentController.queueBoard,
+);
+appointmentRouter.get(
+  '/:id/queue',
+  authorize('patient', 'admin'),
+  validate({ params: idParamsSchema }),
+  appointmentController.queueStatus,
+);
+appointmentRouter.post(
+  '/:id/call',
+  authorize('admin'),
+  validate({ params: idParamsSchema }),
+  appointmentController.callIn,
 );
 appointmentRouter.get('/:id', validate({ params: idParamsSchema }), appointmentController.getById);
 appointmentRouter.post(

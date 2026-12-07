@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { http } from '@/lib/api-client';
-import type { Appointment, QueryOf, Schemas } from '@/types/api';
+import type { Appointment, QueryOf, QueueBoard, QueueStatus, Schemas } from '@/types/api';
 
 type ListParams = QueryOf<'/appointments'>;
 type MineParams = QueryOf<'/appointments/mine'>;
@@ -12,7 +12,11 @@ export const appointmentKeys = {
   list: (params: ListParams) => [...appointmentKeys.all, 'list', params] as const,
   mine: (params: MineParams) => [...appointmentKeys.all, 'mine', params] as const,
   availability: (params: AvailabilityParams) => [...appointmentKeys.all, 'availability', params] as const,
+  queue: (id: string) => [...appointmentKeys.all, 'queue', id] as const,
+  board: (params: BoardParams) => [...appointmentKeys.all, 'board', params] as const,
 };
+
+type BoardParams = QueryOf<'/appointments/queue'>;
 
 export const appointmentsApi = {
   list: (params: ListParams) => http.getPage<Appointment>('/appointments', { params }),
@@ -24,6 +28,9 @@ export const appointmentsApi = {
     http.post<Appointment>(`/appointments/${id}/cancel`, { reason }),
   reschedule: ({ id, ...body }: { id: string } & Schemas['RescheduleAppointmentRequest']) =>
     http.post<Appointment>(`/appointments/${id}/reschedule`, body),
+  queue: (id: string) => http.get<QueueStatus>(`/appointments/${id}/queue`),
+  board: (params: BoardParams) => http.get<QueueBoard>('/appointments/queue', { params }),
+  callIn: ({ id }: { id: string }) => http.post<Appointment>(`/appointments/${id}/call`),
   setStatus: ({ id, ...body }: { id: string } & Schemas['UpdateAppointmentStatusRequest']) =>
     http.patch<Appointment>(`/appointments/${id}/status`, body),
 };
@@ -57,6 +64,28 @@ export function useAvailability(params: Partial<AvailabilityParams>) {
   });
 }
 
+/** Patient: their place in today's queue, refreshed every 30 seconds while the page is open. */
+export function useQueueStatus(id: string, { enabled = true } = {}) {
+  return useQuery({
+    queryKey: appointmentKeys.queue(id),
+    queryFn: () => appointmentsApi.queue(id),
+    enabled,
+    refetchInterval: 30_000,
+    refetchOnWindowFocus: true,
+  });
+}
+
+/** Admin: a doctor's live queue, refreshed every 15 seconds. */
+export function useQueueBoard(params: Partial<BoardParams>) {
+  return useQuery({
+    queryKey: appointmentKeys.board({ doctorId: params.doctorId ?? '', date: params.date }),
+    queryFn: () => appointmentsApi.board(params as BoardParams),
+    enabled: Boolean(params.doctorId),
+    placeholderData: keepPreviousData,
+    refetchInterval: 15_000,
+  });
+}
+
 /** Any change to an appointment can change lists, slots and the dashboard. */
 function useAppointmentMutation<TVars>(mutationFn: (vars: TVars) => Promise<Appointment>) {
   const queryClient = useQueryClient();
@@ -74,3 +103,4 @@ export const useBookAppointment = () => useAppointmentMutation(appointmentsApi.b
 export const useCancelAppointment = () => useAppointmentMutation(appointmentsApi.cancel);
 export const useRescheduleAppointment = () => useAppointmentMutation(appointmentsApi.reschedule);
 export const useSetAppointmentStatus = () => useAppointmentMutation(appointmentsApi.setStatus);
+export const useCallIn = () => useAppointmentMutation(appointmentsApi.callIn);

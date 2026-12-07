@@ -56,6 +56,27 @@ export const appointmentRepository = {
   },
 
   /** Per-doctor queue sizes for one day: waiting (booked + checked in) and completed. */
+  /** A doctor's visits on a date by time, cancelled ones left out. */
+  dayQueue(doctorId: string, date: string) {
+    return AppointmentModel.find({ doctorId, date, status: { $ne: 'cancelled' } })
+      .sort({ startsAt: 1 })
+      .populate(populate)
+      .lean<Appointment[]>()
+      .exec();
+  },
+
+  /** Calls a booked or checked-in patient in to the doctor (checks them in if needed). */
+  callIn(id: string) {
+    return AppointmentModel.findOneAndUpdate(
+      { _id: id, status: { $in: ['booked', 'checked_in'] } },
+      { $set: { status: 'checked_in', calledAt: new Date() } },
+      { new: true },
+    )
+      .populate(populate)
+      .lean<Appointment>()
+      .exec();
+  },
+
   async doctorQueues(date: string, branchId?: string) {
     const rows = await AppointmentModel.aggregate<{
       _id: Types.ObjectId;

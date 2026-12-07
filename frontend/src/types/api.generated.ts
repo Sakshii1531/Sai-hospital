@@ -2482,6 +2482,178 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/appointments/queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A doctor's live queue for a day, default today (admin / front desk) */
+        get: {
+            parameters: {
+                query: {
+                    doctorId: string;
+                    date?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["QueueBoard"];
+                        };
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/appointments/{id}/queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Where a visit stands in the doctor's queue now (patient: own; admin: any) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["QueueStatus"];
+                        };
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/appointments/{id}/call": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Call a patient in to the doctor, checking them in if needed; today only (admin) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["Appointment"];
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/appointments/availability": {
         parameters: {
             query?: never;
@@ -6708,6 +6880,7 @@ export interface components {
             rescheduleCount: number;
             canReschedule: boolean;
             originalStartsAt?: string;
+            calledAt?: string;
             /** @enum {string} */
             bookedBy: "patient" | "admin";
             createdAt: string;
@@ -6739,6 +6912,83 @@ export interface components {
             /** @enum {string} */
             status: "booked" | "checked_in" | "completed" | "cancelled" | "no_show";
             reason?: string;
+        };
+        QueueStatus: {
+            appointmentId: string;
+            token: number;
+            date: string;
+            /** @enum {string} */
+            phase: "upcoming" | "waiting" | "your_turn" | "done" | "closed";
+            checkedIn: boolean;
+            nowServingToken: number | null;
+            ahead: number | null;
+            expectedAt: string | null;
+            updatedAt: string;
+        };
+        QueueBoard: {
+            doctor: {
+                id: string;
+                name: string;
+            };
+            date: string;
+            slotMinutes: number;
+            nowServingId: string | null;
+            nextId: string | null;
+            summary: {
+                waiting: number;
+                arrived: number;
+                completed: number;
+                noShow: number;
+            };
+            entries: {
+                id: string;
+                patient: {
+                    id: string;
+                    name: string;
+                    email: string;
+                };
+                forMember?: {
+                    id: string;
+                    name: string;
+                    /** @enum {string} */
+                    relation: "spouse" | "child" | "parent" | "sibling" | "grandparent" | "other";
+                };
+                doctor: {
+                    id: string;
+                    name: string;
+                };
+                branch: {
+                    id: string;
+                    name: string;
+                };
+                department: {
+                    id: string;
+                    name: string;
+                };
+                date: string;
+                time: string;
+                startsAt: string;
+                endsAt: string;
+                token: number;
+                baseFee: number;
+                discount: number;
+                fee: number;
+                freeConsultation: boolean;
+                priority: boolean;
+                /** @enum {string} */
+                paymentStatus: "unpaid" | "paid" | "waived" | "refunded";
+                /** @enum {string} */
+                status: "booked" | "checked_in" | "completed" | "cancelled" | "no_show";
+                notes?: string;
+                cancelReason?: string;
+                rescheduleCount: number;
+                canReschedule: boolean;
+                originalStartsAt?: string;
+                calledAt?: string;
+                /** @enum {string} */
+                bookedBy: "patient" | "admin";
+                createdAt: string;
+            }[];
         };
         LabOrder: {
             id: string;
@@ -6974,6 +7224,7 @@ export interface components {
                 rescheduleCount: number;
                 canReschedule: boolean;
                 originalStartsAt?: string;
+                calledAt?: string;
                 /** @enum {string} */
                 bookedBy: "patient" | "admin";
                 createdAt: string;

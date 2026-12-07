@@ -272,6 +272,107 @@ describe('hospital setup and booking', () => {
       .expect(201);
   });
 
+  it('runs the live queue: call in, now serving, patients ahead and expected time', async () => {
+    const others = await Promise.all([
+      tokenFor('patient', 'p2@example.com'),
+      tokenFor('patient', 'p3@example.com'),
+    ]);
+    const tomorrow = daysFromToday(1);
+    const bookAs = (token: string, time: string) =>
+      request(app)
+        .post('/api/v1/appointments')
+        .set(as(token))
+        .send({ doctorId, date: tomorrow, time })
+        .expect(201)
+        .then((r) => r.body.data.id as string);
+    const first = await bookAs(others[0]!.token, '09:00');
+    const second = await bookAs(others[1]!.token, '09:20');
+    const mine = await bookAs(patient.token, '09:40');
+
+    // Tomorrow: not live yet
+    const upcoming = await request(app)
+      .get(`/api/v1/appointments/${mine}/queue`)
+      .set(as(patient.token))
+      .expect(200);
+    expect(upcoming.body.data).toMatchObject({ phase: 'upcoming', ahead: null, nowServingToken: null });
+    await request(app).post(`/api/v1/appointments/${first}/call`).set(as(admin)).expect(400);
+
+    // Move the day to today, the slots an hour ago onwards
+    const base = Date.now() - 60 * 60_000;
+    for (const [i, id] of [first, second, mine].entries()) {
+      const startsAt = new Date(base + i * 20 * 60_000);
+      await AppointmentModel.updateOne(
+        { _id: id },
+        { date: hospitalToday(), startsAt, endsAt: new Date(startsAt.getTime() + 20 * 60_000) },
+      );
+    }
+    const queueOf = (id: string, token = patient.token) =>
+      request(app)
+        .get(`/api/v1/appointments/${id}/queue`)
+        .set(as(token))
+        .expect(200)
+        .then((r) => r.body.data);
+
+    let status = await queueOf(mine);
+    expect(status).toMatchObject({ phase: 'waiting', ahead: 2, nowServingToken: null, checkedIn: false });
+
+    // Front desk calls the first patient in (checks them in on the way)
+    const called = await request(app).post(`/api/v1/appointments/${first}/call`).set(as(admin)).expect(200);
+    expect(called.body.data).toMatchObject({ status: 'checked_in' });
+    expect(called.body.data.calledAt).toBeDefined();
+    status = await queueOf(mine);
+    expect(status).toMatchObject({ phase: 'waiting', ahead: 1, nowServingToken: called.body.data.token });
+    // One ahead + one with the doctor, 20 minutes each: about 40 minutes from now
+    const wait = Date.parse(status.expectedAt) - Date.now();
+    expect(wait).toBeGreaterThan(38 * 60_000);
+    expect(wait).toBeLessThan(41 * 60_000);
+    expect((await queueOf(first, others[0]!.token)).phase).toBe('your_turn');
+
+    // The board: who's in, who's next (only checked-in patients can be called next)
+    const board = await request(app)
+      .get('/api/v1/appointments/queue')
+      .query({ doctorId })
+      .set(as(admin))
+      .expect(200);
+    expect(board.body.data).toMatchObject({
+      nowServingId: first,
+      nextId: null,
+      slotMinutes: 20,
+      summary: { waiting: 2, arrived: 0, completed: 0, noShow: 0 },
+    });
+    expect(board.body.data.entries.map((e: { id: string }) => e.id)).toEqual([first, second, mine]);
+    await request(app)
+      .patch(`/api/v1/appointments/${second}/status`)
+      .set(as(admin))
+      .send({ status: 'checked_in' })
+      .expect(200);
+    const board2 = await request(app).get('/api/v1/appointments/queue').query({ doctorId }).set(as(admin));
+    expect(board2.body.data).toMatchObject({ nextId: second, summary: { arrived: 1 } });
+
+    // First is done, second called: I'm next
+    await request(app)
+      .patch(`/api/v1/appointments/${first}/status`)
+      .set(as(admin))
+      .send({ status: 'completed' })
+      .expect(200);
+    await request(app).post(`/api/v1/appointments/${second}/call`).set(as(admin)).expect(200);
+    expect(await queueOf(mine)).toMatchObject({
+      ahead: 0,
+      nowServingToken: board.body.data.entries[1].token,
+    });
+    expect((await queueOf(first, others[0]!.token)).phase).toBe('done');
+    await request(app).post(`/api/v1/appointments/${first}/call`).set(as(admin)).expect(400);
+
+    // Only the patient's own visit, and only admins see the board or call in
+    await request(app).get(`/api/v1/appointments/${first}/queue`).set(as(patient.token)).expect(404);
+    await request(app)
+      .get('/api/v1/appointments/queue')
+      .query({ doctorId })
+      .set(as(patient.token))
+      .expect(403);
+    await request(app).post(`/api/v1/appointments/${mine}/call`).set(as(patient.token)).expect(403);
+  });
+
   it('reschedules a visit to a free slot, keeping its fee, up to the patient limit', async () => {
     const day1 = daysFromToday(1);
     const day2 = daysFromToday(2);

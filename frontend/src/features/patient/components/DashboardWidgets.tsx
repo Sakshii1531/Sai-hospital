@@ -18,7 +18,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import { Avatar, buttonStyles } from '@/components/ui';
-import { AppointmentStatusBadge } from '@/features/appointments';
+import { AppointmentStatusBadge, LiveQueueLine } from '@/features/appointments';
 import { LabOrderStatusBadge } from '@/features/lab-orders';
 import { cn } from '@/lib/cn';
 import { formatCurrency, formatDate, formatTimeOfDay } from '@/lib/format';
@@ -129,6 +129,7 @@ export function NextAppointmentCard({ appointment: a }: { appointment?: Appointm
           <dd className="truncate">{a.branch.name}</dd>
         </div>
       </dl>
+      <LiveQueueLine appointment={a} className="relative mt-3" />
       <Link
         to="/my-appointments"
         className="relative mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-white hover:underline"

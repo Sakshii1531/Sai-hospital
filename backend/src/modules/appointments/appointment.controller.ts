@@ -10,11 +10,21 @@ import type {
   CancelAppointmentInput,
   ListAppointmentsQuery,
   MyAppointmentsQuery,
+  QueueBoardQuery,
   RescheduleAppointmentInput,
   UpdateAppointmentStatusInput,
 } from './appointment.validators.js';
 
 export const appointmentController = {
+  async queueStatus(req: Request, res: Response) {
+    sendSuccess(res, await appointmentService.queueStatus(String(req.params.id), currentUser(req)));
+  },
+  async queueBoard(req: Request, res: Response) {
+    sendSuccess(res, await appointmentService.queueBoard(req.query as unknown as QueueBoardQuery));
+  },
+  async callIn(req: Request, res: Response) {
+    sendSuccess(res, await appointmentService.callIn(String(req.params.id)));
+  },
   async availability(req: Request, res: Response) {
     sendSuccess(res, await appointmentService.availability(req.query as unknown as AvailabilityQuery));
   },

@@ -43,6 +43,8 @@ export interface Appointment {
   rescheduleCount: number;
   /** The original slot, kept after the first reschedule. */
   originalStartsAt?: Date;
+  /** When the front desk called the patient in to the doctor (the live queue's "now serving"). */
+  calledAt?: Date;
   bookedBy: 'patient' | 'admin';
   createdAt: Date;
   updatedAt: Date;
@@ -72,6 +74,7 @@ const appointmentSchema = new Schema<Appointment>(
     cancelReason: { type: String, trim: true },
     rescheduleCount: { type: Number, default: 0, min: 0 },
     originalStartsAt: { type: Date },
+    calledAt: { type: Date },
     bookedBy: { type: String, enum: ['patient', 'admin'], required: true },
   },
   { timestamps: true },

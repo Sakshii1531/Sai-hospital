@@ -25,6 +25,7 @@ import {
 import { registerPayable } from '../payments/index.js';
 import { userService } from '../users/index.js';
 import type { Appointment, AppointmentStatus } from './appointment.model.js';
+import { nextToCall, nowServing, queueStatus } from './appointment.queue.js';
 import { appointmentRepository } from './appointment.repository.js';
 import type {
   AppointmentDto,
@@ -33,6 +34,9 @@ import type {
   BookAppointmentInput,
   ListAppointmentsQuery,
   MyAppointmentsQuery,
+  QueueBoardDto,
+  QueueBoardQuery,
+  QueueStatusDto,
   RescheduleAppointmentInput,
   UpdateAppointmentStatusInput,
 } from './appointment.validators.js';
@@ -100,6 +104,7 @@ export function toAppointmentDto(a: Appointment): AppointmentDto {
     rescheduleCount: a.rescheduleCount ?? 0,
     canReschedule: patientCanReschedule(a),
     ...(a.originalStartsAt && { originalStartsAt: a.originalStartsAt.toISOString() }),
+    ...(a.calledAt && { calledAt: a.calledAt.toISOString() }),
     bookedBy: a.bookedBy,
     createdAt: a.createdAt.toISOString(),
   };
@@ -243,12 +248,19 @@ export const appointmentService = {
 
   async listMine(patientId: string, { page, limit, scope }: MyAppointmentsQuery) {
     const now = new Date();
+    const today = hospitalToday(now);
+    // Today's open visits stay upcoming after their slot time (the doctor may be running late,
+    // and the patient follows the live queue) until they are completed or closed.
     const filter =
       scope === 'upcoming'
-        ? { patientId, startsAt: { $gte: now }, status: { $in: ['booked', 'checked_in'] } }
+        ? {
+            patientId,
+            status: { $in: ['booked', 'checked_in'] },
+            $or: [{ startsAt: { $gte: now } }, { date: today }],
+          }
         : {
             patientId,
-            $or: [{ startsAt: { $lt: now } }, { status: { $in: ['completed', 'cancelled', 'no_show'] } }],
+            $or: [{ date: { $lt: today } }, { status: { $in: ['completed', 'cancelled', 'no_show'] } }],
           };
     const { items, total } = await appointmentRepository.list(
       filter,
@@ -361,6 +373,58 @@ export const appointmentService = {
       }),
     });
     if (!updated) throw AppError.notFound('Appointment not found');
+    return toAppointmentDto(updated);
+  },
+
+  /** Patient (own) or admin: where a visit stands in the doctor's queue right now. */
+  async queueStatus(id: string, actor: AuthUser): Promise<QueueStatusDto> {
+    const dto = await this.getById(id, actor); // 404 unless it's the patient's own (or an admin)
+    const me = (await appointmentRepository.findById(id))!;
+    const now = new Date();
+    const today = hospitalToday(now);
+    const isLive = me.date === today && (me.status === 'booked' || me.status === 'checked_in');
+    const [day, doctor] = isLive
+      ? await Promise.all([
+          appointmentRepository.dayQueue(dto.doctor.id, today),
+          doctorService.getById(dto.doctor.id),
+        ])
+      : [[], { slotMinutes: 0 }];
+    return queueStatus(me, day, { slotMinutes: doctor.slotMinutes, now, today });
+  },
+
+  /** Admin (front desk): one doctor's queue for a day, with who's in and who's next. */
+  async queueBoard({ doctorId, date = hospitalToday() }: QueueBoardQuery): Promise<QueueBoardDto> {
+    const [doctor, day] = await Promise.all([
+      doctorService.getById(doctorId),
+      appointmentRepository.dayQueue(doctorId, date),
+    ]);
+    const count = (test: (a: Appointment) => boolean) => day.filter(test).length;
+    return {
+      doctor: { id: doctor.id, name: doctor.name },
+      date,
+      slotMinutes: doctor.slotMinutes,
+      nowServingId: nowServing(day)?._id.toString() ?? null,
+      nextId: nextToCall(day)?._id.toString() ?? null,
+      summary: {
+        waiting: count((a) => (a.status === 'booked' || a.status === 'checked_in') && !a.calledAt),
+        arrived: count((a) => a.status === 'checked_in' && !a.calledAt),
+        completed: count((a) => a.status === 'completed'),
+        noShow: count((a) => a.status === 'no_show'),
+      },
+      entries: day.map(toAppointmentDto),
+    };
+  },
+
+  /** Admin (front desk): calls a patient in to the doctor, today only. Checks them in if needed. */
+  async callIn(id: string) {
+    const appointment = await appointmentRepository.findById(id);
+    if (!appointment) throw AppError.notFound('Appointment not found');
+    if (appointment.status !== 'booked' && appointment.status !== 'checked_in')
+      throw AppError.badRequest(`A ${appointment.status.replace('_', ' ')} appointment can't be called in`);
+    if (appointment.date !== hospitalToday())
+      throw AppError.badRequest('Patients can only be called in on the appointment day');
+    const updated = await appointmentRepository.callIn(id);
+    if (!updated) throw AppError.conflict('This appointment was changed meanwhile, please try again');
     return toAppointmentDto(updated);
   },
 

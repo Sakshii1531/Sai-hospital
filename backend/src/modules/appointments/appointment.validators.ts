@@ -32,6 +32,8 @@ export const AppointmentSchema = z.object({
   canReschedule: z.boolean(),
   /** The first slot booked, when the visit was rescheduled. */
   originalStartsAt: z.string().optional(),
+  /** When the front desk called the patient in to the doctor. */
+  calledAt: z.string().optional(),
   bookedBy: z.enum(['patient', 'admin']),
   createdAt: z.string(),
 });
@@ -91,3 +93,53 @@ export const updateAppointmentStatusSchema = z.object({
   reason: z.string().trim().max(300).optional(),
 });
 export type UpdateAppointmentStatusInput = z.infer<typeof updateAppointmentStatusSchema>;
+
+export const QUEUE_PHASES = ['upcoming', 'waiting', 'your_turn', 'done', 'closed'] as const;
+
+/** Where a patient's visit stands in the doctor's queue today. */
+export const QueueStatusSchema = z.object({
+  appointmentId: z.string(),
+  token: z.number().int(),
+  date: z.string(),
+  /**
+   * upcoming: not today yet · waiting: in the queue · your_turn: called in to the doctor ·
+   * done: consultation completed · closed: cancelled, no-show or a past day
+   */
+  phase: z.enum(QUEUE_PHASES),
+  checkedIn: z.boolean(),
+  /** Token of the patient with the doctor now, if anyone has been called in. */
+  nowServingToken: z.number().int().nullable(),
+  /** Patients still waiting before this one (null unless waiting today). */
+  ahead: z.number().int().nullable(),
+  /** Estimated time the patient will be called (null unless waiting today). */
+  expectedAt: z.string().nullable(),
+  updatedAt: z.string(),
+});
+export type QueueStatusDto = z.infer<typeof QueueStatusSchema>;
+
+/** The front desk's live queue for one doctor on one day. */
+export const QueueBoardSchema = z.object({
+  doctor: nameRefSchema,
+  date: z.string(),
+  slotMinutes: z.number().int(),
+  /** The appointment with the doctor now. */
+  nowServingId: z.string().nullable(),
+  /** Who "Call next" would call: checked-in priority members first, then by time. */
+  nextId: z.string().nullable(),
+  summary: z.object({
+    waiting: z.number().int(),
+    arrived: z.number().int(),
+    completed: z.number().int(),
+    noShow: z.number().int(),
+  }),
+  /** The day's visits by time, cancelled ones left out. */
+  entries: z.array(AppointmentSchema),
+});
+export type QueueBoardDto = z.infer<typeof QueueBoardSchema>;
+
+export const queueBoardQuerySchema = z.object({
+  doctorId: objectIdSchema,
+  /** Defaults to today (hospital time). */
+  date: dateOnlySchema.optional(),
+});
+export type QueueBoardQuery = z.infer<typeof queueBoardQuerySchema>;

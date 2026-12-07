@@ -15,6 +15,7 @@ import {
   MessageCircleQuestion,
   Star,
   MessagesSquare,
+  MonitorPlay,
   Phone,
   Receipt,
   Settings,
@@ -133,6 +134,13 @@ export const adminNav: NavItem[] = [
     icon: CalendarDays,
     section: 'Operations',
     keywords: 'bookings opd queue visits token check in',
+  },
+  {
+    to: '/admin/queue',
+    label: 'Live queue',
+    icon: MonitorPlay,
+    section: 'Operations',
+    keywords: 'now serving token call next patient waiting opd',
   },
   {
     to: '/admin/lab-orders',

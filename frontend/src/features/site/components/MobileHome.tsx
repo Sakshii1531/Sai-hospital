@@ -18,7 +18,7 @@ import { Link, useNavigate } from 'react-router';
 
 import { InstallAppCard } from '@/components/pwa/InstallApp';
 import { Avatar } from '@/components/ui';
-import { useMyAppointments } from '@/features/appointments';
+import { LiveQueueLine, useMyAppointments } from '@/features/appointments';
 import { useAuth } from '@/features/auth';
 import { BannerCarousel } from '@/features/banners';
 import { useDepartments } from '@/features/departments';
@@ -139,26 +139,29 @@ function NextVisit() {
   const next = upcoming.data?.items.find((a) => a.status === 'booked' || a.status === 'checked_in');
   if (!next) return null;
   return (
-    <Link
-      to="/my-appointments"
-      className="mx-4 flex items-center gap-3.5 rounded-2xl bg-white p-3.5 shadow-sm ring-1 ring-slate-200/70 transition-transform active:scale-[0.98]"
-    >
-      <span className="flex size-13 shrink-0 flex-col items-center justify-center rounded-xl bg-brand-600 text-white">
-        <span className="text-[10px] font-semibold uppercase">
-          {formatDate(next.date, { month: 'short' })}
+    <div className="mx-4 space-y-2">
+      <Link
+        to="/my-appointments"
+        className="flex items-center gap-3.5 rounded-2xl bg-white p-3.5 shadow-sm ring-1 ring-slate-200/70 transition-transform active:scale-[0.98]"
+      >
+        <span className="flex size-13 shrink-0 flex-col items-center justify-center rounded-xl bg-brand-600 text-white">
+          <span className="text-[10px] font-semibold uppercase">
+            {formatDate(next.date, { month: 'short' })}
+          </span>
+          <span className="text-lg leading-none font-bold">{formatDate(next.date, { day: 'numeric' })}</span>
         </span>
-        <span className="text-lg leading-none font-bold">{formatDate(next.date, { day: 'numeric' })}</span>
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-xs font-medium text-brand-700">Your next visit</span>
-        <span className="block truncate font-semibold text-slate-900">{next.doctor.name}</span>
-        <span className="flex items-center gap-1 text-sm text-slate-500">
-          <CalendarClock className="size-3.5" aria-hidden="true" />
-          {formatTimeOfDay(next.time)} · Token {next.token}
+        <span className="min-w-0 flex-1">
+          <span className="block text-xs font-medium text-brand-700">Your next visit</span>
+          <span className="block truncate font-semibold text-slate-900">{next.doctor.name}</span>
+          <span className="flex items-center gap-1 text-sm text-slate-500">
+            <CalendarClock className="size-3.5" aria-hidden="true" />
+            {formatTimeOfDay(next.time)} · Token {next.token}
+          </span>
         </span>
-      </span>
-      <ChevronRight className="size-5 text-slate-400" aria-hidden="true" />
-    </Link>
+        <ChevronRight className="size-5 text-slate-400" aria-hidden="true" />
+      </Link>
+      <LiveQueueLine appointment={next} />
+    </div>
   );
 }
 

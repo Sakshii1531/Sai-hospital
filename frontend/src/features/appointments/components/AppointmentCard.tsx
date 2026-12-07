@@ -8,6 +8,7 @@ import { formatCurrency, formatDate, formatTimeOfDay } from '@/lib/format';
 import type { Appointment } from '@/types/api';
 
 import { AppointmentStatusBadge } from './AppointmentStatusBadge';
+import { LiveQueue } from './LiveQueue';
 
 export function AppointmentCard({
   appointment: a,
@@ -97,6 +98,7 @@ export function AppointmentCard({
           </div>
         </div>
       </div>
+      <LiveQueue appointment={a} className="mx-4 mb-4 sm:mx-5 sm:mb-5" />
       {actions && <div className="border-t border-slate-100 bg-slate-50/60 px-4 py-3 sm:px-5">{actions}</div>}
     </article>
   );

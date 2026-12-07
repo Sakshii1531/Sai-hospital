@@ -16,6 +16,9 @@ import {
   cancelAppointmentSchema,
   listAppointmentsQuerySchema,
   myAppointmentsQuerySchema,
+  QueueBoardSchema,
+  queueBoardQuerySchema,
+  QueueStatusSchema,
   rescheduleAppointmentSchema,
   updateAppointmentStatusSchema,
 } from './appointment.validators.js';
@@ -29,6 +32,41 @@ export function registerAppointmentDocs() {
   const security = [{ [bearerAuth.name]: [] }];
   const json = (schema: z.ZodType) => ({ content: { 'application/json': { schema } } });
   const tags = ['Appointments'];
+  const QueueStatus = registry.register('QueueStatus', QueueStatusSchema);
+  const QueueBoard = registry.register('QueueBoard', QueueBoardSchema);
+
+  registry.registerPath({
+    method: 'get',
+    path: '/appointments/queue',
+    tags,
+    summary: "A doctor's live queue for a day, default today (admin / front desk)",
+    security,
+    request: { query: queueBoardQuerySchema },
+    responses: { 200: successResponse(QueueBoard), 404: errorResponses[404] },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/appointments/{id}/queue',
+    tags,
+    summary: "Where a visit stands in the doctor's queue now (patient: own; admin: any)",
+    security,
+    request: { params: idParamsSchema },
+    responses: { 200: successResponse(QueueStatus), 404: errorResponses[404] },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/appointments/{id}/call',
+    tags,
+    summary: 'Call a patient in to the doctor, checking them in if needed; today only (admin)',
+    security,
+    request: { params: idParamsSchema },
+    responses: {
+      200: successResponse(Appointment),
+      400: errorResponses[400],
+      404: errorResponses[404],
+      409: errorResponses[409],
+    },
+  });
 
   registry.registerPath({
     method: 'get',

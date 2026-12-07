@@ -1640,6 +1640,9 @@
           "originalStartsAt": {
             "type": "string"
           },
+          "calledAt": {
+            "type": "string"
+          },
           "bookedBy": {
             "type": "string",
             "enum": [
@@ -1792,6 +1795,337 @@
         },
         "required": [
           "status"
+        ]
+      },
+      "QueueStatus": {
+        "type": "object",
+        "properties": {
+          "appointmentId": {
+            "type": "string"
+          },
+          "token": {
+            "type": "integer"
+          },
+          "date": {
+            "type": "string"
+          },
+          "phase": {
+            "type": "string",
+            "enum": [
+              "upcoming",
+              "waiting",
+              "your_turn",
+              "done",
+              "closed"
+            ]
+          },
+          "checkedIn": {
+            "type": "boolean"
+          },
+          "nowServingToken": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "ahead": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "expectedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "appointmentId",
+          "token",
+          "date",
+          "phase",
+          "checkedIn",
+          "nowServingToken",
+          "ahead",
+          "expectedAt",
+          "updatedAt"
+        ]
+      },
+      "QueueBoard": {
+        "type": "object",
+        "properties": {
+          "doctor": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ]
+          },
+          "date": {
+            "type": "string"
+          },
+          "slotMinutes": {
+            "type": "integer"
+          },
+          "nowServingId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "nextId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "summary": {
+            "type": "object",
+            "properties": {
+              "waiting": {
+                "type": "integer"
+              },
+              "arrived": {
+                "type": "integer"
+              },
+              "completed": {
+                "type": "integer"
+              },
+              "noShow": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "waiting",
+              "arrived",
+              "completed",
+              "noShow"
+            ]
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "patient": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "email": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "email"
+                  ]
+                },
+                "forMember": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "relation": {
+                      "type": "string",
+                      "enum": [
+                        "spouse",
+                        "child",
+                        "parent",
+                        "sibling",
+                        "grandparent",
+                        "other"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "relation"
+                  ]
+                },
+                "doctor": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ]
+                },
+                "branch": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ]
+                },
+                "department": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ]
+                },
+                "date": {
+                  "type": "string"
+                },
+                "time": {
+                  "type": "string"
+                },
+                "startsAt": {
+                  "type": "string"
+                },
+                "endsAt": {
+                  "type": "string"
+                },
+                "token": {
+                  "type": "integer"
+                },
+                "baseFee": {
+                  "type": "integer"
+                },
+                "discount": {
+                  "type": "integer"
+                },
+                "fee": {
+                  "type": "integer"
+                },
+                "freeConsultation": {
+                  "type": "boolean"
+                },
+                "priority": {
+                  "type": "boolean"
+                },
+                "paymentStatus": {
+                  "type": "string",
+                  "enum": [
+                    "unpaid",
+                    "paid",
+                    "waived",
+                    "refunded"
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "booked",
+                    "checked_in",
+                    "completed",
+                    "cancelled",
+                    "no_show"
+                  ]
+                },
+                "notes": {
+                  "type": "string"
+                },
+                "cancelReason": {
+                  "type": "string"
+                },
+                "rescheduleCount": {
+                  "type": "integer"
+                },
+                "canReschedule": {
+                  "type": "boolean"
+                },
+                "originalStartsAt": {
+                  "type": "string"
+                },
+                "calledAt": {
+                  "type": "string"
+                },
+                "bookedBy": {
+                  "type": "string",
+                  "enum": [
+                    "patient",
+                    "admin"
+                  ]
+                },
+                "createdAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "patient",
+                "doctor",
+                "branch",
+                "department",
+                "date",
+                "time",
+                "startsAt",
+                "endsAt",
+                "token",
+                "baseFee",
+                "discount",
+                "fee",
+                "freeConsultation",
+                "priority",
+                "paymentStatus",
+                "status",
+                "rescheduleCount",
+                "canReschedule",
+                "bookedBy",
+                "createdAt"
+              ]
+            }
+          }
+        },
+        "required": [
+          "doctor",
+          "date",
+          "slotMinutes",
+          "nowServingId",
+          "nextId",
+          "summary",
+          "entries"
         ]
       },
       "LabOrder": {
@@ -2713,6 +3047,9 @@
                   "type": "boolean"
                 },
                 "originalStartsAt": {
+                  "type": "string"
+                },
+                "calledAt": {
                   "type": "string"
                 },
                 "bookedBy": {
@@ -7009,6 +7346,218 @@
           },
           "404": {
             "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/appointments/queue": {
+      "get": {
+        "tags": [
+          "Appointments"
+        ],
+        "summary": "A doctor's live queue for a day, default today (admin / front desk)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": true,
+            "name": "doctorId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "required": false,
+            "name": "date",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/QueueBoard"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/appointments/{id}/queue": {
+      "get": {
+        "tags": [
+          "Appointments"
+        ],
+        "summary": "Where a visit stands in the doctor's queue now (patient: own; admin: any)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/QueueStatus"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/appointments/{id}/call": {
+      "post": {
+        "tags": [
+          "Appointments"
+        ],
+        "summary": "Call a patient in to the doctor, checking them in if needed; today only (admin)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Appointment"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/json": {
                 "schema": {

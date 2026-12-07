@@ -5685,6 +5685,119 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reports/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Revenue, visits, lab and patient figures for a date range, default the last 30 days (admin) */
+        get: {
+            parameters: {
+                query?: {
+                    from?: string;
+                    to?: string;
+                    branchId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["ReportSummary"];
+                        };
+                    };
+                };
+                /** @description Validation failed */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/export/{dataset}.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Appointments, payments, lab orders or new patients in a date range, as CSV (admin) */
+        get: {
+            parameters: {
+                query?: {
+                    from?: string;
+                    to?: string;
+                    branchId?: string;
+                };
+                header?: never;
+                path: {
+                    dataset: "appointments" | "payments" | "lab_orders" | "patients";
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The rows as a CSV file (UTF-8 with BOM) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/csv": string;
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Validation failed */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/banners": {
         parameters: {
             query?: never;
@@ -7496,6 +7609,65 @@ export interface components {
         };
         DeleteAccountRequest: {
             password: string;
+        };
+        ReportSummary: {
+            from: string;
+            to: string;
+            revenue: {
+                total: number;
+                count: number;
+                byPurpose: {
+                    appointment: number;
+                    lab_order: number;
+                    membership: number;
+                };
+                byMethod: {
+                    online: number;
+                    cash: number;
+                    card: number;
+                    upi: number;
+                };
+            };
+            visits: {
+                total: number;
+                byStatus: {
+                    booked: number;
+                    checked_in: number;
+                    completed: number;
+                    cancelled: number;
+                    no_show: number;
+                };
+            };
+            newPatients: number;
+            labOrders: {
+                total: number;
+                billed: number;
+            };
+            daily: {
+                date: string;
+                revenue: number;
+                visits: number;
+            }[];
+            byDepartment: {
+                id: string;
+                name: string;
+                visits: number;
+                completed: number;
+            }[];
+            topDoctors: {
+                id: string;
+                name: string;
+                department: string;
+                visits: number;
+                completed: number;
+                noShow: number;
+                feesCollected: number;
+            }[];
+            topTests: {
+                name: string;
+                orders: number;
+                amount: number;
+            }[];
         };
         Banner: {
             id: string;

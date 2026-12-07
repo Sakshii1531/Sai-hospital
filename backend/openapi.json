@@ -3920,6 +3920,253 @@
           "password"
         ]
       },
+      "ReportSummary": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "revenue": {
+            "type": "object",
+            "properties": {
+              "total": {
+                "type": "integer"
+              },
+              "count": {
+                "type": "integer"
+              },
+              "byPurpose": {
+                "type": "object",
+                "properties": {
+                  "appointment": {
+                    "type": "integer"
+                  },
+                  "lab_order": {
+                    "type": "integer"
+                  },
+                  "membership": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "appointment",
+                  "lab_order",
+                  "membership"
+                ]
+              },
+              "byMethod": {
+                "type": "object",
+                "properties": {
+                  "online": {
+                    "type": "integer"
+                  },
+                  "cash": {
+                    "type": "integer"
+                  },
+                  "card": {
+                    "type": "integer"
+                  },
+                  "upi": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "online",
+                  "cash",
+                  "card",
+                  "upi"
+                ]
+              }
+            },
+            "required": [
+              "total",
+              "count",
+              "byPurpose",
+              "byMethod"
+            ]
+          },
+          "visits": {
+            "type": "object",
+            "properties": {
+              "total": {
+                "type": "integer"
+              },
+              "byStatus": {
+                "type": "object",
+                "properties": {
+                  "booked": {
+                    "type": "integer"
+                  },
+                  "checked_in": {
+                    "type": "integer"
+                  },
+                  "completed": {
+                    "type": "integer"
+                  },
+                  "cancelled": {
+                    "type": "integer"
+                  },
+                  "no_show": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "booked",
+                  "checked_in",
+                  "completed",
+                  "cancelled",
+                  "no_show"
+                ]
+              }
+            },
+            "required": [
+              "total",
+              "byStatus"
+            ]
+          },
+          "newPatients": {
+            "type": "integer"
+          },
+          "labOrders": {
+            "type": "object",
+            "properties": {
+              "total": {
+                "type": "integer"
+              },
+              "billed": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "total",
+              "billed"
+            ]
+          },
+          "daily": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string"
+                },
+                "revenue": {
+                  "type": "integer"
+                },
+                "visits": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "date",
+                "revenue",
+                "visits"
+              ]
+            }
+          },
+          "byDepartment": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "visits": {
+                  "type": "integer"
+                },
+                "completed": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "visits",
+                "completed"
+              ]
+            }
+          },
+          "topDoctors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "department": {
+                  "type": "string"
+                },
+                "visits": {
+                  "type": "integer"
+                },
+                "completed": {
+                  "type": "integer"
+                },
+                "noShow": {
+                  "type": "integer"
+                },
+                "feesCollected": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "department",
+                "visits",
+                "completed",
+                "noShow",
+                "feesCollected"
+              ]
+            }
+          },
+          "topTests": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "orders": {
+                  "type": "integer"
+                },
+                "amount": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "name",
+                "orders",
+                "amount"
+              ]
+            }
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "revenue",
+          "visits",
+          "newPatients",
+          "labOrders",
+          "daily",
+          "byDepartment",
+          "topDoctors",
+          "topTests"
+        ]
+      },
       "Banner": {
         "type": "object",
         "properties": {
@@ -11701,6 +11948,173 @@
         "responses": {
           "204": {
             "description": "Account deleted"
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/reports/summary": {
+      "get": {
+        "tags": [
+          "Reports"
+        ],
+        "summary": "Revenue, visits, lab and patient figures for a date range, default the last 30 days (admin)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "required": false,
+            "name": "from",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "required": false,
+            "name": "to",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": false,
+            "name": "branchId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ReportSummary"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/reports/export/{dataset}.csv": {
+      "get": {
+        "tags": [
+          "Reports"
+        ],
+        "summary": "Appointments, payments, lab orders or new patients in a date range, as CSV (admin)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "appointments",
+                "payments",
+                "lab_orders",
+                "patients"
+              ]
+            },
+            "required": true,
+            "name": "dataset",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "required": false,
+            "name": "from",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "required": false,
+            "name": "to",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": false,
+            "name": "branchId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The rows as a CSV file (UTF-8 with BOM)",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "400": {
             "description": "Bad request",

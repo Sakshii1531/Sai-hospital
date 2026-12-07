@@ -3,6 +3,7 @@ import {
   Building2,
   CalendarDays,
   CalendarPlus,
+  ChartColumn,
   FileText,
   FlaskConical,
   GalleryHorizontalEnd,
@@ -185,6 +186,13 @@ export const adminNav: NavItem[] = [
     icon: Wallet,
     section: 'Finance',
     keywords: 'revenue receipts billing collections money cash upi card razorpay',
+  },
+  {
+    to: '/admin/reports',
+    label: 'Reports',
+    icon: ChartColumn,
+    section: 'Finance',
+    keywords: 'analytics statistics charts csv excel export download',
   },
   {
     to: '/admin/departments',

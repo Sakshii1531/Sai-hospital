@@ -12,7 +12,7 @@ describe('filterNav', () => {
     expect(labels('DOCT')).toEqual(['Doctors']);
   });
   it('matches section names', () => {
-    expect(labels('finance')).toEqual(['Payments']);
+    expect(labels('finance')).toEqual(['Payments', 'Reports']);
   });
   it('matches keywords', () => {
     expect(labels('revenue')).toEqual(['Payments']);

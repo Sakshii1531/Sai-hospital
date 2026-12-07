@@ -311,6 +311,12 @@ export const router = createBrowserRouter([
                 }),
               },
               {
+                path: '/admin/reports',
+                lazy: async () => ({
+                  Component: (await import('@/features/reports/pages/ReportsPage')).ReportsPage,
+                }),
+              },
+              {
                 path: '/admin/queue',
                 lazy: async () => ({
                   Component: (await import('@/features/appointments/pages/QueuePage')).QueuePage,

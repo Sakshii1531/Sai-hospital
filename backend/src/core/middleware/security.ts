@@ -14,6 +14,8 @@ export const securityMiddleware: RequestHandler[] = [
   cors({
     origin: env.CORS_ORIGINS,
     credentials: true, // refresh-token cookie
+    // Lets the app read download file names (receipts, CSV exports) across origins.
+    exposedHeaders: ['Content-Disposition'],
   }),
 ];
 

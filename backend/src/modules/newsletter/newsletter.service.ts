@@ -24,6 +24,11 @@ export const newsletterService = {
     return { items: items.map(toDto), meta: buildPaginationMeta({ page, limit }, total) };
   },
 
+  /** Drops an address (e.g. when its account is deleted); nothing happens if it isn't there. */
+  async removeEmail(email: string) {
+    await SubscriberModel.deleteOne({ email: email.toLowerCase() }).exec();
+  },
+
   async remove(id: string) {
     const removed = await SubscriberModel.findByIdAndDelete(id).lean<Subscriber>().exec();
     if (!removed) throw AppError.notFound('Subscriber not found');

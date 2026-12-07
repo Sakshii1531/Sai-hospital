@@ -428,6 +428,9 @@ export const appointmentService = {
     return toAppointmentDto(updated);
   },
 
+  /** A patient's visits still to happen (for account deletion). */
+  openForPatient: (patientId: string) => appointmentRepository.openForPatient(patientId, hospitalToday()),
+
   statusCounts: (filter: Record<string, unknown>) => appointmentRepository.statusCounts(filter),
   doctorQueues: (date: string, branchId?: string) => appointmentRepository.doctorQueues(date, branchId),
 };

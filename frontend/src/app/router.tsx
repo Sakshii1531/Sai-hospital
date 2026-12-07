@@ -78,6 +78,24 @@ export const router = createBrowserRouter([
                   Component: (await import('@/features/site/pages/ContactPage')).ContactPage,
                 }),
               },
+              {
+                path: '/privacy',
+                lazy: async () => ({
+                  Component: (await import('@/features/legal/pages/LegalPage')).PrivacyPage,
+                }),
+              },
+              {
+                path: '/terms',
+                lazy: async () => ({
+                  Component: (await import('@/features/legal/pages/LegalPage')).TermsPage,
+                }),
+              },
+              {
+                path: '/account-deleted',
+                lazy: async () => ({
+                  Component: (await import('@/features/account/pages/AccountDeletedPage')).AccountDeletedPage,
+                }),
+              },
             ],
           },
           {

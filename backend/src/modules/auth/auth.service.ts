@@ -3,6 +3,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { env } from '../../config/env.js';
 import { signAccessToken, signRefreshToken, verifyRefreshToken } from '../../core/auth/jwt.js';
 import { AppError } from '../../core/errors.js';
+import { TERMS_VERSION } from '../../core/legal.js';
 import { logger } from '../../core/logger.js';
 import { sendMail } from '../../infra/mailer.js';
 import { notificationService } from '../notifications/index.js';
@@ -36,7 +37,10 @@ const DUMMY_HASH = '$2b$10$XcpVih/GLqHmO3XHodVDMeZgp8odKdjiguyRVcRCUiLTKfu3RsFPK
 const hashResetToken = (token: string) => createHash('sha256').update(token).digest('hex');
 
 const escapeHtml = (value: string) =>
-  value.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+  value.replace(
+    /[&<>"']/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!,
+  );
 
 /** The password reset email: a plain-text and a simple HTML version with the one-time link. */
 function resetEmail(name: string, link: string, hospital: string) {
@@ -90,6 +94,8 @@ export const authService = {
       name: input.name,
       email: input.email,
       passwordHash: await hashPassword(input.password),
+      termsAcceptedAt: new Date(),
+      termsVersion: TERMS_VERSION,
     });
     notificationService.sendWelcomeEmail(user);
     return issueTokens(user, client);
@@ -177,14 +183,15 @@ export const authService = {
     settingsService
       .hospitalName()
       .then((hospital) => sendMail({ to: user.email, ...resetEmail(user.name, link, hospital) }))
-      .catch((err: unknown) =>
-      logger.error({ err, userId: user.id }, 'Failed to send password reset email'),
-    );
+      .catch((err: unknown) => logger.error({ err, userId: user.id }, 'Failed to send password reset email'));
   },
 
   /** Sets a new password from a reset link, then signs the account out on every device. */
   async resetPassword({ token, newPassword }: ResetPasswordInput) {
-    const user = await userService.resetPasswordByToken(hashResetToken(token), await hashPassword(newPassword));
+    const user = await userService.resetPasswordByToken(
+      hashResetToken(token),
+      await hashPassword(newPassword),
+    );
     if (!user) {
       throw AppError.badRequest('This reset link is invalid or has expired. Please request a new one.');
     }

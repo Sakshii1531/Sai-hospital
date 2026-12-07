@@ -214,6 +214,16 @@ export const labOrderService = {
     return toLabOrderDto(await load(id, actor), { forPatient: actor.role !== 'admin' });
   },
 
+  /** A patient's orders still in progress (for account deletion). */
+  openForPatient(patientId: string) {
+    return LabOrderModel.find({
+      patientId,
+      status: { $in: ['ordered', 'sample_collected', 'processing'] },
+    })
+      .lean<LabOrder[]>()
+      .exec();
+  },
+
   async cancelOwn(id: string, actor: AuthUser, reason?: string) {
     const order = await load(id, actor);
     if (order.status !== 'ordered') throw AppError.badRequest('Only orders not yet started can be cancelled');

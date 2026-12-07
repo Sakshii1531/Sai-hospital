@@ -1,5 +1,6 @@
 import { Router } from 'express';
 
+import { accountRouter } from '../modules/account/index.js';
 import { appointmentRouter } from '../modules/appointments/index.js';
 import { authRouter } from '../modules/auth/index.js';
 import { bannerRouter } from '../modules/banners/index.js';
@@ -26,6 +27,7 @@ export const v1Router = Router();
 
 v1Router.use('/auth', authRouter);
 v1Router.use('/users', userRouter);
+v1Router.use('/account', accountRouter);
 v1Router.use('/branches', branchRouter);
 v1Router.use('/departments', departmentRouter);
 v1Router.use('/doctors', doctorRouter);

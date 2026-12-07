@@ -2,6 +2,7 @@ import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
 
 import { createApp } from '../../src/app.js';
+import { TERMS_VERSION } from '../../src/core/legal.js';
 import { hashPassword } from '../../src/modules/auth/password.js';
 import { UserModel } from '../../src/modules/users/user.model.js';
 import { useTestDatabase } from '../helpers/db.js';
@@ -23,7 +24,12 @@ vi.mock('../../src/infra/mailer.js', () => ({
 useTestDatabase();
 const app = createApp();
 
-const credentials = { name: 'Asha Patel', email: 'Asha@Example.com', password: 'sup3r-secret' };
+const credentials = {
+  name: 'Asha Patel',
+  email: 'Asha@Example.com',
+  password: 'sup3r-secret',
+  acceptTerms: true,
+};
 
 const refreshCookie = (res: request.Response) =>
   ([] as string[]).concat(res.headers['set-cookie'] ?? []).find((c) => c.startsWith('refresh_token='));
@@ -107,7 +113,31 @@ describe('auth flow', () => {
       .send({ name: 'A', email: 'nope', password: '123' })
       .expect(422);
     const paths = res.body.error.details.map((d: { path: string }) => d.path);
-    expect(paths).toEqual(expect.arrayContaining(['name', 'email', 'password']));
+    expect(paths).toEqual(expect.arrayContaining(['name', 'email', 'password', 'acceptTerms']));
+  });
+
+  it('requires accepting the terms at sign-up, and records which version', async () => {
+    const withoutConsent = {
+      name: credentials.name,
+      email: credentials.email,
+      password: credentials.password,
+    };
+    const refused = await request(app).post('/api/v1/auth/register').send(withoutConsent).expect(422);
+    expect(refused.body.error.details).toEqual([
+      expect.objectContaining({
+        path: 'acceptTerms',
+        message: 'Please accept the Terms of use and Privacy policy',
+      }),
+    ]);
+    await request(app)
+      .post('/api/v1/auth/register')
+      .send({ ...credentials, acceptTerms: false })
+      .expect(422);
+
+    await request(app).post('/api/v1/auth/register').send(credentials).expect(201);
+    const user = await UserModel.findOne({ email: 'asha@example.com' }).lean();
+    expect(user?.termsVersion).toBe(TERMS_VERSION);
+    expect(user?.termsAcceptedAt).toBeInstanceOf(Date);
   });
 
   it('does not reveal whether the email or the password was wrong', async () => {
@@ -262,7 +292,10 @@ describe('forgot and reset password', () => {
 
     // The old password and the old session no longer work; the new password does.
     await request(app).post('/api/v1/auth/refresh').set('Cookie', oldSession).expect(401);
-    await request(app).post('/api/v1/auth/login').send({ ...credentials }).expect(401);
+    await request(app)
+      .post('/api/v1/auth/login')
+      .send({ ...credentials })
+      .expect(401);
     await request(app)
       .post('/api/v1/auth/login')
       .send({ email: credentials.email, password: 'brand-new-pass' })

@@ -114,6 +114,42 @@ export const userService = {
     return toUserDto(user!);
   },
 
+  /**
+   * A deleted account: name and email are replaced (the email is free to register again),
+   * personal details and the photo are erased, and the account can no longer sign in.
+   * Visits, lab orders and payments stay, linked to this anonymous record (medical and tax
+   * records must be kept).
+   */
+  async anonymize(id: string, unusablePasswordHash: string) {
+    const existing = await userRepository.findById(id);
+    if (!existing) throw AppError.notFound('User not found');
+    await userRepository.anonymize(
+      id,
+      {
+        name: 'Deleted user',
+        email: `deleted-${id}@deleted.invalid`,
+        passwordHash: unusablePasswordHash,
+        passwordChangedAt: new Date(),
+        isActive: false,
+        deletedAt: new Date(),
+      },
+      [
+        'phone',
+        'dateOfBirth',
+        'gender',
+        'bloodGroup',
+        'address',
+        'emergencyContactName',
+        'emergencyContactPhone',
+        'photo',
+        'passwordResetTokenHash',
+        'passwordResetExpiresAt',
+      ],
+    );
+    if (existing.photo) await storage.removePublicImage(existing.photo).catch(() => undefined);
+    return { email: existing.email };
+  },
+
   async passwordChangedAt(id: string) {
     return (await userRepository.findById(id))?.passwordChangedAt;
   },

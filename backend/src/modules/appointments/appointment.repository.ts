@@ -77,6 +77,17 @@ export const appointmentRepository = {
       .exec();
   },
 
+  /** A patient's visits still to happen: booked or checked in, today or later. */
+  openForPatient(patientId: string, today: string) {
+    return AppointmentModel.find({
+      patientId,
+      status: { $in: ['booked', 'checked_in'] },
+      date: { $gte: today },
+    })
+      .lean<Appointment[]>()
+      .exec();
+  },
+
   async doctorQueues(date: string, branchId?: string) {
     const rows = await AppointmentModel.aggregate<{
       _id: Types.ObjectId;

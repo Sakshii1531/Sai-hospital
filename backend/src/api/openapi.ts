@@ -4,6 +4,7 @@ import swaggerUi from 'swagger-ui-express';
 
 import { API_V1_PREFIX } from '../config/constants.js';
 import { registry } from '../core/openapi/registry.js';
+import { registerAccountDocs } from '../modules/account/index.js';
 import { registerAppointmentDocs } from '../modules/appointments/index.js';
 import { registerAuthDocs } from '../modules/auth/index.js';
 import { registerBannerDocs } from '../modules/banners/index.js';
@@ -42,6 +43,7 @@ export function getOpenApiDocument() {
     registerSupportDocs();
     registerFaqDocs();
     registerFamilyDocs();
+    registerAccountDocs();
     registerBannerDocs();
     registerReviewDocs();
     registerNewsletterDocs();

@@ -304,6 +304,12 @@ function SlimFooter() {
       <Container className="flex flex-col items-center justify-between gap-1.5 py-4 text-center text-xs text-slate-500 sm:flex-row sm:text-left">
         <p>
           Copyright ©{new Date().getFullYear()} {siteName}. All rights reserved.
+          <Link to="/privacy" className="ml-3 hover:text-brand-700">
+            Privacy
+          </Link>
+          <Link to="/terms" className="ml-3 hover:text-brand-700">
+            Terms
+          </Link>
         </p>
         <p>
           Need help? Call{' '}
@@ -475,9 +481,19 @@ function SiteFooter() {
             )}{' '}
             so that we can help you another way.
           </p>
-          <p className="mt-3 text-xs font-semibold text-slate-900 lg:text-sm lg:font-bold">
-            Copyright ©{year} {siteName}. All rights reserved.
-          </p>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+            <p className="text-xs font-semibold text-slate-900 lg:text-sm lg:font-bold">
+              Copyright ©{year} {siteName}. All rights reserved.
+            </p>
+            <p className="flex gap-4 text-xs text-slate-600 lg:text-sm">
+              <Link to="/privacy" className="hover:text-brand-700">
+                Privacy policy
+              </Link>
+              <Link to="/terms" className="hover:text-brand-700">
+                Terms of use
+              </Link>
+            </p>
+          </div>
         </Container>
       </div>
     </footer>

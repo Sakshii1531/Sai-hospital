@@ -5589,6 +5589,102 @@ export interface paths {
         };
         trace?: never;
     };
+    "/account/deletion-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What deleting the account would cancel, and anything that blocks it (patient) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["DeletionCheck"];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/account/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Delete the patient’s own account: erases personal details, cancels unpaid visits and orders, signs out everywhere (patient) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["DeleteAccountRequest"];
+                };
+            };
+            responses: {
+                /** @description Account deleted */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Validation failed */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/banners": {
         parameters: {
             query?: never;
@@ -6554,6 +6650,8 @@ export interface components {
             name: string;
             email: string;
             password: string;
+            /** @enum {boolean} */
+            acceptTerms: true;
         };
         LoginRequest: {
             email: string;
@@ -7385,6 +7483,19 @@ export interface components {
             dateOfBirth?: string | "";
             gender?: ("male" | "female" | "other") | "";
             phone?: string | "";
+        };
+        DeletionCheck: {
+            canDelete: boolean;
+            blockers: string[];
+            willCancel: {
+                appointments: number;
+                labOrders: number;
+            };
+            hasActiveMembership: boolean;
+            familyMembers: number;
+        };
+        DeleteAccountRequest: {
+            password: string;
         };
         Banner: {
             id: string;

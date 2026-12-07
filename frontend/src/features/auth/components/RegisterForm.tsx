@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 
 import { Alert, Button, TextField } from '@/components/ui';
+import { LegalLink } from '@/features/legal';
+import { useSiteName } from '@/features/settings';
 import { applyServerErrors } from '@/lib/form';
 import { cn } from '@/lib/cn';
 
@@ -13,6 +15,7 @@ import { AUTH_FIELD, PasswordToggle } from './field';
 
 export function RegisterForm() {
   const registerUser = useRegister();
+  const siteName = useSiteName();
   const [formError, setFormError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const {
@@ -29,10 +32,10 @@ export function RegisterForm() {
   });
   const password = useWatch({ control, name: 'password' });
 
-  const onSubmit = handleSubmit(({ name, email, password }) => {
+  const onSubmit = handleSubmit(({ name, email, password, acceptTerms }) => {
     setFormError(null);
     registerUser.mutate(
-      { name, email, password },
+      { name, email, password, acceptTerms },
       { onError: (error) => setFormError(applyServerErrors(error, setError)) },
     );
   });
@@ -103,6 +106,26 @@ export function RegisterForm() {
         error={errors.confirmPassword?.message}
         {...register('confirmPassword')}
       />
+      <div>
+        <label className="flex items-start gap-2.5 text-sm text-slate-600">
+          <input
+            type="checkbox"
+            className="mt-0.5 size-4 shrink-0 rounded border-slate-300 accent-brand-600"
+            aria-invalid={Boolean(errors.acceptTerms) || undefined}
+            aria-describedby={errors.acceptTerms ? 'accept-terms-error' : undefined}
+            {...register('acceptTerms')}
+          />
+          <span>
+            I agree to the <LegalLink doc="terms" /> and <LegalLink doc="privacy" />, and consent to{' '}
+            {siteName} using my details to provide care.
+          </span>
+        </label>
+        {errors.acceptTerms && (
+          <p id="accept-terms-error" className="mt-1 text-xs text-red-700">
+            {errors.acceptTerms.message}
+          </p>
+        )}
+      </div>
       <Button
         type="submit"
         size="lg"

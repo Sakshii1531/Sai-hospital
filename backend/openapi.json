@@ -193,12 +193,19 @@
             "type": "string",
             "minLength": 8,
             "maxLength": 72
+          },
+          "acceptTerms": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
           }
         },
         "required": [
           "name",
           "email",
-          "password"
+          "password",
+          "acceptTerms"
         ]
       },
       "LoginRequest": {
@@ -3857,6 +3864,61 @@
             ]
           }
         }
+      },
+      "DeletionCheck": {
+        "type": "object",
+        "properties": {
+          "canDelete": {
+            "type": "boolean"
+          },
+          "blockers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "willCancel": {
+            "type": "object",
+            "properties": {
+              "appointments": {
+                "type": "integer"
+              },
+              "labOrders": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "appointments",
+              "labOrders"
+            ]
+          },
+          "hasActiveMembership": {
+            "type": "boolean"
+          },
+          "familyMembers": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "canDelete",
+          "blockers",
+          "willCancel",
+          "hasActiveMembership",
+          "familyMembers"
+        ]
+      },
+      "DeleteAccountRequest": {
+        "type": "object",
+        "properties": {
+          "password": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 72
+          }
+        },
+        "required": [
+          "password"
+        ]
       },
       "Banner": {
         "type": "object",
@@ -11565,6 +11627,93 @@
           },
           "404": {
             "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/account/deletion-check": {
+      "get": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "What deleting the account would cancel, and anything that blocks it (patient)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/DeletionCheck"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/account/delete": {
+      "post": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Delete the patient’s own account: erases personal details, cancels unpaid visits and orders, signs out everywhere (patient)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteAccountRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Account deleted"
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed",
             "content": {
               "application/json": {
                 "schema": {

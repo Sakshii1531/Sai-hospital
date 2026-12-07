@@ -5,6 +5,7 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
 import { Alert, Button, PageHeader, SelectField, TextAreaField, TextField } from '@/components/ui';
+import { DeleteAccountSection } from '@/features/account';
 import { useAuth, useUpdateProfile } from '@/features/auth';
 import { applyServerErrors } from '@/lib/form';
 import { formatDate } from '@/lib/format';
@@ -236,6 +237,7 @@ export function ProfilePage() {
       </div>
 
       <ProfileForm user={user} />
+      <DeleteAccountSection />
     </div>
   );
 }

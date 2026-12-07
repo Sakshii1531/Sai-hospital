@@ -34,6 +34,11 @@ export interface User {
   /** SHA-256 of the emailed reset token (the token itself is never stored), and its expiry. */
   passwordResetTokenHash?: string;
   passwordResetExpiresAt?: Date;
+  /** When the patient accepted the Terms of use and Privacy policy at sign-up, and which version. */
+  termsAcceptedAt?: Date;
+  termsVersion?: string;
+  /** Set when the patient deleted their account: personal details are erased, records kept. */
+  deletedAt?: Date;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -66,6 +71,9 @@ const userSchema = new Schema<User>(
     passwordChangedAt: { type: Date },
     passwordResetTokenHash: { type: String, select: false, index: { sparse: true } },
     passwordResetExpiresAt: { type: Date, select: false },
+    termsAcceptedAt: { type: Date },
+    termsVersion: { type: String },
+    deletedAt: { type: Date },
   },
   { timestamps: true },
 );

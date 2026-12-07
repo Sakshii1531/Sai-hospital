@@ -78,6 +78,8 @@ const HELP_ROWS: Row[] = [
     icon: MessageCircleQuestion,
     tone: 'bg-rose-50 text-rose-700',
   },
+  { to: '/privacy', label: 'Privacy policy', icon: ShieldCheck, tone: 'bg-slate-100 text-slate-600' },
+  { to: '/terms', label: 'Terms of use', icon: FileText, tone: 'bg-slate-100 text-slate-600' },
 ];
 
 /** A titled card of rows; `extra` adds rows of other kinds (e.g. buttons) before the links. */

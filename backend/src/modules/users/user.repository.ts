@@ -7,6 +7,8 @@ export interface NewUser {
   email: string;
   passwordHash: string;
   role?: Role;
+  termsAcceptedAt?: Date;
+  termsVersion?: string;
 }
 
 export interface UserListFilter {
@@ -47,6 +49,14 @@ export const userRepository = {
     )
       .lean<User>()
       .exec();
+  },
+
+  /** Erases a deleted account's personal details; the record stays for visits and payments. */
+  anonymize(id: string, set: Partial<User>, unset: string[]) {
+    return UserModel.updateOne(
+      { _id: id },
+      { $set: set, $unset: Object.fromEntries(unset.map((k) => [k, 1])) },
+    ).exec();
   },
 
   async setPasswordHash(id: string, passwordHash: string) {

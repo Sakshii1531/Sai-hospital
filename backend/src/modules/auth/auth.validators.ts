@@ -10,6 +10,8 @@ export const registerSchema = z.object({
   name: z.string().trim().min(2).max(100),
   email: emailSchema,
   password: newPasswordSchema,
+  /** The Terms of use and Privacy policy must be accepted to sign up. */
+  acceptTerms: z.literal(true, { error: 'Please accept the Terms of use and Privacy policy' }),
 });
 export type RegisterInput = z.infer<typeof registerSchema>;
 

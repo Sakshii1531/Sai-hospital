@@ -43,6 +43,7 @@ export const registerSchema = z
       .regex(/\p{L}/u, 'Password must contain a letter')
       .regex(/\d/, 'Password must contain a number'),
     confirmPassword: z.string().min(1, 'Confirm your password'),
+    acceptTerms: z.literal(true, { error: 'Please accept the Terms of use and Privacy policy' }),
   })
   .refine((values) => values.password === values.confirmPassword, {
     path: ['confirmPassword'],

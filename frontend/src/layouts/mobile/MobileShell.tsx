@@ -45,6 +45,7 @@ const PROFILE_SECTION = [
   '/my-profile',
   '/my-bills',
   '/my-membership',
+  '/my-family',
   '/order-tests',
   '/faqs',
 ];

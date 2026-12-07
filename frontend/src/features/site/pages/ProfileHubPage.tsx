@@ -14,6 +14,7 @@ import {
   ShieldCheck,
   Stethoscope,
   UserPlus,
+  Users,
   type LucideIcon,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -47,6 +48,13 @@ const ACCOUNT_ROWS: Row[] = [
   { to: '/my-reports', label: 'My reports', icon: FileText, tone: 'bg-indigo-50 text-indigo-700' },
   { to: '/order-tests', label: 'Order lab tests', icon: FlaskConical, tone: 'bg-violet-50 text-violet-700' },
   { to: '/my-bills', label: 'Bills & payments', icon: Receipt, tone: 'bg-amber-50 text-amber-700' },
+  {
+    to: '/my-family',
+    label: 'Family members',
+    hint: 'Book visits and tests for your family',
+    icon: Users,
+    tone: 'bg-violet-50 text-violet-700',
+  },
   {
     to: '/my-membership',
     label: 'My membership',

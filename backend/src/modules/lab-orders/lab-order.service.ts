@@ -11,6 +11,7 @@ import { crudRepository, escapeRegex } from '../../infra/crud-repository.js';
 import { storage } from '../../infra/storage.js';
 import { branchService } from '../branches/index.js';
 import { diagnosticTestService } from '../diagnostics/index.js';
+import { familyService, toForMemberDto } from '../family/index.js';
 import { discountFor, findBenefit, membershipService } from '../memberships/index.js';
 import { registerPayable } from '../payments/index.js';
 import { userService } from '../users/index.js';
@@ -60,6 +61,7 @@ export function toLabOrderDto(o: LabOrder, { forPatient = false } = {}): LabOrde
       'name' in patient
         ? { id: patient._id.toString(), name: patient.name, email: patient.email ?? '' }
         : { id: patient.toString(), name: '', email: '' },
+    ...(o.forPerson && { forMember: toForMemberDto(o.forPerson) }),
     branch: toRef(o.branchId as Ref),
     items: o.items.map((i) => ({
       testId: i.testId.toString(),
@@ -132,7 +134,7 @@ registerPayable('lab_order', {
       patientId: ownerId(o),
       branchId: toRef(o.branchId as Ref).id,
       amount: o.total,
-      description: `Lab order ${o.orderNo} · ${o.items.length} test${o.items.length === 1 ? '' : 's'}`,
+      description: `Lab order ${o.orderNo} · ${o.items.length} test${o.items.length === 1 ? '' : 's'}${o.forPerson ? ` · for ${o.forPerson.name}` : ''}`,
       ...(reason && { notPayableReason: reason }),
     };
   },
@@ -160,12 +162,17 @@ export const labOrderService = {
 
     const tests = await diagnosticTestService.orderable(input.testIds, input.branchId);
     const subtotal = tests.reduce((sum, t) => sum + t.price, 0);
-    const membership = await membershipService.activeFor(patientId);
+    const forPerson = input.familyMemberId
+      ? await familyService.forPerson(patientId, input.familyMemberId)
+      : undefined;
+    // Membership benefits belong to the account holder: family members' tests are full price.
+    const membership = forPerson ? null : await membershipService.activeFor(patientId);
     const discount = discountFor(subtotal, findBenefit(membership?.benefits, 'diagnostics_discount'));
 
     const order = await repository.create({
       orderNo: newOrderNo(),
       patientId: oid(patientId),
+      ...(forPerson && { forPerson }),
       branchId: oid(input.branchId),
       items: tests.map((t) => ({
         testId: t._id,

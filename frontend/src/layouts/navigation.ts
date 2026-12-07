@@ -77,7 +77,13 @@ export const siteNav: NavItem[] = [
  */
 export const appNav: NavItem[] = [
   { to: '/my-account', label: 'Home', mobileLabel: 'Home', icon: House, section: 'Care' },
-  { to: '/book-appointment', label: 'Book appointment', mobileLabel: 'Book', icon: CalendarPlus, section: 'Care' },
+  {
+    to: '/book-appointment',
+    label: 'Book appointment',
+    mobileLabel: 'Book',
+    icon: CalendarPlus,
+    section: 'Care',
+  },
   {
     to: '/my-appointments',
     label: 'My appointments',
@@ -108,6 +114,7 @@ export const accountNav: NavItem[] = [
   { to: '/my-reports', label: 'My reports', icon: FileText },
   { to: '/my-bills', label: 'My bills', icon: Receipt },
   { to: '/my-membership', label: 'My membership', icon: BadgePercent },
+  { to: '/my-family', label: 'Family members', icon: Users },
 ];
 
 export const adminNav: NavItem[] = [

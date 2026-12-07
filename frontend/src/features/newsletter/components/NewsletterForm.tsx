@@ -63,8 +63,8 @@ export function NewsletterForm() {
       )}
       <p id={`${id}-note`} className="mt-3 text-[13px] leading-relaxed text-slate-600">
         By providing your email, you agree to receive health tips and offers from{' '}
-        <strong className="font-semibold text-slate-800">{siteName}</strong>. You can unsubscribe at any
-        time. Read about how we use your details on our{' '}
+        <strong className="font-semibold text-slate-800">{siteName}</strong>. You can unsubscribe at any time.
+        Read about how we use your details on our{' '}
         <Link to="/contact" className="underline underline-offset-2 hover:text-slate-900">
           contact page
         </Link>

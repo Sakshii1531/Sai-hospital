@@ -6,6 +6,7 @@ import { EmptyState, QueryState } from '@/components/feedback';
 import { Alert, Button, Modal, PageHeader, Tooltip } from '@/components/ui';
 import { useBranchOptions } from '@/features/branches';
 import { useDoctorOptions } from '@/features/doctors';
+import { ForMemberTag } from '@/features/family';
 import { RecordPaymentModal, type CounterPaymentItem } from '@/features/payments';
 import { orUndefined, useListParams } from '@/hooks/use-list-params';
 import { getErrorMessage } from '@/lib/api-error';
@@ -63,6 +64,7 @@ export function AppointmentsPage() {
             <PriorityBadge priority={a.priority} />
           </p>
           <p className="text-xs text-slate-500">{a.patient.email}</p>
+          {a.forMember && <ForMemberTag member={a.forMember} className="mt-1" />}
         </>
       ),
     },

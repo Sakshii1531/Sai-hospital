@@ -147,7 +147,12 @@ function AdminConsoleLink({ className, onClick }: { className?: string; onClick?
   if (!user) return null;
   return (
     <Link to="/admin" onClick={onClick} className={cn(buttonStyles({ variant: 'secondary' }), className)}>
-      <Avatar name={user.name} src={mediaUrl(user.photoUrl)} size="sm" className="-ml-1.5 size-6 text-[10px]" />
+      <Avatar
+        name={user.name}
+        src={mediaUrl(user.photoUrl)}
+        size="sm"
+        className="-ml-1.5 size-6 text-[10px]"
+      />
       Admin console
       <ChevronRight className="size-4 text-slate-400" aria-hidden="true" />
     </Link>
@@ -197,7 +202,12 @@ function AccountMenu() {
           (open || inAccount) && 'border-brand-300 bg-brand-50',
         )}
       >
-        <Avatar name={user.name} src={mediaUrl(user.photoUrl)} size="sm" className="-ml-1.5 size-6 text-[10px]" />
+        <Avatar
+          name={user.name}
+          src={mediaUrl(user.photoUrl)}
+          size="sm"
+          className="-ml-1.5 size-6 text-[10px]"
+        />
         My account
         <ChevronDown
           className={cn('size-4 text-slate-400 transition-transform', open && 'rotate-180')}
@@ -225,7 +235,9 @@ function AccountMenu() {
                   className={({ isActive }) =>
                     cn(
                       'flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm transition-colors',
-                      isActive ? 'bg-brand-50 font-medium text-brand-700' : 'text-slate-700 hover:bg-slate-50',
+                      isActive
+                        ? 'bg-brand-50 font-medium text-brand-700'
+                        : 'text-slate-700 hover:bg-slate-50',
                     )
                   }
                 >
@@ -243,7 +255,11 @@ function AccountMenu() {
               onClick={() => logout.mutate()}
               className="flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-sm text-slate-700 transition-colors hover:bg-red-50 hover:text-red-700 disabled:opacity-60"
             >
-              {logout.isPending ? <Spinner className="size-4" /> : <LogOut className="size-4" aria-hidden="true" />}
+              {logout.isPending ? (
+                <Spinner className="size-4" />
+              ) : (
+                <LogOut className="size-4" aria-hidden="true" />
+              )}
               Sign out
             </button>
           </div>
@@ -266,7 +282,9 @@ function FooterColumn({
 }) {
   return (
     <div className={className}>
-      <h2 className="text-base leading-tight font-semibold tracking-tight text-slate-900 lg:text-lg">{title}</h2>
+      <h2 className="text-base leading-tight font-semibold tracking-tight text-slate-900 lg:text-lg">
+        {title}
+      </h2>
       <ul className="mt-2.5 space-y-2.5 lg:mt-3 lg:space-y-3">{children}</ul>
     </div>
   );
@@ -388,7 +406,9 @@ function SiteFooter() {
           </FooterColumn>
 
           <div className="relative col-span-2 lg:col-span-4 xl:col-span-1">
-            <h2 className="text-lg font-semibold tracking-tight text-slate-900 lg:text-xl">Good news for your inbox</h2>
+            <h2 className="text-lg font-semibold tracking-tight text-slate-900 lg:text-xl">
+              Good news for your inbox
+            </h2>
             <p className="mt-1.5 text-sm text-slate-600">
               Sign up for our newsletter for health tips and offers.
             </p>
@@ -398,7 +418,9 @@ function SiteFooter() {
             <div className="mt-4 flex items-start justify-between gap-6">
               {socials.length > 0 && (
                 <div>
-                  <h2 className="text-base font-semibold tracking-tight text-brand-600 lg:text-lg">Follow {siteName}</h2>
+                  <h2 className="text-base font-semibold tracking-tight text-brand-600 lg:text-lg">
+                    Follow {siteName}
+                  </h2>
                   <ul className="mt-3 flex items-center gap-4 lg:gap-5">
                     {socials.map(({ url, label, Icon }) => (
                       <li key={label}>
@@ -434,8 +456,8 @@ function SiteFooter() {
           <p className="text-base font-bold tracking-tight text-brand-700">{siteName}</p>
           <hr className="mt-2 border-slate-200" />
           <p className="mt-2.5 max-w-5xl text-xs leading-relaxed text-slate-600 lg:text-sm lg:text-slate-800">
-            {siteName} works to make its website accessible to all, including people with disabilities. If
-            you are having difficulty using this website, please call{' '}
+            {siteName} works to make its website accessible to all, including people with disabilities. If you
+            are having difficulty using this website, please call{' '}
             <a href={`tel:${supportPhone}`} className="underline underline-offset-2 hover:text-brand-700">
               {supportPhone}
             </a>

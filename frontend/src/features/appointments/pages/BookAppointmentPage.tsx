@@ -16,6 +16,7 @@ import { Alert, Avatar, Button, PageHeader, Spinner, StickyActionBar } from '@/c
 import { useBranchOptions } from '@/features/branches';
 import { useDepartmentOptions } from '@/features/departments';
 import { useDoctors } from '@/features/doctors';
+import { ForWhomPicker } from '@/features/family';
 import { consultationPrice, useActiveMembership } from '@/features/memberships';
 import { payPath } from '@/features/payments';
 import { toApiError } from '@/lib/api-error';
@@ -138,6 +139,8 @@ export function BookAppointmentPage() {
     doctorId: search.get('doctorId') ?? '',
     date: hospitalToday(),
     time: '',
+    /** "" = the signed-in patient; otherwise one of their family members. */
+    familyMemberId: '',
   });
   const pick = (next: Partial<typeof picked>) => setPicked((p) => ({ ...p, ...next }));
 
@@ -150,12 +153,22 @@ export function BookAppointmentPage() {
   const doctor = doctors.data?.items.find((d) => d.id === picked.doctorId);
   const book = useBookAppointment();
   const membership = useActiveMembership();
-  const price = doctor && consultationPrice(doctor.consultationFee, membership);
+  // Membership benefits are the account holder's: family members' visits are full price.
+  const price =
+    doctor &&
+    (picked.familyMemberId
+      ? { fee: doctor.consultationFee, note: undefined }
+      : consultationPrice(doctor.consultationFee, membership));
   const step = !picked.departmentId || !branchId ? 0 : !doctor ? 1 : 2;
 
   const confirm = () =>
     book.mutate(
-      { doctorId: picked.doctorId, date: picked.date, time: picked.time },
+      {
+        doctorId: picked.doctorId,
+        date: picked.date,
+        time: picked.time,
+        ...(picked.familyMemberId && { familyMemberId: picked.familyMemberId }),
+      },
       {
         // Something to pay: straight to the payment screen. Free visits are done.
         onSuccess: (appointment) =>
@@ -171,6 +184,12 @@ export function BookAppointmentPage() {
         title="Book appointment"
         description="Choose a speciality, a doctor and a time that suits you."
       />
+      <div className="rounded-xl border border-slate-200 bg-white p-4">
+        <ForWhomPicker
+          value={picked.familyMemberId}
+          onChange={(familyMemberId) => pick({ familyMemberId })}
+        />
+      </div>
       <div className="rounded-xl border border-slate-200 bg-white px-4 py-3">
         <Stepper step={step} />
       </div>

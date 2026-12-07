@@ -14,6 +14,7 @@ import {
   toMinutes,
 } from '../../core/time/hospital-time.js';
 import { doctorService } from '../doctors/index.js';
+import { familyService, toForMemberDto } from '../family/index.js';
 import {
   discountFor,
   findBenefit,
@@ -78,6 +79,7 @@ export function toAppointmentDto(a: Appointment): AppointmentDto {
       'name' in patient
         ? { id: patient._id.toString(), name: patient.name, email: patient.email ?? '' }
         : { id: patient.toString(), name: '', email: '' },
+    ...(a.forPerson && { forMember: toForMemberDto(a.forPerson) }),
     doctor: toRef(a.doctorId as Ref),
     branch: toRef(a.branchId as Ref),
     department: toRef(a.departmentId as Ref),
@@ -175,7 +177,7 @@ registerPayable('appointment', {
       patientId: dto.patient.id,
       branchId: dto.branch.id,
       amount: a.fee,
-      description: `Consultation · ${dto.doctor.name} · ${formatHospitalDate(a.startsAt)}`,
+      description: `Consultation · ${dto.doctor.name} · ${formatHospitalDate(a.startsAt)}${a.forPerson ? ` · for ${a.forPerson.name}` : ''}`,
       ...(reason && { notPayableReason: reason }),
     };
   },
@@ -208,11 +210,16 @@ export const appointmentService = {
     if (!slot.available) throw AppError.conflict('This slot is no longer available, please pick another');
 
     const startsAt = new Date(slot.startsAt);
-    const membership = await membershipService.activeFor(patientId);
+    const forPerson = input.familyMemberId
+      ? await familyService.forPerson(patientId, input.familyMemberId)
+      : undefined;
+    // Membership benefits belong to the account holder: family members' visits are full price.
+    const membership = forPerson ? null : await membershipService.activeFor(patientId);
     const price = await priceFor(doctor.consultationFee, membership);
     const created = await appointmentRepository
       .create({
         patientId: patientId as unknown as Types.ObjectId,
+        ...(forPerson && { forPerson }),
         doctorId: doctor.id as unknown as Types.ObjectId,
         branchId: doctor.branch.id as unknown as Types.ObjectId,
         departmentId: doctor.department.id as unknown as Types.ObjectId,

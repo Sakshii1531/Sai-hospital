@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { paginationQuerySchema } from '../../core/http/pagination.js';
 import { dateOnlySchema, nameRefSchema, objectIdSchema } from '../../core/http/schemas.js';
+import { ForMemberSchema } from '../family/index.js';
 import { LAB_ORDER_STATUSES, LAB_PAYMENT_STATUSES } from './lab-order.model.js';
 
 export const LabReportSchema = z.object({
@@ -16,6 +17,8 @@ export const LabOrderSchema = z.object({
   id: z.string(),
   orderNo: z.string(),
   patient: z.object({ id: z.string(), name: z.string(), email: z.string() }),
+  /** Who the tests are for, when it's one of the patient's family members. */
+  forMember: ForMemberSchema.optional(),
   branch: nameRefSchema,
   items: z.array(
     z.object({
@@ -53,6 +56,8 @@ export const createLabOrderSchema = z.object({
   notes: z.string().trim().max(500).optional(),
   /** Admins ordering at the front desk pass the patient. */
   patientId: objectIdSchema.optional(),
+  /** Order for one of the patient's family members instead of the account holder. */
+  familyMemberId: objectIdSchema.optional(),
 });
 export type CreateLabOrderInput = z.infer<typeof createLabOrderSchema>;
 

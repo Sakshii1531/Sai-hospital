@@ -29,9 +29,17 @@ const HIGHLIGHTS: Array<{ icon: LucideIcon; text: string }> = [
 ];
 
 const STEPS: Array<{ icon: LucideIcon; title: string; text: string }> = [
-  { icon: ListChecks, title: 'Choose a plan', text: 'Compare the benefits and pick the plan that suits your family.' },
+  {
+    icon: ListChecks,
+    title: 'Choose a plan',
+    text: 'Compare the benefits and pick the plan that suits your family.',
+  },
   { icon: CreditCard, title: 'Pay online', text: 'Sign in to your account and pay for the plan online.' },
-  { icon: Wallet, title: 'Save on every visit', text: 'Your benefits apply on consultations, tests and bills.' },
+  {
+    icon: Wallet,
+    title: 'Save on every visit',
+    text: 'Your benefits apply on consultations, tests and bills.',
+  },
 ];
 
 /** Public: membership plans and their benefits. Joining happens in the patient's account. */

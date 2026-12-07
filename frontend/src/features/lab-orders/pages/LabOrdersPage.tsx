@@ -11,6 +11,7 @@ import { getErrorMessage } from '@/lib/api-error';
 import { formatCurrency, formatDate } from '@/lib/format';
 import { hospitalToday } from '@/lib/hospital-date';
 import type { LabOrder, LabOrderStatus } from '@/types/api';
+import { ForMemberTag } from '@/features/family';
 
 import { useLabOrders, useSetLabOrderStatus } from '../api';
 import { LabOrderForm } from '../components/LabOrderForm';
@@ -57,6 +58,7 @@ export function LabOrdersPage() {
         <>
           <p className="font-medium">{o.patient.name}</p>
           <p className="text-xs text-slate-500">{o.patient.email}</p>
+          {o.forMember && <ForMemberTag member={o.forMember} className="mt-1" />}
         </>
       ),
     },

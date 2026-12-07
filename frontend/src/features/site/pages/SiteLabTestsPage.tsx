@@ -45,7 +45,11 @@ export function SiteLabTestsPage() {
 
       {/* Search and categories */}
       <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-2.5 shadow-sm sm:p-3 [&_label]:h-10 [&_label]:w-full [&_label]:rounded-lg">
-        <SearchInput value={get('search')} onChange={(search) => set({ search })} placeholder="Search tests" />
+        <SearchInput
+          value={get('search')}
+          onChange={(search) => set({ search })}
+          placeholder="Search tests"
+        />
         <div
           className="-mx-2.5 flex gap-2 overflow-x-auto px-2.5 pb-0.5 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0"
           role="tablist"
@@ -165,7 +169,9 @@ function TestCard({ test: t }: { test: DiagnosticTest }) {
             {t.category}
           </span>
         </div>
-        <p className="shrink-0 text-lg font-semibold text-slate-900 tabular-nums">{formatCurrency(t.price)}</p>
+        <p className="shrink-0 text-lg font-semibold text-slate-900 tabular-nums">
+          {formatCurrency(t.price)}
+        </p>
       </div>
 
       {t.description && <p className="mt-3 line-clamp-2 text-sm text-slate-500">{t.description}</p>}
@@ -199,7 +205,10 @@ function TestCard({ test: t }: { test: DiagnosticTest }) {
           className="inline-flex items-center gap-1 text-sm font-semibold text-brand-700 hover:text-brand-800"
         >
           Order this test
-          <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+          <ArrowRight
+            className="size-4 transition-transform group-hover:translate-x-0.5"
+            aria-hidden="true"
+          />
         </Link>
       </div>
     </article>

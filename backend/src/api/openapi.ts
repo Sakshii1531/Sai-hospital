@@ -12,6 +12,7 @@ import { registerDashboardDocs } from '../modules/dashboard/index.js';
 import { registerDepartmentDocs } from '../modules/departments/index.js';
 import { registerDiagnosticsDocs } from '../modules/diagnostics/index.js';
 import { registerDoctorDocs } from '../modules/doctors/index.js';
+import { registerFamilyDocs } from '../modules/family/index.js';
 import { registerFaqDocs } from '../modules/faqs/index.js';
 import { registerLabOrderDocs } from '../modules/lab-orders/index.js';
 import { registerMembershipsDocs } from '../modules/memberships/index.js';
@@ -40,6 +41,7 @@ export function getOpenApiDocument() {
     registerSettingsDocs();
     registerSupportDocs();
     registerFaqDocs();
+    registerFamilyDocs();
     registerBannerDocs();
     registerReviewDocs();
     registerNewsletterDocs();

@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import { FormActions, SearchInput } from '@/components/data';
 import { Alert, SelectField, Spinner, TextAreaField, TextField } from '@/components/ui';
+import { ForWhomPicker } from '@/features/family';
 import { useBranchOptions } from '@/features/branches';
 import { useDiagnosticTests } from '@/features/diagnostics';
 import { PatientPicker } from '@/features/users';
@@ -40,6 +41,7 @@ export function LabOrderForm({
   const [search, setSearch] = useState('');
   const [date, setDate] = useState(today);
   const [notes, setNotes] = useState('');
+  const [familyMemberId, setFamilyMemberId] = useState('');
   const create = useCreateLabOrder();
 
   const branchId = branchChoice || commonBranch;
@@ -69,6 +71,7 @@ export function LabOrderForm({
             date,
             notes: notes.trim() || undefined,
             ...(!forPatient && { patientId }),
+            ...(forPatient && familyMemberId && { familyMemberId }),
           },
           { onSuccess: onDone },
         );
@@ -76,6 +79,7 @@ export function LabOrderForm({
     >
       {create.isError && <Alert tone="error">{getErrorMessage(create.error)}</Alert>}
       {!forPatient && <PatientPicker value={patientId} onChange={setPatientId} />}
+      {forPatient && <ForWhomPicker value={familyMemberId} onChange={setFamilyMemberId} noun="test order" />}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <SelectField
           label="Branch"
@@ -149,7 +153,7 @@ export function LabOrderForm({
       <div className="flex items-baseline justify-between rounded-lg bg-slate-50 px-4 py-3">
         <span className="text-sm text-slate-600">
           {chosen.length} test{chosen.length === 1 ? '' : 's'}
-          {forPatient && ' · membership discounts apply at checkout'}
+          {forPatient && !familyMemberId && ' · membership discounts apply at checkout'}
         </span>
         <span className="tabular text-lg font-semibold">{formatCurrency(subtotal)}</span>
       </div>

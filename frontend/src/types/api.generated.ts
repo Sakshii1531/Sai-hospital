@@ -5182,6 +5182,185 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/family": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The patient's family members (people they book visits and tests for) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["FamilyMember"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Add a family member (patient; up to 10) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["CreateFamilyMemberRequest"];
+                };
+            };
+            responses: {
+                /** @description Success */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["FamilyMember"];
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Validation failed */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/family/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a family member; past visits keep their name (patient) */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Removed */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /** Edit a family member; "" clears an optional field (patient) */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["UpdateFamilyMemberRequest"];
+                };
+            };
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["FamilyMember"];
+                        };
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Validation failed */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
     "/banners": {
         parameters: {
             query?: never;
@@ -6436,6 +6615,12 @@ export interface components {
                 name: string;
                 email: string;
             };
+            forMember?: {
+                id: string;
+                name: string;
+                /** @enum {string} */
+                relation: "spouse" | "child" | "parent" | "sibling" | "grandparent" | "other";
+            };
             doctor: {
                 id: string;
                 name: string;
@@ -6488,6 +6673,7 @@ export interface components {
             time: string;
             notes?: string;
             patientId?: string;
+            familyMemberId?: string;
         };
         RescheduleAppointmentRequest: {
             date: string;
@@ -6505,6 +6691,12 @@ export interface components {
                 id: string;
                 name: string;
                 email: string;
+            };
+            forMember?: {
+                id: string;
+                name: string;
+                /** @enum {string} */
+                relation: "spouse" | "child" | "parent" | "sibling" | "grandparent" | "other";
             };
             branch: {
                 id: string;
@@ -6549,6 +6741,7 @@ export interface components {
             date: string;
             notes?: string;
             patientId?: string;
+            familyMemberId?: string;
         };
         UpdateLabOrderStatusRequest: {
             /** @enum {string} */
@@ -6687,6 +6880,12 @@ export interface components {
                     id: string;
                     name: string;
                     email: string;
+                };
+                forMember?: {
+                    id: string;
+                    name: string;
+                    /** @enum {string} */
+                    relation: "spouse" | "child" | "parent" | "sibling" | "grandparent" | "other";
                 };
                 doctor: {
                     id: string;
@@ -6851,6 +7050,34 @@ export interface components {
         };
         ReorderFaqsRequest: {
             ids: string[];
+        };
+        FamilyMember: {
+            id: string;
+            name: string;
+            /** @enum {string} */
+            relation: "spouse" | "child" | "parent" | "sibling" | "grandparent" | "other";
+            dateOfBirth?: string;
+            /** @enum {string} */
+            gender?: "male" | "female" | "other";
+            phone?: string;
+            createdAt: string;
+        };
+        CreateFamilyMemberRequest: {
+            name: string;
+            /** @enum {string} */
+            relation: "spouse" | "child" | "parent" | "sibling" | "grandparent" | "other";
+            dateOfBirth?: string;
+            /** @enum {string} */
+            gender?: "male" | "female" | "other";
+            phone?: string;
+        };
+        UpdateFamilyMemberRequest: {
+            name?: string;
+            /** @enum {string} */
+            relation?: "spouse" | "child" | "parent" | "sibling" | "grandparent" | "other";
+            dateOfBirth?: string | "";
+            gender?: ("male" | "female" | "other") | "";
+            phone?: string | "";
         };
         Banner: {
             id: string;

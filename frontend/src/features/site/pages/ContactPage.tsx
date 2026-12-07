@@ -50,7 +50,10 @@ export function ContactPage() {
       </PageBanner>
 
       {/* Quick contact */}
-      <section aria-label="Ways to reach us" className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4">
+      <section
+        aria-label="Ways to reach us"
+        className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4"
+      >
         <ContactCard
           tone="danger"
           icon={Siren}
@@ -140,7 +143,9 @@ function ContactCard({
       <span
         className={cn(
           'flex size-11 shrink-0 items-center justify-center rounded-xl transition-colors',
-          danger ? 'bg-white/15 text-white' : 'bg-brand-50 text-brand-700 group-hover:bg-brand-600 group-hover:text-white',
+          danger
+            ? 'bg-white/15 text-white'
+            : 'bg-brand-50 text-brand-700 group-hover:bg-brand-600 group-hover:text-white',
         )}
       >
         <Icon className="size-5" aria-hidden="true" />

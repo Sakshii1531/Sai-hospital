@@ -46,15 +46,7 @@ import type { MembershipPlan, Review } from '@/types/api';
 import { DoctorCard } from '../components/DoctorCard';
 import { MobileHome } from '../components/MobileHome';
 
-function SectionHeading({
-  title,
-  text,
-  action,
-}: {
-  title: string;
-  text?: string;
-  action?: ReactNode;
-}) {
+function SectionHeading({ title, text, action }: { title: string; text?: string; action?: ReactNode }) {
   return (
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div className="max-w-2xl">
@@ -316,7 +308,9 @@ function Hero() {
                 <Icon className="size-3.5 text-brand-600 sm:size-4" aria-hidden="true" />
                 {label}
               </dt>
-              <dd className="mt-0.5 text-center text-lg font-semibold text-slate-900 sm:mt-1 sm:text-left sm:text-2xl">{value ?? '–'}</dd>
+              <dd className="mt-0.5 text-center text-lg font-semibold text-slate-900 sm:mt-1 sm:text-left sm:text-2xl">
+                {value ?? '–'}
+              </dd>
             </div>
           ))}
         </dl>
@@ -409,13 +403,19 @@ function Specialities() {
         </div>
         {/* Tilted sticky notes joined by dashed threads. */}
         <div className="relative overflow-hidden rounded-3xl bg-white px-1 pt-5 pb-2 sm:px-10 sm:pt-12 sm:pb-6">
-          <ul ref={listRef} className="grid grid-cols-2 gap-x-4 gap-y-7 sm:gap-x-14 sm:gap-y-14 lg:grid-cols-4">
+          <ul
+            ref={listRef}
+            className="grid grid-cols-2 gap-x-4 gap-y-7 sm:gap-x-14 sm:gap-y-14 lg:grid-cols-4"
+          >
             {items.map((d, i) => {
               const tone = noteTones[i % noteTones.length]!;
               const tilt = noteTilts[i % noteTilts.length]!;
               const endOfRow = i % 4 === 3 || i === items.length - 1;
               return (
-                <li key={d.id} className={cn('relative', i % 2 === 1 && 'lg:mt-16', i >= 6 && 'max-sm:hidden')}>
+                <li
+                  key={d.id}
+                  className={cn('relative', i % 2 === 1 && 'lg:mt-16', i >= 6 && 'max-sm:hidden')}
+                >
                   {/* Dashed thread to the next note in the row (desktop only). */}
                   {!endOfRow && (
                     <svg
@@ -548,36 +548,38 @@ function Services() {
             Everything you need, online
           </h2>
         </div>
-          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4 lg:gap-8">
-                  {SERVICES.map(({ icon: Icon, title, text, to, cta }, i) => (
-                    <div key={title} className="relative flex">
-                      <Link
-                        to={to}
-                        className="group flex flex-1 flex-col rounded-xl border border-slate-200 bg-white p-3.5 transition-colors hover:border-brand-300 hover:bg-white sm:rounded-2xl sm:bg-slate-50 sm:p-6"
-                      >
-                        <span className="flex size-9 items-center justify-center rounded-lg bg-brand-600 text-white sm:size-12 sm:rounded-xl">
-                          <Icon className="size-[18px] sm:size-6" aria-hidden="true" />
-                        </span>
-                        <h3 className="mt-3 text-sm font-semibold text-slate-900 sm:mt-5 sm:text-base">{title}</h3>
-                        <p className="mt-1 line-clamp-2 flex-1 text-xs text-slate-600 sm:mt-1.5 sm:line-clamp-none sm:text-sm">{text}</p>
-                        <span className={cn(linkArrow, 'mt-2.5 text-xs sm:mt-4 sm:text-sm')}>
-                          {cta}
-                          <ArrowRight
-                            className="size-4 transition-transform group-hover:translate-x-0.5"
-                            aria-hidden="true"
-                          />
-                        </span>
-                      </Link>
-                      {i < SERVICES.length - 1 && (
-                        <div
-                          aria-hidden="true"
-                className="pointer-events-none absolute top-1/2 left-full hidden w-8 -translate-y-1/2 items-center lg:flex"
-                  >
-                <span className="size-1.5 shrink-0 rounded-full bg-brand-600" />
-                <span className="h-0 flex-1 border-t-2 border-dotted border-brand-600" />
-                <span className="size-1.5 shrink-0 rounded-full bg-brand-600" />
-              </div>
-                )}
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4 lg:gap-8">
+          {SERVICES.map(({ icon: Icon, title, text, to, cta }, i) => (
+            <div key={title} className="relative flex">
+              <Link
+                to={to}
+                className="group flex flex-1 flex-col rounded-xl border border-slate-200 bg-white p-3.5 transition-colors hover:border-brand-300 hover:bg-white sm:rounded-2xl sm:bg-slate-50 sm:p-6"
+              >
+                <span className="flex size-9 items-center justify-center rounded-lg bg-brand-600 text-white sm:size-12 sm:rounded-xl">
+                  <Icon className="size-[18px] sm:size-6" aria-hidden="true" />
+                </span>
+                <h3 className="mt-3 text-sm font-semibold text-slate-900 sm:mt-5 sm:text-base">{title}</h3>
+                <p className="mt-1 line-clamp-2 flex-1 text-xs text-slate-600 sm:mt-1.5 sm:line-clamp-none sm:text-sm">
+                  {text}
+                </p>
+                <span className={cn(linkArrow, 'mt-2.5 text-xs sm:mt-4 sm:text-sm')}>
+                  {cta}
+                  <ArrowRight
+                    className="size-4 transition-transform group-hover:translate-x-0.5"
+                    aria-hidden="true"
+                  />
+                </span>
+              </Link>
+              {i < SERVICES.length - 1 && (
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-1/2 left-full hidden w-8 -translate-y-1/2 items-center lg:flex"
+                >
+                  <span className="size-1.5 shrink-0 rounded-full bg-brand-600" />
+                  <span className="h-0 flex-1 border-t-2 border-dotted border-brand-600" />
+                  <span className="size-1.5 shrink-0 rounded-full bg-brand-600" />
+                </div>
+              )}
             </div>
           ))}
         </div>
@@ -649,7 +651,9 @@ function PlanFlipCard({ plan, tone }: { plan: MembershipPlan; tone: string }) {
           <p className="relative mt-2 text-[10px] font-semibold tracking-[0.2em] text-brand-100 uppercase sm:mt-3 sm:text-xs">
             Membership
           </p>
-          <h3 className="relative mt-0.5 text-xl font-semibold tracking-tight sm:mt-1 sm:text-3xl sm:font-bold">{plan.name}</h3>
+          <h3 className="relative mt-0.5 text-xl font-semibold tracking-tight sm:mt-1 sm:text-3xl sm:font-bold">
+            {plan.name}
+          </h3>
           <p className="relative mt-2 inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-0.5 text-[11px] sm:mt-3 sm:px-3 sm:py-1 sm:text-xs text-brand-50 ring-1 ring-white/20">
             <span className="hidden [@media(hover:hover)]:inline">Hover to see benefits</span>
             <span className="[@media(hover:hover)]:hidden">Tap to view benefits</span>
@@ -660,9 +664,7 @@ function PlanFlipCard({ plan, tone }: { plan: MembershipPlan; tone: string }) {
         <div className="absolute inset-0 flex rotate-y-180 flex-col rounded-2xl border border-brand-200 bg-white p-4 sm:p-6 shadow-xl shadow-brand-900/15 backface-hidden">
           <div className="flex items-baseline justify-between gap-3">
             <h3 className="text-lg font-semibold text-slate-900">{plan.name}</h3>
-            <span className="text-xs font-medium text-brand-700">
-              {formatValidity(plan.validityDays)}
-            </span>
+            <span className="text-xs font-medium text-brand-700">{formatValidity(plan.validityDays)}</span>
           </div>
           <p className="mt-0.5 text-xl font-semibold tracking-tight text-slate-900 tabular-nums sm:mt-1 sm:text-3xl">
             {formatCurrency(plan.price)}
@@ -707,7 +709,10 @@ function WhyUs() {
         />
         <div className="grid grid-cols-2 gap-3 sm:gap-4">
           {REASONS.map(({ icon: Icon, title, text }) => (
-            <div key={title} className="flex flex-col gap-2.5 rounded-xl border border-slate-200 p-3.5 sm:flex-row sm:gap-4 sm:p-5">
+            <div
+              key={title}
+              className="flex flex-col gap-2.5 rounded-xl border border-slate-200 p-3.5 sm:flex-row sm:gap-4 sm:p-5"
+            >
               <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-600 sm:size-10">
                 <Icon className="size-4 sm:size-5" aria-hidden="true" />
               </span>
@@ -842,7 +847,9 @@ function ReviewsCarousel({ reviews }: { reviews: Review[] }) {
                 aria-label={depth === 0 ? undefined : `Show review ${i + 1}`}
                 className={cn(
                   'absolute top-1/2 left-1/2 flex h-[14.5rem] w-[15.5rem] flex-col overflow-hidden rounded-2xl bg-white p-4 text-left sm:h-[16.5rem] sm:w-[19rem] sm:rounded-3xl sm:p-5 shadow-2xl ring-1 transition-all duration-700 ease-[cubic-bezier(.22,.8,.3,1)] motion-reduce:transition-none',
-                  depth === 0 ? 'shadow-brand-900/20 ring-brand-200/35' : 'shadow-slate-900/10 ring-slate-200/35',
+                  depth === 0
+                    ? 'shadow-brand-900/20 ring-brand-200/35'
+                    : 'shadow-slate-900/10 ring-slate-200/35',
                 )}
                 style={{
                   transform: `translate(-50%, -50%) translateX(${Math.sign(offset) * pos.x}px) scale(${pos.scale})`,

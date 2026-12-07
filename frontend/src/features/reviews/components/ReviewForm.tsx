@@ -52,7 +52,9 @@ export function ReviewForm({ review, onDone }: { review?: Review; onDone: () => 
   return (
     <form onSubmit={onSubmit} noValidate className="space-y-4">
       {formError && <Alert tone="error">{formError}</Alert>}
-      <Alert tone="info">Only add real feedback, with the patient’s permission to show it on the website.</Alert>
+      <Alert tone="info">
+        Only add real feedback, with the patient’s permission to show it on the website.
+      </Alert>
       <div className="grid gap-4 sm:grid-cols-2">
         <TextField
           label="Name shown"

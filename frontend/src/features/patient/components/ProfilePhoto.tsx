@@ -41,13 +41,19 @@ export function ProfilePhoto({ user }: { user: User }) {
   const upload = (file: File | null) =>
     setPhoto.mutate(file, {
       onSuccess: () => setOriginal(null),
-      onError: () => setError(file ? 'The photo could not be uploaded. Please try again.' : 'Could not remove the photo.'),
+      onError: () =>
+        setError(file ? 'The photo could not be uploaded. Please try again.' : 'Could not remove the photo.'),
     });
 
   return (
     <div className="flex flex-col items-center gap-2">
       <div className="relative">
-        <Avatar name={user.name} src={photoUrl} size="xl" className="size-24 text-2xl ring-4 ring-white shadow-md" />
+        <Avatar
+          name={user.name}
+          src={photoUrl}
+          size="xl"
+          className="size-24 text-2xl ring-4 ring-white shadow-md"
+        />
         <label
           htmlFor={inputId}
           title={photoUrl ? 'Change photo' : 'Add a photo'}
@@ -94,7 +100,11 @@ export function ProfilePhoto({ user }: { user: User }) {
         </Alert>
       )}
 
-      <Modal open={original !== null} onClose={() => !setPhoto.isPending && setOriginal(null)} title="Profile photo">
+      <Modal
+        open={original !== null}
+        onClose={() => !setPhoto.isPending && setOriginal(null)}
+        title="Profile photo"
+      >
         {original && (
           <div className="space-y-3">
             <ImageCropper

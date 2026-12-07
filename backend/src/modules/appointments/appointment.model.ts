@@ -1,5 +1,7 @@
 import { Schema, model, type Types } from 'mongoose';
 
+import { forPersonSchema, type ForPerson } from '../family/index.js';
+
 export const APPOINTMENT_STATUSES = ['booked', 'checked_in', 'completed', 'cancelled', 'no_show'] as const;
 export type AppointmentStatus = (typeof APPOINTMENT_STATUSES)[number];
 
@@ -10,6 +12,8 @@ export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
 export interface Appointment {
   _id: Types.ObjectId;
   patientId: Types.ObjectId;
+  /** Set when the visit is for one of the patient's family members, not the account holder. */
+  forPerson?: ForPerson;
   doctorId: Types.ObjectId;
   branchId: Types.ObjectId;
   departmentId: Types.ObjectId;
@@ -47,6 +51,7 @@ export interface Appointment {
 const appointmentSchema = new Schema<Appointment>(
   {
     patientId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    forPerson: { type: forPersonSchema },
     doctorId: { type: Schema.Types.ObjectId, ref: 'Doctor', required: true },
     branchId: { type: Schema.Types.ObjectId, ref: 'Branch', required: true },
     departmentId: { type: Schema.Types.ObjectId, ref: 'Department', required: true },

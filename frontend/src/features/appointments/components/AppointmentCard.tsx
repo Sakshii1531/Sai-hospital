@@ -2,6 +2,7 @@ import { Clock, Gift, Hash, History, MapPin, Stethoscope } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import { ItemPaymentBadge } from '@/features/payments';
+import { ForMemberTag } from '@/features/family';
 import { cn } from '@/lib/cn';
 import { formatCurrency, formatDate, formatTimeOfDay } from '@/lib/format';
 import type { Appointment } from '@/types/api';
@@ -46,6 +47,8 @@ export function AppointmentCard({
             <AppointmentStatusBadge status={a.status} />
           </div>
 
+          {a.forMember && <ForMemberTag member={a.forMember} />}
+
           <dl className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-600">
             <div className="flex items-center gap-1.5">
               <dt className="sr-only">Time</dt>
@@ -74,7 +77,7 @@ export function AppointmentCard({
                 month: 'short',
                 hour: 'numeric',
                 minute: '2-digit',
-              }).replace(/(am|pm)/, (m) => m.toUpperCase())}
+              }).replace(/\b(am|pm)\b/, (m) => m.toUpperCase())}
             </p>
           )}
 

@@ -1,12 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import {
-  CalendarDays,
-  HeartPulse,
-  Mail,
-  Phone,
-  UserRound,
-  type LucideIcon,
-} from 'lucide-react';
+import { CalendarDays, HeartPulse, Mail, Phone, UserRound, type LucideIcon } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
@@ -45,7 +38,6 @@ const profileSchema = z.object({
   emergencyContactPhone: phone,
 });
 type ProfileValues = z.infer<typeof profileSchema>;
-
 
 function Section({
   icon: Icon,
@@ -212,10 +204,7 @@ export function ProfilePage() {
 
   return (
     <div className="space-y-4 lg:space-y-5">
-      <PageHeader
-        title="My profile"
-        description="Your photo, details and health information."
-      />
+      <PageHeader title="My profile" description="Your photo, details and health information." />
 
       <div className="flex flex-col items-center gap-3 rounded-xl border border-slate-200 bg-white p-5 text-center sm:flex-row sm:text-left">
         <ProfilePhoto user={user} />

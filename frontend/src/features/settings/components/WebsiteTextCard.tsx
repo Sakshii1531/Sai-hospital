@@ -61,8 +61,8 @@ export function WebsiteTextCard({ settings }: { settings: SiteSettings }) {
       <div className="border-b border-slate-200 px-4 py-3">
         <h2 className="text-sm font-semibold text-slate-900">Hospital name & home banner</h2>
         <p className="mt-0.5 text-sm text-slate-500">
-          The name appears in the website header and footer, the app, the browser tab and emails. Leave a field
-          empty to use the built-in wording.
+          The name appears in the website header and footer, the app, the browser tab and emails. Leave a
+          field empty to use the built-in wording.
         </p>
       </div>
       <form onSubmit={onSubmit} noValidate className="space-y-4 p-4">

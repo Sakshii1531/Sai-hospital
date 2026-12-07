@@ -116,7 +116,11 @@ function AccountSideMenu() {
           onClick={() => logout.mutate()}
           className="flex h-10 w-full items-center gap-3 rounded-lg px-3 text-sm text-slate-600 transition-colors hover:bg-red-50 hover:text-red-700 disabled:opacity-60"
         >
-          {logout.isPending ? <Spinner className="size-[18px]" /> : <LogOut className="size-[18px]" aria-hidden="true" />}
+          {logout.isPending ? (
+            <Spinner className="size-[18px]" />
+          ) : (
+            <LogOut className="size-[18px]" aria-hidden="true" />
+          )}
           Sign out
         </button>
       </div>

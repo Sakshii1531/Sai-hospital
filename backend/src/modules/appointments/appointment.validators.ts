@@ -2,11 +2,14 @@ import { z } from 'zod';
 
 import { paginationQuerySchema } from '../../core/http/pagination.js';
 import { dateOnlySchema, nameRefSchema, objectIdSchema, timeSchema } from '../../core/http/schemas.js';
+import { ForMemberSchema } from '../family/index.js';
 import { APPOINTMENT_STATUSES, PAYMENT_STATUSES } from './appointment.model.js';
 
 export const AppointmentSchema = z.object({
   id: z.string(),
   patient: z.object({ id: z.string(), name: z.string(), email: z.string() }),
+  /** Who the visit is for, when it's one of the patient's family members. */
+  forMember: ForMemberSchema.optional(),
   doctor: nameRefSchema,
   branch: nameRefSchema,
   department: nameRefSchema,
@@ -54,6 +57,8 @@ export const bookAppointmentSchema = z.object({
   notes: z.string().trim().max(500).optional(),
   /** Admins booking at the front desk pass the patient; patients always book for themselves. */
   patientId: objectIdSchema.optional(),
+  /** Book for one of the patient's family members instead of the account holder. */
+  familyMemberId: objectIdSchema.optional(),
 });
 export type BookAppointmentInput = z.infer<typeof bookAppointmentSchema>;
 

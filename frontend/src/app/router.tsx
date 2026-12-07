@@ -201,6 +201,12 @@ export const router = createBrowserRouter([
                     }),
                   },
                   {
+                    path: '/my-family',
+                    lazy: async () => ({
+                      Component: (await import('@/features/family/pages/FamilyPage')).FamilyPage,
+                    }),
+                  },
+                  {
                     path: '/my-bills',
                     lazy: async () => ({
                       Component: (await import('@/features/payments/pages/BillingPage')).BillingPage,

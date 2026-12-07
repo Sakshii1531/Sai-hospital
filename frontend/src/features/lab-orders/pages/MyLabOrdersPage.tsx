@@ -10,6 +10,7 @@ import { getErrorMessage } from '@/lib/api-error';
 import { cn } from '@/lib/cn';
 import { formatCurrency, formatDate } from '@/lib/format';
 import type { LabOrder } from '@/types/api';
+import { ForMemberTag } from '@/features/family';
 
 import { useCancelLabOrder, useMyLabOrders } from '../api';
 import { OrderProgress } from '../components/OrderProgress';
@@ -36,6 +37,7 @@ function OrderCard({
             <p className="font-semibold text-slate-900">
               {o.items.length} test{o.items.length === 1 ? '' : 's'}
             </p>
+            {o.forMember && <ForMemberTag member={o.forMember} className="mt-1" />}
             <div className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-slate-500">
               <span className="inline-flex items-center gap-1">
                 <Hash className="size-3.5" aria-hidden="true" />

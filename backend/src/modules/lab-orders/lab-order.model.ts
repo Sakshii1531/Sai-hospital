@@ -1,5 +1,7 @@
 import { Schema, model, type Types } from 'mongoose';
 
+import { forPersonSchema, type ForPerson } from '../family/index.js';
+
 export const LAB_ORDER_STATUSES = [
   'ordered',
   'sample_collected',
@@ -36,6 +38,8 @@ export interface LabOrder {
   _id: Types.ObjectId;
   orderNo: string;
   patientId: Types.ObjectId;
+  /** Set when the tests are for one of the patient's family members. */
+  forPerson?: ForPerson;
   branchId: Types.ObjectId;
   items: LabOrderItem[];
   subtotal: number;
@@ -79,6 +83,7 @@ const labOrderSchema = new Schema<LabOrder>(
   {
     orderNo: { type: String, required: true, unique: true },
     patientId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    forPerson: { type: forPersonSchema },
     branchId: { type: Schema.Types.ObjectId, ref: 'Branch', required: true },
     items: { type: [itemSchema], required: true },
     subtotal: { type: Number, required: true, min: 0 },

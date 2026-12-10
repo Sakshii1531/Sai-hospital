@@ -1,10 +1,11 @@
 import { MessagesSquare } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router';
 
+import { usePermissions } from '@/features/auth';
 import { useNewMessageAlert, useSupportUnread } from '@/features/support';
 import { cn } from '@/lib/cn';
 
-import { adminNav } from './navigation';
+import { adminNav, navForPermissions } from './navigation';
 import { PanelLayout } from './PanelLayout';
 
 const SUPPORT_PATH = '/admin/support';
@@ -12,7 +13,10 @@ const SUPPORT_PATH = '/admin/support';
 export function AdminLayout() {
   const navigate = useNavigate();
   const onSupport = useLocation().pathname.startsWith(SUPPORT_PATH);
-  const unread = useSupportUnread().data;
+  const { role, permissions, can } = usePermissions();
+  const nav = navForPermissions(adminNav, permissions);
+  const canSupport = can('support.manage');
+  const unread = useSupportUnread(canSupport).data;
   const waiting = unread?.conversations;
 
   // Patients and website visitors writing in: tab title count + a system notification for
@@ -33,9 +37,11 @@ export function AdminLayout() {
     <PanelLayout
       variant="admin"
       subtitle="Admin console"
-      nav={adminNav}
+      nav={nav}
+      userCaption={role?.name}
       badges={{ [SUPPORT_PATH]: count }}
       headerActions={
+        canSupport && (
         <Link
           to={SUPPORT_PATH}
           title="Support chat"
@@ -52,6 +58,7 @@ export function AdminLayout() {
             </span>
           )}
         </Link>
+        )
       }
     />
   );

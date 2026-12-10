@@ -9,6 +9,8 @@ import type { Schemas } from '@/types/api';
 
 export const accountApi = {
   deletionCheck: () => http.get<Schemas['DeletionCheck']>('/account/deletion-check'),
+  /** Texts the patient a code to confirm the deletion. */
+  sendCode: () => http.post<Schemas['OtpSent']>('/account/delete/code'),
   delete: (body: Schemas['DeleteAccountRequest']) => http.post<void>('/account/delete', body),
 };
 
@@ -32,6 +34,10 @@ export function useDeletionCheck(enabled: boolean) {
  * which then signs out locally. Signing out here instead would make the account page, still on
  * screen during the navigation, redirect to the sign-in page.
  */
+export function useSendDeletionCode() {
+  return useMutation({ mutationFn: accountApi.sendCode });
+}
+
 export function useDeleteAccount() {
   const navigate = useNavigate();
   return useMutation({

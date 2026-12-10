@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import { paginationQuerySchema } from '../../core/http/pagination.js';
 import { emailSchema, phoneSchema } from '../../core/http/schemas.js';
-import { CONVERSATION_STATUSES, SENDERS } from './support.model.js';
+import { CONVERSATION_SOURCES, CONVERSATION_STATUSES, SENDERS } from './support.model.js';
 
 export const ConversationSchema = z.object({
   id: z.string(),
@@ -11,6 +11,8 @@ export const ConversationSchema = z.object({
   email: z.string().optional(),
   /** Started by a signed-in patient (not a website guest). */
   isPatient: z.boolean(),
+  /** Started from the chat widget or the Contact page form. */
+  source: z.enum(CONVERSATION_SOURCES),
   status: z.enum(CONVERSATION_STATUSES),
   lastMessage: z.string(),
   lastSender: z.enum(SENDERS),
@@ -39,12 +41,16 @@ export const StartChatResultSchema = z.object({
 
 const messageBody = z.string().trim().min(1, 'Type a message').max(2000);
 
-/** Signed-in patients only send `message`; guests also give a name and phone. */
+/**
+ * Signed-in patients only send `message`; guests also give a name and phone. `source` is
+ * `contact_form` for the Contact page form, which is accepted even while live chat is off.
+ */
 export const startChatSchema = z.object({
   name: z.string().trim().min(2, 'Enter your name').max(100).optional(),
   phone: phoneSchema.optional(),
   email: emailSchema.optional(),
   message: messageBody,
+  source: z.enum(CONVERSATION_SOURCES).optional(),
 });
 export type StartChatInput = z.infer<typeof startChatSchema>;
 

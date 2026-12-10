@@ -1,7 +1,7 @@
 import { Router } from 'express';
 
 import { idParamsSchema } from '../../core/http/schemas.js';
-import { authorize, optionalAuthenticate } from '../../core/middleware/authenticate.js';
+import { optionalAuthenticate, requirePermission } from '../../core/middleware/authenticate.js';
 import { validate } from '../../core/middleware/validate.js';
 import { departmentController } from './department.controller.js';
 import {
@@ -12,19 +12,19 @@ import {
 
 export const departmentRouter = Router();
 
-// Public catalogue: anyone may read; every other route below calls authorize().
+// Public catalogue: anyone may read; every other route below checks a permission.
 departmentRouter.use(optionalAuthenticate);
 departmentRouter.get('/', validate({ query: listDepartmentsQuerySchema }), departmentController.list);
 departmentRouter.get('/:id', validate({ params: idParamsSchema }), departmentController.getById);
 departmentRouter.post(
   '/',
-  authorize('admin'),
+  requirePermission('doctors.manage'),
   validate({ body: createDepartmentSchema }),
   departmentController.create,
 );
 departmentRouter.patch(
   '/:id',
-  authorize('admin'),
+  requirePermission('doctors.manage'),
   validate({ params: idParamsSchema, body: updateDepartmentSchema }),
   departmentController.update,
 );

@@ -65,6 +65,26 @@ export const razorpay = {
     return (await response.json()) as RazorpayOrder;
   },
 
+  /** Refunds (part of) a captured payment. https://razorpay.com/docs/api/refunds/ */
+  async refund(paymentId: string, input: { amountPaise: number; notes?: Record<string, string> }) {
+    const { keyId, secret } = credentials();
+    const response = await fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(paymentId)}/refund`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Basic ${Buffer.from(`${keyId}:${secret}`).toString('base64')}`,
+      },
+      body: JSON.stringify({ amount: input.amountPaise, notes: input.notes }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!response.ok) {
+      const body = await response.text();
+      logger.error({ status: response.status, body }, 'Razorpay refund failed');
+      throw new Error(`Razorpay refund failed (${response.status})`);
+    }
+    return (await response.json()) as { id: string; status: string; amount: number };
+  },
+
   /** Checkout success callback: signature = HMAC(order_id|payment_id, key secret). */
   verifyPaymentSignature(orderId: string, paymentId: string, signature: string) {
     return safeEqualHex(hmacHex(credentials().secret, `${orderId}|${paymentId}`), signature);

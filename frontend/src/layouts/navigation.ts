@@ -1,5 +1,8 @@
 import {
   BadgePercent,
+  Bell,
+  ClipboardCheck,
+  HousePlus,
   Building2,
   CalendarDays,
   CalendarPlus,
@@ -8,6 +11,8 @@ import {
   FlaskConical,
   GalleryHorizontalEnd,
   IdCard,
+  Info,
+  KeyRound,
   TestTubes,
   House,
   Layers,
@@ -17,6 +22,7 @@ import {
   Star,
   MessagesSquare,
   MonitorPlay,
+  Newspaper,
   Phone,
   Receipt,
   Settings,
@@ -27,6 +33,8 @@ import {
   Wallet,
   type LucideIcon,
 } from 'lucide-react';
+
+import type { Permission } from '@/types/api';
 
 export interface NavItem {
   to: string;
@@ -40,7 +48,16 @@ export interface NavItem {
   section?: string;
   /** Extra words the sidebar search matches, besides the label and section. */
   keywords?: string;
+  /**
+   * Admin panel: the permission a role needs to see this item and open its pages (pages under
+   * its path included, e.g. /admin/home-collections/refunds). Items without one are for everyone.
+   */
+  permission?: Permission;
 }
+
+/** The admin nav a role may use: items its permissions allow. */
+export const navForPermissions = (nav: NavItem[], permissions: readonly Permission[]) =>
+  nav.filter((item) => !item.permission || permissions.includes(item.permission));
 
 /** The nav item for a URL: the longest matching path (so /admin/doctors beats /admin). */
 export function findCurrentItem(nav: NavItem[], pathname: string) {
@@ -67,9 +84,11 @@ export function filterNav(nav: NavItem[], query: string) {
 /** The patient website's main menu (public pages). */
 export const siteNav: NavItem[] = [
   { to: '/', label: 'Home', icon: House },
+  { to: '/about', label: 'About us', icon: Info },
   { to: '/doctors', label: 'Find a doctor', icon: Stethoscope },
   { to: '/tests', label: 'Lab tests', icon: FlaskConical },
   { to: '/membership', label: 'Membership', icon: BadgePercent },
+  { to: '/blogs', label: 'Blogs', icon: Newspaper },
   { to: '/contact', label: 'Contact', icon: Phone },
 ];
 
@@ -101,6 +120,8 @@ export const appNav: NavItem[] = [
     section: 'Health records',
   },
   { to: '/order-tests', label: 'Lab tests', icon: FlaskConical, section: 'Health records' },
+  { to: '/my-home-collections', label: 'Home collections', icon: HousePlus, section: 'Health records' },
+  { to: '/my-notifications', label: 'Notifications', icon: Bell, section: 'Account' },
   { to: '/my-membership', label: 'Membership', icon: BadgePercent, section: 'Account' },
   { to: '/my-bills', label: 'Bills & payments', icon: Receipt, section: 'Account' },
   { to: '/my-profile', label: 'My profile', icon: User, section: 'Account' },
@@ -114,6 +135,8 @@ export const accountNav: NavItem[] = [
   { to: '/my-profile', label: 'My profile', icon: User },
   { to: '/my-appointments', label: 'My appointments', icon: CalendarDays },
   { to: '/my-reports', label: 'My reports', icon: FileText },
+  { to: '/my-home-collections', label: 'Home collections', icon: HousePlus },
+  { to: '/my-notifications', label: 'Notifications', icon: Bell },
   { to: '/my-bills', label: 'My bills', icon: Receipt },
   { to: '/my-membership', label: 'My membership', icon: BadgePercent },
   { to: '/my-family', label: 'Family members', icon: Users },
@@ -122,6 +145,7 @@ export const accountNav: NavItem[] = [
 export const adminNav: NavItem[] = [
   {
     to: '/admin',
+    permission: 'dashboard.view',
     label: 'Dashboard',
     mobileLabel: 'Overview',
     icon: LayoutDashboard,
@@ -130,6 +154,7 @@ export const adminNav: NavItem[] = [
   },
   {
     to: '/admin/appointments',
+    permission: 'appointments.view',
     label: 'Appointments',
     mobileLabel: 'Appts',
     icon: CalendarDays,
@@ -138,6 +163,7 @@ export const adminNav: NavItem[] = [
   },
   {
     to: '/admin/queue',
+    permission: 'appointments.view',
     label: 'Live queue',
     icon: MonitorPlay,
     section: 'Operations',
@@ -145,6 +171,7 @@ export const adminNav: NavItem[] = [
   },
   {
     to: '/admin/lab-orders',
+    permission: 'lab_orders.view',
     label: 'Lab orders',
     mobileLabel: 'Lab',
     icon: TestTubes,
@@ -152,7 +179,32 @@ export const adminNav: NavItem[] = [
     keywords: 'tests reports samples diagnostics',
   },
   {
+    to: '/admin/home-collections',
+    permission: 'home_collection.view',
+    label: 'Home collection',
+    icon: HousePlus,
+    section: 'Operations',
+    keywords: 'sample collection home visit phlebotomist technician pin code slots refunds',
+  },
+  {
+    to: '/admin/home-collections/samples',
+    permission: 'home_collection.view',
+    label: 'Collection samples',
+    icon: TestTubes,
+    section: 'Operations',
+    keywords: 'lab samples receive processing reject recollection home collection',
+  },
+  {
+    to: '/admin/home-collections/reports',
+    permission: 'home_collection.view',
+    label: 'Reports to release',
+    icon: ClipboardCheck,
+    section: 'Operations',
+    keywords: 'release upload reports lab home collection',
+  },
+  {
     to: '/admin/support',
+    permission: 'support.manage',
     label: 'Support chat',
     icon: MessagesSquare,
     section: 'Operations',
@@ -160,6 +212,7 @@ export const adminNav: NavItem[] = [
   },
   {
     to: '/admin/patients',
+    permission: 'patients.view',
     label: 'Patients',
     icon: Users,
     section: 'People',
@@ -167,6 +220,7 @@ export const adminNav: NavItem[] = [
   },
   {
     to: '/admin/members',
+    permission: 'memberships.view',
     label: 'Members',
     icon: IdCard,
     section: 'People',
@@ -174,6 +228,7 @@ export const adminNav: NavItem[] = [
   },
   {
     to: '/admin/doctors',
+    permission: 'doctors.manage',
     label: 'Doctors',
     icon: Stethoscope,
     section: 'People',
@@ -181,6 +236,7 @@ export const adminNav: NavItem[] = [
   },
   {
     to: '/admin/payments',
+    permission: 'payments.view',
     label: 'Payments',
     mobileLabel: 'Payments',
     icon: Wallet,
@@ -189,6 +245,7 @@ export const adminNav: NavItem[] = [
   },
   {
     to: '/admin/reports',
+    permission: 'reports.view',
     label: 'Reports',
     icon: ChartColumn,
     section: 'Finance',
@@ -196,6 +253,7 @@ export const adminNav: NavItem[] = [
   },
   {
     to: '/admin/departments',
+    permission: 'doctors.manage',
     label: 'Departments',
     icon: Layers,
     section: 'Setup',
@@ -203,6 +261,7 @@ export const adminNav: NavItem[] = [
   },
   {
     to: '/admin/branches',
+    permission: 'doctors.manage',
     label: 'Branches',
     icon: Building2,
     section: 'Setup',
@@ -210,6 +269,7 @@ export const adminNav: NavItem[] = [
   },
   {
     to: '/admin/diagnostics',
+    permission: 'diagnostics.manage',
     label: 'Test catalogue',
     icon: FlaskConical,
     section: 'Setup',
@@ -217,6 +277,7 @@ export const adminNav: NavItem[] = [
   },
   {
     to: '/admin/memberships',
+    permission: 'memberships.manage',
     label: 'Membership plans',
     icon: BadgePercent,
     section: 'Setup',
@@ -224,6 +285,7 @@ export const adminNav: NavItem[] = [
   },
   {
     to: '/admin/faqs',
+    permission: 'content.manage',
     label: 'FAQs',
     icon: MessageCircleQuestion,
     section: 'Setup',
@@ -231,13 +293,31 @@ export const adminNav: NavItem[] = [
   },
   {
     to: '/admin/banners',
+    permission: 'content.manage',
     label: 'Home banners',
     icon: GalleryHorizontalEnd,
     section: 'Setup',
     keywords: 'carousel slider slides offers promotions app home mobile images',
   },
   {
+    to: '/admin/blogs',
+    permission: 'content.manage',
+    label: 'Blogs',
+    icon: Newspaper,
+    section: 'Setup',
+    keywords: 'articles health insights tips posts news website writing',
+  },
+  {
+    to: '/admin/about',
+    permission: 'content.manage',
+    label: 'About us page',
+    icon: Info,
+    section: 'Setup',
+    keywords: 'website history vision mission values facilities infrastructure achievements gallery photos',
+  },
+  {
     to: '/admin/reviews',
+    permission: 'content.manage',
     label: 'Patient reviews',
     icon: Star,
     section: 'Setup',
@@ -245,6 +325,7 @@ export const adminNav: NavItem[] = [
   },
   {
     to: '/admin/newsletter',
+    permission: 'content.manage',
     label: 'Newsletter',
     icon: Mail,
     section: 'Setup',
@@ -252,16 +333,27 @@ export const adminNav: NavItem[] = [
   },
   {
     to: '/admin/users',
-    label: 'User accounts',
+    permission: 'users.view',
+    label: 'Staff accounts',
     icon: ShieldCheck,
     section: 'Administration',
-    keywords: 'admins staff accounts roles logins',
+    keywords: 'users admins staff accounts logins receptionist technician accountant',
+  },
+  {
+    to: '/admin/roles',
+    permission: 'users.view',
+    label: 'Roles & permissions',
+    icon: KeyRound,
+    section: 'Administration',
+    keywords: 'access rbac rights privileges super admin',
   },
   {
     to: '/admin/settings',
+    permission: 'settings.manage',
     label: 'Settings',
     icon: Settings,
     section: 'Administration',
     keywords: 'configuration preferences',
   },
 ];
+

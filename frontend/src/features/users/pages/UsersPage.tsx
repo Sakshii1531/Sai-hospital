@@ -1,45 +1,110 @@
-import { DataTable, FilterSelect, Pagination, SearchInput, type Column } from '@/components/data';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { KeyRound, Pencil, Plus } from 'lucide-react';
+import { useState, type FormEvent } from 'react';
+import { useForm } from 'react-hook-form';
+import { z } from 'zod';
+
+import { DataTable, FilterSelect, FormActions, Pagination, SearchInput, type Column } from '@/components/data';
 import { EmptyState, QueryState } from '@/components/feedback';
-import { Badge, PageHeader } from '@/components/ui';
+import { Alert, Badge, Button, Modal, PageHeader, SelectField, Switch, TextField } from '@/components/ui';
+import { useAuth, usePermissions } from '@/features/auth';
+import { useEditor } from '@/hooks/use-editor';
 import { orUndefined, useListParams } from '@/hooks/use-list-params';
+import { getErrorMessage } from '@/lib/api-error';
 import { formatDate } from '@/lib/format';
-import type { Role, User } from '@/types/api';
+import { applyServerErrors } from '@/lib/form';
+import type { AdminRole, User } from '@/types/api';
 
-import { useUsers } from '../hooks/use-users';
+import { useCreateStaff, useRoles, useSetStaffPassword, useStaff, useUpdateStaff } from '../api/access.api';
 
-const ROLE_OPTIONS: Array<{ value: Role; label: string }> = [
-  { value: 'admin', label: 'Admin' },
-  { value: 'staff', label: 'Staff' },
-  { value: 'doctor', label: 'Doctor' },
-  { value: 'patient', label: 'Patient' },
-];
-
-/** Login accounts of every role (who can sign in to which panel). */
+/** Admin-panel accounts: who can sign in at /admin/login, and with which role. */
 export function UsersPage() {
   const { page, get, set } = useListParams();
-  const query = useUsers({
+  const { user: me } = useAuth();
+  const { can } = usePermissions();
+  const canManage = can('users.manage');
+  const rolesQuery = useRoles();
+  const roles = rolesQuery.data ?? [];
+  const roleName = (u: User) =>
+    u.roleId ? (roles.find((r) => r.id === u.roleId)?.name ?? 'Removed role') : 'Super Admin';
+  const query = useStaff({
     page,
     limit: 20,
     search: orUndefined(get('search')),
-    role: orUndefined(get('role')) as Role | undefined,
+    roleId: orUndefined(get('role')),
   });
+  const update = useUpdateStaff();
+  const editor = useEditor<User>();
+  const [passwordFor, setPasswordFor] = useState<User | null>(null);
 
   const columns: Column<User>[] = [
-    { header: 'Name', cell: (u) => <p className="font-medium">{u.name}</p> },
-    { header: 'Email', cell: (u) => <span className="text-slate-600">{u.email}</span> },
-    { header: 'Role', cell: (u) => <span className="capitalize">{u.role}</span> },
+    {
+      header: 'Name',
+      cell: (u) => (
+        <div>
+          <p className="font-medium">{u.name}</p>
+          <p className="text-slate-500">{u.email}</p>
+        </div>
+      ),
+    },
+    { header: 'Role', cell: (u) => <span className="text-slate-700">{roleName(u)}</span> },
     { header: 'Created', cell: (u) => formatDate(u.createdAt) },
     {
       header: 'Status',
-      cell: (u) => (
-        <Badge tone={u.isActive ? 'success' : 'neutral'}>{u.isActive ? 'Active' : 'Disabled'}</Badge>
-      ),
+      cell: (u) =>
+        canManage && u.id !== me?.id ? (
+          <div className="flex items-center gap-2">
+            <Switch
+              checked={u.isActive}
+              label={`${u.name} can sign in`}
+              disabled={update.isPending}
+              onChange={(isActive) => update.mutate({ id: u.id, data: { isActive } })}
+            />
+            <span className="text-slate-600">{u.isActive ? 'Active' : 'Disabled'}</span>
+          </div>
+        ) : (
+          <Badge tone={u.isActive ? 'success' : 'neutral'}>{u.isActive ? 'Active' : 'Disabled'}</Badge>
+        ),
     },
+    ...(canManage
+      ? [
+          {
+            header: 'Actions',
+            className: 'text-right',
+            cell: (u: User) => (
+              <div className="flex justify-end gap-1">
+                <Button size="sm" variant="ghost" onClick={() => editor.openEdit(u)}>
+                  <Pencil className="size-3.5" aria-hidden="true" />
+                  Edit
+                </Button>
+                {u.id !== me?.id && (
+                  <Button size="sm" variant="ghost" onClick={() => setPasswordFor(u)}>
+                    <KeyRound className="size-3.5" aria-hidden="true" />
+                    Password
+                  </Button>
+                )}
+              </div>
+            ),
+          },
+        ]
+      : []),
   ];
 
   return (
     <div className="space-y-5">
-      <PageHeader title="User accounts" description="Everyone who can sign in, by role." />
+      <PageHeader
+        title="Staff accounts"
+        description="Hospital staff who sign in to this admin console. Each sees only what their role allows. Patients sign up on the website."
+        actions={
+          canManage && (
+            <Button onClick={editor.openNew}>
+              <Plus className="size-4" aria-hidden="true" />
+              Add staff
+            </Button>
+          )
+        }
+      />
+      {update.isError && <Alert tone="error">{getErrorMessage(update.error)}</Alert>}
       <div className="flex flex-wrap gap-2">
         <SearchInput
           value={get('search')}
@@ -50,25 +115,198 @@ export function UsersPage() {
           label="All roles"
           value={get('role')}
           onChange={(role) => set({ role })}
-          options={ROLE_OPTIONS}
+          options={roles.map((r) => ({ value: r.id, label: r.name }))}
         />
       </div>
       <QueryState
         query={query}
         isEmpty={(d) => d.items.length === 0}
-        empty={<EmptyState title="No users found" />}
+        empty={<EmptyState title="No staff accounts found" />}
       >
         {({ items, meta }) => (
           <DataTable
             columns={columns}
             rows={items}
             rowKey={(u) => u.id}
-            minWidth={640}
+            minWidth={720}
             dimmed={query.isPlaceholderData}
-            footer={<Pagination meta={meta} onPageChange={(p) => set({ page: p })} noun="users" />}
+            footer={<Pagination meta={meta} onPageChange={(p) => set({ page: p })} noun="accounts" />}
           />
         )}
       </QueryState>
+
+      <Modal
+        open={editor.isOpen}
+        onClose={editor.close}
+        title={editor.item ? 'Edit staff account' : 'Add staff account'}
+      >
+        <QueryState query={rolesQuery}>
+          {(loaded) => (
+            <StaffForm
+              staff={editor.item}
+              roles={loaded}
+              isSelf={editor.item?.id === me?.id}
+              onDone={editor.close}
+            />
+          )}
+        </QueryState>
+      </Modal>
+      <PasswordDialog staff={passwordFor} onClose={() => setPasswordFor(null)} />
     </div>
+  );
+}
+
+const password = z.string().min(8, 'At least 8 characters').max(72);
+const base = {
+  name: z.string().trim().min(2, 'Enter their name').max(100),
+  phone: z
+    .string()
+    .trim()
+    .regex(/^(\+?[\d\s-]{7,20})?$/, 'Invalid phone number'),
+  roleId: z.string().min(1, 'Choose a role'),
+};
+const createSchema = z.object({ ...base, email: z.email('Enter a valid email').trim(), password });
+const editSchema = z.object(base);
+type StaffValues = z.infer<typeof createSchema>;
+
+function StaffForm({
+  staff,
+  roles,
+  isSelf,
+  onDone,
+}: {
+  staff?: User;
+  roles: AdminRole[];
+  isSelf: boolean;
+  onDone: () => void;
+}) {
+  const create = useCreateStaff();
+  const update = useUpdateStaff();
+  const mine = usePermissions().permissions;
+  const [formError, setFormError] = useState<string | null>(null);
+  // Accounts without a role are Super Admins (the first, seeded admin).
+  const currentRoleId = staff ? (staff.roleId ?? roles.find((r) => r.isSuperAdmin)?.id) : undefined;
+  const {
+    register,
+    handleSubmit,
+    setError,
+    formState: { errors },
+  } = useForm<StaffValues>({
+    resolver: zodResolver(staff ? (editSchema as unknown as typeof createSchema) : createSchema),
+    defaultValues: {
+      name: staff?.name ?? '',
+      phone: staff?.phone ?? '',
+      roleId: currentRoleId ?? '',
+      email: '',
+      password: '',
+    },
+  });
+
+  const onSubmit = handleSubmit(({ name, phone, roleId, email, password }) => {
+    setFormError(null);
+    const onError = (error: unknown) => setFormError(applyServerErrors(error, setError));
+    if (staff) {
+      const data = {
+        name,
+        ...(phone && { phone }),
+        // Only send a role change: an account's own role can't be changed.
+        ...(!isSelf && roleId !== currentRoleId && { roleId }),
+      };
+      update.mutate({ id: staff.id, data }, { onSuccess: onDone, onError });
+    } else {
+      create.mutate({ name, email, password, roleId, ...(phone && { phone }) }, { onSuccess: onDone, onError });
+    }
+  });
+
+  const assignable = (r: AdminRole) => r.permissions.every((p) => mine.includes(p));
+
+  return (
+    <form onSubmit={onSubmit} noValidate className="space-y-4">
+      {formError && <Alert tone="error">{formError}</Alert>}
+      <TextField label="Full name" maxLength={100} error={errors.name?.message} {...register('name')} />
+      {staff ? (
+        <TextField label="Email" value={staff.email} disabled readOnly />
+      ) : (
+        <>
+          <TextField
+            label="Email"
+            type="email"
+            autoComplete="off"
+            maxLength={254}
+            hint="They sign in with this at the admin login page."
+            error={errors.email?.message}
+            {...register('email')}
+          />
+          <TextField
+            label="Password"
+            type="password"
+            autoComplete="new-password"
+            maxLength={72}
+            hint="Share it with them privately. They can change it from their profile."
+            error={errors.password?.message}
+            {...register('password')}
+          />
+        </>
+      )}
+      <TextField label="Phone (optional)" maxLength={20} error={errors.phone?.message} {...register('phone')} />
+      <SelectField
+        label="Role"
+        placeholder="Choose a role"
+        disabled={isSelf}
+        hint={isSelf ? "You can't change your own role." : undefined}
+        error={errors.roleId?.message}
+        options={roles
+          // A role can only be given by someone who has all of its permissions (the account's current one stays listed).
+          .filter((r) => assignable(r) || r.id === currentRoleId)
+          .map((r) => ({ value: r.id, label: r.isSuperAdmin ? `${r.name} (full access)` : r.name }))}
+        {...register('roleId')}
+      />
+      <FormActions
+        onCancel={onDone}
+        isPending={create.isPending || update.isPending}
+        submitLabel={staff ? 'Save changes' : 'Create account'}
+      />
+    </form>
+  );
+}
+
+function PasswordDialog({ staff, onClose }: { staff: User | null; onClose: () => void }) {
+  const setPassword = useSetStaffPassword();
+  const [value, setValue] = useState('');
+  const [error, setError] = useState<string | undefined>();
+  const close = () => {
+    setPassword.reset();
+    setValue('');
+    setError(undefined);
+    onClose();
+  };
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const parsed = password.safeParse(value);
+    if (!parsed.success) return setError(parsed.error.issues[0]?.message);
+    setPassword.mutate({ id: staff!.id, password: value }, { onSuccess: close });
+  };
+  return (
+    <Modal open={staff !== null} onClose={close} title="Set a new password">
+      {staff && (
+        <form onSubmit={submit} noValidate className="space-y-4">
+          {setPassword.isError && <Alert tone="error">{getErrorMessage(setPassword.error)}</Alert>}
+          <p className="text-sm text-slate-600">
+            For <strong className="text-slate-900">{staff.name}</strong>. They are signed out everywhere and
+            sign in again with the new password.
+          </p>
+          <TextField
+            label="New password"
+            type="password"
+            autoComplete="new-password"
+            maxLength={72}
+            value={value}
+            error={error}
+            onChange={(e) => setValue(e.target.value)}
+          />
+          <FormActions onCancel={close} isPending={setPassword.isPending} submitLabel="Set password" />
+        </form>
+      )}
+    </Modal>
   );
 }

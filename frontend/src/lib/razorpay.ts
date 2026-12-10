@@ -53,7 +53,8 @@ export async function openRazorpayCheckout(options: {
   orderId: string;
   amountPaise: number;
   description: string;
-  prefill: { name: string; email: string };
+  /** Shown filled in on Checkout; `contact` is the mobile as "+919876543210". */
+  prefill: { name: string; email?: string; contact?: string };
 }): Promise<CheckoutSuccess> {
   await loadScript();
   return new Promise((resolve, reject) => {

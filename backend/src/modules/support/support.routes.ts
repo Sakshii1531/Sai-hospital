@@ -4,7 +4,7 @@ import { rateLimit } from 'express-rate-limit';
 import { isTest } from '../../config/env.js';
 import { AppError, ErrorCode } from '../../core/errors.js';
 import { idParamsSchema } from '../../core/http/schemas.js';
-import { authorize, optionalAuthenticate } from '../../core/middleware/authenticate.js';
+import { authorize, optionalAuthenticate, requirePermission } from '../../core/middleware/authenticate.js';
 import { validate } from '../../core/middleware/validate.js';
 import { supportController } from './support.controller.js';
 import {
@@ -22,7 +22,7 @@ const limiter = (limit: number) =>
     limit,
     standardHeaders: 'draft-8',
     legacyHeaders: false,
-    skip: (req) => isTest || req.user?.role === 'admin',
+    skip: (req) => isTest || (!!req.user && req.user.role !== 'patient'),
     handler: (_req, _res, next) =>
       next(
         new AppError(429, ErrorCode.RATE_LIMITED, 'Too many messages, please wait a little and try again'),
@@ -40,14 +40,14 @@ supportRouter.use(optionalAuthenticate);
 // Staff
 supportRouter.get(
   '/conversations',
-  authorize('admin'),
+  requirePermission('support.manage'),
   validate({ query: listConversationsQuerySchema }),
   supportController.list,
 );
-supportRouter.get('/unread', authorize('admin'), supportController.unread);
+supportRouter.get('/unread', requirePermission('support.manage'), supportController.unread);
 supportRouter.patch(
   '/conversations/:id',
-  authorize('admin'),
+  requirePermission('support.manage'),
   validate({ params: idParamsSchema, body: updateConversationSchema }),
   supportController.update,
 );

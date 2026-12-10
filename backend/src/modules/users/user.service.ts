@@ -1,5 +1,7 @@
+import { Types } from 'mongoose';
+
 import type { Role } from '../../core/auth/roles.js';
-import { AppError } from '../../core/errors.js';
+import { AppError, ErrorCode } from '../../core/errors.js';
 import { imageExtension, storage } from '../../infra/storage.js';
 import { buildPaginationMeta } from '../../core/http/pagination.js';
 import type { User } from './user.model.js';
@@ -10,8 +12,10 @@ export function toUserDto(user: User): UserDto {
   return {
     id: user._id.toString(),
     name: user.name,
-    email: user.email,
+    ...(user.email && { email: user.email }),
+    ...(user.mobile && { mobile: user.mobile }),
     role: user.role,
+    ...(user.roleId && { roleId: user.roleId.toString() }),
     isActive: user.isActive,
     ...(user.phone && { phone: user.phone }),
     ...(user.dateOfBirth && { dateOfBirth: user.dateOfBirth }),
@@ -30,8 +34,10 @@ export function toUserDto(user: User): UserDto {
 export interface UserCredentials {
   id: string;
   role: Role;
+  roleId?: string;
   isActive: boolean;
-  passwordHash: string;
+  /** Missing for patients, who sign in by mobile OTP. */
+  passwordHash?: string;
 }
 
 export const userService = {
@@ -47,14 +53,44 @@ export const userService = {
   },
 
   async create(data: NewUser): Promise<UserDto> {
-    if (await userRepository.existsByEmail(data.email)) {
+    if (data.email && (await userRepository.existsByEmail(data.email))) {
       throw AppError.conflict('An account with this email already exists');
+    }
+    if (data.mobile && (await userRepository.findByMobile(data.mobile))) {
+      throw AppError.conflict('An account with this mobile number already exists');
     }
     return toUserDto(await userRepository.create(data));
   },
 
+  /**
+   * The patient who signs in with this verified mobile: the account that has it, else an older
+   * account (from before mobile sign-in) with it as the profile phone, which then takes it as
+   * its sign-in mobile. Null when the number is new.
+   */
+  async findPatientForMobile(mobile: string, displayPhone: string): Promise<UserDto | null> {
+    const user = await userRepository.findByMobile(mobile);
+    if (user) return toUserDto(user);
+    const legacy = await userRepository.findLegacyPatientByPhone(mobile);
+    if (!legacy) return null;
+    const claimed = await userRepository.setMobile(legacy._id.toString(), mobile, legacy.phone ? undefined : displayPhone);
+    return claimed ? toUserDto(claimed) : null;
+  },
+
   /** Own profile: "" clears a field, an omitted field is left as it is. */
   async updateProfile(id: string, input: UpdateProfileInput): Promise<UserDto> {
+    if (input.email !== undefined) {
+      const current = await userRepository.findById(id);
+      // Staff sign in with their email: only an administrator changes it.
+      if (current && current.role !== 'patient') {
+        throw AppError.forbidden('Ask an administrator to change the email you sign in with');
+      }
+      const taken = input.email && (await userRepository.findByEmailWithPassword(input.email));
+      if (taken && taken._id.toString() !== id) {
+        throw new AppError(409, ErrorCode.CONFLICT, 'Another account already uses this email', [
+          { path: 'email', message: 'Another account already uses this email' },
+        ]);
+      }
+    }
     const set: Record<string, string> = {};
     const unset: string[] = [];
     for (const [key, value] of Object.entries(input)) {
@@ -73,6 +109,7 @@ export const userService = {
     return {
       id: user._id.toString(),
       role: user.role,
+      ...(user.roleId && { roleId: user.roleId.toString() }),
       isActive: user.isActive,
       passwordHash: user.passwordHash,
     };
@@ -142,6 +179,7 @@ export const userService = {
         'emergencyContactName',
         'emergencyContactPhone',
         'photo',
+        'mobile',
         'passwordResetTokenHash',
         'passwordResetExpiresAt',
       ],
@@ -156,6 +194,36 @@ export const userService = {
 
   countByRole: (role: Role) => userRepository.countByRole(role),
 
+  /** How many accounts have each admin role. */
+  async countByRoleIds(roleIds: string[]) {
+    const rows = await userRepository.countByRoleIds(roleIds);
+    return new Map(rows.map((r) => [r._id.toString(), r.count]));
+  },
+
+  /** Admin-panel accounts, newest first. */
+  async listStaff(query: { page: number; limit: number; search?: string; roleId?: string }) {
+    const { items, total } = await userRepository.list(
+      { staff: true, search: query.search, roleId: query.roleId },
+      { page: query.page, limit: query.limit },
+    );
+    return { items: items.map(toUserDto), meta: buildPaginationMeta(query, total) };
+  },
+
+  /** A staff account's admin fields (not their own profile fields). */
+  async updateStaff(id: string, set: { name?: string; roleId?: string; isActive?: boolean; phone?: string }) {
+    const { roleId, ...rest } = set;
+    const user = await userRepository.update(
+      id,
+      { ...rest, ...(roleId && { roleId: new Types.ObjectId(roleId) }) },
+      [],
+    );
+    if (!user) throw AppError.notFound('User not found');
+    return toUserDto(user);
+  },
+
+  /** Super Admins: admin accounts with the Super Admin role, or with no role at all (seeded). */
+  countActiveSuperAdmins: (superAdminRoleId: string) => userRepository.countActiveSuperAdmins(superAdminRoleId),
+
   /** The account for an email address (any case), or null. */
   async findByEmail(email: string): Promise<UserDto | null> {
     const user = await userRepository.findByEmailWithPassword(email);
@@ -168,6 +236,7 @@ export const userService = {
     return {
       id: user._id.toString(),
       role: user.role,
+      ...(user.roleId && { roleId: user.roleId.toString() }),
       isActive: user.isActive,
       passwordHash: user.passwordHash,
     };

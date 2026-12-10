@@ -6,8 +6,10 @@ import { PageLoader } from '@/components/feedback';
 import { Avatar, Spinner } from '@/components/ui';
 import { useSiteName } from '@/features/settings';
 import { useAuth, useLogout } from '@/features/auth';
+import { NotificationsBell } from '@/features/inbox';
 import { cn } from '@/lib/cn';
 import { mediaUrl } from '@/lib/media';
+import { contactLine } from '@/lib/format';
 
 import { BackButton } from './BackButton';
 import { appNav, findCurrentItem, type NavItem } from './navigation';
@@ -90,7 +92,7 @@ export function AppLayout() {
                 <Avatar name={user.name} src={mediaUrl(user.photoUrl)} size="sm" />
                 <span className="min-w-0">
                   <span className="block truncate text-sm font-medium text-slate-900">{user.name}</span>
-                  <span className="block truncate text-xs text-slate-500">{user.email}</span>
+                  <span className="block truncate text-xs text-slate-500">{contactLine(user)}</span>
                 </span>
               </Link>
               <button
@@ -127,6 +129,7 @@ export function AppLayout() {
                 </>
               )}
             </nav>
+            <NotificationsBell />
           </div>
         </header>
 

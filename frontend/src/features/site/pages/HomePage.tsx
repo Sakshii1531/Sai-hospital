@@ -27,6 +27,7 @@ import vitaminCPillsImg from '@/assets/hero/vitamin-c-pills.png';
 import { buttonStyles } from '@/components/ui';
 import { useMyAppointments } from '@/features/appointments';
 import { useAuth } from '@/features/auth';
+import { LatestBlogs } from '@/features/blogs';
 import { useBranches } from '@/features/branches';
 import { useDepartments } from '@/features/departments';
 import { useDoctors } from '@/features/doctors';
@@ -167,7 +168,7 @@ function Hero() {
           <div className="relative grid lg:min-h-[340px] lg:grid-cols-[1.15fr_1fr] xl:grid-cols-[1.2fr_1fr_auto]">
             <div className="px-5 pt-5 pb-5 sm:px-10 sm:pt-7 sm:pb-20 lg:pt-9 lg:pb-20">
               {/* Heading and text can be changed in Admin › Settings; this is the built-in wording. */}
-              <h1 className="mt-3 text-[1.65rem] leading-[1.1] font-semibold tracking-tight text-balance sm:mt-3.5 sm:text-5xl sm:leading-[1.05] sm:font-bold xl:text-6xl">
+              <h1 className="text-[1.65rem] leading-[1.1] font-semibold tracking-tight text-balance sm:text-5xl sm:leading-[1.05] sm:font-bold xl:text-6xl">
                 {heroTitle ?? (
                   <>
                     Your health,
@@ -681,56 +682,38 @@ const REASONS: Array<{ icon: LucideIcon; title: string; text: string }> = [
   { icon: Lock, title: 'Private and secure', text: 'Your health records are visible only to you.' },
 ];
 
-// Dotted connector between the "why us" cards, with a solid dot on each card's edge.
-const connectorDot =
-  "before:absolute before:size-1.5 before:rounded-full before:bg-brand-700 before:content-[''] after:absolute after:size-1.5 after:rounded-full after:bg-brand-700 after:content-[''] sm:before:size-2 sm:after:size-2";
-
+// Rendered on desktop only (phones and tablets get MobileHome), so the cards are always one row of four.
 function WhyUs() {
   const siteName = useSiteName();
   return (
     <section className="bg-white py-8 sm:py-20">
       <Container>
-        <div className="space-y-5 rounded-2xl border border-slate-200 bg-brand-50 px-4 py-6 sm:space-y-8 sm:rounded-3xl sm:px-10 sm:py-12">
+        <div className="space-y-8 rounded-3xl border border-slate-200 bg-brand-50 px-10 py-12">
           <div className="mx-auto max-w-2xl text-center">
-            <h2 className="text-xl font-semibold tracking-tight text-slate-900 sm:text-4xl">
-              Care that respects your time
-            </h2>
-            <p className="mt-1.5 text-sm text-slate-600 sm:mt-2 sm:text-lg">
+            <h2 className="text-4xl font-semibold tracking-tight text-slate-900">Care that respects your time</h2>
+            <p className="mt-2 text-lg text-slate-600">
               From booking to reports, {siteName} keeps your care simple and transparent.
             </p>
           </div>
-          <div className="grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-4 lg:gap-8">
+          <div className="grid grid-cols-4 gap-8">
             {REASONS.map(({ icon: Icon, title, text }, i) => (
               <div
                 key={title}
-                className="relative flex flex-col gap-2.5 rounded-xl border border-slate-200 bg-white p-3.5 sm:flex-row sm:gap-4 sm:p-5"
+                className="relative flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-5 xl:flex-row xl:gap-4"
               >
-                {/* Dotted connectors to the next card: across the gap to the right, and down to the row below (2×2 layout only). */}
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    'absolute top-1/2 left-full z-10 w-3 -translate-y-1/2 border-t-2 border-dotted border-brand-700 sm:w-6 lg:w-8',
-                    connectorDot,
-                    'before:-top-px before:left-0 before:-translate-x-1/2 before:-translate-y-1/2 after:-top-px after:right-0 after:translate-x-1/2 after:-translate-y-1/2',
-                    i === 1 ? 'hidden lg:block' : i === REASONS.length - 1 ? 'hidden' : 'block',
-                  )}
-                />
-                {i < 2 && (
+                {/* Dotted connector across the gap to the next card, with a solid dot on each card's edge. */}
+                {i < REASONS.length - 1 && (
                   <span
                     aria-hidden="true"
-                    className={cn(
-                      'absolute top-full left-1/2 z-10 h-3 -translate-x-1/2 border-l-2 border-dotted border-brand-700 sm:h-6 lg:hidden',
-                      connectorDot,
-                      'before:top-0 before:-left-px before:-translate-x-1/2 before:-translate-y-1/2 after:bottom-0 after:-left-px after:-translate-x-1/2 after:translate-y-1/2',
-                    )}
+                    className="absolute top-1/2 left-full z-10 w-8 -translate-y-1/2 border-t-2 border-dotted border-brand-700 before:absolute before:-top-px before:left-0 before:size-2 before:-translate-x-1/2 before:-translate-y-1/2 before:rounded-full before:bg-brand-700 before:content-[''] after:absolute after:-top-px after:right-0 after:size-2 after:translate-x-1/2 after:-translate-y-1/2 after:rounded-full after:bg-brand-700 after:content-['']"
                   />
                 )}
-                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-600 sm:size-10">
-                  <Icon className="size-4 sm:size-5" aria-hidden="true" />
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-600">
+                  <Icon className="size-5" aria-hidden="true" />
                 </span>
                 <span>
-                  <span className="block text-sm font-semibold text-slate-900 sm:text-base">{title}</span>
-                  <span className="mt-0.5 block text-xs text-slate-600 sm:mt-1 sm:text-sm">{text}</span>
+                  <span className="block text-base font-semibold text-slate-900">{title}</span>
+                  <span className="mt-1 block text-sm text-slate-600">{text}</span>
                 </span>
               </div>
             ))}
@@ -930,6 +913,8 @@ export function HomePage() {
       <Services />
       <Plans />
       <WhyUs />
+      {/* Managed in Admin › Blogs; hidden until an article is published. */}
+      <LatestBlogs />
       <Container className="pt-8 pb-8 sm:pt-20 sm:pb-14">
         <FaqSection />
       </Container>

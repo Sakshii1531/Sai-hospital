@@ -3,13 +3,16 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { createApp } from '../../src/app.js';
 import { TERMS_VERSION } from '../../src/core/legal.js';
+import { OtpChallengeModel } from '../../src/modules/auth/otp.model.js';
 import { hashPassword } from '../../src/modules/auth/password.js';
 import { UserModel } from '../../src/modules/users/user.model.js';
+import { requestCode, signIn } from '../helpers/auth.js';
 import { useTestDatabase } from '../helpers/db.js';
 
 // Keep tests independent of Redis: the queue is an external side effect.
+const welcome = vi.hoisted(() => ({ sent: [] as Array<{ email: string }> }));
 vi.mock('../../src/modules/notifications/index.js', () => ({
-  notificationService: { sendWelcomeEmail: vi.fn() },
+  notificationService: { sendWelcomeEmail: vi.fn((u: { email: string }) => welcome.sent.push(u)) },
 }));
 
 // Capture outgoing email instead of sending it.
@@ -24,58 +27,187 @@ vi.mock('../../src/infra/mailer.js', () => ({
 useTestDatabase();
 const app = createApp();
 
-const credentials = {
-  name: 'Asha Patel',
-  email: 'Asha@Example.com',
-  password: 'sup3r-secret',
-  acceptTerms: true,
-};
+const MOBILE = '9876543210';
 
 const refreshCookie = (res: request.Response) =>
   ([] as string[]).concat(res.headers['set-cookie'] ?? []).find((c) => c.startsWith('refresh_token='));
 
-describe('auth flow', () => {
-  it('registers, reads the profile, refreshes and logs out', async () => {
-    const registered = await request(app).post('/api/v1/auth/register').send(credentials).expect(201);
+const verify = (mobile: string, code: string) =>
+  request(app).post('/api/v1/auth/otp/verify').send({ mobile, code });
 
-    expect(registered.body.data.user).toMatchObject({ email: 'asha@example.com', role: 'patient' });
-    expect(registered.body.data.user).not.toHaveProperty('passwordHash');
-    const cookie = refreshCookie(registered);
+/** A new patient: code, then name and terms. Returns the sign-up response. */
+async function signUp(mobile = MOBILE, extra: Record<string, unknown> = {}) {
+  const code = await requestCode(app, mobile);
+  const started = await verify(mobile, code).expect(200);
+  expect(started.body.data.status).toBe('new_user');
+  return request(app)
+    .post('/api/v1/auth/otp/complete-signup')
+    .send({ signupToken: started.body.data.signupToken, name: 'Asha Patel', acceptTerms: true, ...extra })
+    .expect(201);
+}
+
+/** An existing patient signs in again (another device). */
+async function signInAgain(mobile = MOBILE) {
+  const res = await verify(mobile, await requestCode(app, mobile)).expect(200);
+  expect(res.body.data.status).toBe('signed_in');
+  return res;
+}
+
+describe('patient sign-in with mobile OTP', () => {
+  it('signs up a new number, reads the profile, refreshes and logs out', async () => {
+    const sent = await request(app).post('/api/v1/auth/otp/request').send({ mobile: '+91 98765-43210' }).expect(200);
+    expect(sent.body.data).toMatchObject({ mobile: '+91 98765 43210', expiresInSeconds: 300, resendInSeconds: 30 });
+    expect(sent.body.data.devCode).toMatch(/^\d{6}$/);
+
+    const started = await verify(MOBILE, sent.body.data.devCode).expect(200);
+    expect(started.body.data).toMatchObject({ status: 'new_user', mobile: '+91 98765 43210' });
+    expect(refreshCookie(started)).toBeUndefined();
+
+    const created = await request(app)
+      .post('/api/v1/auth/otp/complete-signup')
+      .send({ signupToken: started.body.data.signupToken, name: 'Asha Patel', acceptTerms: true })
+      .expect(201);
+    expect(created.body.data.user).toMatchObject({
+      name: 'Asha Patel',
+      role: 'patient',
+      mobile: MOBILE,
+      phone: '+91 98765 43210',
+    });
+    expect(created.body.data.user).not.toHaveProperty('email');
+    expect(welcome.sent).toHaveLength(0);
+    const cookie = refreshCookie(created);
     expect(cookie).toMatch(/HttpOnly/);
 
     const me = await request(app)
       .get('/api/v1/users/me')
-      .set('Authorization', `Bearer ${registered.body.data.accessToken}`)
+      .set('Authorization', `Bearer ${created.body.data.accessToken}`)
       .expect(200);
     expect(me.body.data.name).toBe('Asha Patel');
 
     const refreshed = await request(app).post('/api/v1/auth/refresh').set('Cookie', cookie!).expect(200);
-    expect(refreshed.body.data.accessToken).toBeTruthy();
     const rotatedCookie = refreshCookie(refreshed)!;
     expect(rotatedCookie).not.toBe(cookie);
-
     await request(app).post('/api/v1/auth/logout').set('Cookie', rotatedCookie).expect(204);
     await request(app).post('/api/v1/auth/refresh').set('Cookie', rotatedCookie).expect(401);
+
+    // The same number, however it is typed, signs straight in next time
+    await OtpChallengeModel.deleteMany({ mobile: MOBILE });
+    const resent = await request(app).post('/api/v1/auth/otp/request').send({ mobile: '098765 43210' }).expect(200);
+    const again = await verify('+919876543210', resent.body.data.devCode).expect(200);
+    expect(again.body.data.status).toBe('signed_in');
+    expect(again.body.data.user.id).toBe(created.body.data.user.id);
+    expect(refreshCookie(again)).toMatch(/HttpOnly/);
   });
 
+  it('requires a name and accepting the terms, records the version, and the sign-up token works once', async () => {
+    const code = await requestCode(app, MOBILE);
+    const { signupToken } = (await verify(MOBILE, code).expect(200)).body.data;
+    const complete = (body: object) => request(app).post('/api/v1/auth/otp/complete-signup').send({ signupToken, ...body });
+
+    const refused = await complete({ name: 'A', email: 'nope' }).expect(422);
+    expect(refused.body.error.details.map((d: { path: string }) => d.path)).toEqual(
+      expect.arrayContaining(['name', 'email', 'acceptTerms']),
+    );
+    await complete({ name: 'Asha Patel', acceptTerms: false }).expect(422);
+
+    await complete({ name: 'Asha Patel', email: 'Asha@Example.com', acceptTerms: true }).expect(201);
+    const user = await UserModel.findOne({ mobile: MOBILE }).lean();
+    expect(user).toMatchObject({ email: 'asha@example.com', termsVersion: TERMS_VERSION });
+    expect(user?.termsAcceptedAt).toBeInstanceOf(Date);
+    expect(welcome.sent.at(-1)).toMatchObject({ email: 'asha@example.com' });
+
+    const reused = await complete({ name: 'Someone Else', acceptTerms: true }).expect(400);
+    expect(reused.body.error.message).toMatch(/took too long/);
+    expect(await UserModel.countDocuments()).toBe(1);
+  });
+
+  it('lets many patients sign up without an email', async () => {
+    await signUp('9000000001');
+    await signUp('9000000002');
+    expect(await UserModel.countDocuments({ role: 'patient', email: { $exists: false } })).toBe(2);
+  });
+
+  it('checks the code: wrong codes are counted, five end it, and a code works once', async () => {
+    const code = await requestCode(app, MOBILE);
+    const wrong = code === '000000' ? '111111' : '000000';
+
+    const first = await verify(MOBILE, wrong).expect(400);
+    expect(first.body.error.details[0]).toMatchObject({ path: 'code', message: "That code isn't right. 4 tries left." });
+    for (let i = 0; i < 4; i += 1) await verify(MOBILE, wrong).expect(400);
+    const locked = await verify(MOBILE, code).expect(400);
+    expect(locked.body.error.message).toMatch(/Too many wrong tries/);
+
+    // A new code works, once
+    const fresh = await requestCode(app, MOBILE);
+    await verify(MOBILE, fresh).expect(200);
+    const replay = await verify(MOBILE, fresh).expect(400);
+    expect(replay.body.error.message).toMatch(/expired/);
+  });
+
+  it('refuses expired codes, codes for another number, and resends sooner than 30 seconds', async () => {
+    const code = await requestCode(app, MOBILE);
+    await verify('9876500000', code).expect(400);
+
+    const soon = await request(app).post('/api/v1/auth/otp/request').send({ mobile: MOBILE }).expect(429);
+    expect(soon.body.error.message).toMatch(/wait \d+ seconds/);
+
+    await OtpChallengeModel.updateMany({ mobile: MOBILE }, { expiresAt: new Date(Date.now() - 1000) });
+    const expired = await verify(MOBILE, code).expect(400);
+    expect(expired.body.error.message).toMatch(/expired/);
+  });
+
+  it('caps codes at five an hour per number', async () => {
+    for (let i = 0; i < 5; i += 1) {
+      await request(app).post('/api/v1/auth/otp/request').send({ mobile: MOBILE }).expect(200);
+      // Skip the 30-second wait between sends
+      await OtpChallengeModel.updateMany({ mobile: MOBILE }, { $set: { createdAt: new Date(Date.now() - 60_000) } });
+    }
+    const capped = await request(app).post('/api/v1/auth/otp/request').send({ mobile: MOBILE }).expect(429);
+    expect(capped.body.error.message).toMatch(/Try again in an hour/);
+  });
+
+  it('accepts Indian mobile numbers only', async () => {
+    for (const mobile of ['12345', '5876543210', '+1 415 555 0100', 'abcdefghij']) {
+      const res = await request(app).post('/api/v1/auth/otp/request').send({ mobile }).expect(422);
+      expect(res.body.error.details[0].path).toBe('mobile');
+    }
+  });
+
+  it("signs an older patient into their account when the number is their profile phone", async () => {
+    const old = await UserModel.create({
+      name: 'Ravi Kumar',
+      email: 'ravi@example.com',
+      role: 'patient',
+      passwordHash: await hashPassword('password123'),
+      phone: '+91 98765-43210',
+    });
+    const res = await signInAgain();
+    expect(res.body.data.user).toMatchObject({ id: old._id.toString(), email: 'ravi@example.com', mobile: MOBILE });
+    expect((await UserModel.findById(old._id).lean())?.mobile).toBe(MOBILE);
+  });
+
+  it('refuses disabled accounts', async () => {
+    await signUp();
+    await UserModel.updateOne({ mobile: MOBILE }, { isActive: false });
+    const res = await verify(MOBILE, await requestCode(app, MOBILE)).expect(403);
+    expect(res.body.error.message).toMatch(/disabled/);
+  });
+
+  it('no longer offers email and password sign-up or sign-in for patients', async () => {
+    await request(app).post('/api/v1/auth/register').send({ name: 'A B', email: 'a@b.com', password: 'x' }).expect(404);
+    await request(app).post('/api/v1/auth/login').send({ email: 'a@b.com', password: 'x' }).expect(404);
+  });
+});
+
+describe('sessions', () => {
   it('revokes every session when an old refresh token is reused', async () => {
-    const registered = await request(app).post('/api/v1/auth/register').send(credentials).expect(201);
-    const original = refreshCookie(registered)!;
+    const original = refreshCookie(await signUp())!;
+    const otherDevice = refreshCookie(await signInAgain())!;
 
-    // A second device
-    const login = await request(app)
-      .post('/api/v1/auth/login')
-      .send({ email: credentials.email, password: credentials.password })
-      .expect(200);
-    const otherDevice = refreshCookie(login)!;
+    const rotated = refreshCookie(await request(app).post('/api/v1/auth/refresh').set('Cookie', original).expect(200))!;
 
-    const rotated = refreshCookie(
-      await request(app).post('/api/v1/auth/refresh').set('Cookie', original).expect(200),
-    )!;
-
-    // Replaying the already-rotated token looks like theft
+    // Replaying the already-rotated token looks like theft...
     await request(app).post('/api/v1/auth/refresh').set('Cookie', original).expect(401);
-
     // ...so all sessions are gone, including the legitimate ones
     await request(app).post('/api/v1/auth/refresh').set('Cookie', rotated).expect(401);
     await request(app).post('/api/v1/auth/refresh').set('Cookie', otherDevice).expect(401);
@@ -87,81 +219,22 @@ describe('auth flow', () => {
   });
 
   it('logs out of all devices', async () => {
-    const registered = await request(app).post('/api/v1/auth/register').send(credentials).expect(201);
-    const login = await request(app)
-      .post('/api/v1/auth/login')
-      .send({ email: credentials.email, password: credentials.password });
+    const first = await signUp();
+    const second = await signInAgain();
 
     await request(app)
       .post('/api/v1/auth/logout-all')
-      .set('Authorization', `Bearer ${registered.body.data.accessToken}`)
+      .set('Authorization', `Bearer ${first.body.data.accessToken}`)
       .expect(204);
 
-    await request(app).post('/api/v1/auth/refresh').set('Cookie', refreshCookie(registered)!).expect(401);
-    await request(app).post('/api/v1/auth/refresh').set('Cookie', refreshCookie(login)!).expect(401);
-  });
-
-  it('rejects duplicate emails', async () => {
-    await request(app).post('/api/v1/auth/register').send(credentials).expect(201);
-    const res = await request(app).post('/api/v1/auth/register').send(credentials).expect(409);
-    expect(res.body.error.code).toBe('CONFLICT');
-  });
-
-  it('returns field-level validation errors', async () => {
-    const res = await request(app)
-      .post('/api/v1/auth/register')
-      .send({ name: 'A', email: 'nope', password: '123' })
-      .expect(422);
-    const paths = res.body.error.details.map((d: { path: string }) => d.path);
-    expect(paths).toEqual(expect.arrayContaining(['name', 'email', 'password', 'acceptTerms']));
-  });
-
-  it('requires accepting the terms at sign-up, and records which version', async () => {
-    const withoutConsent = {
-      name: credentials.name,
-      email: credentials.email,
-      password: credentials.password,
-    };
-    const refused = await request(app).post('/api/v1/auth/register').send(withoutConsent).expect(422);
-    expect(refused.body.error.details).toEqual([
-      expect.objectContaining({
-        path: 'acceptTerms',
-        message: 'Please accept the Terms of use and Privacy policy',
-      }),
-    ]);
-    await request(app)
-      .post('/api/v1/auth/register')
-      .send({ ...credentials, acceptTerms: false })
-      .expect(422);
-
-    await request(app).post('/api/v1/auth/register').send(credentials).expect(201);
-    const user = await UserModel.findOne({ email: 'asha@example.com' }).lean();
-    expect(user?.termsVersion).toBe(TERMS_VERSION);
-    expect(user?.termsAcceptedAt).toBeInstanceOf(Date);
-  });
-
-  it('does not reveal whether the email or the password was wrong', async () => {
-    await request(app).post('/api/v1/auth/register').send(credentials).expect(201);
-    const wrongPassword = await request(app)
-      .post('/api/v1/auth/login')
-      .send({ email: credentials.email, password: 'wrong-password' })
-      .expect(401);
-    const unknownEmail = await request(app)
-      .post('/api/v1/auth/login')
-      .send({ email: 'ghost@example.com', password: 'whatever1' })
-      .expect(401);
-    expect(wrongPassword.body.error.message).toBe(unknownEmail.body.error.message);
+    await request(app).post('/api/v1/auth/refresh').set('Cookie', refreshCookie(first)!).expect(401);
+    await request(app).post('/api/v1/auth/refresh').set('Cookie', refreshCookie(second)!).expect(401);
   });
 });
 
-describe('own profile and password', () => {
-  const signUp = async () => {
-    const res = await request(app).post('/api/v1/auth/register').send(credentials).expect(201);
-    return { token: res.body.data.accessToken as string, cookie: refreshCookie(res)! };
-  };
-
-  it('updates, clears and validates profile fields', async () => {
-    const { token } = await signUp();
+describe('own profile', () => {
+  it('updates, clears and validates profile fields; patients may add an email', async () => {
+    const token = (await signUp()).body.data.accessToken as string;
     const auth = { Authorization: `Bearer ${token}` };
 
     const updated = await request(app)
@@ -169,7 +242,7 @@ describe('own profile and password', () => {
       .set(auth)
       .send({
         name: 'Asha P.',
-        phone: '+91 98765 43210',
+        email: 'Asha@Example.com',
         dateOfBirth: '1990-04-12',
         gender: 'female',
         bloodGroup: 'O+',
@@ -178,62 +251,71 @@ describe('own profile and password', () => {
         emergencyContactPhone: '+91 91234 56789',
       })
       .expect(200);
-    expect(updated.body.data).toMatchObject({ name: 'Asha P.', bloodGroup: 'O+', dateOfBirth: '1990-04-12' });
+    expect(updated.body.data).toMatchObject({ name: 'Asha P.', email: 'asha@example.com', bloodGroup: 'O+' });
 
-    // "" clears a field; email and role cannot be changed here
+    // "" clears a field; the role and sign-in mobile cannot be changed here
     const cleared = await request(app)
       .patch('/api/v1/users/me')
       .set(auth)
-      .send({ address: '', email: 'other@example.com', role: 'admin' })
+      .send({ address: '', email: '', role: 'admin', mobile: '9999999999' })
       .expect(200);
     expect(cleared.body.data).not.toHaveProperty('address');
-    expect(cleared.body.data).toMatchObject({
-      email: 'asha@example.com',
-      role: 'patient',
-      phone: '+91 98765 43210',
-    });
+    expect(cleared.body.data).not.toHaveProperty('email');
+    expect(cleared.body.data).toMatchObject({ role: 'patient', mobile: MOBILE });
+
+    // Another account's email is refused
+    await UserModel.create({ name: 'Staff', email: 'desk@example.com', role: 'admin', passwordHash: 'x' });
+    const taken = await request(app).patch('/api/v1/users/me').set(auth).send({ email: 'desk@example.com' }).expect(409);
+    expect(taken.body.error.details[0].path).toBe('email');
 
     await request(app).patch('/api/v1/users/me').set(auth).send({ bloodGroup: 'Z+' }).expect(422);
     await request(app).patch('/api/v1/users/me').set(auth).send({ dateOfBirth: '2999-01-01' }).expect(422);
     await request(app).patch('/api/v1/users/me').set(auth).send({}).expect(422);
     await request(app).patch('/api/v1/users/me').send({ name: 'No token' }).expect(401);
   });
+});
 
-  it('changes the password and signs out other devices', async () => {
-    const { token, cookie: thisDevice } = await signUp();
-    const otherDevice = refreshCookie(
-      await request(app)
-        .post('/api/v1/auth/login')
-        .send({ email: credentials.email, password: credentials.password })
-        .expect(200),
-    )!;
-    const change = (body: object) =>
+describe('staff sign-in (admin panel)', () => {
+  const STAFF = { email: 'desk@example.com', password: 'password123' };
+  const createStaff = async () =>
+    UserModel.create({ name: 'Front Desk', email: STAFF.email, role: 'admin', passwordHash: await hashPassword(STAFF.password) });
+  const adminLogin = (body: object) => request(app).post('/api/v1/auth/admin/login').send(body);
+
+  it('signs staff in with email and password, without revealing which one was wrong', async () => {
+    await createStaff();
+    await adminLogin({ email: 'DESK@example.com', password: STAFF.password }).expect(200);
+    const wrongPassword = await adminLogin({ email: STAFF.email, password: 'wrong-password' }).expect(401);
+    const unknownEmail = await adminLogin({ email: 'ghost@example.com', password: 'whatever1' }).expect(401);
+    expect(wrongPassword.body.error.message).toBe(unknownEmail.body.error.message);
+  });
+
+  it('turns patients away from the admin sign-in', async () => {
+    await signUp(MOBILE, { email: 'asha@example.com' });
+    const res = await adminLogin({ email: 'asha@example.com', password: 'anything1' }).expect(403);
+    expect(res.body.error.message).toMatch(/mobile number/);
+  });
+
+  it('changes a staff password and signs out other devices; patients have none to change', async () => {
+    await createStaff();
+    const thisDevice = await adminLogin(STAFF).expect(200);
+    const otherDevice = refreshCookie(await adminLogin(STAFF).expect(200))!;
+    const change = (token: string, body: object) =>
       request(app).post('/api/v1/auth/change-password').set('Authorization', `Bearer ${token}`).send(body);
+    const token = thisDevice.body.data.accessToken as string;
 
-    const wrong = await change({ currentPassword: 'not-it', newPassword: 'brand-new-pass' }).expect(400);
+    const wrong = await change(token, { currentPassword: 'not-it', newPassword: 'brand-new-pass' }).expect(400);
     expect(wrong.body.error.details[0].path).toBe('currentPassword');
-    await change({ currentPassword: credentials.password, newPassword: credentials.password }).expect(422);
+    await change(token, { currentPassword: STAFF.password, newPassword: STAFF.password }).expect(422);
+    const changed = await change(token, { currentPassword: STAFF.password, newPassword: 'brand-new-pass' }).expect(200);
 
-    const changed = await change({
-      currentPassword: credentials.password,
-      newPassword: 'brand-new-pass',
-    }).expect(200);
-    const fresh = refreshCookie(changed)!;
-    expect(fresh).toBeTruthy();
-
-    // Old sessions are gone; the fresh one works
     await request(app).post('/api/v1/auth/refresh').set('Cookie', otherDevice).expect(401);
-    await request(app).post('/api/v1/auth/refresh').set('Cookie', fresh).expect(200);
-    expect(thisDevice).not.toBe(fresh);
+    await request(app).post('/api/v1/auth/refresh').set('Cookie', refreshCookie(changed)!).expect(200);
+    await adminLogin(STAFF).expect(401);
+    await adminLogin({ ...STAFF, password: 'brand-new-pass' }).expect(200);
 
-    await request(app)
-      .post('/api/v1/auth/login')
-      .send({ email: credentials.email, password: credentials.password })
-      .expect(401);
-    await request(app)
-      .post('/api/v1/auth/login')
-      .send({ email: credentials.email, password: 'brand-new-pass' })
-      .expect(200);
+    const patient = (await signUp()).body.data.accessToken as string;
+    const refused = await change(patient, { currentPassword: 'anything', newPassword: 'brand-new-pass' }).expect(400);
+    expect(refused.body.error.message).toMatch(/no password/);
   });
 });
 
@@ -241,7 +323,7 @@ describe('authorization', () => {
   async function loginAs(role: 'admin' | 'patient') {
     const email = `${role}@example.com`;
     await UserModel.create({ name: role, email, role, passwordHash: await hashPassword('password123') });
-    const res = await request(app).post('/api/v1/auth/login').send({ email, password: 'password123' });
+    const res = await signIn(app, email);
     return res.body.data.accessToken as string;
   }
 
@@ -266,7 +348,10 @@ describe('authorization', () => {
   });
 });
 
-describe('forgot and reset password', () => {
+describe('forgot and reset password (staff)', () => {
+  const STAFF = { email: 'desk@example.com', password: 'password123' };
+  const createStaff = async () =>
+    UserModel.create({ name: 'Front Desk', email: STAFF.email, role: 'admin', passwordHash: await hashPassword(STAFF.password) });
   const resetToken = () => {
     const text = mail.sent.at(-1)?.text ?? '';
     return new URL(text.match(/https?:\/\/\S+/)![0]).searchParams.get('token')!;
@@ -276,32 +361,24 @@ describe('forgot and reset password', () => {
 
   it('emails a one-time link that sets a new password and signs out every device', async () => {
     mail.sent.length = 0;
-    const registered = await request(app).post('/api/v1/auth/register').send(credentials).expect(201);
-    const oldSession = refreshCookie(registered)!;
+    await createStaff();
+    const oldSession = refreshCookie(await request(app).post('/api/v1/auth/admin/login').send(STAFF).expect(200))!;
 
-    await request(app).post('/api/v1/auth/forgot-password').send({ email: 'ASHA@example.com' }).expect(204);
+    await request(app).post('/api/v1/auth/forgot-password').send({ email: 'DESK@example.com' }).expect(204);
     await flush();
     expect(mail.sent).toHaveLength(1);
-    expect(mail.sent[0]!.to).toBe('asha@example.com');
+    expect(mail.sent[0]!.to).toBe('desk@example.com');
     const token = resetToken();
 
-    await request(app)
-      .post('/api/v1/auth/reset-password')
-      .send({ token, newPassword: 'brand-new-pass' })
-      .expect(204);
+    await request(app).post('/api/v1/auth/reset-password').send({ token, newPassword: 'brand-new-pass' }).expect(204);
 
-    // The old password and the old session no longer work; the new password does.
     await request(app).post('/api/v1/auth/refresh').set('Cookie', oldSession).expect(401);
+    await request(app).post('/api/v1/auth/admin/login').send(STAFF).expect(401);
     await request(app)
-      .post('/api/v1/auth/login')
-      .send({ ...credentials })
-      .expect(401);
-    await request(app)
-      .post('/api/v1/auth/login')
-      .send({ email: credentials.email, password: 'brand-new-pass' })
+      .post('/api/v1/auth/admin/login')
+      .send({ email: STAFF.email, password: 'brand-new-pass' })
       .expect(200);
 
-    // A link works once.
     const reused = await request(app)
       .post('/api/v1/auth/reset-password')
       .send({ token, newPassword: 'another-pass-1' })
@@ -309,23 +386,22 @@ describe('forgot and reset password', () => {
     expect(reused.body.error.message).toMatch(/invalid or has expired/);
   });
 
-  it('answers the same for unknown emails and sends nothing', async () => {
+  it('answers the same for unknown emails and patients, and sends nothing', async () => {
     mail.sent.length = 0;
+    await signUp(MOBILE, { email: 'asha@example.com' });
     await request(app).post('/api/v1/auth/forgot-password').send({ email: 'nobody@example.com' }).expect(204);
+    await request(app).post('/api/v1/auth/forgot-password').send({ email: 'asha@example.com' }).expect(204);
     await flush();
     expect(mail.sent).toHaveLength(0);
   });
 
   it('rejects an expired link', async () => {
     mail.sent.length = 0;
-    await request(app).post('/api/v1/auth/register').send(credentials).expect(201);
-    await request(app).post('/api/v1/auth/forgot-password').send({ email: credentials.email }).expect(204);
+    await createStaff();
+    await request(app).post('/api/v1/auth/forgot-password').send({ email: STAFF.email }).expect(204);
     await flush();
     const token = resetToken();
     await UserModel.updateOne({}, { passwordResetExpiresAt: new Date(Date.now() - 1000) });
-    await request(app)
-      .post('/api/v1/auth/reset-password')
-      .send({ token, newPassword: 'brand-new-pass' })
-      .expect(400);
+    await request(app).post('/api/v1/auth/reset-password').send({ token, newPassword: 'brand-new-pass' }).expect(400);
   });
 });

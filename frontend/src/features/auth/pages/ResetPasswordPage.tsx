@@ -61,7 +61,7 @@ export function ResetPasswordPage() {
         title="Password changed"
         text="Your new password is set and you have been signed out on every device. Sign in with your new password."
         action={
-          <Link to="/login" className={primaryLink}>
+          <Link to="/admin/login" className={primaryLink}>
             Sign in
           </Link>
         }

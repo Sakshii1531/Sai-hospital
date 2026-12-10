@@ -2,7 +2,9 @@ import {
   Check,
   Clock,
   Droplet,
+  Building2,
   FlaskConical,
+  House,
   Info,
   Layers,
   MapPin,
@@ -110,6 +112,18 @@ function TestCard({
           <MapPin className="size-4 shrink-0 text-slate-400" aria-hidden="true" />
           <span className="truncate">{t.branches.map((b) => b.name).join(', ')}</span>
         </li>
+        {t.homeCollection && (
+          <li className="flex items-center gap-2 font-medium text-sky-700">
+            <House className="size-4 shrink-0" aria-hidden="true" />
+            Home sample collection available
+          </li>
+        )}
+        {t.fastingHours ? (
+          <li className="flex items-center gap-2 text-amber-800">
+            <Clock className="size-4 shrink-0" aria-hidden="true" />
+            {t.fastingHours} hours fasting
+          </li>
+        ) : null}
       </ul>
       {t.preparation && (
         <p className="flex gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
@@ -157,7 +171,9 @@ export function LabTestsPage() {
   useEffect(() => {
     sessionStorage.setItem(BASKET_KEY, JSON.stringify(basket));
   }, [basket]);
-  const [ordering, setOrdering] = useState(false);
+  const [ordering, setOrdering] = useState<'choose' | 'visit' | null>(null);
+  const atHome = basket.filter((t) => t.homeCollection);
+  const notAtHome = basket.filter((t) => !t.homeCollection);
   const inBasket = (id: string) => basket.some((t) => t.id === id);
   const toggle = (test: DiagnosticTest) =>
     setBasket((list) => (inBasket(test.id) ? list.filter((t) => t.id !== test.id) : [...list, test]));
@@ -211,18 +227,52 @@ export function LabTestsPage() {
           </Button>
           <Button
             onClick={() =>
-              isPatient ? setOrdering(true) : navigate('/login', { state: { from: location.pathname } })
+              isPatient ? setOrdering('choose') : navigate('/login', { state: { from: location.pathname } })
             }
           >
             {isPatient ? 'Order tests' : 'Sign in to order'}
           </Button>
         </StickyActionBar>
       )}
-      <Modal open={ordering} onClose={() => setOrdering(false)} title="Order lab tests" size="lg">
+      <Modal open={ordering === 'choose'} onClose={() => setOrdering(null)} title="How would you like to give your sample?">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <button
+            type="button"
+            onClick={() => setOrdering('visit')}
+            className="flex flex-col items-start gap-2 rounded-xl border border-slate-200 p-4 text-left hover:border-brand-400"
+          >
+            <Building2 className="size-6 text-brand-600" aria-hidden="true" />
+            <span className="font-semibold text-slate-900">Visit the hospital</span>
+            <span className="text-sm text-slate-600">Choose a branch and day, and give your sample at the lab.</span>
+          </button>
+          <button
+            type="button"
+            disabled={atHome.length === 0}
+            onClick={() => {
+              void navigate(`/home-collection/book?tests=${atHome.map((t) => t.id).join(',')}`);
+            }}
+            className="flex flex-col items-start gap-2 rounded-xl border border-slate-200 p-4 text-left hover:border-brand-400 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <House className="size-6 text-sky-600" aria-hidden="true" />
+            <span className="font-semibold text-slate-900">Home sample collection</span>
+            <span className="text-sm text-slate-600">
+              {atHome.length === 0
+                ? 'None of these tests can be collected at home.'
+                : 'A technician visits you at a time you pick.'}
+            </span>
+          </button>
+        </div>
+        {atHome.length > 0 && notAtHome.length > 0 && (
+          <p className="mt-3 text-sm text-amber-800">
+            Not available at home, so left out of a home booking: {notAtHome.map((t) => t.name).join(', ')}.
+          </p>
+        )}
+      </Modal>
+      <Modal open={ordering === 'visit'} onClose={() => setOrdering(null)} title="Order lab tests" size="lg">
         <LabOrderForm
           forPatient
           initialTests={basket}
-          onCancel={() => setOrdering(false)}
+          onCancel={() => setOrdering(null)}
           onDone={() => {
             setBasket([]);
             navigate('/my-reports', { state: { ordered: true } });

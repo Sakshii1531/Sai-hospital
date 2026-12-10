@@ -209,8 +209,10 @@ export function useSetConversationStatus() {
   });
 }
 
-export function useSupportUnread() {
+/** Waiting support chats, polled for the admin console. Off for roles without the support chat. */
+export function useSupportUnread(enabled = true) {
   return useQuery({
+    enabled,
     queryKey: supportKeys.unread,
     queryFn: () => http.get<Schemas['SupportUnread']>('/support/unread'),
     refetchInterval: 15_000,

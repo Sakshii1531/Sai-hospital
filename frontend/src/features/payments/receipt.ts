@@ -6,4 +6,4 @@ export const hasReceipt = (p: Pick<Payment, 'status'>) => p.status === 'paid' ||
 
 /** Downloads a payment's PDF receipt (patients: their own; admins: any). */
 export const downloadReceipt = (p: Pick<Payment, 'id' | 'receiptNo'>) =>
-  downloadFile(`/payments/${p.id}/receipt.pdf`, `receipt-${p.receiptNo}.pdf`);
+  downloadFile(`/payments/${p.id}/receipt.pdf`, `invoice-${p.receiptNo.replaceAll('/', '-')}.pdf`);

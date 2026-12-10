@@ -13,8 +13,8 @@ import { env } from '../../config/env.js';
 import { isRazorpayConfigured, razorpay } from '../../infra/razorpay.js';
 import { userService } from '../users/index.js';
 import { loadPayable, payableHandler } from './payables.js';
-import type { Payment, PaymentPurpose } from './payment.model.js';
-import { hasReceipt, receiptFileName, receiptHeader, renderReceiptPdf } from './payment.receipt.js';
+import { InvoiceCounterModel, PaymentModel, type Payment, type PaymentPurpose } from './payment.model.js';
+import { hasReceipt, invoiceContext, receiptFileName, renderReceiptPdf } from './payment.receipt.js';
 import { paymentRepository } from './payment.repository.js';
 import type {
   CheckoutDto,
@@ -32,17 +32,18 @@ import type {
   VerifyPaymentInput,
 } from './payment.validators.js';
 
-type Ref = Types.ObjectId | { _id: Types.ObjectId; name: string; email?: string };
+type Ref = Types.ObjectId | { _id: Types.ObjectId; name: string; email?: string; phone?: string };
 const oid = (id: string) => id as unknown as Types.ObjectId;
 
 export function toPaymentDto(p: Payment): PaymentDto {
   const patient = p.patientId as Ref;
   return {
     id: p._id.toString(),
-    receiptNo: p.receiptNo,
+    // Unpaid payments have no invoice number yet.
+    receiptNo: p.receiptNo.startsWith(PENDING_PREFIX) ? '' : p.receiptNo,
     patient:
       'name' in patient
-        ? { id: patient._id.toString(), name: patient.name, email: patient.email ?? '' }
+        ? { id: patient._id.toString(), name: patient.name, email: patient.email ?? '', ...(patient.phone && { phone: patient.phone }) }
         : { id: patient.toString(), name: '', email: '' },
     purpose: p.purpose,
     referenceId: p.referenceId.toString(),
@@ -59,9 +60,36 @@ export function toPaymentDto(p: Payment): PaymentDto {
   };
 }
 
-/** RCPT-20261204-7KQ2XA: date for humans, random part for uniqueness. */
-const newReceiptNo = () =>
-  `RCPT-${hospitalToday().replaceAll('-', '')}-${randomBytes(4).toString('hex').slice(0, 6).toUpperCase()}`;
+/** "26-27" for the financial year (April to March) a hospital date falls in. */
+export function financialYear(date: string) {
+  const [y, m] = date.split('-').map(Number) as [number, number];
+  const start = m >= 4 ? y : y - 1;
+  return `${String(start % 100).padStart(2, '0')}-${String((start + 1) % 100).padStart(2, '0')}`;
+}
+
+/** INV/26-27/0001: a short running number that restarts each financial year. */
+export async function newReceiptNo(onDate = hospitalToday()) {
+  const fy = financialYear(onDate);
+  const counter = await InvoiceCounterModel.findOneAndUpdate(
+    { _id: fy },
+    { $inc: { seq: 1 } },
+    { upsert: true, returnDocument: 'after' },
+  )
+    .lean()
+    .exec();
+  return `INV/${fy}/${String(counter.seq).padStart(4, '0')}`;
+}
+
+/** Placeholder until the money arrives, so abandoned payments use up no invoice number. */
+const PENDING_PREFIX = 'PENDING-';
+const pendingRef = () => `${PENDING_PREFIX}${randomBytes(8).toString('hex')}`;
+
+/** Gives a payment its invoice number once it is paid (only if it has none yet). */
+async function issueInvoiceNo(id: Types.ObjectId) {
+  const receiptNo = await newReceiptNo();
+  await PaymentModel.updateOne({ _id: id, receiptNo: { $regex: `^${PENDING_PREFIX}` } }, { receiptNo }).exec();
+  return receiptNo;
+}
 
 /** Inclusive hospital-date range → [from, to) instants. Defaults to today. */
 function instantRange(from?: string, to?: string) {
@@ -84,6 +112,13 @@ async function getDto(id: Types.ObjectId | string) {
   if (!payment) throw AppError.notFound('Payment not found');
   return toPaymentDto(payment);
 }
+
+/** Razorpay Checkout's prefilled contact details: name, plus email and mobile when known. */
+const checkoutPrefill = (p: { name: string; email?: string; mobile?: string }) => ({
+  name: p.name,
+  ...(p.email && { email: p.email }),
+  ...(p.mobile && { contact: `+91${p.mobile}` }),
+});
 
 export const paymentService = {
   config() {
@@ -124,7 +159,7 @@ export const paymentService = {
     if (!dto || (actor.role !== 'admin' && dto.patient.id !== actor.id))
       throw AppError.notFound('Payment not found');
     if (!hasReceipt(dto)) throw AppError.badRequest('A receipt is issued only once the payment is made');
-    return { fileName: receiptFileName(dto), pdf: await renderReceiptPdf(dto, await receiptHeader(dto)) };
+    return { fileName: receiptFileName(dto), pdf: await renderReceiptPdf(dto, await invoiceContext(dto)) };
   },
 
   /** The mock gateway's "Pay" / "Fail" buttons: settles or fails a pending mock payment. */
@@ -150,7 +185,7 @@ export const paymentService = {
     const patient = await userService.getById(actor.id);
 
     const payment = await paymentRepository.create({
-      receiptNo: newReceiptNo(),
+      receiptNo: pendingRef(),
       patientId: oid(item.patientId),
       purpose,
       referenceId: oid(referenceId),
@@ -172,13 +207,13 @@ export const paymentService = {
         amountPaise: item.amount * 100,
         currency: 'INR',
         description: item.description,
-        prefill: { name: patient.name, email: patient.email },
+        prefill: checkoutPrefill(patient),
       };
     }
 
     const order = await razorpay.createOrder({
       amountPaise: item.amount * 100,
-      receipt: payment.receiptNo,
+      receipt: payment._id.toString(),
       notes: { paymentId: payment._id.toString(), purpose },
     });
     await paymentRepository.updateById(payment._id.toString(), { razorpayOrderId: order.id });
@@ -191,7 +226,7 @@ export const paymentService = {
       amountPaise: order.amount,
       currency: 'INR',
       description: item.description,
-      prefill: { name: patient.name, email: patient.email },
+      prefill: checkoutPrefill(patient),
     };
   },
 
@@ -235,11 +270,13 @@ export const paymentService = {
 
   async settleOnline(payment: Payment, razorpayPaymentId: string) {
     try {
-      await paymentRepository.settle(payment._id, { razorpayPaymentId });
+      // Only the call that moves it from pending to paid gives it a number (verify and webhook both run).
+      if (await paymentRepository.settle(payment._id, { razorpayPaymentId })) await issueInvoiceNo(payment._id);
     } catch (err) {
       if (!isDuplicateKeyError(err)) throw err;
       // Paid twice (e.g. at the counter while the online payment was in progress).
-      await paymentRepository.setStatus(payment._id, 'pending', { status: 'refund_due', razorpayPaymentId });
+      const moved = await paymentRepository.setStatus(payment._id, 'pending', { status: 'refund_due', razorpayPaymentId });
+      if (moved.modifiedCount) await issueInvoiceNo(payment._id);
       logger.warn({ paymentId: payment._id.toString() }, 'Duplicate payment received: refund due');
       return;
     }
@@ -255,7 +292,7 @@ export const paymentService = {
     let payment: Payment;
     try {
       payment = await paymentRepository.create({
-        receiptNo: newReceiptNo(),
+        receiptNo: pendingRef(),
         patientId: oid(item.patientId),
         purpose,
         referenceId: oid(referenceId),
@@ -272,6 +309,7 @@ export const paymentService = {
       if (isDuplicateKeyError(err)) throw AppError.conflict('This item has already been paid');
       throw err;
     }
+    payment.receiptNo = await issueInvoiceNo(payment._id);
     await payableHandler(purpose).markPaid(referenceId);
     return toPaymentDto(payment);
   },
@@ -300,6 +338,34 @@ export const paymentService = {
   /** Money received between two hospital dates (inclusive), by method and purpose. */
   revenue({ branchId, from, to }: RevenueQuery): Promise<RevenueDto> {
     return paymentRepository.revenue({ ...instantRange(from, to), branchId });
+  },
+
+  /** The settled payment of an item, if any (e.g. to refund it). */
+  async findPaid(purpose: PaymentPurpose, referenceId: string) {
+    const payment = await paymentRepository.findOne({ purpose, referenceId, status: 'paid' });
+    return payment ? toPaymentDto(payment) : null;
+  },
+
+  /**
+   * Sends money back for a settled payment. Online payments go back through the gateway (the
+   * test gateway "refunds" instantly); money taken at the counter must be returned by hand, so
+   * the caller gets `manual` and tracks it until staff confirm it.
+   * Throws when the gateway refuses: the caller records the failure and can retry.
+   */
+  async refund(
+    paymentId: string,
+    amount: number,
+    notes: Record<string, string> = {},
+  ): Promise<{ provider: 'razorpay' | 'mock' | 'manual'; refundId?: string }> {
+    const payment = await paymentRepository.findById(paymentId);
+    if (!payment || payment.status !== 'paid') throw AppError.badRequest('Payment not found or not paid');
+    if (amount <= 0 || amount > payment.amount) throw AppError.badRequest('Invalid refund amount');
+    if (payment.method !== 'online' || !payment.razorpayPaymentId) return { provider: 'manual' };
+    if (payment.razorpayPaymentId.startsWith('mock_pay_')) {
+      return { provider: 'mock', refundId: `mock_rfnd_${randomHex()}` };
+    }
+    const refund = await razorpay.refund(payment.razorpayPaymentId, { amountPaise: amount * 100, notes });
+    return { provider: 'razorpay', refundId: refund.id };
   },
 
   /** Purposes with a successful payment, e.g. to show "paid" without trusting the client. */

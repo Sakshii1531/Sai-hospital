@@ -9,7 +9,8 @@ export const MEMBERSHIP_DISPLAY_STATUSES = ['pending', 'active', 'expired', 'can
 
 export const MembershipSchema = z.object({
   id: z.string(),
-  patient: z.object({ id: z.string(), name: z.string(), email: z.string() }),
+  /** The patient: email ("" if none), and their phone when known. */
+  patient: z.object({ id: z.string(), name: z.string(), email: z.string(), phone: z.string().optional() }),
   plan: nameRefSchema,
   price: z.number().int(),
   validityDays: z.number().int(),

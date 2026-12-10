@@ -2,6 +2,7 @@ import type { NextFunction, Request, Response } from 'express';
 
 import type { AuthUser } from '../auth/jwt.js';
 import { verifyAccessToken } from '../auth/jwt.js';
+import type { Permission } from '../auth/permissions.js';
 import type { Role } from '../auth/roles.js';
 import { AppError } from '../errors.js';
 
@@ -34,6 +35,50 @@ export function authorize(...roles: Role[]) {
     if (!req.user) throw AppError.unauthorized();
     if (!roles.includes(req.user.role)) throw AppError.forbidden();
     next();
+  };
+}
+
+/** Whether the principal is an admin-panel account (any non-patient). */
+export const isPanelUser = (user: AuthUser) => user.role !== 'patient';
+
+/** Whether the principal is a panel account holding every one of the permissions. */
+export const hasPermissions = (user: AuthUser, permissions: Permission[]) =>
+  isPanelUser(user) && permissions.every((p) => user.permissions.includes(p));
+
+/**
+ * Admin-panel routes: allows only panel accounts whose role grants every listed permission.
+ * Use after `authenticate` (or `optionalAuthenticate`, which then requires a signed-in user).
+ */
+export function requirePermission(...permissions: Permission[]) {
+  return (req: Request, _res: Response, next: NextFunction) => {
+    if (!req.user) throw AppError.unauthorized();
+    if (!hasPermissions(req.user, permissions)) {
+      throw AppError.forbidden("Your role doesn't have permission to do this");
+    }
+    next();
+  };
+}
+
+/** Admin-panel routes several sections need: allows panel accounts holding any one of the permissions. */
+export function requireAnyPermission(...permissions: Permission[]) {
+  return (req: Request, _res: Response, next: NextFunction) => {
+    if (!req.user) throw AppError.unauthorized();
+    if (!permissions.some((p) => hasPermissions(req.user!, [p]))) {
+      throw AppError.forbidden("Your role doesn't have permission to do this");
+    }
+    next();
+  };
+}
+
+/**
+ * Routes shared by both panels: patients pass (the service limits them to their own records),
+ * panel accounts need the permissions.
+ */
+export function patientOr(...permissions: Permission[]) {
+  return (req: Request, _res: Response, next: NextFunction) => {
+    if (!req.user) throw AppError.unauthorized();
+    if (req.user.role === 'patient' || hasPermissions(req.user, permissions)) return next();
+    throw AppError.forbidden("Your role doesn't have permission to do this");
   };
 }
 

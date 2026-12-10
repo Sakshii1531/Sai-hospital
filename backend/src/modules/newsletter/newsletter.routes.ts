@@ -1,7 +1,7 @@
 import { Router } from 'express';
 
 import { idParamsSchema } from '../../core/http/schemas.js';
-import { authenticate, authorize } from '../../core/middleware/authenticate.js';
+import { authenticate, requirePermission } from '../../core/middleware/authenticate.js';
 import { publicFormRateLimiter } from '../../core/middleware/security.js';
 import { validate } from '../../core/middleware/validate.js';
 import { newsletterController } from './newsletter.controller.js';
@@ -19,14 +19,14 @@ newsletterRouter.post(
 newsletterRouter.get(
   '/subscribers',
   authenticate,
-  authorize('admin'),
+  requirePermission('content.manage'),
   validate({ query: listSubscribersQuerySchema }),
   newsletterController.list,
 );
 newsletterRouter.delete(
   '/subscribers/:id',
   authenticate,
-  authorize('admin'),
+  requirePermission('content.manage'),
   validate({ params: idParamsSchema }),
   newsletterController.remove,
 );

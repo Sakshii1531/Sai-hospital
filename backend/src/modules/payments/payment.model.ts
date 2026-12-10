@@ -1,7 +1,7 @@
 import { Schema, model, type Types } from 'mongoose';
 
 /** What a payment is for. Each purpose registers a payable handler (see payables.ts). */
-export const PAYMENT_PURPOSES = ['appointment', 'membership', 'lab_order'] as const;
+export const PAYMENT_PURPOSES = ['appointment', 'membership', 'lab_order', 'home_collection'] as const;
 export type PaymentPurpose = (typeof PAYMENT_PURPOSES)[number];
 
 /** `online` = Razorpay checkout (UPI / card / netbanking); the rest are recorded at the counter. */
@@ -70,3 +70,11 @@ paymentSchema.index({ status: 1, paidAt: -1 });
 paymentSchema.index({ patientId: 1, createdAt: -1 });
 
 export const PaymentModel = model<Payment>('Payment', paymentSchema);
+
+/** One running invoice number per financial year (April to March). */
+interface InvoiceCounter {
+  _id: string;
+  seq: number;
+}
+const invoiceCounterSchema = new Schema<InvoiceCounter>({ _id: { type: String }, seq: { type: Number, default: 0 } });
+export const InvoiceCounterModel = model<InvoiceCounter>('InvoiceCounter', invoiceCounterSchema);

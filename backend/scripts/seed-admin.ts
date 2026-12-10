@@ -1,5 +1,6 @@
 /**
- * Creates the first admin account, or promotes an existing user with that email.
+ * Creates the first admin account, or promotes an existing user with that email. It gets no role,
+ * which makes it a Super Admin (every permission); it then creates roles and staff in the admin panel.
  *   npm run seed:admin
  * Reads SEED_ADMIN_NAME / SEED_ADMIN_EMAIL / SEED_ADMIN_PASSWORD from the environment.
  * Safe to run repeatedly: it never changes an existing user's password.

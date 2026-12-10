@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { hashPassword } from '../../src/modules/auth/password.js';
 import { UserModel } from '../../src/modules/users/user.model.js';
+import { signIn } from '../helpers/auth.js';
 import { useTestDatabase } from '../helpers/db.js';
 
 vi.mock('../../src/modules/notifications/index.js', () => ({
@@ -15,7 +16,7 @@ const app = createApp();
 
 async function tokenFor(role: 'admin' | 'patient', email = `${role}@example.com`, name = `${role} user`) {
   await UserModel.create({ name, email, role, passwordHash: await hashPassword('password123') });
-  const res = await request(app).post('/api/v1/auth/login').send({ email, password: 'password123' });
+  const res = await signIn(app, email);
   return res.body.data.accessToken as string;
 }
 const as = (token: string) => ({ Authorization: `Bearer ${token}` });
@@ -234,5 +235,58 @@ describe('support chat', () => {
       .send({ name: 'Ravi', phone: '+91 98765 43210', message: 'Hello?' })
       .expect(403);
     expect(res.body.error.message).toMatch(/offline/);
+  });
+
+  it('takes Contact page enquiries, even while chat is switched off', async () => {
+    await request(app).patch('/api/v1/settings').set(as(admin)).send({ chatEnabled: false }).expect(200);
+
+    // Guests still have to say who they are
+    await request(app)
+      .post('/api/v1/support/conversations')
+      .send({ source: 'contact_form', message: 'Hello' })
+      .expect(400);
+
+    const guest = await request(app)
+      .post('/api/v1/support/conversations')
+      .send({
+        source: 'contact_form',
+        name: 'Ravi Kumar',
+        phone: '+91 98765 43210',
+        email: 'ravi@example.com',
+        message: 'Please call me about a health check-up package.',
+      })
+      .expect(201);
+    expect(guest.body.data.token).toEqual(expect.any(String));
+    expect(guest.body.data.conversation).toMatchObject({
+      name: 'Ravi Kumar',
+      email: 'ravi@example.com',
+      source: 'contact_form',
+      isPatient: false,
+      unreadForSupport: 1,
+    });
+
+    // A patient's enquiry is its own conversation, not added to their open chat
+    await request(app).patch('/api/v1/settings').set(as(admin)).send({ chatEnabled: true }).expect(200);
+    const chat = await request(app)
+      .post('/api/v1/support/conversations')
+      .set(as(patient))
+      .send({ message: 'Hi there' })
+      .expect(201);
+    expect(chat.body.data.conversation.source).toBe('chat');
+    const form = await request(app)
+      .post('/api/v1/support/conversations')
+      .set(as(patient))
+      .send({ source: 'contact_form', message: 'A question about my bill' })
+      .expect(201);
+    expect(form.body.data.conversation).toMatchObject({ source: 'contact_form', isPatient: true });
+    expect(form.body.data.conversation.id).not.toBe(chat.body.data.conversation.id);
+
+    // Staff see where each one came from
+    const list = await request(app).get('/api/v1/support/conversations').set(as(admin)).expect(200);
+    expect(list.body.data.map((c: { source: string }) => c.source).sort()).toEqual([
+      'chat',
+      'contact_form',
+      'contact_form',
+    ]);
   });
 });

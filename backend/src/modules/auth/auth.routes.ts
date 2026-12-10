@@ -6,16 +6,27 @@ import { validate } from '../../core/middleware/validate.js';
 import { authController } from './auth.controller.js';
 import {
   changePasswordSchema,
+  completeSignupSchema,
   forgotPasswordSchema,
   loginSchema,
-  registerSchema,
+  requestOtpSchema,
   resetPasswordSchema,
+  verifyOtpSchema,
 } from './auth.validators.js';
 
 export const authRouter = Router();
 
-authRouter.post('/register', authRateLimiter, validate({ body: registerSchema }), authController.register);
-authRouter.post('/login', authRateLimiter, validate({ body: loginSchema }), authController.login);
+// Patients: mobile number + one-time code (sign-up happens the first time a number is used).
+authRouter.post('/otp/request', authRateLimiter, validate({ body: requestOtpSchema }), authController.requestOtp);
+authRouter.post('/otp/verify', authRateLimiter, validate({ body: verifyOtpSchema }), authController.verifyOtp);
+authRouter.post(
+  '/otp/complete-signup',
+  authRateLimiter,
+  validate({ body: completeSignupSchema }),
+  authController.completeSignup,
+);
+// Hospital staff: email + password, for the admin panel.
+authRouter.post('/admin/login', authRateLimiter, validate({ body: loginSchema }), authController.adminLogin);
 authRouter.post('/refresh', authController.refresh);
 authRouter.post('/logout', authController.logout);
 authRouter.post(

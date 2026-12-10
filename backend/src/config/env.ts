@@ -84,6 +84,11 @@ const envSchema = z.object({
   SMTP_USER: z.string().min(1).optional(),
   SMTP_PASS: z.string().min(1).optional(),
   MAIL_FROM: z.string().min(1).default('Sai Hospital <no-reply@saihospital.local>'),
+
+  // Patient sign-in codes by SMS. Only `log` exists so far: no text is sent; outside production
+  // the code is written to the log and returned to the app, so sign-in can be tested. A real SMS
+  // gateway (MSG91, Twilio…) plugs in here; until then patients can't sign in on production.
+  SMS_PROVIDER: z.enum(['log']).default('log'),
 });
 
 const withoutEmpty = Object.fromEntries(Object.entries(process.env).filter(([, v]) => v !== ''));

@@ -7,15 +7,19 @@ import { TERMS_VERSION } from '../../core/legal.js';
 import { logger } from '../../core/logger.js';
 import { sendMail } from '../../infra/mailer.js';
 import { notificationService } from '../notifications/index.js';
+import { roleService, type AccessDto } from '../roles/index.js';
 import { settingsService } from '../settings/index.js';
 import { userService, type UserDto } from '../users/index.js';
 import type {
   ChangePasswordInput,
+  CompleteSignupInput,
   ForgotPasswordInput,
   LoginInput,
-  RegisterInput,
+  RequestOtpInput,
   ResetPasswordInput,
+  VerifyOtpInput,
 } from './auth.validators.js';
+import { displayMobile, otpService } from './otp.service.js';
 import { hashPassword, verifyPassword } from './password.js';
 import { sessionRepository } from './session.repository.js';
 
@@ -26,6 +30,8 @@ export interface ClientContext {
 
 export interface AuthResult {
   user: UserDto;
+  /** The admin role and permissions this session was issued with (none for patients). */
+  access: AccessDto;
   accessToken: string;
   refreshToken: string;
   refreshTokenExpiresAt: Date;
@@ -73,6 +79,7 @@ const sessionExpired = () => AppError.unauthorized('Session expired, please log 
 
 /** Starts a new session: a fresh access token plus a refresh token tied to a stored `jti`. */
 async function issueTokens(user: UserDto, client: ClientContext): Promise<AuthResult> {
+  const access = await roleService.resolveAccess(user);
   const refresh = signRefreshToken(user.id);
   await sessionRepository.create({
     userId: user.id,
@@ -82,29 +89,68 @@ async function issueTokens(user: UserDto, client: ClientContext): Promise<AuthRe
   });
   return {
     user,
-    accessToken: signAccessToken(user),
+    access,
+    accessToken: signAccessToken({ id: user.id, role: user.role, permissions: access.permissions }),
     refreshToken: refresh.token,
     refreshTokenExpiresAt: refresh.expiresAt,
   };
 }
 
+export type VerifyOtpResult =
+  | ({ status: 'signed_in' } & AuthResult)
+  | { status: 'new_user'; signupToken: string; mobile: string };
+
 export const authService = {
-  async register(input: RegisterInput, client: ClientContext) {
+  /** Patients, step 1: text a sign-in code. The answer is the same whether or not the number has an account. */
+  requestOtp({ mobile }: RequestOtpInput) {
+    return otpService.send(mobile, 'sign_in');
+  },
+
+  /**
+   * Patients, step 2: the code. A number with an account (or an older account with it as the
+   * profile phone) is signed in; a new number gets a token to finish signing up with.
+   */
+  async verifyOtp({ mobile, code }: VerifyOtpInput, client: ClientContext): Promise<VerifyOtpResult> {
+    const challenge = await otpService.verify(mobile, 'sign_in', code);
+    const user = await userService.findPatientForMobile(mobile, displayMobile(mobile));
+    if (!user) {
+      return {
+        status: 'new_user',
+        signupToken: await otpService.issueSignupToken(challenge._id),
+        mobile: displayMobile(mobile),
+      };
+    }
+    if (user.role !== 'patient') {
+      throw AppError.forbidden('Hospital staff sign in to the admin panel with their email.');
+    }
+    if (!user.isActive) throw AppError.forbidden('This account has been disabled');
+    return { status: 'signed_in', ...(await issueTokens(user, client)) };
+  },
+
+  /** Patients, step 3 (new number only): their name, an optional email, and the terms. */
+  async completeSignup(input: CompleteSignupInput, client: ClientContext) {
+    const mobile = await otpService.consumeSignupToken(input.signupToken);
     const user = await userService.create({
       name: input.name,
-      email: input.email,
-      passwordHash: await hashPassword(input.password),
+      mobile,
+      phone: displayMobile(mobile),
+      ...(input.email && { email: input.email }),
+      role: 'patient',
       termsAcceptedAt: new Date(),
       termsVersion: TERMS_VERSION,
     });
-    notificationService.sendWelcomeEmail(user);
+    if (user.email) notificationService.sendWelcomeEmail({ email: user.email, name: user.name });
     return issueTokens(user, client);
   },
 
-  async login({ email, password }: LoginInput, client: ClientContext) {
-    const credentials = await userService.findCredentialsByEmail(email);
-    const valid = await verifyPassword(password, credentials?.passwordHash ?? DUMMY_HASH);
+  /** The admin panel's sign-in: hospital staff only (active, non-patient accounts). */
+  async adminLogin(input: LoginInput, client: ClientContext) {
+    const credentials = await userService.findCredentialsByEmail(input.email);
+    const valid = await verifyPassword(input.password, credentials?.passwordHash ?? DUMMY_HASH);
 
+    if (credentials?.role === 'patient') {
+      throw AppError.forbidden('This sign-in is for hospital staff. Patients sign in on the website with their mobile number.');
+    }
     if (!credentials || !valid) throw AppError.unauthorized('Invalid email or password');
     if (!credentials.isActive) throw AppError.forbidden('This account has been disabled');
 
@@ -156,6 +202,9 @@ export const authService = {
   async changePassword(userId: string, input: ChangePasswordInput, client: ClientContext) {
     const credentials = await userService.findCredentialsById(userId);
     if (!credentials?.isActive) throw sessionExpired();
+    if (!credentials.passwordHash) {
+      throw AppError.badRequest('Patients sign in with a code sent to their mobile, so there is no password to change');
+    }
     if (!(await verifyPassword(input.currentPassword, credentials.passwordHash))) {
       throw AppError.badRequest('Your current password is not correct', [
         { path: 'currentPassword', message: 'Your current password is not correct' },
@@ -167,13 +216,15 @@ export const authService = {
   },
 
   /**
-   * Emails a one-time reset link if an active account has this email. The response is the same
+   * Emails a one-time reset link if an active staff account has this email. The response is the same
    * either way, and the email is sent in the background, so the endpoint never reveals whether
    * an account exists. Only a hash of the token is stored; a new request replaces the old link.
    */
   async forgotPassword({ email }: ForgotPasswordInput) {
     const user = await userService.findByEmail(email);
-    if (!user?.isActive) return;
+    // Staff only: patients have no password (they sign in with a code by SMS).
+    if (!user?.isActive || user.role === 'patient' || !user.email) return;
+    const to = user.email;
 
     const token = randomBytes(32).toString('base64url');
     const expiresAt = new Date(Date.now() + env.PASSWORD_RESET_TTL_MINUTES * 60_000);
@@ -182,7 +233,7 @@ export const authService = {
     const link = `${env.APP_URL.replace(/\/$/, '')}/reset-password?${new URLSearchParams({ token })}`;
     settingsService
       .hospitalName()
-      .then((hospital) => sendMail({ to: user.email, ...resetEmail(user.name, link, hospital) }))
+      .then((hospital) => sendMail({ to, ...resetEmail(user.name, link, hospital) }))
       .catch((err: unknown) => logger.error({ err, userId: user.id }, 'Failed to send password reset email'));
   },
 

@@ -11,7 +11,7 @@ import {
 } from './payment.model.js';
 
 const populate = [
-  { path: 'patientId', select: 'name email' },
+  { path: 'patientId', select: 'name email phone' },
   { path: 'branchId', select: 'name' },
   { path: 'recordedBy', select: 'name' },
 ];

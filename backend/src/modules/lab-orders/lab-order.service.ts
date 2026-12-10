@@ -24,7 +24,7 @@ import type {
   UpdateLabOrderStatusInput,
 } from './lab-order.validators.js';
 
-type Ref = Types.ObjectId | { _id: Types.ObjectId; name: string; email?: string };
+type Ref = Types.ObjectId | { _id: Types.ObjectId; name: string; email?: string; phone?: string };
 const oid = (id: string) => id as unknown as Types.ObjectId;
 
 const MAX_DAYS_AHEAD = 60;
@@ -46,7 +46,7 @@ const ALLOWED_FILES = [
 
 const repository = crudRepository(LabOrderModel, {
   populate: [
-    { path: 'patientId', select: 'name email' },
+    { path: 'patientId', select: 'name email phone' },
     { path: 'branchId', select: 'name' },
   ],
 });
@@ -59,7 +59,7 @@ export function toLabOrderDto(o: LabOrder, { forPatient = false } = {}): LabOrde
     orderNo: o.orderNo,
     patient:
       'name' in patient
-        ? { id: patient._id.toString(), name: patient.name, email: patient.email ?? '' }
+        ? { id: patient._id.toString(), name: patient.name, email: patient.email ?? '', ...(patient.phone && { phone: patient.phone }) }
         : { id: patient.toString(), name: '', email: '' },
     ...(o.forPerson && { forMember: toForMemberDto(o.forPerson) }),
     branch: toRef(o.branchId as Ref),

@@ -7,10 +7,12 @@ import { currentUser } from '../../core/middleware/authenticate.js';
 import { authService, type AuthResult, type ClientContext } from './auth.service.js';
 import type {
   ChangePasswordInput,
+  CompleteSignupInput,
   ForgotPasswordInput,
   LoginInput,
-  RegisterInput,
+  RequestOtpInput,
   ResetPasswordInput,
+  VerifyOtpInput,
 } from './auth.validators.js';
 
 // The refresh token lives in an httpOnly cookie scoped to the auth routes:
@@ -31,20 +33,32 @@ const readRefreshToken = (req: Request): string | undefined => req.cookies?.[REF
 
 function sendAuthResult(
   res: Response,
-  { user, accessToken, refreshToken, refreshTokenExpiresAt }: AuthResult,
+  { user, access, accessToken, refreshToken, refreshTokenExpiresAt }: AuthResult,
   status = 200,
 ) {
   res.cookie(REFRESH_TOKEN_COOKIE, refreshToken, { ...cookieOptions, expires: refreshTokenExpiresAt });
-  sendSuccess(res, { user, accessToken }, { status });
+  sendSuccess(res, { user, access, accessToken }, { status });
 }
 
 export const authController = {
-  async register(req: Request, res: Response) {
-    sendAuthResult(res, await authService.register(req.body as RegisterInput, clientContext(req)), 201);
+  async requestOtp(req: Request, res: Response) {
+    sendSuccess(res, await authService.requestOtp(req.body as RequestOtpInput));
   },
 
-  async login(req: Request, res: Response) {
-    sendAuthResult(res, await authService.login(req.body as LoginInput, clientContext(req)));
+  async verifyOtp(req: Request, res: Response) {
+    const result = await authService.verifyOtp(req.body as VerifyOtpInput, clientContext(req));
+    if (result.status === 'new_user') return sendSuccess(res, result);
+    const { refreshToken, refreshTokenExpiresAt, ...session } = result;
+    res.cookie(REFRESH_TOKEN_COOKIE, refreshToken, { ...cookieOptions, expires: refreshTokenExpiresAt });
+    sendSuccess(res, { status: session.status, user: session.user, access: session.access, accessToken: session.accessToken });
+  },
+
+  async completeSignup(req: Request, res: Response) {
+    sendAuthResult(res, await authService.completeSignup(req.body as CompleteSignupInput, clientContext(req)), 201);
+  },
+
+  async adminLogin(req: Request, res: Response) {
+    sendAuthResult(res, await authService.adminLogin(req.body as LoginInput, clientContext(req)));
   },
 
   async refresh(req: Request, res: Response) {

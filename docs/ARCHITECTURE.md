@@ -25,9 +25,9 @@ backend/src/
 │   ├── health.ts         # /health (liveness), /ready (MongoDB + Redis)
 │   └── openapi.ts        # builds the spec, serves Swagger UI at /api/docs
 ├── core/                 # cross-cutting, business-agnostic
-│   ├── auth/             # roles, JWT sign/verify
+│   ├── auth/             # account types, permission catalogue, JWT sign/verify
 │   ├── http/             # response envelope, pagination, shared Zod schemas
-│   ├── middleware/       # authenticate/authorize, validate, error handler, security
+│   ├── middleware/       # authenticate, requirePermission/patientOr, validate, error handler, security
 │   ├── openapi/          # registry + response helpers
 │   ├── errors.ts         # AppError + error codes
 │   ├── logger.ts         # pino
@@ -40,6 +40,8 @@ backend/src/
 └── modules/
     ├── auth/             # register, login, refresh, logout, sessions
     ├── users/            # user model and admin queries
+    ├── roles/            # admin roles (name + permissions), access resolution for tokens
+    ├── staff/            # admin-panel (staff) accounts: create, role, enable/disable, password
     ├── branches/         # hospital locations
     ├── departments/      # specialities (shared by branches)
     ├── doctors/          # doctor profiles, fee, slot length, weekly OPD hours (per branch)
@@ -47,7 +49,9 @@ backend/src/
     ├── memberships/      # plans, and patients' memberships (purchase, benefits)
     ├── appointments/     # availability from schedules, booking, status lifecycle
     ├── lab-orders/       # diagnostic orders, status, report files (/diagnostics/orders)
-    ├── payments/         # Razorpay + counter payments, receipts, revenue
+    ├── home-collection/  # home sample collection: areas, slots, bookings, technicians, samples, lab reports, refunds
+    ├── inbox/            # in-app notifications + email/SMS/WhatsApp delivery log
+    ├── payments/         # Razorpay + counter payments, receipts, refunds, revenue
     ├── files/            # signed download links for locally stored files
     ├── dashboard/        # admin overview aggregates
     └── notifications/    # email queue + processor
@@ -92,7 +96,7 @@ request
   → pino-http (request id, access log)
   → helmet, cors, json body (1 MB), cookies
   → rate limiter (/api/v1)
-  → router → [authenticate] → [authorize(roles)] → validate({ body, query, params })
+  → router → [authenticate] → [requirePermission(...)] → validate({ body, query, params })
   → controller → service → repository → MongoDB
   → sendSuccess()                        →  { success: true, data, meta? }
   ↘ any thrown error → errorHandler      →  { success: false, error: { code, message, details?, requestId } }
@@ -119,8 +123,24 @@ maps `ZodError` → 422, Mongo duplicate key → 409, cast errors / malformed JS
 - **Reuse detection:** a refresh token with a valid signature whose session is already gone has been used before,
   so a copy may have been stolen. All of that user's sessions are revoked and they must log in again.
 - **Logout:** `/auth/logout` ends the current session; `/auth/logout-all` ends every session of the user.
-- **Authorization:** `authenticate` then `authorize('admin', 'doctor')` on the route. Roles are in
-  `core/auth/roles.ts`. Resource-level checks (e.g. "a patient sees only their own records") belong in the service.
+- **Authorization (RBAC):** two account types (`user.role`): `patient`, and `admin` for every admin-panel
+  (staff) account. What a staff account may do comes from its **role**: a `Role` document (`modules/roles`) with
+  a name and a list of permissions from the catalogue in `core/auth/permissions.ts` (`appointments.view`,
+  `payments.manage`, …). Roles are created in the admin panel (Roles & permissions); staff accounts are created
+  there too (Staff accounts), each with one role. Public sign-up only creates patients.
+  - **Super Admin** is a system role (`isSuperAdmin`) that always has every permission, new ones included, and
+    cannot be edited or deleted. An admin account with no `roleId` (the seeded first admin) is a Super Admin.
+  - **Tokens:** on sign-in and every refresh the account's permissions are resolved and put in the access token
+    (`perms` claim) and in the auth payload (`access: { role, permissions }`). Changing a staff member's role or
+    disabling them ends their sessions; editing a role's permissions applies at their next refresh (≤ access TTL).
+  - **Routes** check permissions, never role names: `requirePermission('payments.view')` for admin-only routes,
+    `patientOr('appointments.manage')` for routes both panels use (patients are limited to their own records in
+    the service), `authorize('patient')` for patient-only routes.
+  - **No escalation:** a role can only grant, and a staff account only be given, permissions the caller holds;
+    the last active Super Admin cannot be disabled or moved to another role.
+  - `POST /auth/admin/login` is the admin console's sign-in: it refuses patient accounts.
+  - The admin panel shows only the sidebar items whose `permission` the session has (`layouts/navigation.ts`)
+    and `AdminPermissionGate` shows *Access denied* for any page under an item the role lacks.
 
 ### Background jobs
 
@@ -139,7 +159,7 @@ Jobs retry 3 times with exponential backoff. The API never runs processors. `wor
 ### Payments
 
 - One `Payment` collection for every channel. `purpose` + `referenceId` point at what was paid for
-  (`appointment`, `membership`, `lab_order`); a unique partial index on them (where `status: paid`) means
+  (`appointment`, `membership`, `lab_order`, `home_collection`); a unique partial index on them (where `status: paid`) means
   an item can never be paid twice, whichever way the money comes in.
 - Modules that sell something register a **payable** handler (`registerPayable`) with `describe()`
   (amount, owner, whether it can be paid) and an idempotent `markPaid()`. Payments never imports them.
@@ -239,6 +259,40 @@ app → layouts → features → components / lib / stores / types
 - Mutations: `isPending` on the submit `Button` (`isLoading`). Errors go through `applyServerErrors()`, which puts
   422 field errors on the matching inputs and returns a form-level message for everything else.
 - Render crashes and unknown routes are caught by the router's `RouteError` boundary.
+
+### Home sample collection
+
+The app has **two panels only: patient and admin.** No other role signs in for this feature.
+
+- **Patient:** checks the PIN code, picks tests, who it's for, address, preparation, a time slot, and pays
+  online or on collection. "My home collections" shows the progress, **who is coming** (technician name,
+  phone, ID), delays, payment, refunds and released reports.
+- **Admin:** approves/rejects, assigns a technician, records the visit as the technician reports it
+  (on the way, reached, running late, samples collected with ID/preparation checks and cash taken, or
+  unsuccessful with a reason, samples received at lab), works the sample list (receive, process, reject and
+  ask for a new sample), uploads reports and releases them to the patient, reschedules, cancels, refunds,
+  and manages technicians and settings.
+- **Technicians** are staff records (name, phone, employee code, branch, weekly hours, leave) — no login.
+
+Bookings, samples, reports, refunds, addresses and activity are separate collections linked by ids; every
+change is written to `HomeCollectionActivity` (who, from/to status, note).
+
+- **No overbooking:** places per window live in `HomeCollectionSlot` counters, taken with one conditional
+  `$inc` (`booked < capacity`). Capacity is `min(slotCapacity, technicians on duty)`. Unique partial indexes
+  stop one person booking a window twice and one technician holding two visits at once.
+- **Idempotency:** bookings carry an `idempotencyKey` (a retried request returns the same booking); visit
+  updates carry a `clientEventId`, so a double click is applied once.
+- **Payments:** online bookings hold their place for `paymentHoldMinutes`, then expire (lazily). A payment
+  arriving late revives the booking (or asks for a new time if the place went); one for a cancelled
+  booking is refunded. Refunds go through `paymentService.refund` (Razorpay / test gateway / by hand); a
+  failed refund is recorded and can be retried from the admin.
+- **Statuses:** pending_payment → confirmed → approved → assigned → on_the_way → reached → collected /
+  partially_collected / collection_failed → at_lab → processing → partial_report → completed, with
+  reschedule_required (holidays, leave), recollection_required (lab rejection, partial collection),
+  cancelled, rejected, expired. Transitions are conditional updates (409 on a concurrent change).
+- **Reports** reach the patient only after the admin releases them, and only when the booking is paid.
+- **Admin settings** (`/home-collection/settings`): PIN codes → branch, charges, tax, windows, capacity,
+  working days, holidays (new holidays move bookings to reschedule_required), policies, channels, templates.
 
 ### Panels and routing
 

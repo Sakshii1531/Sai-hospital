@@ -21,6 +21,7 @@ import { Avatar } from '@/components/ui';
 import { LiveQueueLine, useMyAppointments } from '@/features/appointments';
 import { useAuth } from '@/features/auth';
 import { BannerCarousel } from '@/features/banners';
+import { BlogCard, usePublishedBlogs } from '@/features/blogs';
 import { useDepartments } from '@/features/departments';
 import { useDoctors } from '@/features/doctors';
 import { describeBenefits, formatValidity, usePlans } from '@/features/memberships';
@@ -179,6 +180,7 @@ export function MobileHome() {
   const departments = useDepartments({ page: 1, limit: 8, isActive: 'true' });
   const doctors = useDoctors({ page: 1, limit: 8, isActive: 'true' });
   const plans = usePlans({ page: 1, limit: 10, isActive: 'true' });
+  const blogs = usePublishedBlogs({ page: 1, limit: 5 });
   const actions = user?.role === 'patient' ? PATIENT_ACTIONS : GUEST_ACTIONS;
 
   return (
@@ -309,6 +311,18 @@ export function MobileHome() {
               {plans.data.items.map((plan) => (
                 <li key={plan.id} className="w-[58%] max-w-[15rem] shrink-0 snap-start">
                   <PlanSlide plan={plan} />
+                </li>
+              ))}
+            </Carousel>
+          </Block>
+        )}
+
+        {blogs.data && blogs.data.items.length > 0 && (
+          <Block title="Health insights" to="/blogs">
+            <Carousel>
+              {blogs.data.items.map((b) => (
+                <li key={b.id} className="flex w-[78%] max-w-[18rem] shrink-0 snap-start">
+                  <BlogCard blog={b} className="w-full" />
                 </li>
               ))}
             </Carousel>

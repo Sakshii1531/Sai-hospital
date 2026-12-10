@@ -3,7 +3,7 @@ import multer from 'multer';
 
 import { AppError } from '../../core/errors.js';
 import { idParamsSchema } from '../../core/http/schemas.js';
-import { authorize, optionalAuthenticate } from '../../core/middleware/authenticate.js';
+import { optionalAuthenticate, requirePermission } from '../../core/middleware/authenticate.js';
 import { validate } from '../../core/middleware/validate.js';
 import { doctorController } from './doctor.controller.js';
 import { createDoctorSchema, listDoctorsQuerySchema, updateDoctorSchema } from './doctor.validators.js';
@@ -31,27 +31,27 @@ function uploadPhoto(req: Request, res: Response, next: NextFunction) {
 
 export const doctorRouter = Router();
 
-// Public catalogue: anyone may read; every other route below calls authorize().
+// Public catalogue: anyone may read; every other route below checks a permission.
 doctorRouter.use(optionalAuthenticate);
 doctorRouter.get('/', validate({ query: listDoctorsQuerySchema }), doctorController.list);
 doctorRouter.get('/:id', validate({ params: idParamsSchema }), doctorController.getById);
-doctorRouter.post('/', authorize('admin'), validate({ body: createDoctorSchema }), doctorController.create);
+doctorRouter.post('/', requirePermission('doctors.manage'), validate({ body: createDoctorSchema }), doctorController.create);
 doctorRouter.patch(
   '/:id',
-  authorize('admin'),
+  requirePermission('doctors.manage'),
   validate({ params: idParamsSchema, body: updateDoctorSchema }),
   doctorController.update,
 );
 doctorRouter.put(
   '/:id/photo',
-  authorize('admin'),
+  requirePermission('doctors.manage'),
   validate({ params: idParamsSchema }),
   uploadPhoto,
   doctorController.setPhoto,
 );
 doctorRouter.delete(
   '/:id/photo',
-  authorize('admin'),
+  requirePermission('doctors.manage'),
   validate({ params: idParamsSchema }),
   doctorController.removePhoto,
 );

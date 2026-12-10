@@ -1,4 +1,4 @@
-import { Schema, model, type Types } from 'mongoose';
+import { Query, Schema, model, type Types } from 'mongoose';
 
 import { DEFAULT_ROLE, ROLES, type Role } from '../../core/auth/roles.js';
 
@@ -15,9 +15,16 @@ export const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'] a
 export interface User {
   _id: Types.ObjectId;
   name: string;
-  email: string;
-  passwordHash: string;
+  /** Staff sign in with it. Patients sign in by mobile OTP; for them it is an optional contact. */
+  email?: string;
+  /** Staff only: patients have no password. */
+  passwordHash?: string;
+  /** Patients: the verified mobile they sign in with, 10 digits ("9876543210"). */
+  mobile?: string;
+  /** Account type: `patient`, or `admin` for every admin-panel (staff) account. */
   role: Role;
+  /** Staff accounts: the admin role whose permissions they have. An admin without one is a Super Admin. */
+  roleId?: Types.ObjectId;
   isActive: boolean;
   /** Optional profile details, filled in by the user. */
   phone?: string;
@@ -43,12 +50,32 @@ export interface User {
   updatedAt: Date;
 }
 
+/**
+ * Required for staff accounts, not for patients. Checked when an account is saved; updates
+ * (where `this` is the query, not the account) leave it to the services.
+ */
+function staffOnly(this: unknown) {
+  return !(this instanceof Query) && (this as User).role !== 'patient';
+}
+
 const userSchema = new Schema<User>(
   {
     name: { type: String, required: true, trim: true, maxlength: 100 },
-    email: { type: String, required: true, unique: true, lowercase: true, trim: true },
-    passwordHash: { type: String, required: true, select: false },
+    // Unique when present; patients may have none (see ensureUserIndexes for older databases).
+    email: {
+      type: String,
+      lowercase: true,
+      trim: true,
+      required: staffOnly,
+    },
+    passwordHash: {
+      type: String,
+      select: false,
+      required: staffOnly,
+    },
+    mobile: { type: String, trim: true },
     role: { type: String, enum: ROLES, default: DEFAULT_ROLE, required: true, index: true },
+    roleId: { type: Schema.Types.ObjectId, ref: 'Role', index: { sparse: true } },
     isActive: { type: Boolean, default: true, required: true },
     phone: { type: String, trim: true },
     dateOfBirth: { type: String },
@@ -78,4 +105,18 @@ const userSchema = new Schema<User>(
   { timestamps: true },
 );
 
+userSchema.index({ email: 1 }, { unique: true, partialFilterExpression: { email: { $type: 'string' } } });
+userSchema.index({ mobile: 1 }, { unique: true, partialFilterExpression: { mobile: { $type: 'string' } } });
+
 export const UserModel = model<User>('User', userSchema);
+
+/**
+ * Databases created before mobile sign-in have `email_1` as a plain unique index, which treats
+ * every account without an email as a duplicate. Replace it with the partial one above.
+ */
+export async function ensureUserIndexes() {
+  const indexes = await UserModel.collection.indexes().catch(() => []);
+  const email = indexes.find((i) => i.name === 'email_1');
+  if (email && !email.partialFilterExpression) await UserModel.collection.dropIndex('email_1');
+  await UserModel.createIndexes();
+}

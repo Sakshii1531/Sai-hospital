@@ -39,15 +39,34 @@ export function GuestOnly() {
   return <Outlet />;
 }
 
-function AccessDenied({ homePath }: { homePath: string }) {
+interface AccessDeniedProps {
+  /** Where the button goes; no button without one. */
+  homePath?: string;
+  homeLabel?: string;
+  message?: string;
+  /** Inside a panel (under its header and sidebar) instead of a full page. */
+  inline?: boolean;
+}
+
+export function AccessDenied({
+  homePath,
+  homeLabel = 'Go to my dashboard',
+  message = "Your account doesn't have permission to open this area.",
+  inline,
+}: AccessDeniedProps) {
+  const Wrapper = inline ? 'section' : 'main';
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center gap-4 p-6 text-center">
+    <Wrapper
+      className={`flex flex-col items-center justify-center gap-4 p-6 text-center ${inline ? 'py-20' : 'min-h-screen'}`}
+    >
       <ShieldAlert className="size-10 text-red-600" aria-hidden="true" />
       <h1 className="text-2xl font-semibold">Access denied</h1>
-      <p className="max-w-sm text-slate-600">Your account doesn't have permission to open this area.</p>
-      <Link to={homePath} className={buttonStyles({ variant: 'secondary' })}>
-        Go to my dashboard
-      </Link>
-    </main>
+      <p className="max-w-sm text-slate-600">{message}</p>
+      {homePath && (
+        <Link to={homePath} className={buttonStyles({ variant: 'secondary' })}>
+          {homeLabel}
+        </Link>
+      )}
+    </Wrapper>
   );
 }

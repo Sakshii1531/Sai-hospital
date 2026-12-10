@@ -15,10 +15,10 @@ interface ReceiptButtonProps extends Omit<ComponentProps<typeof Button>, 'onClic
   label?: string;
 }
 
-/** "Download receipt" (PDF) for a paid payment; renders nothing for unpaid ones. */
+/** "Download invoice" (PDF) for a paid payment; renders nothing for unpaid ones. */
 export function ReceiptButton({
   payment,
-  label = 'Download receipt',
+  label = 'Download invoice',
   className,
   ...rest
 }: ReceiptButtonProps) {

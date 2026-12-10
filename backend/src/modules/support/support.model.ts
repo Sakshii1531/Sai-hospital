@@ -4,6 +4,9 @@ export const CONVERSATION_STATUSES = ['open', 'closed'] as const;
 export type ConversationStatus = (typeof CONVERSATION_STATUSES)[number];
 export const SENDERS = ['visitor', 'support'] as const;
 export type Sender = (typeof SENDERS)[number];
+/** Where the conversation started: the chat widget or the Contact page form. */
+export const CONVERSATION_SOURCES = ['chat', 'contact_form'] as const;
+export type ConversationSource = (typeof CONVERSATION_SOURCES)[number];
 
 /**
  * A support chat. Started by a signed-in patient (patientId) or a website guest, who gets a
@@ -16,6 +19,7 @@ export interface SupportConversation {
   phone?: string;
   email?: string;
   tokenHash?: string;
+  source: ConversationSource;
   status: ConversationStatus;
   lastMessage: string;
   lastSender: Sender;
@@ -44,6 +48,7 @@ const conversationSchema = new Schema<SupportConversation>(
     phone: { type: String, trim: true },
     email: { type: String, trim: true, lowercase: true },
     tokenHash: { type: String, select: false },
+    source: { type: String, enum: CONVERSATION_SOURCES, default: 'chat' },
     status: { type: String, enum: CONVERSATION_STATUSES, default: 'open' },
     lastMessage: { type: String, default: '' },
     lastSender: { type: String, enum: SENDERS, default: 'visitor' },

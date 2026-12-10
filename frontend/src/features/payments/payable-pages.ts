@@ -17,6 +17,12 @@ export const PAYABLE_PAGES: Record<
     listLabel: 'My reports',
     counterHint: 'Pay at the lab counter when you give your sample.',
   },
+  home_collection: {
+    noun: 'Home collection',
+    listPath: '/my-home-collections',
+    listLabel: 'My home collections',
+    counterHint: 'Pay the technician when they collect your sample.',
+  },
   membership: {
     noun: 'Membership',
     listPath: '/my-membership',

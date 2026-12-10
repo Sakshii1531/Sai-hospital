@@ -2,15 +2,20 @@ import { z } from 'zod';
 
 import { ROLES } from '../../core/auth/roles.js';
 import { paginationQuerySchema } from '../../core/http/pagination.js';
-import { dateOnlySchema, phoneSchema } from '../../core/http/schemas.js';
+import { dateOnlySchema, emailSchema, phoneSchema } from '../../core/http/schemas.js';
 import { BLOOD_GROUPS, GENDERS } from './user.model.js';
 
 /** Public shape of a user in every API response. */
 export const UserSchema = z.object({
   id: z.string(),
   name: z.string(),
-  email: z.email(),
+  /** Staff always have one; for patients it is an optional contact address. */
+  email: z.email().optional(),
+  /** Patients: the verified mobile they sign in with, 10 digits. */
+  mobile: z.string().optional(),
   role: z.enum(ROLES),
+  /** Staff accounts: their admin role (see /roles). */
+  roleId: z.string().optional(),
   isActive: z.boolean(),
   phone: z.string().optional(),
   dateOfBirth: z.string().optional(),
@@ -39,10 +44,14 @@ const birthDateSchema = dateOnlySchema.refine((value) => {
   return !Number.isNaN(date) && value >= '1900-01-01' && date <= Date.now();
 }, 'Enter a real date of birth');
 
-/** The signed-in user edits their own profile (not email, role or status). */
+/**
+ * The signed-in user edits their own profile (not the sign-in mobile, role or status). Patients
+ * may add or change an email for receipts and updates; staff emails are changed by an admin.
+ */
 export const updateProfileSchema = z
   .object({
     name: z.string().trim().min(2).max(100).optional(),
+    email: clearable(emailSchema),
     phone: clearable(phoneSchema),
     dateOfBirth: clearable(birthDateSchema),
     gender: clearable(z.enum(GENDERS)),

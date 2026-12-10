@@ -1,7 +1,7 @@
 import { Router } from 'express';
 
 import { idParamsSchema } from '../../core/http/schemas.js';
-import { authorize, optionalAuthenticate } from '../../core/middleware/authenticate.js';
+import { optionalAuthenticate, requirePermission } from '../../core/middleware/authenticate.js';
 import { validate } from '../../core/middleware/validate.js';
 import { diagnosticTestController } from './diagnostic-test.controller.js';
 import {
@@ -13,7 +13,7 @@ import {
 /** Mounted at /diagnostics. Orders and reports will live beside `/tests` (phase 2). */
 export const diagnosticsRouter = Router();
 
-// Public catalogue: anyone may read; every other route below calls authorize().
+// Public catalogue: anyone may read; every other route below checks a permission.
 diagnosticsRouter.use(optionalAuthenticate);
 diagnosticsRouter.get(
   '/tests',
@@ -24,13 +24,13 @@ diagnosticsRouter.get('/tests/categories', diagnosticTestController.categories);
 diagnosticsRouter.get('/tests/:id', validate({ params: idParamsSchema }), diagnosticTestController.getById);
 diagnosticsRouter.post(
   '/tests',
-  authorize('admin'),
+  requirePermission('diagnostics.manage'),
   validate({ body: createDiagnosticTestSchema }),
   diagnosticTestController.create,
 );
 diagnosticsRouter.patch(
   '/tests/:id',
-  authorize('admin'),
+  requirePermission('diagnostics.manage'),
   validate({ params: idParamsSchema, body: updateDiagnosticTestSchema }),
   diagnosticTestController.update,
 );

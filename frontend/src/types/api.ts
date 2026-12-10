@@ -13,6 +13,12 @@ export type QueryOf<P extends keyof paths> = paths[P] extends { get: { parameter
 
 export type User = Schemas['User'];
 export type Role = User['role'];
+/** An admin-panel permission, e.g. `appointments.manage`. */
+export type Permission = Schemas['Permission'];
+/** The admin role and permissions a session was issued with (none for patients). */
+export type Access = Schemas['Access'];
+export type AdminRole = Schemas['Role'];
+export type PermissionCatalogue = Schemas['PermissionCatalogue'];
 export type Branch = Schemas['Branch'];
 export type Department = Schemas['Department'];
 export type Doctor = Schemas['Doctor'];
@@ -32,8 +38,11 @@ export type PaymentMethod = Payment['method'];
 export type PaymentPurpose = Payment['purpose'];
 export type Revenue = Schemas['Revenue'];
 export type SiteSettings = Schemas['SiteSettings'];
+export type AboutPage = Schemas['AboutPage'];
 export type Faq = Schemas['Faq'];
 export type Banner = Schemas['Banner'];
+export type Blog = Schemas['Blog'];
+export type BlogSummary = Schemas['BlogSummary'];
 export type Review = Schemas['Review'];
 export type PaginationMeta = Schemas['PaginationMeta'];
 export type ApiErrorBody = Schemas['ApiError']['error'];

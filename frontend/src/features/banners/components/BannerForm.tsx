@@ -34,6 +34,7 @@ const QUICK_LINKS = [
   { label: 'Find a doctor', to: '/doctors' },
   { label: 'Lab tests', to: '/tests' },
   { label: 'Membership', to: '/membership' },
+  { label: 'About us', to: '/about' },
   { label: 'Contact', to: '/contact' },
 ];
 

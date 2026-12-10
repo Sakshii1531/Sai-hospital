@@ -37,3 +37,13 @@ export const WEEKDAYS = [
   'Friday',
   'Saturday',
 ] as const;
+
+/** "9876543210" → "+91 98765 43210" */
+export const formatMobile = (mobile: string) => `+91 ${mobile.slice(0, 5)} ${mobile.slice(5)}`;
+
+/**
+ * How to reach a person, for the line under their name: their email, else their phone (patients
+ * who sign in by mobile may have no email).
+ */
+export const contactLine = (p: { email?: string; phone?: string; mobile?: string }) =>
+  p.email || p.phone || (p.mobile ? formatMobile(p.mobile) : '');

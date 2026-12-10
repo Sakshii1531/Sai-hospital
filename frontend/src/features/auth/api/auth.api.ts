@@ -4,8 +4,15 @@ import type { Schemas, User } from '@/types/api';
 type AuthResult = Schemas['AuthResult'];
 
 export const authApi = {
-  login: (input: Schemas['LoginRequest']) => http.post<AuthResult>('/auth/login', input),
-  register: (input: Schemas['RegisterRequest']) => http.post<AuthResult>('/auth/register', input),
+  /** Patients, step 1: text a sign-in code to this mobile. */
+  requestOtp: (input: Schemas['RequestOtpRequest']) => http.post<Schemas['OtpSent']>('/auth/otp/request', input),
+  /** Patients, step 2: the code. Signs in, or (new number) returns a token to finish signing up. */
+  verifyOtp: (input: Schemas['VerifyOtpRequest']) => http.post<Schemas['VerifyOtpResult']>('/auth/otp/verify', input),
+  /** Patients, step 3 for a new number: name, optional email, terms. */
+  completeSignup: (input: Schemas['CompleteSignupRequest']) =>
+    http.post<AuthResult>('/auth/otp/complete-signup', input),
+  /** Staff: the admin panel's email + password sign-in. */
+  adminLogin: (input: Schemas['LoginRequest']) => http.post<AuthResult>('/auth/admin/login', input),
   logout: () => http.post<void>('/auth/logout'),
   logoutAll: () => http.post<void>('/auth/logout-all'),
   changePassword: (input: Schemas['ChangePasswordRequest']) =>

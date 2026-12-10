@@ -4,10 +4,12 @@ import swaggerUi from 'swagger-ui-express';
 
 import { API_V1_PREFIX } from '../config/constants.js';
 import { registry } from '../core/openapi/registry.js';
+import { registerAboutDocs } from '../modules/about/index.js';
 import { registerAccountDocs } from '../modules/account/index.js';
 import { registerAppointmentDocs } from '../modules/appointments/index.js';
 import { registerAuthDocs } from '../modules/auth/index.js';
 import { registerBannerDocs } from '../modules/banners/index.js';
+import { registerBlogDocs } from '../modules/blogs/index.js';
 import { registerBranchDocs } from '../modules/branches/index.js';
 import { registerDashboardDocs } from '../modules/dashboard/index.js';
 import { registerDepartmentDocs } from '../modules/departments/index.js';
@@ -15,13 +17,17 @@ import { registerDiagnosticsDocs } from '../modules/diagnostics/index.js';
 import { registerDoctorDocs } from '../modules/doctors/index.js';
 import { registerFamilyDocs } from '../modules/family/index.js';
 import { registerFaqDocs } from '../modules/faqs/index.js';
+import { registerHomeCollectionDocs } from '../modules/home-collection/index.js';
+import { registerInboxDocs } from '../modules/inbox/index.js';
 import { registerLabOrderDocs } from '../modules/lab-orders/index.js';
 import { registerMembershipsDocs } from '../modules/memberships/index.js';
 import { registerNewsletterDocs } from '../modules/newsletter/index.js';
 import { registerPaymentDocs } from '../modules/payments/index.js';
 import { registerReportsDocs } from '../modules/reports/index.js';
 import { registerReviewDocs } from '../modules/reviews/index.js';
+import { registerRoleDocs } from '../modules/roles/index.js';
 import { registerSettingsDocs } from '../modules/settings/index.js';
+import { registerStaffDocs } from '../modules/staff/index.js';
 import { registerSupportDocs } from '../modules/support/index.js';
 import { registerUserDocs } from '../modules/users/index.js';
 
@@ -31,6 +37,8 @@ export function getOpenApiDocument() {
   if (!document) {
     registerAuthDocs();
     registerUserDocs();
+    registerRoleDocs();
+    registerStaffDocs();
     registerBranchDocs();
     registerDepartmentDocs();
     registerDoctorDocs();
@@ -41,14 +49,18 @@ export function getOpenApiDocument() {
     registerPaymentDocs();
     registerDashboardDocs();
     registerSettingsDocs();
+    registerAboutDocs();
     registerSupportDocs();
     registerFaqDocs();
     registerFamilyDocs();
     registerAccountDocs();
     registerReportsDocs();
     registerBannerDocs();
+    registerBlogDocs();
     registerReviewDocs();
     registerNewsletterDocs();
+    registerHomeCollectionDocs();
+    registerInboxDocs();
 
     document = new OpenApiGeneratorV31(registry.definitions).generateDocument({
       openapi: '3.1.0',

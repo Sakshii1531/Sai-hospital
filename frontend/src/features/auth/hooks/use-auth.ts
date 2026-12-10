@@ -3,8 +3,8 @@ import { useEffect } from 'react';
 
 import { refreshSession } from '@/lib/api-client';
 import { listenForSessionChanges, shareSession, shareSignOut } from '@/lib/session-sync';
-import { useAuthStore } from '@/stores/auth-store';
-import type { User } from '@/types/api';
+import { useAuthStore, type Session } from '@/stores/auth-store';
+import type { Permission } from '@/types/api';
 
 import { authApi } from '../api/auth.api';
 
@@ -12,7 +12,7 @@ import { authApi } from '../api/auth.api';
 function useStartSession() {
   const queryClient = useQueryClient();
   const setSession = useAuthStore((s) => s.setSession);
-  return (session: { accessToken: string; user: User }) => {
+  return (session: Session) => {
     const previous = useAuthStore.getState().user;
     // A different account in this tab: nothing cached for the previous one may show.
     if (previous && previous.id !== session.user.id) queryClient.clear();
@@ -21,13 +21,32 @@ function useStartSession() {
   };
 }
 
-export function useLogin() {
-  return useMutation({ mutationFn: authApi.login, onSuccess: useStartSession() });
+/** Patients: text a sign-in code. */
+export function useRequestOtp() {
+  return useMutation({ mutationFn: authApi.requestOtp });
 }
 
-export function useRegister() {
-  return useMutation({ mutationFn: authApi.register, onSuccess: useStartSession() });
+/** Patients: check the code. A known number is signed in straight away. */
+export function useVerifyOtp() {
+  const startSession = useStartSession();
+  return useMutation({
+    mutationFn: authApi.verifyOtp,
+    onSuccess: (result) => {
+      if (result.status === 'signed_in') startSession(result);
+    },
+  });
 }
+
+/** Patients with a new number: finish signing up, then they're signed in. */
+export function useCompleteSignup() {
+  return useMutation({ mutationFn: authApi.completeSignup, onSuccess: useStartSession() });
+}
+
+/** The admin panel's sign-in: staff accounts only. */
+export function useAdminLogin() {
+  return useMutation({ mutationFn: authApi.adminLogin, onSuccess: useStartSession() });
+}
+
 
 export function useLogout() {
   const queryClient = useQueryClient();
@@ -96,3 +115,14 @@ export const useAuth = () => {
   const user = useAuthStore((s) => s.user);
   return { status, user, isAuthenticated: status === 'authenticated' };
 };
+
+/**
+ * The signed-in staff member's admin role and permissions. `can('payments.view')` mirrors the
+ * server's check; use it to hide what the role may not use (the server refuses it anyway).
+ */
+export function usePermissions() {
+  const access = useAuthStore((s) => s.access);
+  const can = (...permissions: Permission[]) => permissions.every((p) => access.permissions.includes(p));
+  const canAny = (...permissions: Permission[]) => permissions.some((p) => access.permissions.includes(p));
+  return { role: access.role, permissions: access.permissions, can, canAny };
+}

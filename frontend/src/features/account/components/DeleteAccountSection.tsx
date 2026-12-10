@@ -1,24 +1,26 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { AlertTriangle, CalendarX, Lock, Trash2, Users } from 'lucide-react';
+import { AlertTriangle, CalendarX, KeyRound, MessageSquareText, Trash2, Users } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
 import { QueryState } from '@/components/feedback';
 import { Alert, Button, Modal, TextField } from '@/components/ui';
+import { getErrorMessage } from '@/lib/api-error';
 import { applyServerErrors } from '@/lib/form';
+import type { Schemas } from '@/types/api';
 
-import { useDeleteAccount, useDeletionCheck } from '../api';
+import { useDeleteAccount, useDeletionCheck, useSendDeletionCode } from '../api';
 
 const schema = z.object({
-  password: z.string().min(1, 'Enter your password to confirm'),
+  code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code we texted you'),
   confirm: z.literal(true, { error: 'Tick this box to confirm' }),
 });
 type Values = z.input<typeof schema>;
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-/** "Delete account" for patients: what it does, what blocks it, and a password-confirmed delete. */
+/** "Delete account" for patients: what it does, what blocks it, and a delete confirmed by a texted code. */
 export function DeleteAccountSection() {
   const [open, setOpen] = useState(false);
   return (
@@ -53,18 +55,29 @@ export function DeleteAccountSection() {
 function DeleteAccountDialog({ onCancel }: { onCancel: () => void }) {
   const check = useDeletionCheck(true);
   const remove = useDeleteAccount();
+  const sendCode = useSendDeletionCode();
+  const [sent, setSent] = useState<Schemas['OtpSent'] | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const {
     register,
     handleSubmit,
     setError,
+    setValue,
     formState: { errors },
-  } = useForm<Values>({ resolver: zodResolver(schema), defaultValues: { password: '' } });
+  } = useForm<Values>({ resolver: zodResolver(schema), defaultValues: { code: '' } });
 
-  const onSubmit = handleSubmit(({ password }) => {
+  const textCode = () => {
+    setFormError(null);
+    sendCode.mutate(undefined, {
+      onSuccess: setSent,
+      onError: (error) => setFormError(getErrorMessage(error)),
+    });
+  };
+
+  const onSubmit = handleSubmit(({ code }) => {
     setFormError(null);
     remove.mutate(
-      { password },
+      { code },
       {
         onError: (error) => setFormError(applyServerErrors(error, setError)),
       },
@@ -96,7 +109,7 @@ function DeleteAccountDialog({ onCancel }: { onCancel: () => void }) {
               <li className="flex gap-2.5">
                 <AlertTriangle className="mt-0.5 size-4 shrink-0 text-red-600" aria-hidden="true" />
                 Your name, contact and health details and photo are erased, and you are signed out on every
-                device. You can sign up again later with the same email, as a new account.
+                device. You can sign up again later with the same mobile number, as a new account.
               </li>
               {(c.willCancel.appointments > 0 || c.willCancel.labOrders > 0) && (
                 <li className="flex gap-2.5">
@@ -129,14 +142,51 @@ function DeleteAccountDialog({ onCancel }: { onCancel: () => void }) {
               Past visit, report and payment records are kept as the law requires, but no longer linked to
               your name or contact details.
             </p>
-            <TextField
-              label="Your password"
-              type="password"
-              autoComplete="current-password"
-              icon={<Lock />}
-              error={errors.password?.message}
-              {...register('password')}
-            />
+            {sent ? (
+              <div className="space-y-2">
+                <p className="flex items-start gap-2 text-sm text-slate-600">
+                  <MessageSquareText className="mt-0.5 size-4 shrink-0 text-brand-700" aria-hidden="true" />
+                  We texted a code to {sent.mobile}.{' '}
+                  <button
+                    type="button"
+                    className="font-semibold text-brand-700 hover:underline disabled:opacity-60"
+                    disabled={sendCode.isPending}
+                    onClick={textCode}
+                  >
+                    Send again
+                  </button>
+                </p>
+                {sent.devCode && (
+                  <Alert tone="info" title="Test mode: no SMS is sent">
+                    The code is <span className="font-mono font-semibold tracking-widest">{sent.devCode}</span>.{' '}
+                    <button
+                      type="button"
+                      className="font-semibold underline"
+                      onClick={() => setValue('code', sent.devCode!, { shouldValidate: true })}
+                    >
+                      Use it
+                    </button>
+                  </Alert>
+                )}
+                <TextField
+                  label="6-digit code"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  icon={<KeyRound />}
+                  error={errors.code?.message}
+                  {...register('code')}
+                />
+              </div>
+            ) : (
+              <div className="flex flex-col gap-2 rounded-lg border border-slate-200 p-3 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-sm text-slate-600">To confirm it&apos;s you, we&apos;ll text a code to your mobile.</p>
+                <Button type="button" variant="secondary" isLoading={sendCode.isPending} onClick={textCode}>
+                  <MessageSquareText className="size-4" aria-hidden="true" />
+                  Text me a code
+                </Button>
+              </div>
+            )}
             <label className="flex items-start gap-2.5 text-sm text-slate-700">
               <input
                 type="checkbox"
@@ -151,7 +201,7 @@ function DeleteAccountDialog({ onCancel }: { onCancel: () => void }) {
               <Button type="button" variant="secondary" onClick={onCancel}>
                 Keep my account
               </Button>
-              <Button type="submit" variant="danger" isLoading={remove.isPending}>
+              <Button type="submit" variant="danger" disabled={!sent} isLoading={remove.isPending}>
                 <Trash2 className="size-4" aria-hidden="true" />
                 Delete account
               </Button>

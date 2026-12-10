@@ -41,7 +41,7 @@ import type {
   UpdateAppointmentStatusInput,
 } from './appointment.validators.js';
 
-type Ref = Types.ObjectId | { _id: Types.ObjectId; name: string; email?: string };
+type Ref = Types.ObjectId | { _id: Types.ObjectId; name: string; email?: string; phone?: string };
 
 /** Furthest ahead a patient can book. */
 const MAX_DAYS_AHEAD = 60;
@@ -81,7 +81,7 @@ export function toAppointmentDto(a: Appointment): AppointmentDto {
     id: a._id.toString(),
     patient:
       'name' in patient
-        ? { id: patient._id.toString(), name: patient.name, email: patient.email ?? '' }
+        ? { id: patient._id.toString(), name: patient.name, email: patient.email ?? '', ...(patient.phone && { phone: patient.phone }) }
         : { id: patient.toString(), name: '', email: '' },
     ...(a.forPerson && { forMember: toForMemberDto(a.forPerson) }),
     doctor: toRef(a.doctorId as Ref),

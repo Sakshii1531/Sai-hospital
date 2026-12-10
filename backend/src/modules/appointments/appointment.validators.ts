@@ -7,7 +7,8 @@ import { APPOINTMENT_STATUSES, PAYMENT_STATUSES } from './appointment.model.js';
 
 export const AppointmentSchema = z.object({
   id: z.string(),
-  patient: z.object({ id: z.string(), name: z.string(), email: z.string() }),
+  /** The patient: email ("" if none), and their phone when known. */
+  patient: z.object({ id: z.string(), name: z.string(), email: z.string(), phone: z.string().optional() }),
   /** Who the visit is for, when it's one of the patient's family members. */
   forMember: ForMemberSchema.optional(),
   doctor: nameRefSchema,

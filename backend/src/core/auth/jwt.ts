@@ -3,12 +3,16 @@ import { randomUUID } from 'node:crypto';
 import jwt, { type SignOptions } from 'jsonwebtoken';
 
 import { env } from '../../config/env.js';
+import { isPermission, type Permission } from './permissions.js';
 import { ROLES, type Role } from './roles.js';
 
 /** The authenticated principal attached to `req.user`. */
 export interface AuthUser {
   id: string;
+  /** Account type: `patient`, or an admin-panel account. What a panel account may do is `permissions`. */
   role: Role;
+  /** Resolved from the account's admin role when the token was issued. Empty for patients. */
+  permissions: Permission[];
 }
 
 /** What a valid refresh token identifies: the user and the session (`jti`) it belongs to. */
@@ -42,7 +46,7 @@ function verify(token: string, secret: string, type: TokenType): jwt.JwtPayload 
 // --- Access tokens: short-lived, sent as `Authorization: Bearer` -----------------
 
 export function signAccessToken(user: AuthUser): string {
-  return jwt.sign({ role: user.role, typ: 'access' }, env.JWT_ACCESS_SECRET, {
+  return jwt.sign({ role: user.role, perms: user.permissions, typ: 'access' }, env.JWT_ACCESS_SECRET, {
     ...baseOptions(),
     subject: user.id,
     expiresIn: env.JWT_ACCESS_TTL as SignOptions['expiresIn'],
@@ -54,7 +58,11 @@ export function verifyAccessToken(token: string): AuthUser | null {
   const payload = verify(token, env.JWT_ACCESS_SECRET, 'access');
   const role = payload?.role as Role | undefined;
   if (!payload || !role || !ROLES.includes(role)) return null;
-  return { id: payload.sub!, role };
+  const perms: unknown = payload.perms;
+  const permissions = Array.isArray(perms)
+    ? perms.filter((p): p is Permission => typeof p === 'string' && isPermission(p))
+    : [];
+  return { id: payload.sub!, role, permissions };
 }
 
 // --- Refresh tokens: long-lived, httpOnly cookie, one per session, rotated on use --

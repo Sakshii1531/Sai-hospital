@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import { SearchInput } from '@/components/data';
 import { SelectField } from '@/components/ui';
+import { contactLine } from '@/lib/format';
 
 import { useUsers } from '../hooks/use-users';
 
@@ -28,7 +29,7 @@ export function PatientPicker({
         value={value}
         error={error}
         onChange={(e) => onChange(e.target.value)}
-        options={items.map((p) => ({ value: p.id, label: `${p.name} · ${p.email}` }))}
+        options={items.map((p) => ({ value: p.id, label: `${p.name} · ${contactLine(p)}` }))}
       />
     </div>
   );

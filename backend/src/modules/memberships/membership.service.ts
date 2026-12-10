@@ -18,13 +18,13 @@ import type {
 } from './membership.validators.js';
 import { membershipPlanService } from './membership-plan.service.js';
 
-type Ref = Types.ObjectId | { _id: Types.ObjectId; name: string; email?: string };
+type Ref = Types.ObjectId | { _id: Types.ObjectId; name: string; email?: string; phone?: string };
 const oid = (id: string) => id as unknown as Types.ObjectId;
 
 const repository = {
   ...crudRepository(MembershipModel, {
     populate: [
-      { path: 'patientId', select: 'name email' },
+      { path: 'patientId', select: 'name email phone' },
       { path: 'planId', select: 'name' },
     ],
   }),
@@ -49,7 +49,7 @@ export function toMembershipDto(m: Membership): MembershipDto {
     id: m._id.toString(),
     patient:
       'name' in patient
-        ? { id: patient._id.toString(), name: patient.name, email: patient.email ?? '' }
+        ? { id: patient._id.toString(), name: patient.name, email: patient.email ?? '', ...(patient.phone && { phone: patient.phone }) }
         : { id: patient.toString(), name: '', email: '' },
     plan: { id: toRef(plan).id, name: m.name },
     price: m.price,

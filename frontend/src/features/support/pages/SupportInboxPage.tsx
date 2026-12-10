@@ -179,6 +179,11 @@ function Thread({ id, onBack }: { id: string; onBack: () => void }) {
                 Website guest
               </Badge>
             )}
+            {c.source === 'contact_form' && (
+              <Badge tone="info" icon={MessageSquareText}>
+                Contact form
+              </Badge>
+            )}
             {closed && (
               <Badge tone="success" icon={CircleCheck}>
                 Closed

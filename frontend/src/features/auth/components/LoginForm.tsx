@@ -7,12 +7,16 @@ import { Link } from 'react-router';
 import { Alert, Button, TextField } from '@/components/ui';
 import { applyServerErrors } from '@/lib/form';
 
-import { useLogin } from '../hooks/use-auth';
+import { useAdminLogin } from '../hooks/use-auth';
 import { loginSchema, type LoginFormValues } from '../schemas';
 import { AUTH_FIELD, PasswordToggle } from './field';
 
+/**
+ * The admin console's sign-in: hospital staff, with email and password. (Patients sign in on
+ * the website with their mobile number: see PatientSignIn.)
+ */
 export function LoginForm() {
-  const login = useLogin();
+  const login = useAdminLogin();
   const [formError, setFormError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const {

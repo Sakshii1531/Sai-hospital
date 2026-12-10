@@ -1,29 +1,41 @@
+import { Types } from 'mongoose';
+
 import type { Role } from '../../core/auth/roles.js';
 import { toSkip, type PaginationQuery } from '../../core/http/pagination.js';
 import { UserModel, type User } from './user.model.js';
 
 export interface NewUser {
   name: string;
-  email: string;
-  passwordHash: string;
+  /** Required for staff; patients signing up by mobile have none. */
+  email?: string;
+  passwordHash?: string;
+  /** Patients: the verified sign-in mobile (10 digits). */
+  mobile?: string;
   role?: Role;
+  roleId?: Types.ObjectId;
+  phone?: string;
   termsAcceptedAt?: Date;
   termsVersion?: string;
 }
 
 export interface UserListFilter {
   role?: Role;
+  /** Admin-panel accounts only (every non-patient). */
+  staff?: boolean;
+  roleId?: string;
   search?: string;
 }
 
 const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-function buildFilter({ role, search }: UserListFilter) {
+function buildFilter({ role, staff, roleId, search }: UserListFilter) {
   const filter: Record<string, unknown> = {};
   if (role) filter.role = role;
+  if (staff) filter.role = { $ne: 'patient' };
+  if (roleId) filter.roleId = new Types.ObjectId(roleId);
   if (search) {
     const pattern = new RegExp(escapeRegex(search), 'i');
-    filter.$or = [{ name: pattern }, { email: pattern }];
+    filter.$or = [{ name: pattern }, { email: pattern }, { mobile: pattern }, { phone: pattern }];
   }
   return filter;
 }
@@ -92,12 +104,54 @@ export const userRepository = {
     return UserModel.findOne({ email: email.toLowerCase() }).select('+passwordHash').lean<User>().exec();
   },
 
+  findByMobile(mobile: string) {
+    return UserModel.findOne({ mobile }).lean<User>().exec();
+  },
+
+  /**
+   * An older patient account (from before mobile sign-in) whose profile phone is this number,
+   * in any common spelling ("+91 98765 43210", "098765-43210"…). The most recently used wins.
+   */
+  findLegacyPatientByPhone(mobile: string) {
+    const digits = mobile.split('').join('[\\s-]*');
+    return UserModel.findOne({
+      role: 'patient',
+      mobile: { $exists: false },
+      deletedAt: { $exists: false },
+      phone: new RegExp(`^(?:\\+?91[\\s-]*|0)?${digits}$`),
+    })
+      .sort({ updatedAt: -1 })
+      .lean<User>()
+      .exec();
+  },
+
+  setMobile(id: string, mobile: string, phone?: string) {
+    return UserModel.findByIdAndUpdate(id, { mobile, ...(phone && { phone }) }, { new: true })
+      .lean<User>()
+      .exec();
+  },
+
   async existsByEmail(email: string) {
     return (await UserModel.exists({ email: email.toLowerCase() })) !== null;
   },
 
   countByRole(role: Role) {
     return UserModel.countDocuments({ role }).exec();
+  },
+
+  countByRoleIds(roleIds: string[]) {
+    return UserModel.aggregate<{ _id: Types.ObjectId; count: number }>([
+      { $match: { roleId: { $in: roleIds.map((id) => new Types.ObjectId(id)) }, deletedAt: { $exists: false } } },
+      { $group: { _id: '$roleId', count: { $sum: 1 } } },
+    ]).exec();
+  },
+
+  countActiveSuperAdmins(superAdminRoleId: string) {
+    return UserModel.countDocuments({
+      role: { $ne: 'patient' },
+      isActive: true,
+      $or: [{ roleId: new Types.ObjectId(superAdminRoleId) }, { roleId: { $exists: false } }],
+    }).exec();
   },
 
   async create(data: NewUser): Promise<User> {

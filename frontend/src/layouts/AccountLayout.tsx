@@ -7,6 +7,7 @@ import { useIsInstalledApp } from '@/hooks/use-installed-app';
 import { useIsDesktop } from '@/hooks/use-media-query';
 import { cn } from '@/lib/cn';
 import { mediaUrl } from '@/lib/media';
+import { contactLine } from '@/lib/format';
 
 import { AppLayout } from './AppLayout';
 import { accountNav } from './navigation';
@@ -83,7 +84,7 @@ function AccountSideMenu() {
           <Avatar name={user.name} src={mediaUrl(user.photoUrl)} size="md" />
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold text-slate-900">{user.name}</p>
-            <p className="truncate text-xs text-slate-500">{user.email}</p>
+            <p className="truncate text-xs text-slate-500">{contactLine(user)}</p>
           </div>
         </div>
       )}

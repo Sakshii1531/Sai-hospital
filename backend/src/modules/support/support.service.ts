@@ -4,6 +4,7 @@ import { Types } from 'mongoose';
 
 import type { AuthUser } from '../../core/auth/jwt.js';
 import { AppError } from '../../core/errors.js';
+import { hasPermissions, isPanelUser } from '../../core/middleware/authenticate.js';
 import { buildPaginationMeta, toSkip } from '../../core/http/pagination.js';
 import { searchFilter } from '../../infra/crud-repository.js';
 import { settingsService } from '../settings/index.js';
@@ -35,6 +36,7 @@ const toConversationDto = (c: SupportConversation): ConversationDto => ({
   ...(c.phone && { phone: c.phone }),
   ...(c.email && { email: c.email }),
   isPatient: Boolean(c.patientId),
+  source: c.source ?? 'chat',
   status: c.status,
   lastMessage: c.lastMessage,
   lastSender: c.lastSender,
@@ -71,7 +73,11 @@ async function sideOf(id: string, { user, token }: ChatRequester) {
     .lean<SupportConversation>()
     .exec();
   if (!conversation) throw AppError.notFound('Conversation not found');
-  if (user?.role === 'admin') return { conversation, side: 'support' as Sender };
+  // Staff answer as support, if their role covers the support chat; to anyone else it doesn't exist.
+  if (user && isPanelUser(user)) {
+    if (hasPermissions(user, ['support.manage'])) return { conversation, side: 'support' as Sender };
+    throw AppError.notFound('Conversation not found');
+  }
   if (user && conversation.patientId?.toString() === user.id)
     return { conversation, side: 'visitor' as Sender };
   if (token && conversation.tokenHash) {
@@ -128,19 +134,25 @@ async function history(conversationId: Types.ObjectId, after?: string) {
 }
 
 export const supportService = {
-  /** A visitor writes to support: reuses a patient's open chat, otherwise starts one. */
+  /**
+   * A visitor writes to support: a chat reuses a patient's open chat, otherwise starts one. A
+   * Contact page enquiry always starts its own conversation and works while live chat is off.
+   */
   async start(input: StartChatInput, user?: AuthUser) {
-    if (!(await settingsService.isChatEnabled())) {
+    const fromForm = input.source === 'contact_form';
+    if (!fromForm && !(await settingsService.isChatEnabled())) {
       throw AppError.forbidden('Chat is offline right now. Please call us instead.');
     }
-    if (user?.role === 'admin') throw AppError.forbidden('Staff reply from the admin console');
+    if (user && isPanelUser(user)) throw AppError.forbidden('Staff reply from the admin console');
 
     if (user) {
       const profile = await userService.getById(user.id);
-      const existing = await SupportConversationModel.findOne({ patientId: user.id, status: 'open' })
-        .sort({ lastMessageAt: -1 })
-        .lean<SupportConversation>()
-        .exec();
+      const existing = fromForm
+        ? null
+        : await SupportConversationModel.findOne({ patientId: user.id, status: 'open' })
+            .sort({ lastMessageAt: -1 })
+            .lean<SupportConversation>()
+            .exec();
       const conversation =
         existing ??
         (
@@ -149,6 +161,7 @@ export const supportService = {
             name: profile.name,
             phone: profile.phone,
             email: profile.email,
+            source: input.source,
           })
         ).toObject();
       await addMessage(conversation, 'visitor', input.message);
@@ -169,6 +182,7 @@ export const supportService = {
         phone: input.phone,
         ...(input.email && { email: input.email }),
         tokenHash: hashToken(token),
+        source: input.source,
       })
     ).toObject();
     await addMessage(conversation, 'visitor', input.message);

@@ -17,7 +17,7 @@ import { COUNTER_METHOD_OPTIONS } from '@/features/payments';
 import { PatientPicker } from '@/features/users';
 import { orUndefined, useListParams } from '@/hooks/use-list-params';
 import { getErrorMessage } from '@/lib/api-error';
-import { formatCurrency, formatDate } from '@/lib/format';
+import { contactLine, formatCurrency, formatDate } from '@/lib/format';
 import type { Membership } from '@/types/api';
 
 import { usePlans } from '../api';
@@ -109,7 +109,7 @@ export function MembersPage() {
       cell: (m) => (
         <>
           <p className="font-medium">{m.patient.name}</p>
-          <p className="text-xs text-slate-500">{m.patient.email}</p>
+          <p className="text-xs text-slate-500">{contactLine(m.patient)}</p>
         </>
       ),
     },

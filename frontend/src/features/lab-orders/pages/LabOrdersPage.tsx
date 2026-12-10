@@ -8,7 +8,7 @@ import { useBranchOptions } from '@/features/branches';
 import { ItemPaymentBadge, RecordPaymentModal, type CounterPaymentItem } from '@/features/payments';
 import { orUndefined, useListParams } from '@/hooks/use-list-params';
 import { getErrorMessage } from '@/lib/api-error';
-import { formatCurrency, formatDate } from '@/lib/format';
+import { contactLine, formatCurrency, formatDate } from '@/lib/format';
 import { hospitalToday } from '@/lib/hospital-date';
 import type { LabOrder, LabOrderStatus } from '@/types/api';
 import { ForMemberTag } from '@/features/family';
@@ -57,7 +57,7 @@ export function LabOrdersPage() {
       cell: (o) => (
         <>
           <p className="font-medium">{o.patient.name}</p>
-          <p className="text-xs text-slate-500">{o.patient.email}</p>
+          <p className="text-xs text-slate-500">{contactLine(o.patient)}</p>
           {o.forMember && <ForMemberTag member={o.forMember} className="mt-1" />}
         </>
       ),

@@ -4,6 +4,7 @@ import {
   ChevronRight,
   FileText,
   FlaskConical,
+  Info,
   LayoutDashboard,
   LogIn,
   LogOut,
@@ -13,7 +14,6 @@ import {
   Receipt,
   ShieldCheck,
   Stethoscope,
-  UserPlus,
   Users,
   type LucideIcon,
 } from 'lucide-react';
@@ -27,6 +27,7 @@ import { useContacts, useSiteName } from '@/features/settings';
 import { ContactSupportRows } from '@/features/support';
 import { useIsDesktop } from '@/hooks/use-media-query';
 import { mediaUrl } from '@/lib/media';
+import { contactLine } from '@/lib/format';
 
 interface Row {
   to: string;
@@ -67,6 +68,7 @@ const EXPLORE_ROWS: Row[] = [
   { to: '/doctors', label: 'Find a doctor', icon: Stethoscope, tone: 'bg-sky-50 text-sky-700' },
   { to: '/tests', label: 'Lab tests & prices', icon: FlaskConical, tone: 'bg-violet-50 text-violet-700' },
   { to: '/membership', label: 'Membership plans', icon: BadgePercent, tone: 'bg-amber-50 text-amber-700' },
+  { to: '/about', label: 'About us', icon: Info, tone: 'bg-sky-50 text-sky-700' },
   { to: '/contact', label: 'Contact & branches', icon: Phone, tone: 'bg-brand-50 text-brand-700' },
 ];
 
@@ -144,7 +146,7 @@ export function ProfileHubPage() {
             />
             <div className="min-w-0 flex-1">
               <p className="truncate text-lg font-semibold">{user.name}</p>
-              <p className="truncate text-sm text-brand-100">{user.email}</p>
+              <p className="truncate text-sm text-brand-100">{contactLine(user)}</p>
               {!isPatient && (
                 <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-white/15 px-2 py-0.5 text-xs font-semibold">
                   <ShieldCheck className="size-3.5" aria-hidden="true" />
@@ -173,23 +175,17 @@ export function ProfileHubPage() {
       ) : (
         <div className="rounded-3xl bg-gradient-to-br from-brand-600 to-brand-800 p-5 text-white shadow-lg shadow-brand-800/20">
           <p className="text-lg font-semibold">Your health, in one place</p>
-          <p className="mt-0.5 text-sm text-brand-100">Sign in to book visits, see reports and pay bills.</p>
-          <div className="mt-4 grid grid-cols-2 gap-2">
-            <Link
-              to="/login"
-              className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl bg-white text-sm font-semibold text-brand-700 active:scale-[0.98]"
-            >
-              <LogIn className="size-4" aria-hidden="true" />
-              Sign in
-            </Link>
-            <Link
-              to="/register"
-              className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl bg-white/15 text-sm font-semibold text-white ring-1 ring-white/25 active:scale-[0.98]"
-            >
-              <UserPlus className="size-4" aria-hidden="true" />
-              Register
-            </Link>
-          </div>
+          <p className="mt-0.5 text-sm text-brand-100">
+            Sign in with your mobile number to book visits, see reports and pay bills. New here? The same steps
+            create your account.
+          </p>
+          <Link
+            to="/login"
+            className="mt-4 inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-white text-sm font-semibold text-brand-700 active:scale-[0.98]"
+          >
+            <LogIn className="size-4" aria-hidden="true" />
+            Sign in or sign up
+          </Link>
         </div>
       )}
 

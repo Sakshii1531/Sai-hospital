@@ -9,6 +9,7 @@ import { env } from '../../src/config/env.js';
 import { hospitalToday } from '../../src/core/time/hospital-time.js';
 import { hashPassword } from '../../src/modules/auth/password.js';
 import { UserModel } from '../../src/modules/users/user.model.js';
+import { signIn } from '../helpers/auth.js';
 import { useTestDatabase } from '../helpers/db.js';
 
 vi.mock('../../src/modules/notifications/index.js', () => ({
@@ -31,7 +32,7 @@ async function tokenFor(role: 'admin' | 'patient', email = `${role}@example.com`
     role,
     passwordHash: await hashPassword('password123'),
   });
-  const res = await request(app).post('/api/v1/auth/login').send({ email, password: 'password123' });
+  const res = await signIn(app, email);
   return { token: res.body.data.accessToken as string, id: res.body.data.user.id as string };
 }
 
@@ -273,7 +274,7 @@ describe('payments, memberships and lab orders', () => {
         .get(`/api/v1/payments/mine/${second.paymentId}`)
         .set(as(patient.token))
         .expect(200);
-      expect(mine.body.data.receiptNo).toMatch(/^RCPT-/);
+      expect(mine.body.data.receiptNo).toMatch(/^INV\/\d{2}-\d{2}\/\d{4}$/);
       const after = await request(app)
         .get('/api/v1/payments/payable')
         .query(item)
@@ -321,7 +322,7 @@ describe('payments, memberships and lab orders', () => {
       amount: 500,
       recordedBy: { name: 'admin user' },
     });
-    expect(paid.body.data.receiptNo).toMatch(/^RCPT-\d{8}-[A-F0-9]{6}$/);
+    expect(paid.body.data.receiptNo).toMatch(/^INV\/\d{2}-\d{2}\/\d{4}$/);
 
     await request(app)
       .post('/api/v1/payments/counter')
@@ -381,6 +382,8 @@ describe('payments, memberships and lab orders', () => {
       .send({ purpose: 'appointment', referenceId: appointment.id, method: 'cash' })
       .expect(201);
     const { id, receiptNo } = paid.body.data as { id: string; receiptNo: string };
+    // The abandoned online attempt used up no number: invoices run without gaps.
+    expect(receiptNo).toMatch(/\/0001$/);
 
     const pdf = await request(app)
       .get(`/api/v1/payments/${id}/receipt.pdf`)
@@ -388,7 +391,7 @@ describe('payments, memberships and lab orders', () => {
       .responseType('blob')
       .expect(200);
     expect(pdf.headers['content-type']).toBe('application/pdf');
-    expect(pdf.headers['content-disposition']).toBe(`attachment; filename="receipt-${receiptNo}.pdf"`);
+    expect(pdf.headers['content-disposition']).toBe(`attachment; filename="invoice-${receiptNo.replaceAll('/', '-')}.pdf"`);
     expect((pdf.body as Buffer).subarray(0, 5).toString()).toBe('%PDF-');
 
     await request(app).get(`/api/v1/payments/${id}/receipt.pdf`).set(as(admin)).expect(200);

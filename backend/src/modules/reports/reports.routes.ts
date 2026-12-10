@@ -1,7 +1,7 @@
 import { Router, type Request, type Response } from 'express';
 
 import { sendSuccess } from '../../core/http/response.js';
-import { authenticate, authorize } from '../../core/middleware/authenticate.js';
+import { authenticate, requirePermission } from '../../core/middleware/authenticate.js';
 import { validate } from '../../core/middleware/validate.js';
 import { reportsService } from './reports.service.js';
 import {
@@ -14,7 +14,7 @@ import {
 /** Admin reports: a summary for a date range, and CSV exports of the underlying rows. */
 export const reportsRouter = Router();
 
-reportsRouter.use(authenticate, authorize('admin'));
+reportsRouter.use(authenticate, requirePermission('reports.view'));
 
 reportsRouter.get('/summary', validate({ query: reportQuerySchema }), async (req: Request, res: Response) => {
   sendSuccess(res, await reportsService.summary(req.query as unknown as ReportQuery));

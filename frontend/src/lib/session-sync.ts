@@ -1,5 +1,4 @@
-import { useAuthStore } from '@/stores/auth-store';
-import type { User } from '@/types/api';
+import { useAuthStore, type Session } from '@/stores/auth-store';
 
 import { queryClient } from './query-client';
 
@@ -11,17 +10,18 @@ import { queryClient } from './query-client';
  *
  * Same-origin only (BroadcastChannel); a tab never receives its own messages.
  */
-type SessionMessage = { type: 'session'; accessToken: string; user: User } | { type: 'signed-out' };
+type SessionMessage = ({ type: 'session' } & Session) | { type: 'signed-out' };
 
 const CHANNEL = 'sai-hospital-auth';
 const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(CHANNEL);
 
 /** Tell other tabs about a new or renewed session (sign-in, register, password change, refresh). */
-export function shareSession(session: { accessToken: string; user: User }) {
+export function shareSession(session: Session) {
   channel?.postMessage({
     type: 'session',
     accessToken: session.accessToken,
     user: session.user,
+    access: session.access,
   } satisfies SessionMessage);
 }
 
@@ -38,7 +38,7 @@ export function listenForSessionChanges() {
     if (message.type === 'session') {
       // A different person: drop everything cached for the previous one.
       if (store.user && store.user.id !== message.user.id) queryClient.clear();
-      store.setSession({ accessToken: message.accessToken, user: message.user });
+      store.setSession({ accessToken: message.accessToken, user: message.user, access: message.access });
     } else if (store.status !== 'unauthenticated') {
       store.clearSession();
       queryClient.clear();

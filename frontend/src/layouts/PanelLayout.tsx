@@ -21,6 +21,8 @@ interface PanelLayoutProps {
   badges?: Record<string, number>;
   /** Extra controls in the header, before the signed-in user. */
   headerActions?: ReactNode;
+  /** Under the user's name in the header (default: their account type). */
+  userCaption?: string;
 }
 
 /** Consecutive nav items sharing a `section` become one group. */
@@ -48,6 +50,7 @@ export function PanelLayout({
   sidebarFooter,
   badges,
   headerActions,
+  userCaption,
 }: PanelLayoutProps) {
   const { user } = useAuth();
   const logout = useLogout();
@@ -153,7 +156,7 @@ export function PanelLayout({
               {headerActions}
               <div className="hidden text-right leading-tight sm:block">
                 <p className="text-[13px] font-medium text-slate-900">{user.name}</p>
-                <p className="text-xs text-slate-500 capitalize">{user.role}</p>
+                <p className="text-xs text-slate-500 capitalize">{userCaption ?? user.role}</p>
               </div>
               <Avatar name={user.name} size="sm" />
               <span className="hidden h-6 w-px bg-slate-200 sm:block" aria-hidden="true" />

@@ -49,7 +49,7 @@ function Result({ payment: p }: { payment: Payment }) {
             value={<span className="text-base font-bold">{formatCurrency(p.amount)}</span>}
           />
           <Row label="For" value={p.description} />
-          <Row label="Receipt no." value={<span className="font-mono text-xs">{p.receiptNo}</span>} />
+          {p.receiptNo && <Row label="Invoice no." value={<span className="font-mono text-xs">{p.receiptNo}</span>} />}
           {p.paidAt && (
             <Row
               label="Paid on"

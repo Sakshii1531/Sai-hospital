@@ -7,6 +7,7 @@ import { hashPassword } from '../../src/modules/auth/password.js';
 import { FamilyMemberModel } from '../../src/modules/family/family.model.js';
 import { SubscriberModel } from '../../src/modules/newsletter/newsletter.model.js';
 import { UserModel } from '../../src/modules/users/user.model.js';
+import { requestCode } from '../helpers/auth.js';
 import { useTestDatabase } from '../helpers/db.js';
 
 vi.mock('../../src/modules/notifications/index.js', () => ({
@@ -35,12 +36,22 @@ describe('deleting a patient account', () => {
     });
     const admin = (
       await request(app)
-        .post('/api/v1/auth/login')
+        .post('/api/v1/auth/admin/login')
         .send({ email: 'admin@example.com', password: 'password123' })
     ).body.data.accessToken as string;
 
-    const me = { name: 'Asha Patel', email: 'asha@example.com', password: 'sup3r-secret', acceptTerms: true };
-    const registered = await request(app).post('/api/v1/auth/register').send(me).expect(201);
+    const mobile = '9876543210';
+    const signUp = async () => {
+      const code = await requestCode(app, mobile);
+      const { signupToken } = (
+        await request(app).post('/api/v1/auth/otp/verify').send({ mobile, code }).expect(200)
+      ).body.data;
+      return request(app)
+        .post('/api/v1/auth/otp/complete-signup')
+        .send({ signupToken, name: 'Asha Patel', email: 'asha@example.com', acceptTerms: true })
+        .expect(201);
+    };
+    const registered = await signUp();
     const token = registered.body.data.accessToken as string;
     const patientId = registered.body.data.user.id as string;
     const cookie = refreshCookie(registered)!;
@@ -99,19 +110,14 @@ describe('deleting a patient account', () => {
       familyMembers: 1,
     });
     expect(check.body.data.blockers[0]).toMatch(/1 paid visit still to come/);
-    const wrong = await request(app)
-      .post('/api/v1/account/delete')
-      .set(as(token))
-      .send({ password: 'not-my-password' })
-      .expect(400);
-    expect(wrong.body.error.message).toBe('Your password is not correct');
-    await request(app)
-      .post('/api/v1/account/delete')
-      .set(as(token))
-      .send({ password: me.password })
-      .expect(400);
+    // Confirmed with a code texted to the patient's mobile; while blocked, the code isn't used up
+    const sent = await request(app).post('/api/v1/account/delete/code').set(as(token)).expect(200);
+    const code = sent.body.data.devCode as string;
+    const blocked = await request(app).post('/api/v1/account/delete').set(as(token)).send({ code }).expect(400);
+    expect(blocked.body.error.message).toMatch(/1 paid visit still to come/);
     // Admins can't use it
     await request(app).get('/api/v1/account/deletion-check').set(as(admin)).expect(403);
+    await request(app).post('/api/v1/account/delete/code').set(as(admin)).expect(403);
 
     // The front desk cancels (and refunds) the paid visit: now it can go
     await request(app)
@@ -122,11 +128,13 @@ describe('deleting a patient account', () => {
     expect(
       (await request(app).get('/api/v1/account/deletion-check').set(as(token))).body.data.canDelete,
     ).toBe(true);
-    await request(app)
+    const wrong = await request(app)
       .post('/api/v1/account/delete')
       .set(as(token))
-      .send({ password: me.password })
-      .expect(204);
+      .send({ code: code === '000000' ? '111111' : '000000' })
+      .expect(400);
+    expect(wrong.body.error.details[0].path).toBe('code');
+    await request(app).post('/api/v1/account/delete').set(as(token)).send({ code }).expect(204);
 
     // Unpaid visit cancelled, family and newsletter gone, details erased, signed out everywhere
     const visit = await request(app).get(`/api/v1/appointments/${unpaid}`).set(as(admin)).expect(200);
@@ -145,14 +153,11 @@ describe('deleting a patient account', () => {
     });
     expect(user?.deletedAt).toBeInstanceOf(Date);
     expect(user).not.toHaveProperty('phone');
+    expect(user).not.toHaveProperty('mobile');
     await request(app).post('/api/v1/auth/refresh').set('Cookie', cookie).expect(401);
-    await request(app)
-      .post('/api/v1/auth/login')
-      .send({ email: me.email, password: me.password })
-      .expect(401);
 
-    // The email is free to sign up again, as a new account
-    const again = await request(app).post('/api/v1/auth/register').send(me).expect(201);
+    // The mobile and email are free to sign up again, as a new account
+    const again = await signUp();
     expect(again.body.data.user.id).not.toBe(patientId);
   });
 });

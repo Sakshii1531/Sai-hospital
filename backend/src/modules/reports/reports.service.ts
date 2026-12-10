@@ -60,7 +60,7 @@ export const reportsService = {
     );
     const revenueByDay = new Map(revenue.daily.map((d) => [d._id, d.total]));
     const visitsByDay = new Map(visits.daily.map((d) => [d._id, d.count]));
-    const byPurpose = tally(['appointment', 'lab_order', 'membership'] as const, revenue.byPurpose, 'total');
+    const byPurpose = tally(['appointment', 'lab_order', 'home_collection', 'membership'] as const, revenue.byPurpose, 'total');
 
     return {
       from: r.from,

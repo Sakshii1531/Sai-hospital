@@ -26,6 +26,8 @@ const schema = z.object({
   preparation: optionalText(500),
   turnaroundHours: requiredNumber(1, 720),
   price: requiredNumber(0, 1000000),
+  fastingHours: requiredNumber(0, 24),
+  homeCollection: z.boolean(),
   branchIds: z.array(z.string()).min(1, 'Offer it at one branch at least'),
 });
 
@@ -53,6 +55,8 @@ export function DiagnosticTestForm({ test, onDone }: { test?: DiagnosticTest; on
       preparation: test?.preparation ?? '',
       turnaroundHours: test?.turnaroundHours ?? 24,
       price: test?.price ?? 0,
+      fastingHours: test?.fastingHours ?? 0,
+      homeCollection: test?.homeCollection ?? false,
       branchIds: test?.branches.map((b) => b.id) ?? [],
     },
   });
@@ -110,6 +114,19 @@ export function DiagnosticTestForm({ test, onDone }: { test?: DiagnosticTest; on
           error={errors.turnaroundHours?.message}
           {...register('turnaroundHours', num)}
         />
+        <TextField
+          label="Fasting needed (hours)"
+          type="number"
+          min={0}
+          max={24}
+          hint="0 if no fasting. Shown to patients and checked at home collection."
+          error={errors.fastingHours?.message}
+          {...register('fastingHours', num)}
+        />
+        <label className="flex items-center gap-2 self-center text-sm font-medium text-slate-700">
+          <input type="checkbox" className="size-4 accent-brand-600" {...register('homeCollection')} />
+          Can be collected at home
+        </label>
       </div>
       <Controller
         control={control}

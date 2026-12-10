@@ -3,6 +3,7 @@ import { createBrowserRouter, Navigate, type RouteObject } from 'react-router';
 import { ComingSoon, RouteError } from '@/components/feedback';
 import { GuestOnly, RequireAuth } from '@/features/auth';
 import { AdminLayout } from '@/layouts/AdminLayout';
+import { AdminPermissionGate } from '@/layouts/AdminPermissionGate';
 import { AuthLayout } from '@/layouts/AuthLayout';
 import { useIsAppMode } from '@/hooks/use-installed-app';
 import { AccountFrame, AccountLayout, ActionFrame } from '@/layouts/AccountLayout';
@@ -73,9 +74,21 @@ export const router = createBrowserRouter([
                 }),
               },
               {
+                path: '/about',
+                lazy: async () => ({
+                  Component: (await import('@/features/site/pages/AboutPage')).AboutPage,
+                }),
+              },
+              {
                 path: '/contact',
                 lazy: async () => ({
                   Component: (await import('@/features/site/pages/ContactPage')).ContactPage,
+                }),
+              },
+              {
+                path: '/blogs',
+                lazy: async () => ({
+                  Component: (await import('@/features/site/pages/BlogsPage')).BlogsPage,
                 }),
               },
               {
@@ -103,6 +116,13 @@ export const router = createBrowserRouter([
             path: '/me',
             lazy: async () => ({
               Component: (await import('@/features/site/pages/ProfileHubPage')).ProfileHubPage,
+            }),
+          },
+          {
+            // One article: a full-width hero, so outside the contained pages.
+            path: '/blogs/:slug',
+            lazy: async () => ({
+              Component: (await import('@/features/blogs/pages/BlogArticlePage')).BlogArticlePage,
             }),
           },
           {
@@ -225,6 +245,26 @@ export const router = createBrowserRouter([
                     }),
                   },
                   {
+                    path: '/my-home-collections',
+                    lazy: async () => ({
+                      Component: (await import('@/features/home-collection/pages/MyHomeCollectionsPage'))
+                        .MyHomeCollectionsPage,
+                    }),
+                  },
+                  {
+                    path: '/my-home-collections/:id',
+                    lazy: async () => ({
+                      Component: (await import('@/features/home-collection/pages/HomeCollectionDetailPage'))
+                        .HomeCollectionDetailPage,
+                    }),
+                  },
+                  {
+                    path: '/my-notifications',
+                    lazy: async () => ({
+                      Component: (await import('@/features/inbox/pages/NotificationsPage')).NotificationsPage,
+                    }),
+                  },
+                  {
                     path: '/my-bills',
                     lazy: async () => ({
                       Component: (await import('@/features/payments/pages/BillingPage')).BillingPage,
@@ -255,6 +295,13 @@ export const router = createBrowserRouter([
                     lazy: async () => ({
                       Component: (await import('@/features/payments/pages/PaymentResultPage'))
                         .PaymentResultPage,
+                    }),
+                  },
+                  {
+                    path: '/home-collection/book',
+                    lazy: async () => ({
+                      Component: (await import('@/features/home-collection/pages/BookHomeCollectionPage'))
+                        .BookHomeCollectionPage,
                     }),
                   },
                   {
@@ -297,133 +344,216 @@ export const router = createBrowserRouter([
             element: <AdminLayout />,
             children: [
               {
-                path: '/admin',
-                lazy: async () => ({
-                  Component: (await import('@/features/dashboard/pages/AdminDashboardPage'))
-                    .AdminDashboardPage,
-                }),
+                // Each page needs its sidebar item's permission (see navigation.ts).
+                element: <AdminPermissionGate />,
+                children: [
+                  {
+                    path: '/admin',
+                    lazy: async () => ({
+                      Component: (await import('@/features/dashboard/pages/AdminDashboardPage'))
+                        .AdminDashboardPage,
+                    }),
+                  },
+                  {
+                    path: '/admin/appointments',
+                    lazy: async () => ({
+                      Component: (await import('@/features/appointments/pages/AppointmentsPage'))
+                        .AppointmentsPage,
+                    }),
+                  },
+                  {
+                    path: '/admin/reports',
+                    lazy: async () => ({
+                      Component: (await import('@/features/reports/pages/ReportsPage')).ReportsPage,
+                    }),
+                  },
+                  {
+                    path: '/admin/queue',
+                    lazy: async () => ({
+                      Component: (await import('@/features/appointments/pages/QueuePage')).QueuePage,
+                    }),
+                  },
+                  {
+                    path: '/admin/patients',
+                    lazy: async () => ({
+                      Component: (await import('@/features/users/pages/PatientsPage')).PatientsPage,
+                    }),
+                  },
+                  {
+                    path: '/admin/doctors',
+                    lazy: async () => ({
+                      Component: (await import('@/features/doctors/pages/DoctorsPage')).DoctorsPage,
+                    }),
+                  },
+                  {
+                    path: '/admin/departments',
+                    lazy: async () => ({
+                      Component: (await import('@/features/departments/pages/DepartmentsPage')).DepartmentsPage,
+                    }),
+                  },
+                  {
+                    path: '/admin/branches',
+                    lazy: async () => ({
+                      Component: (await import('@/features/branches/pages/BranchesPage')).BranchesPage,
+                    }),
+                  },
+                  {
+                    path: '/admin/diagnostics',
+                    lazy: async () => ({
+                      Component: (await import('@/features/diagnostics/pages/DiagnosticsPage')).DiagnosticsPage,
+                    }),
+                  },
+                  {
+                    path: '/admin/memberships',
+                    lazy: async () => ({
+                      Component: (await import('@/features/memberships/pages/MembershipPlansPage'))
+                        .MembershipPlansPage,
+                    }),
+                  },
+                  {
+                    path: '/admin/users',
+                    lazy: async () => ({
+                      Component: (await import('@/features/users/pages/UsersPage')).UsersPage,
+                    }),
+                  },
+                  {
+                    path: '/admin/lab-orders',
+                    lazy: async () => ({
+                      Component: (await import('@/features/lab-orders/pages/LabOrdersPage')).LabOrdersPage,
+                    }),
+                  },
+                  {
+                    path: '/admin/members',
+                    lazy: async () => ({
+                      Component: (await import('@/features/memberships/pages/MembersPage')).MembersPage,
+                    }),
+                  },
+                  {
+                    path: '/admin/payments',
+                    lazy: async () => ({
+                      Component: (await import('@/features/payments/pages/PaymentsPage')).PaymentsPage,
+                    }),
+                  },
+                  {
+                    path: '/admin/home-collections',
+                    lazy: async () => ({
+                      Component: (await import('@/features/home-collection/pages/admin/HomeCollectionsAdminPage'))
+                        .HomeCollectionsAdminPage,
+                    }),
+                  },
+                  {
+                    path: '/admin/home-collections/technicians',
+                    lazy: async () => ({
+                      Component: (await import('@/features/home-collection/pages/admin/TechniciansPage')).TechniciansPage,
+                    }),
+                  },
+                  {
+                    path: '/admin/home-collections/refunds',
+                    lazy: async () => ({
+                      Component: (await import('@/features/home-collection/pages/admin/RefundsPage')).RefundsPage,
+                    }),
+                  },
+                  {
+                    path: '/admin/home-collections/settings',
+                    lazy: async () => ({
+                      Component: (await import('@/features/home-collection/pages/admin/HomeCollectionSettingsPage'))
+                        .HomeCollectionSettingsPage,
+                    }),
+                  },
+                  {
+                    path: '/admin/home-collections/:id',
+                    lazy: async () => ({
+                      Component: (await import('@/features/home-collection/pages/admin/AdminBookingDetailPage'))
+                        .AdminBookingDetailPage,
+                    }),
+                  },
+                  {
+                    path: '/admin/home-collections/samples',
+                    lazy: async () => ({
+                      Component: (await import('@/features/home-collection/pages/admin/SamplesPage')).SamplesPage,
+                    }),
+                  },
+                  {
+                    path: '/admin/home-collections/reports',
+                    lazy: async () => ({
+                      Component: (await import('@/features/home-collection/pages/admin/ReportsToReleasePage'))
+                        .ReportsToReleasePage,
+                    }),
+                  },
+                  {
+                    path: '/admin/support',
+                    lazy: async () => ({
+                      Component: (await import('@/features/support/pages/SupportInboxPage')).SupportInboxPage,
+                    }),
+                  },
+                  {
+                    path: '/admin/newsletter',
+                    lazy: async () => ({
+                      Component: (await import('@/features/newsletter/pages/SubscribersPage')).SubscribersPage,
+                    }),
+                  },
+                  {
+                    path: '/admin/faqs',
+                    lazy: async () => ({
+                      Component: (await import('@/features/faqs/pages/FaqsPage')).FaqsPage,
+                    }),
+                  },
+                  {
+                    path: '/admin/blogs',
+                    lazy: async () => ({
+                      Component: (await import('@/features/blogs/pages/BlogsAdminPage')).BlogsAdminPage,
+                    }),
+                  },
+                  {
+                    path: '/admin/blogs/new',
+                    lazy: async () => ({
+                      Component: (await import('@/features/blogs/pages/BlogEditorPage')).BlogEditorPage,
+                    }),
+                  },
+                  {
+                    path: '/admin/blogs/:id',
+                    lazy: async () => ({
+                      Component: (await import('@/features/blogs/pages/BlogEditorPage')).BlogEditorPage,
+                    }),
+                  },
+                  {
+                    path: '/admin/banners',
+                    lazy: async () => ({
+                      Component: (await import('@/features/banners/pages/BannersPage')).BannersPage,
+                    }),
+                  },
+                  {
+                    path: '/admin/about',
+                    lazy: async () => ({
+                      Component: (await import('@/features/about/pages/AboutAdminPage')).AboutAdminPage,
+                    }),
+                  },
+                  {
+                    path: '/admin/reviews',
+                    lazy: async () => ({
+                      Component: (await import('@/features/reviews/pages/ReviewsPage')).ReviewsPage,
+                    }),
+                  },
+                  {
+                    path: '/admin/settings',
+                    lazy: async () => ({
+                      Component: (await import('@/features/settings/pages/SettingsPage')).SettingsPage,
+                    }),
+                  },
+                  {
+                    path: '/admin/roles',
+                    lazy: async () => ({
+                      Component: (await import('@/features/users/pages/RolesPage')).RolesPage,
+                    }),
+                  },
+                  ...comingSoonRoutes(adminNav),
+                ],
               },
-              {
-                path: '/admin/appointments',
-                lazy: async () => ({
-                  Component: (await import('@/features/appointments/pages/AppointmentsPage'))
-                    .AppointmentsPage,
-                }),
-              },
-              {
-                path: '/admin/reports',
-                lazy: async () => ({
-                  Component: (await import('@/features/reports/pages/ReportsPage')).ReportsPage,
-                }),
-              },
-              {
-                path: '/admin/queue',
-                lazy: async () => ({
-                  Component: (await import('@/features/appointments/pages/QueuePage')).QueuePage,
-                }),
-              },
-              {
-                path: '/admin/patients',
-                lazy: async () => ({
-                  Component: (await import('@/features/users/pages/PatientsPage')).PatientsPage,
-                }),
-              },
-              {
-                path: '/admin/doctors',
-                lazy: async () => ({
-                  Component: (await import('@/features/doctors/pages/DoctorsPage')).DoctorsPage,
-                }),
-              },
-              {
-                path: '/admin/departments',
-                lazy: async () => ({
-                  Component: (await import('@/features/departments/pages/DepartmentsPage')).DepartmentsPage,
-                }),
-              },
-              {
-                path: '/admin/branches',
-                lazy: async () => ({
-                  Component: (await import('@/features/branches/pages/BranchesPage')).BranchesPage,
-                }),
-              },
-              {
-                path: '/admin/diagnostics',
-                lazy: async () => ({
-                  Component: (await import('@/features/diagnostics/pages/DiagnosticsPage')).DiagnosticsPage,
-                }),
-              },
-              {
-                path: '/admin/memberships',
-                lazy: async () => ({
-                  Component: (await import('@/features/memberships/pages/MembershipPlansPage'))
-                    .MembershipPlansPage,
-                }),
-              },
-              {
-                path: '/admin/users',
-                lazy: async () => ({
-                  Component: (await import('@/features/users/pages/UsersPage')).UsersPage,
-                }),
-              },
-              {
-                path: '/admin/lab-orders',
-                lazy: async () => ({
-                  Component: (await import('@/features/lab-orders/pages/LabOrdersPage')).LabOrdersPage,
-                }),
-              },
-              {
-                path: '/admin/members',
-                lazy: async () => ({
-                  Component: (await import('@/features/memberships/pages/MembersPage')).MembersPage,
-                }),
-              },
-              {
-                path: '/admin/payments',
-                lazy: async () => ({
-                  Component: (await import('@/features/payments/pages/PaymentsPage')).PaymentsPage,
-                }),
-              },
-              {
-                path: '/admin/support',
-                lazy: async () => ({
-                  Component: (await import('@/features/support/pages/SupportInboxPage')).SupportInboxPage,
-                }),
-              },
-              {
-                path: '/admin/newsletter',
-                lazy: async () => ({
-                  Component: (await import('@/features/newsletter/pages/SubscribersPage')).SubscribersPage,
-                }),
-              },
-              {
-                path: '/admin/faqs',
-                lazy: async () => ({
-                  Component: (await import('@/features/faqs/pages/FaqsPage')).FaqsPage,
-                }),
-              },
-              {
-                path: '/admin/banners',
-                lazy: async () => ({
-                  Component: (await import('@/features/banners/pages/BannersPage')).BannersPage,
-                }),
-              },
-              {
-                path: '/admin/reviews',
-                lazy: async () => ({
-                  Component: (await import('@/features/reviews/pages/ReviewsPage')).ReviewsPage,
-                }),
-              },
-              {
-                path: '/admin/settings',
-                lazy: async () => ({
-                  Component: (await import('@/features/settings/pages/SettingsPage')).SettingsPage,
-                }),
-              },
-              ...comingSoonRoutes(adminNav),
             ],
           },
         ],
       },
+
     ],
   },
 ]);

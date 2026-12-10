@@ -6,6 +6,7 @@ import {
   Headphones,
   Mail,
   Map as MapIcon,
+  MessageSquareText,
   MapPin,
   Navigation,
   Phone,
@@ -20,6 +21,7 @@ import { QueryState } from '@/components/feedback';
 import { buttonStyles } from '@/components/ui';
 import { useBranches } from '@/features/branches';
 import { useContacts, useSiteName } from '@/features/settings';
+import { ContactForm } from '@/features/support';
 import { cn } from '@/lib/cn';
 import type { Branch } from '@/types/api';
 
@@ -32,7 +34,8 @@ const mapEmbed = (address: string) =>
 
 /**
  * Public: how to reach the hospital. A heading banner, quick contact cards (emergency, helpline,
- * email, booking) and every branch with a map preview, call and directions.
+ * email, booking), a "Send us a message" form and every branch with a map preview, call and
+ * directions.
  */
 export function ContactPage() {
   const siteName = useSiteName();
@@ -93,6 +96,35 @@ export function ContactPage() {
           to="/book-appointment"
           action="Book"
         />
+      </section>
+
+      {/* Contact form */}
+      <section
+        aria-labelledby="contact-form-heading"
+        className="grid grid-cols-1 gap-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8 lg:grid-cols-[2fr_3fr] lg:gap-10"
+      >
+        <div>
+          <span className="flex size-11 items-center justify-center rounded-xl bg-brand-50 text-brand-700">
+            <MessageSquareText className="size-5" aria-hidden="true" />
+          </span>
+          <h2
+            id="contact-form-heading"
+            className="mt-4 text-xl font-semibold tracking-tight text-slate-900 sm:text-3xl"
+          >
+            Send us a message
+          </h2>
+          <p className="mt-2 text-sm text-slate-600 sm:text-base">
+            Questions about a doctor, a test, a bill or anything else? Write to us and our team will get
+            back to you.
+          </p>
+          {supportHours && (
+            <p className="mt-4 inline-flex items-center gap-2 text-sm text-slate-500">
+              <Clock className="size-4" aria-hidden="true" />
+              We reply during {supportHours}
+            </p>
+          )}
+        </div>
+        <ContactForm />
       </section>
 
       {/* Branches */}

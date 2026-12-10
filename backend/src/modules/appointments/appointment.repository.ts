@@ -4,7 +4,7 @@ import { crudRepository } from '../../infra/crud-repository.js';
 import { AppointmentModel, type Appointment, type AppointmentStatus } from './appointment.model.js';
 
 const populate = [
-  { path: 'patientId', select: 'name email' },
+  { path: 'patientId', select: 'name email phone' },
   { path: 'doctorId', select: 'name' },
   { path: 'branchId', select: 'name' },
   { path: 'departmentId', select: 'name' },

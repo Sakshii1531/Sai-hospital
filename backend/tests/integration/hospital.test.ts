@@ -6,6 +6,7 @@ import { hospitalToday } from '../../src/core/time/hospital-time.js';
 import { hashPassword } from '../../src/modules/auth/password.js';
 import { AppointmentModel } from '../../src/modules/appointments/appointment.model.js';
 import { UserModel } from '../../src/modules/users/user.model.js';
+import { signIn } from '../helpers/auth.js';
 import { useTestDatabase } from '../helpers/db.js';
 
 vi.mock('../../src/modules/notifications/index.js', () => ({
@@ -22,7 +23,7 @@ async function tokenFor(role: 'admin' | 'patient', email = `${role}@example.com`
     role,
     passwordHash: await hashPassword('password123'),
   });
-  const res = await request(app).post('/api/v1/auth/login').send({ email, password: 'password123' });
+  const res = await signIn(app, email);
   return { token: res.body.data.accessToken as string, id: res.body.data.user.id as string };
 }
 

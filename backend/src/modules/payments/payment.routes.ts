@@ -1,6 +1,6 @@
 import { Router } from 'express';
 
-import { authenticate, authorize } from '../../core/middleware/authenticate.js';
+import { authenticate, authorize, patientOr, requirePermission } from '../../core/middleware/authenticate.js';
 import { validate } from '../../core/middleware/validate.js';
 import { paymentController } from './payment.controller.js';
 import {
@@ -52,7 +52,7 @@ paymentRouter.post(
 // The PDF receipt of a paid payment: a patient's own, or any for admins.
 paymentRouter.get(
   '/:id/receipt.pdf',
-  authorize('patient', 'admin'),
+  patientOr('payments.view'),
   validate({ params: paymentIdParamsSchema }),
   paymentController.receipt,
 );
@@ -70,19 +70,19 @@ paymentRouter.get(
 );
 paymentRouter.post(
   '/counter',
-  authorize('admin'),
+  requirePermission('payments.manage'),
   validate({ body: counterPaymentSchema }),
   paymentController.recordCounter,
 );
 paymentRouter.get(
   '/revenue',
-  authorize('admin'),
+  requirePermission('payments.view'),
   validate({ query: revenueQuerySchema }),
   paymentController.revenue,
 );
 paymentRouter.get(
   '/',
-  authorize('admin'),
+  requirePermission('payments.view'),
   validate({ query: listPaymentsQuerySchema }),
   paymentController.list,
 );

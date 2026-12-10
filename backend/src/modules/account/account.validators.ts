@@ -7,7 +7,11 @@ export const DeletionCheckSchema = z.object({
   /** Why the account can't be deleted yet, e.g. paid visits still to come. */
   blockers: z.array(z.string()),
   /** Unpaid visits and lab orders that deleting will cancel. */
-  willCancel: z.object({ appointments: z.number().int(), labOrders: z.number().int() }),
+  willCancel: z.object({
+    appointments: z.number().int(),
+    labOrders: z.number().int(),
+    homeCollections: z.number().int(),
+  }),
   /** An active membership's remaining benefits are lost (no refund). */
   hasActiveMembership: z.boolean(),
   familyMembers: z.number().int(),
@@ -15,7 +19,7 @@ export const DeletionCheckSchema = z.object({
 export type DeletionCheckDto = z.infer<typeof DeletionCheckSchema>;
 
 export const deleteAccountSchema = z.object({
-  /** The current password, to confirm it's really the patient. */
-  password: z.string().min(1, 'Enter your password to confirm').max(72),
+  /** The code texted by POST /account/delete/code, to confirm it's really the patient. */
+  code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code'),
 });
 export type DeleteAccountInput = z.infer<typeof deleteAccountSchema>;

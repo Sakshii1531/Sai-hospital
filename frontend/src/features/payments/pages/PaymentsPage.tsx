@@ -3,7 +3,7 @@ import { EmptyState, QueryState } from '@/components/feedback';
 import { Button, PageHeader, Stat, StatGroup } from '@/components/ui';
 import { useBranchOptions } from '@/features/branches';
 import { orUndefined, useListParams } from '@/hooks/use-list-params';
-import { formatCurrency, formatDate } from '@/lib/format';
+import { contactLine, formatCurrency, formatDate } from '@/lib/format';
 import { hospitalToday } from '@/lib/hospital-date';
 import type { Payment, PaymentMethod, PaymentPurpose } from '@/types/api';
 
@@ -44,10 +44,10 @@ export function PaymentsPage() {
 
   const columns: Column<Payment>[] = [
     {
-      header: 'Receipt',
+      header: 'Invoice',
       cell: (p) => (
         <>
-          <p className="font-mono text-xs font-medium">{p.receiptNo}</p>
+          <p className="font-mono text-xs font-medium">{p.receiptNo || <span className="text-slate-400">Not paid</span>}</p>
           <p className="text-xs text-slate-500">
             {formatDate(p.paidAt ?? p.createdAt, {
               day: 'numeric',
@@ -64,7 +64,7 @@ export function PaymentsPage() {
       cell: (p) => (
         <>
           <p className="font-medium">{p.patient.name}</p>
-          <p className="text-xs text-slate-500">{p.patient.email}</p>
+          <p className="text-xs text-slate-500">{contactLine(p.patient)}</p>
         </>
       ),
     },
@@ -150,7 +150,7 @@ export function PaymentsPage() {
       </StatGroup>
 
       <div className="flex flex-wrap gap-2">
-        <SearchInput value={get('search')} onChange={(search) => set({ search })} placeholder="Receipt no." />
+        <SearchInput value={get('search')} onChange={(search) => set({ search })} placeholder="Invoice no." />
         <FilterSelect
           label="All branches"
           value={get('branchId')}

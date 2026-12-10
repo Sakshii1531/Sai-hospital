@@ -24,7 +24,7 @@ describe('app shell', () => {
 
   it('rejects malformed JSON with 400', async () => {
     const res = await request(app)
-      .post('/api/v1/auth/login')
+      .post('/api/v1/auth/admin/login')
       .set('content-type', 'application/json')
       .send('{"email":')
       .expect(400);
@@ -38,6 +38,7 @@ describe('app shell', () => {
 
   it('serves the OpenAPI document', async () => {
     const res = await request(app).get('/api/docs/openapi.json').expect(200);
-    expect(res.body.paths).toHaveProperty('/auth/login');
+    expect(res.body.paths).toHaveProperty('/auth/otp/request');
+    expect(res.body.paths).not.toHaveProperty('/auth/login');
   });
 });

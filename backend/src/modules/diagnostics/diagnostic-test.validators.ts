@@ -17,6 +17,9 @@ export const DiagnosticTestSchema = z.object({
   description: z.string().optional(),
   sampleType: z.string().optional(),
   preparation: z.string().optional(),
+  fastingHours: z.number().int().optional(),
+  /** A technician can collect the sample at home. */
+  homeCollection: z.boolean(),
   turnaroundHours: z.number().int(),
   price: z.number().int(),
   branches: z.array(nameRefSchema),
@@ -37,6 +40,9 @@ export const createDiagnosticTestSchema = z.object({
   description: z.string().trim().max(1000).optional(),
   sampleType: z.string().trim().max(60).optional(),
   preparation: z.string().trim().max(500).optional(),
+  fastingHours: z.number().int().min(0).max(24).optional(),
+  // No .default(): the update schema is this one made partial (see ARCHITECTURE.md).
+  homeCollection: z.boolean().optional(),
   turnaroundHours: z
     .number()
     .int()
@@ -58,5 +64,7 @@ export const listDiagnosticTestsQuerySchema = paginationQuerySchema.extend({
   branchId: objectIdSchema.optional(),
   search: searchQuerySchema,
   isActive: isActiveQuerySchema,
+  /** Only tests that can (true) or cannot (false) be collected at home. */
+  homeCollection: z.stringbool().optional(),
 });
 export type ListDiagnosticTestsQuery = z.infer<typeof listDiagnosticTestsQuerySchema>;

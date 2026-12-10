@@ -9,13 +9,13 @@ import { renderWithProviders } from '@/test/render';
 import { authApi } from '../api/auth.api';
 import { LoginForm } from './LoginForm';
 
-vi.mock('../api/auth.api', () => ({ authApi: { login: vi.fn() } }));
+vi.mock('../api/auth.api', () => ({ authApi: { adminLogin: vi.fn() } }));
 
 const user = {
   id: '1',
   name: 'Asha',
   email: 'asha@example.com',
-  role: 'patient' as const,
+  role: 'admin' as const,
   isActive: true,
   createdAt: '',
   updatedAt: '',
@@ -29,7 +29,7 @@ async function fillAndSubmit(email: string, password: string) {
 
 describe('LoginForm', () => {
   beforeEach(() => {
-    vi.mocked(authApi.login).mockReset();
+    vi.mocked(authApi.adminLogin).mockReset();
     useAuthStore.getState().clearSession();
   });
 
@@ -39,11 +39,11 @@ describe('LoginForm', () => {
 
     expect(await screen.findByText('Email is required')).toBeInTheDocument();
     expect(screen.getByText('Password is required')).toBeInTheDocument();
-    expect(authApi.login).not.toHaveBeenCalled();
+    expect(authApi.adminLogin).not.toHaveBeenCalled();
   });
 
   it('stores the session on success', async () => {
-    vi.mocked(authApi.login).mockResolvedValue({ user, accessToken: 'token' });
+    vi.mocked(authApi.adminLogin).mockResolvedValue({ user, access: { role: null, permissions: [] }, accessToken: 'token' });
     renderWithProviders(<LoginForm />);
 
     await fillAndSubmit('asha@example.com', 'secret123');
@@ -53,7 +53,7 @@ describe('LoginForm', () => {
   });
 
   it('shows the server error message', async () => {
-    vi.mocked(authApi.login).mockRejectedValue(
+    vi.mocked(authApi.adminLogin).mockRejectedValue(
       new ApiError({ status: 401, code: 'UNAUTHORIZED', message: 'Invalid email or password' }),
     );
     renderWithProviders(<LoginForm />);

@@ -12,7 +12,8 @@ import {
 export const PaymentSchema = z.object({
   id: z.string(),
   receiptNo: z.string(),
-  patient: z.object({ id: z.string(), name: z.string(), email: z.string() }),
+  /** The patient: email ("" if none), and their phone when known. */
+  patient: z.object({ id: z.string(), name: z.string(), email: z.string(), phone: z.string().optional() }),
   purpose: z.enum(PAYMENT_PURPOSES),
   referenceId: z.string(),
   branch: nameRefSchema.optional(),
@@ -53,7 +54,8 @@ export const CheckoutSchema = z.object({
   amountPaise: z.number().int(),
   currency: z.literal('INR'),
   description: z.string(),
-  prefill: z.object({ name: z.string(), email: z.string() }),
+  /** For the checkout form; the mobile as "+919876543210" when the patient has one. */
+  prefill: z.object({ name: z.string(), email: z.string().optional(), contact: z.string().optional() }),
 });
 export type CheckoutDto = z.infer<typeof CheckoutSchema>;
 

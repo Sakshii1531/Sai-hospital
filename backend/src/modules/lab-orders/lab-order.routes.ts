@@ -4,7 +4,7 @@ import multer from 'multer';
 import { env } from '../../config/env.js';
 import { AppError } from '../../core/errors.js';
 import { idParamsSchema } from '../../core/http/schemas.js';
-import { authenticate, authorize } from '../../core/middleware/authenticate.js';
+import { authenticate, authorize, patientOr, requirePermission } from '../../core/middleware/authenticate.js';
 import { validate } from '../../core/middleware/validate.js';
 import { labOrderController } from './lab-order.controller.js';
 import {
@@ -40,7 +40,7 @@ export const labOrderRouter = Router();
 labOrderRouter.use(authenticate);
 labOrderRouter.post(
   '/',
-  authorize('patient', 'admin'),
+  patientOr('lab_orders.manage'),
   validate({ body: createLabOrderSchema }),
   labOrderController.create,
 );
@@ -52,11 +52,16 @@ labOrderRouter.get(
 );
 labOrderRouter.get(
   '/',
-  authorize('admin'),
+  requirePermission('lab_orders.view'),
   validate({ query: listLabOrdersQuerySchema }),
   labOrderController.list,
 );
-labOrderRouter.get('/:id', validate({ params: idParamsSchema }), labOrderController.getById);
+labOrderRouter.get(
+  '/:id',
+  patientOr('lab_orders.view'),
+  validate({ params: idParamsSchema }),
+  labOrderController.getById,
+);
 labOrderRouter.post(
   '/:id/cancel',
   authorize('patient'),
@@ -65,25 +70,26 @@ labOrderRouter.post(
 );
 labOrderRouter.patch(
   '/:id/status',
-  authorize('admin'),
+  requirePermission('lab_orders.manage'),
   validate({ params: idParamsSchema, body: updateLabOrderStatusSchema }),
   labOrderController.updateStatus,
 );
 labOrderRouter.post(
   '/:id/reports',
-  authorize('admin'),
+  requirePermission('lab_orders.manage'),
   validate({ params: idParamsSchema }),
   uploadReport,
   labOrderController.addReport,
 );
 labOrderRouter.delete(
   '/:id/reports/:reportId',
-  authorize('admin'),
+  requirePermission('lab_orders.manage'),
   validate({ params: reportParamsSchema }),
   labOrderController.removeReport,
 );
 labOrderRouter.get(
   '/:id/reports/:reportId/link',
+  patientOr('lab_orders.view'),
   validate({ params: reportParamsSchema }),
   labOrderController.reportLink,
 );

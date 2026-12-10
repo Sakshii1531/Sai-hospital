@@ -3,7 +3,7 @@ import multer from 'multer';
 
 import { AppError } from '../../core/errors.js';
 
-import { authenticate, authorize } from '../../core/middleware/authenticate.js';
+import { authenticate, requirePermission } from '../../core/middleware/authenticate.js';
 import { validate } from '../../core/middleware/validate.js';
 import { settingsController } from './settings.controller.js';
 import { updateSettingsSchema } from './settings.validators.js';
@@ -36,23 +36,23 @@ settingsRouter.get('/', settingsController.get);
 settingsRouter.patch(
   '/',
   authenticate,
-  authorize('admin'),
+  requirePermission('settings.manage'),
   validate({ body: updateSettingsSchema }),
   settingsController.update,
 );
 settingsRouter.put(
   '/hero-image',
   authenticate,
-  authorize('admin'),
+  requirePermission('content.manage'),
   uploadHeroImage,
   settingsController.setHeroImage,
 );
-settingsRouter.delete('/hero-image', authenticate, authorize('admin'), settingsController.removeHeroImage);
+settingsRouter.delete('/hero-image', authenticate, requirePermission('content.manage'), settingsController.removeHeroImage);
 settingsRouter.put(
   '/faq-image',
   authenticate,
-  authorize('admin'),
+  requirePermission('content.manage'),
   uploadHeroImage,
   settingsController.setFaqImage,
 );
-settingsRouter.delete('/faq-image', authenticate, authorize('admin'), settingsController.removeFaqImage);
+settingsRouter.delete('/faq-image', authenticate, requirePermission('content.manage'), settingsController.removeFaqImage);

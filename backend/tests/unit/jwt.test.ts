@@ -9,12 +9,12 @@ import {
 
 describe('access tokens', () => {
   it('round-trips the principal', () => {
-    const token = signAccessToken({ id: 'user-1', role: 'doctor' });
-    expect(verifyAccessToken(token)).toEqual({ id: 'user-1', role: 'doctor' });
+    const token = signAccessToken({ id: 'user-1', role: 'doctor', permissions: [] });
+    expect(verifyAccessToken(token)).toEqual({ id: 'user-1', role: 'doctor', permissions: [] });
   });
 
   it('rejects tampered or malformed tokens', () => {
-    const token = signAccessToken({ id: 'user-1', role: 'patient' });
+    const token = signAccessToken({ id: 'user-1', role: 'patient', permissions: [] });
     expect(verifyAccessToken(`${token}x`)).toBeNull();
     expect(verifyAccessToken('not-a-jwt')).toBeNull();
   });
@@ -35,7 +35,7 @@ describe('refresh tokens', () => {
 
   it('cannot be used in place of the other token type', () => {
     const refresh = signRefreshToken('user-1').token;
-    const access = signAccessToken({ id: 'user-1', role: 'admin' });
+    const access = signAccessToken({ id: 'user-1', role: 'admin', permissions: [] });
     expect(verifyAccessToken(refresh)).toBeNull();
     expect(verifyRefreshToken(access)).toBeNull();
   });

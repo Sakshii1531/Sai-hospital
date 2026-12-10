@@ -1,4 +1,4 @@
-import { ArrowRight, Clock, Droplet, FileText, FlaskConical, Info, Layers, SearchX, X } from 'lucide-react';
+import { ArrowRight, Clock, Droplet, FileText, FlaskConical, House, Info, Layers, SearchX, X } from 'lucide-react';
 import { Link } from 'react-router';
 
 import { Pagination, SearchInput } from '@/components/data';
@@ -40,6 +40,7 @@ export function SiteLabTestsPage() {
         <div className="flex flex-wrap gap-2">
           <BannerChip icon={FileText}>Reports online</BannerChip>
           <BannerChip icon={Info}>Preparation shown for each test</BannerChip>
+          <BannerChip icon={House}>Home sample collection</BannerChip>
         </div>
       </PageBanner>
 
@@ -151,6 +152,13 @@ export function SiteLabTestsPage() {
         to="/order-tests"
         cta="Order tests"
       />
+      <AppPromo
+        icon={House}
+        title="Sample collection at home"
+        text="A trained technician collects your sample at a time you pick. Reports arrive in your account."
+        to="/home-collection/book"
+        cta="Book home collection"
+      />
     </div>
   );
 }
@@ -185,6 +193,12 @@ function TestCard({ test: t }: { test: DiagnosticTest }) {
           <li className="inline-flex items-center gap-1.5 rounded-lg bg-slate-50 px-2.5 py-1.5 text-slate-600">
             <Droplet className="size-3.5 text-red-500" aria-hidden="true" />
             {t.sampleType} sample
+          </li>
+        )}
+        {t.homeCollection && (
+          <li className="inline-flex items-center gap-1.5 rounded-lg bg-sky-50 px-2.5 py-1.5 font-medium text-sky-700">
+            <House className="size-3.5" aria-hidden="true" />
+            Home collection
           </li>
         )}
       </ul>

@@ -1,11 +1,13 @@
-export { GuestOnly, RequireAuth } from './components/RouteGuards';
+export { AccessDenied, GuestOnly, RequireAuth } from './components/RouteGuards';
 export { homePathFor } from './home-path';
 export {
+  useAdminLogin,
   useAuth,
   useChangePassword,
   useForgotPassword,
   useLogout,
   useLogoutAll,
+  usePermissions,
   useResetPassword,
   useRestoreSession,
   useSetMyPhoto,

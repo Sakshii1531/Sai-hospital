@@ -1,20 +1,60 @@
 import { z } from 'zod';
 
 import { emailSchema } from '../../core/http/schemas.js';
+import { AccessSchema } from '../roles/index.js';
 import { UserSchema } from '../users/index.js';
 
 // bcrypt only uses the first 72 bytes
 const newPasswordSchema = z.string().min(8, 'Password must be at least 8 characters').max(72);
 
-export const registerSchema = z.object({
-  name: z.string().trim().min(2).max(100),
-  email: emailSchema,
-  password: newPasswordSchema,
+/**
+ * An Indian mobile number, in any common spelling ("98765 43210", "+91-98765-43210",
+ * "098765 43210"), stored as its 10 digits.
+ */
+export const mobileSchema = z
+  .string()
+  .trim()
+  .max(20)
+  .transform((v) => {
+    const digits = v.replace(/[\s\-()]/g, '');
+    const m = /^(?:\+91|91|0)?([6-9]\d{9})$/.exec(digits);
+    return m ? m[1]! : digits;
+  })
+  .pipe(z.string().regex(/^[6-9]\d{9}$/, 'Enter a valid 10-digit mobile number'));
+
+/** Patients: step 1, text a code to this mobile. */
+export const requestOtpSchema = z.object({ mobile: mobileSchema });
+export type RequestOtpInput = z.infer<typeof requestOtpSchema>;
+
+/** Patients: step 2, the code from the text. */
+export const verifyOtpSchema = z.object({
+  mobile: mobileSchema,
+  code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code'),
+});
+export type VerifyOtpInput = z.infer<typeof verifyOtpSchema>;
+
+/** Patients, new number only: step 3, who they are, and agreeing to the terms. */
+export const completeSignupSchema = z.object({
+  signupToken: z.string().min(20).max(200),
+  name: z.string().trim().min(2, 'Enter your full name').max(100),
+  /** Optional: for receipts and updates by email. */
+  email: emailSchema.optional(),
   /** The Terms of use and Privacy policy must be accepted to sign up. */
   acceptTerms: z.literal(true, { error: 'Please accept the Terms of use and Privacy policy' }),
 });
-export type RegisterInput = z.infer<typeof registerSchema>;
+export type CompleteSignupInput = z.infer<typeof completeSignupSchema>;
 
+export const OtpSentSchema = z.object({
+  /** The number the code went to, e.g. "+91 98765 43210". */
+  mobile: z.string(),
+  expiresInSeconds: z.number().int(),
+  /** When "Resend code" may be used. */
+  resendInSeconds: z.number().int(),
+  /** Development only (no SMS gateway set up yet): the code itself. */
+  devCode: z.string().optional(),
+});
+
+/** Staff sign in to the admin panel with their email and password. */
 export const loginSchema = z.object({
   email: emailSchema,
   password: z.string().min(1, 'Password is required').max(72),
@@ -43,5 +83,18 @@ export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
 
 export const AuthResultSchema = z.object({
   user: UserSchema,
+  /** Admin-panel accounts: their role and its permissions, as carried in the access token. */
+  access: AccessSchema,
   accessToken: z.string(),
 });
+
+/** Step 2's answer: signed in (a known number), or a new number that still needs a name. */
+export const VerifyOtpResultSchema = z.discriminatedUnion('status', [
+  AuthResultSchema.extend({ status: z.literal('signed_in') }),
+  z.object({
+    status: z.literal('new_user'),
+    /** Send it with the name to POST /auth/otp/complete-signup (valid 15 minutes, once). */
+    signupToken: z.string(),
+    mobile: z.string(),
+  }),
+]);

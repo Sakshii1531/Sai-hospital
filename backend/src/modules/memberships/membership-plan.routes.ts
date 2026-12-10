@@ -1,7 +1,7 @@
 import { Router } from 'express';
 
 import { idParamsSchema } from '../../core/http/schemas.js';
-import { authorize, optionalAuthenticate } from '../../core/middleware/authenticate.js';
+import { authorize, optionalAuthenticate, requirePermission } from '../../core/middleware/authenticate.js';
 import { validate } from '../../core/middleware/validate.js';
 import { membershipController } from './membership.controller.js';
 import {
@@ -19,7 +19,7 @@ import {
 /** Mounted at /memberships: plans (catalogue) and patients' memberships. */
 export const membershipsRouter = Router();
 
-// Public catalogue: anyone may read; every other route below calls authorize().
+// Public catalogue: anyone may read; every other route below checks a permission.
 membershipsRouter.use(optionalAuthenticate);
 membershipsRouter.get(
   '/plans',
@@ -29,13 +29,13 @@ membershipsRouter.get(
 membershipsRouter.get('/plans/:id', validate({ params: idParamsSchema }), membershipPlanController.getById);
 membershipsRouter.post(
   '/plans',
-  authorize('admin'),
+  requirePermission('memberships.manage'),
   validate({ body: createMembershipPlanSchema }),
   membershipPlanController.create,
 );
 membershipsRouter.patch(
   '/plans/:id',
-  authorize('admin'),
+  requirePermission('memberships.manage'),
   validate({ params: idParamsSchema, body: updateMembershipPlanSchema }),
   membershipPlanController.update,
 );
@@ -50,19 +50,19 @@ membershipsRouter.post(
 membershipsRouter.get('/mine', authorize('patient'), membershipController.listMine);
 membershipsRouter.get(
   '/',
-  authorize('admin'),
+  requirePermission('memberships.view'),
   validate({ query: listMembershipsQuerySchema }),
   membershipController.list,
 );
 membershipsRouter.post(
   '/',
-  authorize('admin'),
+  requirePermission('memberships.manage'),
   validate({ body: sellMembershipSchema }),
   membershipController.sell,
 );
 membershipsRouter.post(
   '/:id/checkups',
-  authorize('admin'),
+  requirePermission('memberships.manage'),
   validate({ params: idParamsSchema }),
   membershipController.useCheckup,
 );

@@ -3,7 +3,6 @@ import { Headset, Phone, SendHorizontal, ShieldCheck } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link } from 'react-router';
-import { z } from 'zod';
 
 import { Alert, Button, buttonStyles, Spinner, TextAreaField, TextField } from '@/components/ui';
 import { useAuth } from '@/features/auth';
@@ -16,20 +15,7 @@ import type { SupportMessage } from '@/types/api';
 
 import { requestAlertPermission } from '../alerts';
 import { useSupportChat } from '../api';
-
-const guestSchema = z.object({
-  name: z.string().trim().min(2, 'Enter your name').max(100),
-  phone: z
-    .string()
-    .trim()
-    .regex(/^\+?[\d\s-]{7,20}$/, 'Enter a valid phone number'),
-  email: z.union([z.literal(''), z.email('Enter a valid email')]),
-  message: z.string().trim().min(1, 'Type your question').max(2000),
-});
-type GuestValues = z.infer<typeof guestSchema>;
-
-/** Signed-in patients are already known: only their question is checked. */
-const patientSchema = guestSchema.extend({ name: z.string(), phone: z.string(), email: z.string() });
+import { guestSchema, patientSchema, type GuestValues } from '../schemas';
 
 const time = (iso: string) => formatDate(iso, { hour: 'numeric', minute: '2-digit' });
 

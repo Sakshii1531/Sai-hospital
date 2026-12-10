@@ -50,7 +50,7 @@ export function ForgotPasswordPage() {
         <p className="mt-3 text-xs text-slate-500">Didn't get it? Check your spam folder, or try again.</p>
         <div className="mt-6 space-y-2">
           <Link
-            to="/login"
+            to="/admin/login"
             className="flex h-12 w-full items-center justify-center rounded-xl bg-brand-600 text-sm font-semibold text-white shadow-lg shadow-brand-600/25 hover:bg-brand-700"
           >
             Back to sign in
@@ -71,7 +71,8 @@ export function ForgotPasswordPage() {
     <>
       <h1 className="text-[1.65rem] font-semibold tracking-tight text-slate-900">Forgot your password?</h1>
       <p className="mt-1.5 mb-7 text-sm leading-relaxed text-slate-500">
-        Enter the email you signed up with and we will send you a link to set a new password.
+        For hospital staff: enter your work email and we will send you a link to set a new password.
+        Patients don&apos;t need a password: they sign in with a code sent to their mobile.
       </p>
       <form onSubmit={onSubmit} noValidate className="space-y-4">
         {formError && <Alert tone="error">{formError}</Alert>}
@@ -97,7 +98,7 @@ export function ForgotPasswordPage() {
       </form>
       <p className="mt-6 text-center text-sm">
         <Link
-          to="/login"
+          to="/admin/login"
           className="inline-flex items-center gap-1.5 font-medium text-brand-700 hover:underline"
         >
           <ArrowLeft className="size-4" aria-hidden="true" />

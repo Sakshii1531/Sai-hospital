@@ -10,7 +10,7 @@ import { ForMemberTag } from '@/features/family';
 import { RecordPaymentModal, type CounterPaymentItem } from '@/features/payments';
 import { orUndefined, useListParams } from '@/hooks/use-list-params';
 import { getErrorMessage } from '@/lib/api-error';
-import { formatCurrency, formatDate, formatTimeOfDay } from '@/lib/format';
+import { contactLine, formatCurrency, formatDate, formatTimeOfDay } from '@/lib/format';
 import { hospitalToday } from '@/lib/hospital-date';
 import type { Appointment, AppointmentStatus } from '@/types/api';
 
@@ -63,7 +63,7 @@ export function AppointmentsPage() {
             {a.patient.name}
             <PriorityBadge priority={a.priority} />
           </p>
-          <p className="text-xs text-slate-500">{a.patient.email}</p>
+          <p className="text-xs text-slate-500">{contactLine(a.patient)}</p>
           {a.forMember && <ForMemberTag member={a.forMember} className="mt-1" />}
         </>
       ),

@@ -4,7 +4,7 @@ import { DataTable, Pagination, SearchInput, type Column } from '@/components/da
 import { EmptyState, QueryState } from '@/components/feedback';
 import { Avatar, Badge, PageHeader } from '@/components/ui';
 import { orUndefined, useListParams } from '@/hooks/use-list-params';
-import { formatDate } from '@/lib/format';
+import { contactLine, formatDate } from '@/lib/format';
 import type { User } from '@/types/api';
 
 import { useUsers } from '../hooks/use-users';
@@ -22,7 +22,7 @@ export function PatientsPage() {
           <Avatar name={u.name} size="sm" />
           <div>
             <p className="font-semibold">{u.name}</p>
-            <p className="text-xs text-slate-600">{u.email}</p>
+            <p className="text-xs text-slate-600">{contactLine(u)}</p>
           </div>
         </div>
       ),

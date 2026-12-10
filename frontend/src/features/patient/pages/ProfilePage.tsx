@@ -8,7 +8,7 @@ import { Alert, Button, PageHeader, SelectField, TextAreaField, TextField } from
 import { DeleteAccountSection } from '@/features/account';
 import { useAuth, useUpdateProfile } from '@/features/auth';
 import { applyServerErrors } from '@/lib/form';
-import { formatDate } from '@/lib/format';
+import { contactLine, formatDate, formatMobile } from '@/lib/format';
 import { hospitalToday } from '@/lib/hospital-date';
 import type { User } from '@/types/api';
 
@@ -28,6 +28,7 @@ const phone = z
 
 const profileSchema = z.object({
   name: z.string().trim().min(2, 'Enter your full name').max(100),
+  email: z.union([z.literal(''), z.string().trim().pipe(z.email('Enter a valid email, like name@example.com'))]),
   phone,
   dateOfBirth: z
     .string()
@@ -69,6 +70,7 @@ function Section({
 
 const toValues = (u: User): ProfileValues => ({
   name: u.name,
+  email: u.email ?? '',
   phone: u.phone ?? '',
   dateOfBirth: u.dateOfBirth ?? '',
   gender: u.gender ?? '',
@@ -111,7 +113,7 @@ function ProfileForm({ user }: { user: User }) {
         description="Used on your appointments and receipts."
       >
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div className="sm:col-span-2">
+          <div className={user.mobile ? undefined : 'sm:col-span-2'}>
             <TextField
               label="Full name"
               autoComplete="name"
@@ -119,8 +121,27 @@ function ProfileForm({ user }: { user: User }) {
               {...register('name')}
             />
           </div>
+          {user.mobile && (
+            <TextField
+              label="Sign-in mobile"
+              value={formatMobile(user.mobile)}
+              readOnly
+              disabled
+              hint="You sign in with a code sent to this number."
+            />
+          )}
           <TextField
-            label="Mobile number"
+            label="Email (optional)"
+            type="email"
+            autoComplete="email"
+            inputMode="email"
+            placeholder="you@example.com"
+            hint={errors.email ? undefined : 'For receipts and reports by email.'}
+            error={errors.email?.message}
+            {...register('email')}
+          />
+          <TextField
+            label="Contact number"
             type="tel"
             autoComplete="tel"
             inputMode="tel"
@@ -213,7 +234,7 @@ export function ProfilePage() {
           <p className="text-lg font-semibold text-slate-900">{user.name}</p>
           <p className="flex items-center justify-center gap-1.5 text-sm text-slate-500 sm:justify-start">
             <Mail className="size-4" aria-hidden="true" />
-            {user.email}
+            {contactLine(user)}
           </p>
           <div className="mt-1.5 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-slate-500 sm:justify-start">
             {user.phone && (

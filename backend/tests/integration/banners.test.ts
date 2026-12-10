@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { hashPassword } from '../../src/modules/auth/password.js';
 import { UserModel } from '../../src/modules/users/user.model.js';
+import { signIn } from '../helpers/auth.js';
 import { useTestDatabase } from '../helpers/db.js';
 
 vi.mock('../../src/modules/notifications/index.js', () => ({
@@ -19,7 +20,7 @@ const app = createApp();
 async function tokenFor(role: 'admin' | 'patient') {
   const email = `${role}@example.com`;
   await UserModel.create({ name: role, email, role, passwordHash: await hashPassword('password123') });
-  const res = await request(app).post('/api/v1/auth/login').send({ email, password: 'password123' });
+  const res = await signIn(app, email);
   return res.body.data.accessToken as string;
 }
 const as = (token: string) => ({ Authorization: `Bearer ${token}` });

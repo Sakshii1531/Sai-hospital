@@ -3,26 +3,75 @@ import {
   AuthResultSchema,
   changePasswordSchema,
   forgotPasswordSchema,
+  completeSignupSchema,
   loginSchema,
-  registerSchema,
+  OtpSentSchema,
+  requestOtpSchema,
   resetPasswordSchema,
+  verifyOtpSchema,
+  VerifyOtpResultSchema,
 } from './auth.validators.js';
 
 export function registerAuthDocs() {
   const AuthResult = registry.register('AuthResult', AuthResultSchema);
-  const RegisterRequest = registry.register('RegisterRequest', registerSchema);
   const LoginRequest = registry.register('LoginRequest', loginSchema);
   const cookieNote = 'Also sets the httpOnly `refresh_token` cookie.';
 
   registry.registerPath({
     method: 'post',
-    path: '/auth/register',
+    path: '/auth/otp/request',
     tags: ['Auth'],
-    summary: 'Create an account',
+    summary: 'Patients, step 1: text a 6-digit sign-in code to an Indian mobile',
+    description:
+      'Same answer whether or not the number has an account. One code per 30 seconds and 5 per hour per number; a code works for 5 minutes. Without an SMS gateway (development) the code is returned as `devCode`.',
+    request: {
+      body: {
+        content: { 'application/json': { schema: registry.register('RequestOtpRequest', requestOtpSchema) } },
+      },
+    },
+    responses: {
+      200: successResponse(registry.register('OtpSent', OtpSentSchema)),
+      422: errorResponses[422],
+      429: errorResponses[429],
+    },
+  });
+
+  registry.registerPath({
+    method: 'post',
+    path: '/auth/otp/verify',
+    tags: ['Auth'],
+    summary: 'Patients, step 2: check the code; signs in, or starts sign-up for a new number',
+    description: `\`signed_in\`: ${cookieNote} \`new_user\`: finish with POST /auth/otp/complete-signup. Five wrong codes end that code.`,
+    request: {
+      body: {
+        content: { 'application/json': { schema: registry.register('VerifyOtpRequest', verifyOtpSchema) } },
+      },
+    },
+    responses: {
+      200: successResponse(registry.register('VerifyOtpResult', VerifyOtpResultSchema)),
+      400: errorResponses[400],
+      403: errorResponses[403],
+      422: errorResponses[422],
+      429: errorResponses[429],
+    },
+  });
+
+  registry.registerPath({
+    method: 'post',
+    path: '/auth/otp/complete-signup',
+    tags: ['Auth'],
+    summary: 'Patients, step 3 (new number): name, optional email and accepting the terms',
     description: cookieNote,
-    request: { body: { content: { 'application/json': { schema: RegisterRequest } } } },
+    request: {
+      body: {
+        content: {
+          'application/json': { schema: registry.register('CompleteSignupRequest', completeSignupSchema) },
+        },
+      },
+    },
     responses: {
       201: successResponse(AuthResult, 'Account created'),
+      400: errorResponses[400],
       409: errorResponses[409],
       422: errorResponses[422],
       429: errorResponses[429],
@@ -31,10 +80,10 @@ export function registerAuthDocs() {
 
   registry.registerPath({
     method: 'post',
-    path: '/auth/login',
+    path: '/auth/admin/login',
     tags: ['Auth'],
-    summary: 'Log in with email and password',
-    description: cookieNote,
+    summary: 'Admin panel sign-in: hospital staff only',
+    description: `Like /auth/login, but patient accounts are refused (403). The result's \`access\` holds the staff member's role and permissions. ${cookieNote}`,
     request: { body: { content: { 'application/json': { schema: LoginRequest } } } },
     responses: {
       200: successResponse(AuthResult),
@@ -75,7 +124,7 @@ export function registerAuthDocs() {
     method: 'post',
     path: '/auth/change-password',
     tags: ['Auth'],
-    summary: 'Change your password; signs out every other device',
+    summary: 'Staff: change your password; signs out every other device',
     description: `Starts a fresh session for this device. ${cookieNote}`,
     security: [{ [bearerAuth.name]: [] }],
     request: {
@@ -98,7 +147,7 @@ export function registerAuthDocs() {
     method: 'post',
     path: '/auth/forgot-password',
     tags: ['Auth'],
-    summary: 'Email a password reset link',
+    summary: 'Staff: email a password reset link (patients have no password)',
     description:
       'Always answers 204, whether or not an account has this email, so the endpoint cannot be used to find accounts.',
     request: {

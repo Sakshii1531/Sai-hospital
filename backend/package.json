@@ -13,7 +13,8 @@
     "lint": "eslint .",
     "openapi:export": "tsx scripts/export-openapi.ts",
     "seed:admin": "tsx scripts/seed-admin.ts",
-    "migrate:cloudinary": "tsx scripts/migrate-uploads-to-cloudinary.ts"
+    "migrate:cloudinary": "tsx scripts/migrate-uploads-to-cloudinary.ts",
+    "migrate:invoice-numbers": "tsx scripts/renumber-invoices.ts"
   },
   "type": "module",
   "dependencies": {

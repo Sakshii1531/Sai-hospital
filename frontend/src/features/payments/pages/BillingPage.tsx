@@ -1,4 +1,4 @@
-import { BadgePercent, FlaskConical, ReceiptText, Stethoscope, type LucideIcon } from 'lucide-react';
+import { BadgePercent, FlaskConical, House, ReceiptText, Stethoscope, type LucideIcon } from 'lucide-react';
 
 import { Pagination } from '@/components/data';
 import { QueryState } from '@/components/feedback';
@@ -16,6 +16,7 @@ const PURPOSE_STYLE: Record<PaymentPurpose, { icon: LucideIcon; tone: string }> 
   appointment: { icon: Stethoscope, tone: 'bg-brand-50 text-brand-700' },
   lab_order: { icon: FlaskConical, tone: 'bg-violet-50 text-violet-700' },
   membership: { icon: BadgePercent, tone: 'bg-amber-50 text-amber-700' },
+  home_collection: { icon: House, tone: 'bg-sky-50 text-sky-700' },
 };
 
 /** Receipts grouped by month, newest first (the API already sorts them). */
@@ -78,18 +79,18 @@ export function BillingPage() {
                             {formatDate(p.paidAt ?? p.createdAt, { day: 'numeric', month: 'short' })} ·{' '}
                             {PAYMENT_METHOD_LABEL[p.method]}
                           </p>
-                          <p className="mt-0.5 font-mono text-[11px] text-slate-400">{p.receiptNo}</p>
+                          {p.receiptNo && <p className="mt-0.5 font-mono text-[11px] text-slate-400">{p.receiptNo}</p>}
                         </div>
                         <ReceiptButton
                           payment={p}
                           variant="ghost"
-                          label="Receipt"
+                          label="Invoice"
                           className="hidden sm:inline-flex"
                         />
                         <div className="flex shrink-0 flex-col items-end gap-1">
                           <p className="font-semibold text-slate-900">{formatCurrency(p.amount)}</p>
                           <PaymentStatusBadge status={p.status} />
-                          <ReceiptButton payment={p} variant="ghost" label="Receipt" className="sm:hidden" />
+                          <ReceiptButton payment={p} variant="ghost" label="Invoice" className="sm:hidden" />
                         </div>
                       </li>
                     );

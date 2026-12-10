@@ -7,6 +7,7 @@ import { PageLoader } from '@/components/feedback';
 import { FacebookIcon, InstagramIcon, LinkedinIcon, XIcon } from '@/components/icons/SocialIcons';
 import { Avatar, buttonStyles, Spinner } from '@/components/ui';
 import { useAuth, useLogout } from '@/features/auth';
+import { NotificationsBell } from '@/features/inbox';
 import { useDepartments } from '@/features/departments';
 import { usePublicFaqs } from '@/features/faqs';
 import { NewsletterForm } from '@/features/newsletter';
@@ -15,6 +16,7 @@ import { ContactBar } from '@/features/support';
 import { useIsDesktop } from '@/hooks/use-media-query';
 import { cn } from '@/lib/cn';
 import { mediaUrl } from '@/lib/media';
+import { contactLine } from '@/lib/format';
 
 import { BackButton } from './BackButton';
 import { MobileShell } from './mobile/MobileShell';
@@ -121,6 +123,7 @@ function SiteHeader() {
             ))}
           </nav>
           <div className="flex items-center gap-2">
+            {user?.role === 'patient' && <NotificationsBell />}
             {user?.role === 'patient' ? (
               <AccountMenu />
             ) : user ? (
@@ -223,7 +226,7 @@ function AccountMenu() {
             <Avatar name={user.name} src={mediaUrl(user.photoUrl)} size="sm" />
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold text-slate-900">{user.name}</p>
-              <p className="truncate text-xs text-slate-500">{user.email}</p>
+              <p className="truncate text-xs text-slate-500">{contactLine(user)}</p>
             </div>
           </div>
           <ul className="p-1.5">

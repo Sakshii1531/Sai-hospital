@@ -12,6 +12,17 @@ export interface PayableInfo {
   notPayableReason?: string;
 }
 
+/** What an invoice shows beyond the payment itself. Amounts are whole rupees. */
+export interface InvoiceDetails {
+  /** The person the service is for, with the phone given at booking. */
+  billTo: { name: string; phone?: string; address?: string };
+  /** Extra facts under the invoice number, e.g. ["Booking no.", "HC-…"]. */
+  facts: [string, string][];
+  items: { description: string; detail?: string; amount: number }[];
+  /** Lines between the items and the total; a discount is negative. */
+  adjustments: { label: string; amount: number }[];
+}
+
 /**
  * Implemented by each module that sells something (appointments, memberships, lab orders).
  * Modules register themselves, so payments never imports them and there are no import cycles.
@@ -20,6 +31,8 @@ export interface PayableHandler {
   describe(referenceId: string): Promise<PayableInfo | null>;
   /** Called after the money is in. Must be idempotent: it can run more than once. */
   markPaid(referenceId: string): Promise<void>;
+  /** Line items for the invoice. Without it the invoice has one line: the payment's description. */
+  invoice?(referenceId: string): Promise<InvoiceDetails | null>;
 }
 
 const handlers = new Map<PaymentPurpose, PayableHandler>();
@@ -41,4 +54,9 @@ export async function loadPayable(purpose: PaymentPurpose, referenceId: string, 
   if (info.notPayableReason) throw AppError.badRequest(info.notPayableReason);
   if (info.amount <= 0) throw AppError.badRequest('Nothing to pay');
   return info;
+}
+
+/** The item's invoice details, or null when its module gives none. */
+export async function invoiceDetails(purpose: PaymentPurpose, referenceId: string) {
+  return (await handlers.get(purpose)?.invoice?.(referenceId)) ?? null;
 }

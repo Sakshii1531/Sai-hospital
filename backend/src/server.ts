@@ -13,6 +13,13 @@ await connectDatabase(env.MONGODB_URI);
 // Accounts without an email (patients signing in by mobile) need the partial unique index.
 await ensureUserIndexes().catch((err: unknown) => logger.error({ err }, 'Could not update user indexes'));
 
+if (env.APP_ENV === 'production' && env.OTP_TEST_NUMBERS.size > 0) {
+  logger.warn(
+    { numbers: [...env.OTP_TEST_NUMBERS.keys()].map((m) => `+91${m.slice(0, 2)}******${m.slice(-2)}`) },
+    'OTP_TEST_NUMBERS is set on production: these numbers sign in with a fixed code',
+  );
+}
+
 const server = createApp().listen(env.PORT, () => {
   logger.info(`API listening on http://localhost:${env.PORT} (${env.APP_ENV})`);
 });

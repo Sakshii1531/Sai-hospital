@@ -89,6 +89,26 @@ const envSchema = z.object({
   // the code is written to the log and returned to the app, so sign-in can be tested. A real SMS
   // gateway (MSG91, Twilio…) plugs in here; until then patients can't sign in on production.
   SMS_PROVIDER: z.enum(['log']).default('log'),
+  // Test numbers that sign in with a fixed code and get no SMS, for demos and QA: comma-separated
+  // "mobile:code" pairs, e.g. "7389961407:123456". Works in any environment once set, so on
+  // production only list numbers the hospital controls.
+  OTP_TEST_NUMBERS: z
+    .string()
+    .default('')
+    .refine(
+      (v) => v.split(',').every((pair) => !pair.trim() || /^[6-9]\d{9}:\d{6}$/.test(pair.trim())),
+      'Use comma-separated "mobile:code" pairs: a 10-digit Indian mobile and a 6-digit code',
+    )
+    .transform(
+      (v) =>
+        new Map(
+          v
+            .split(',')
+            .map((pair) => pair.trim())
+            .filter(Boolean)
+            .map((pair) => pair.split(':') as [string, string]),
+        ),
+    ),
 
   // Video consultations (WebRTC). Browsers connect directly; STUN finds their public address.
   // Patients behind strict mobile / office networks also need a TURN relay (e.g. coturn, or a

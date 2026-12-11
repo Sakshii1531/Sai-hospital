@@ -56,7 +56,9 @@ export const otpService = {
       throw new AppError(429, ErrorCode.RATE_LIMITED, 'Too many codes asked for this number. Try again in an hour.');
     }
 
-    const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+    // A configured test number: its fixed code, and no SMS.
+    const testCode = env.OTP_TEST_NUMBERS.get(mobile);
+    const code = testCode ?? String(randomInt(0, 1_000_000)).padStart(6, '0');
     const challenge = await OtpChallengeModel.create({
       mobile,
       purpose,
@@ -64,7 +66,7 @@ export const otpService = {
       expiresAt: new Date(now + OTP_TTL_SECONDS * 1000),
     });
     try {
-      await sendOtpSms(mobile, code, await settingsService.hospitalName());
+      if (!testCode) await sendOtpSms(mobile, code, await settingsService.hospitalName());
     } catch (error) {
       await OtpChallengeModel.deleteOne({ _id: challenge._id }).exec();
       throw error;

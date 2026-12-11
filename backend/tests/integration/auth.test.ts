@@ -2,6 +2,7 @@ import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
 
 import { createApp } from '../../src/app.js';
+import { env } from '../../src/config/env.js';
 import { TERMS_VERSION } from '../../src/core/legal.js';
 import { OtpChallengeModel } from '../../src/modules/auth/otp.model.js';
 import { hashPassword } from '../../src/modules/auth/password.js';
@@ -164,6 +165,26 @@ describe('patient sign-in with mobile OTP', () => {
     }
     const capped = await request(app).post('/api/v1/auth/otp/request').send({ mobile: MOBILE }).expect(429);
     expect(capped.body.error.message).toMatch(/Try again in an hour/);
+  });
+
+  it('signs a configured test number in with its fixed code, even on production without SMS', async () => {
+    const appEnv = env.APP_ENV;
+    env.OTP_TEST_NUMBERS.set('7389961407', '123456');
+    env.APP_ENV = 'production';
+    try {
+      // Other numbers: no SMS gateway on production, so no code can be sent
+      const other = await request(app).post('/api/v1/auth/otp/request').send({ mobile: MOBILE }).expect(503);
+      expect(other.body.error.message).toMatch(/can't send sign-in codes/);
+      // The test number: no SMS, and the code isn't handed back on production
+      const sent = await request(app).post('/api/v1/auth/otp/request').send({ mobile: '7389961407' }).expect(200);
+      expect(sent.body.data.devCode).toBeUndefined();
+      await verify('7389961407', '000000').expect(400);
+      const started = await verify('7389961407', '123456').expect(200);
+      expect(started.body.data.status).toBe('new_user');
+    } finally {
+      env.APP_ENV = appEnv;
+      env.OTP_TEST_NUMBERS.delete('7389961407');
+    }
   });
 
   it('accepts Indian mobile numbers only', async () => {

@@ -2220,6 +2220,7 @@ export interface paths {
                     limit?: number;
                     branchId?: string;
                     departmentId?: string;
+                    departmentIds?: string;
                     search?: string;
                     isActive?: string;
                 };
@@ -4588,6 +4589,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/payments/bills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Group an unpaid doctor visit and lab order into one bill (patient); pay it as purpose "combined" */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["CreateBillRequest"];
+                };
+            };
+            responses: {
+                /** @description Success */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["Bill"];
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/payments/payable": {
         parameters: {
             query?: never;
@@ -4599,7 +4662,7 @@ export interface paths {
         get: {
             parameters: {
                 query: {
-                    purpose: "appointment" | "membership" | "lab_order" | "home_collection";
+                    purpose: "appointment" | "membership" | "lab_order" | "home_collection" | "combined";
                     referenceId: string;
                 };
                 header?: never;
@@ -5049,7 +5112,7 @@ export interface paths {
                     limit?: number;
                     patientId?: string;
                     branchId?: string;
-                    purpose?: "appointment" | "membership" | "lab_order" | "home_collection";
+                    purpose?: "appointment" | "membership" | "lab_order" | "home_collection" | "combined";
                     method?: "online" | "cash" | "card" | "upi";
                     status?: "pending" | "paid" | "failed" | "refund_due";
                     search?: string;
@@ -13731,7 +13794,7 @@ export interface components {
                 phone?: string;
             };
             /** @enum {string} */
-            purpose: "appointment" | "membership" | "lab_order" | "home_collection";
+            purpose: "appointment" | "membership" | "lab_order" | "home_collection" | "combined";
             referenceId: string;
             branch?: {
                 id: string;
@@ -13739,6 +13802,12 @@ export interface components {
             };
             description: string;
             amount: number;
+            parts?: {
+                /** @enum {string} */
+                purpose: "appointment" | "lab_order";
+                referenceId: string;
+                amount: number;
+            }[];
             /** @enum {string} */
             method: "online" | "cash" | "card" | "upi";
             /** @enum {string} */
@@ -13788,11 +13857,12 @@ export interface components {
                 membership?: number;
                 lab_order?: number;
                 home_collection?: number;
+                combined?: number;
             };
         };
         CheckoutRequest: {
             /** @enum {string} */
-            purpose: "appointment" | "membership" | "lab_order" | "home_collection";
+            purpose: "appointment" | "membership" | "lab_order" | "home_collection" | "combined";
             referenceId: string;
         };
         VerifyPaymentRequest: {
@@ -13802,7 +13872,7 @@ export interface components {
         };
         CounterPaymentRequest: {
             /** @enum {string} */
-            purpose: "appointment" | "membership" | "lab_order" | "home_collection";
+            purpose: "appointment" | "membership" | "lab_order" | "home_collection" | "combined";
             referenceId: string;
             /** @enum {string} */
             method: "cash" | "card" | "upi";
@@ -13810,16 +13880,48 @@ export interface components {
         };
         Payable: {
             /** @enum {string} */
-            purpose: "appointment" | "membership" | "lab_order" | "home_collection";
+            purpose: "appointment" | "membership" | "lab_order" | "home_collection" | "combined";
             referenceId: string;
             description: string;
             amount: number;
             payable: boolean;
             reason?: string;
+            lines?: {
+                description: string;
+                detail?: string;
+                amount: number;
+            }[];
+            parts?: {
+                /** @enum {string} */
+                purpose: "appointment" | "lab_order";
+                referenceId: string;
+                description: string;
+                amount: number;
+                payable: boolean;
+                reason?: string;
+            }[];
         };
         MockCompleteRequest: {
             /** @enum {string} */
             outcome: "success" | "failure";
+        };
+        Bill: {
+            id: string;
+            items: {
+                /** @enum {string} */
+                purpose: "appointment" | "lab_order";
+                referenceId: string;
+                description: string;
+                amount: number;
+            }[];
+            total: number;
+        };
+        CreateBillRequest: {
+            items: {
+                /** @enum {string} */
+                purpose: "appointment" | "lab_order";
+                referenceId: string;
+            }[];
         };
         AdminOverview: {
             date: string;
@@ -13849,6 +13951,7 @@ export interface components {
                     membership?: number;
                     lab_order?: number;
                     home_collection?: number;
+                    combined?: number;
                 };
             };
             todayAppointments: {

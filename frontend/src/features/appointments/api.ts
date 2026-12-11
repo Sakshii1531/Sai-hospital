@@ -11,6 +11,7 @@ export const appointmentKeys = {
   all: ['appointments'] as const,
   list: (params: ListParams) => [...appointmentKeys.all, 'list', params] as const,
   mine: (params: MineParams) => [...appointmentKeys.all, 'mine', params] as const,
+  one: (id: string) => [...appointmentKeys.all, 'one', id] as const,
   availability: (params: AvailabilityParams) => [...appointmentKeys.all, 'availability', params] as const,
   queue: (id: string) => [...appointmentKeys.all, 'queue', id] as const,
   board: (params: BoardParams) => [...appointmentKeys.all, 'board', params] as const,
@@ -21,6 +22,7 @@ type BoardParams = QueryOf<'/appointments/queue'>;
 export const appointmentsApi = {
   list: (params: ListParams) => http.getPage<Appointment>('/appointments', { params }),
   mine: (params: MineParams) => http.getPage<Appointment>('/appointments/mine', { params }),
+  get: (id: string) => http.get<Appointment>(`/appointments/${id}`),
   availability: (params: AvailabilityParams) =>
     http.get<Schemas['Availability']>('/appointments/availability', { params }),
   book: (body: Schemas['BookAppointmentRequest']) => http.post<Appointment>('/appointments', body),
@@ -84,6 +86,11 @@ export function useQueueBoard(params: Partial<BoardParams>) {
     placeholderData: keepPreviousData,
     refetchInterval: 15_000,
   });
+}
+
+/** One appointment (the patient's own, or any for admins). */
+export function useAppointment(id: string) {
+  return useQuery({ queryKey: appointmentKeys.one(id), queryFn: () => appointmentsApi.get(id) });
 }
 
 /** Any change to an appointment can change lists, slots and the dashboard. */

@@ -9,11 +9,13 @@ export const labOrderKeys = {
   all: ['lab-orders'] as const,
   list: (params: QueryOf<'/diagnostics/orders'>) => ['lab-orders', 'list', params] as const,
   mine: (params: QueryOf<'/diagnostics/orders/mine'>) => ['lab-orders', 'mine', params] as const,
+  one: (id: string) => ['lab-orders', 'one', id] as const,
 };
 
 export const labOrdersApi = {
   list: (params: QueryOf<'/diagnostics/orders'>) => http.getPage<LabOrder>(BASE, { params }),
   mine: (params: QueryOf<'/diagnostics/orders/mine'>) => http.getPage<LabOrder>(`${BASE}/mine`, { params }),
+  get: (id: string) => http.get<LabOrder>(`${BASE}/${id}`),
   create: (body: Schemas['CreateLabOrderRequest']) => http.post<LabOrder>(BASE, body),
   cancel: ({ id, reason }: { id: string; reason?: string }) =>
     http.post<LabOrder>(`${BASE}/${id}/cancel`, { reason }),
@@ -56,6 +58,11 @@ function useLabOrderMutation<TVars>(mutationFn: (vars: TVars) => Promise<LabOrde
         queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
       ]),
   });
+}
+
+/** One lab order (the patient's own, or any for admins). */
+export function useLabOrder(id: string) {
+  return useQuery({ queryKey: labOrderKeys.one(id), queryFn: () => labOrdersApi.get(id) });
 }
 
 export const useCreateLabOrder = () => useLabOrderMutation(labOrdersApi.create);

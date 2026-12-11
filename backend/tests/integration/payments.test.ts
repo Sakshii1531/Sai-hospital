@@ -540,4 +540,154 @@ describe('payments, memberships and lab orders', () => {
     await request(app).post(`/api/v1/memberships/${memberId}/checkups`).set(as(admin)).expect(400);
     await request(app).post(`/api/v1/memberships/${memberId}/checkups`).set(as(patient.token)).expect(403);
   });
+
+  describe('combined bill for a doctor visit and lab tests', () => {
+    const orderTests = (ids = testIds) =>
+      request(app)
+        .post('/api/v1/diagnostics/orders')
+        .set(as(patient.token))
+        .send({ branchId, testIds: ids, date: tomorrow() })
+        .expect(201);
+    const bill = (items: { purpose: string; referenceId: string }[], token = patient.token) =>
+      request(app).post('/api/v1/payments/bills').set(as(token)).send({ items });
+    const payable = (purpose: string, referenceId: string) =>
+      request(app)
+        .get('/api/v1/payments/payable')
+        .query({ purpose, referenceId })
+        .set(as(patient.token))
+        .expect(200);
+    const payOnline = async (purpose: string, referenceId: string, n: number) => {
+      const checkout = await request(app)
+        .post('/api/v1/payments/checkout')
+        .set(as(patient.token))
+        .send({ purpose, referenceId })
+        .expect(201);
+      const orderId = checkout.body.data.razorpayOrderId as string;
+      return { checkout, orderId, paymentId: `pay_combined${n}` };
+    };
+    const verify = (orderId: string, paymentId: string) =>
+      request(app)
+        .post('/api/v1/payments/verify')
+        .set(as(patient.token))
+        .send({ razorpayOrderId: orderId, razorpayPaymentId: paymentId, razorpaySignature: checkoutSignature(orderId, paymentId) })
+        .expect(200);
+
+    it('pays both with one payment and splits the money by kind in reports', async () => {
+      const appointment = (await book('09:00').expect(201)).body.data;
+      const order = (await orderTests()).body.data;
+
+      const created = await bill([
+        { purpose: 'appointment', referenceId: appointment.id },
+        { purpose: 'lab_order', referenceId: order.id },
+      ]).expect(201);
+      expect(created.body.data.total).toBe(1500);
+      const billId = created.body.data.id as string;
+
+      const shown = (await payable('combined', billId)).body.data;
+      expect(shown).toMatchObject({ amount: 1500, payable: true });
+      expect(shown.parts).toHaveLength(2);
+      expect(shown.lines.map((l: { amount: number }) => l.amount)).toEqual([500, 400, 600]);
+
+      const { checkout, orderId, paymentId } = await payOnline('combined', billId, 1);
+      expect(checkout.body.data.amountPaise).toBe(150000);
+      const paid = await verify(orderId, paymentId);
+      expect(paid.body.data).toMatchObject({ status: 'paid', purpose: 'combined', amount: 1500 });
+      expect(paid.body.data.parts).toEqual([
+        { purpose: 'appointment', referenceId: appointment.id, amount: 500 },
+        { purpose: 'lab_order', referenceId: order.id, amount: 1000 },
+      ]);
+      // Confirming twice (verify, then the webhook) changes nothing.
+      await verify(orderId, paymentId);
+      expect((await request(app).get(`/api/v1/payments/mine/${paid.body.data.id}`).set(as(patient.token))).body.data.status).toBe('paid');
+
+      const visit = await request(app).get(`/api/v1/appointments/${appointment.id}`).set(as(patient.token)).expect(200);
+      expect(visit.body.data.paymentStatus).toBe('paid');
+      const tests = await request(app).get(`/api/v1/diagnostics/orders/${order.id}`).set(as(patient.token)).expect(200);
+      expect(tests.body.data.paymentStatus).toBe('paid');
+
+      // Neither can be paid again, on its own or in another bill.
+      expect((await payable('appointment', appointment.id)).body.data.payable).toBe(false);
+      expect((await payable('combined', billId)).body.data).toMatchObject({ payable: false, reason: 'This bill is already paid' });
+      await bill([
+        { purpose: 'appointment', referenceId: appointment.id },
+        { purpose: 'lab_order', referenceId: order.id },
+      ]).expect(400);
+
+      const revenue = await request(app).get('/api/v1/payments/revenue').set(as(admin)).expect(200);
+      expect(revenue.body.data).toMatchObject({ total: 1500, count: 1 });
+      expect(revenue.body.data.byPurpose).toMatchObject({ appointment: 500, lab_order: 1000, combined: 0 });
+      const labPayments = await request(app).get('/api/v1/payments?purpose=lab_order').set(as(admin)).expect(200);
+      expect(labPayments.body.data).toHaveLength(1);
+
+      const receipt = await request(app)
+        .get(`/api/v1/payments/${paid.body.data.id}/receipt.pdf`)
+        .set(as(patient.token))
+        .expect(200);
+      expect(receipt.headers['content-type']).toBe('application/pdf');
+    });
+
+    it('only bills unpaid items of the patient, and copes with one being cancelled or paid meanwhile', async () => {
+      const appointment = (await book('09:15').expect(201)).body.data;
+      const order = (await orderTests([testIds[0]!])).body.data;
+      const items = [
+        { purpose: 'appointment', referenceId: appointment.id },
+        { purpose: 'lab_order', referenceId: order.id },
+      ];
+
+      await bill([items[0]!]).expect(422);
+      await bill([items[0]!, items[0]!]).expect(422);
+      await bill([...items, { purpose: 'membership', referenceId: order.id }]).expect(422);
+      const stranger = await tokenFor('patient', 'stranger@example.com');
+      await bill(items, stranger.token).expect(404);
+
+      // Cancelled after billing: the bill can't be paid, the rest can be paid on its own.
+      const cancelled = (await bill(items).expect(201)).body.data.id as string;
+      await request(app).post(`/api/v1/diagnostics/orders/${order.id}/cancel`).set(as(patient.token)).send({}).expect(200);
+      const shown = (await payable('combined', cancelled)).body.data;
+      expect(shown.payable).toBe(false);
+      expect(shown.reason).toMatch(/cancelled.*Pay for the rest on its own/);
+      expect(shown.parts.map((p: { payable: boolean }) => p.payable)).toEqual([true, false]);
+      await request(app).post('/api/v1/payments/checkout').set(as(patient.token)).send({ purpose: 'combined', referenceId: cancelled }).expect(400);
+
+      // Paid at the counter while the combined online payment is open: that payment becomes a refund.
+      const order2 = (await orderTests([testIds[1]!])).body.data;
+      const open = (await bill([items[0]!, { purpose: 'lab_order', referenceId: order2.id }]).expect(201)).body.data.id as string;
+      const { orderId, paymentId } = await payOnline('combined', open, 2);
+      await request(app)
+        .post('/api/v1/payments/counter')
+        .set(as(admin))
+        .send({ purpose: 'appointment', referenceId: appointment.id, method: 'cash' })
+        .expect(201);
+      const late = await verify(orderId, paymentId);
+      expect(late.body.data.status).toBe('refund_due');
+      const tests = await request(app).get(`/api/v1/diagnostics/orders/${order2.id}`).set(as(patient.token)).expect(200);
+      expect(tests.body.data.paymentStatus).toBe('unpaid');
+    });
+
+    it('lists doctors from several specialities at once', async () => {
+      const cardiology = (await request(app).post('/api/v1/departments').set(as(admin)).send({ name: 'Cardiology' })).body.data.id;
+      const skin = (await request(app).post('/api/v1/departments').set(as(admin)).send({ name: 'Dermatology' })).body.data.id;
+      for (const [name, departmentId] of [['Dr. Heart', cardiology], ['Dr. Skin', skin]] as const) {
+        await request(app)
+          .post('/api/v1/doctors')
+          .set(as(admin))
+          .send({
+            name,
+            branchId,
+            departmentId,
+            qualification: 'MD',
+            experienceYears: 8,
+            consultationFee: 700,
+            slotMinutes: 15,
+            schedule: [{ day: 1, start: '09:00', end: '10:00' }],
+          })
+          .expect(201);
+      }
+      const both = await request(app).get(`/api/v1/doctors?departmentIds=${cardiology},${skin}`).expect(200);
+      expect(both.body.data.map((d: { name: string }) => d.name).sort()).toEqual(['Dr. Heart', 'Dr. Skin']);
+      const one = await request(app).get(`/api/v1/doctors?departmentIds=${skin}`).expect(200);
+      expect(one.body.data).toHaveLength(1);
+      await request(app).get('/api/v1/doctors?departmentIds=nope').expect(422);
+    });
+  });
 });

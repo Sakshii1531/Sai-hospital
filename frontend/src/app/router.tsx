@@ -284,6 +284,20 @@ export const router = createBrowserRouter([
                     }),
                   },
                   {
+                    // After booking a doctor: add lab tests to the same bill?
+                    path: '/book-appointment/:appointmentId/tests',
+                    lazy: async () => ({
+                      Component: (await import('@/features/combined-booking/pages/AddTestsPage')).AddTestsPage,
+                    }),
+                  },
+                  {
+                    // After ordering lab tests: book a doctor on the same bill?
+                    path: '/order-tests/:orderId/doctor',
+                    lazy: async () => ({
+                      Component: (await import('@/features/combined-booking/pages/AddDoctorPage')).AddDoctorPage,
+                    }),
+                  },
+                  {
                     // Pay for an item: right after booking a visit, or from "Pay" on an unpaid one.
                     path: '/pay/:purpose/:referenceId',
                     lazy: async () => ({

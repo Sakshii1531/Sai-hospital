@@ -1,4 +1,12 @@
-import { BadgePercent, FlaskConical, House, ReceiptText, Stethoscope, type LucideIcon } from 'lucide-react';
+import {
+  BadgePercent,
+  ClipboardPlus,
+  FlaskConical,
+  House,
+  ReceiptText,
+  Stethoscope,
+  type LucideIcon,
+} from 'lucide-react';
 
 import { Pagination } from '@/components/data';
 import { QueryState } from '@/components/feedback';
@@ -17,6 +25,7 @@ const PURPOSE_STYLE: Record<PaymentPurpose, { icon: LucideIcon; tone: string }> 
   lab_order: { icon: FlaskConical, tone: 'bg-violet-50 text-violet-700' },
   membership: { icon: BadgePercent, tone: 'bg-amber-50 text-amber-700' },
   home_collection: { icon: House, tone: 'bg-sky-50 text-sky-700' },
+  combined: { icon: ClipboardPlus, tone: 'bg-emerald-50 text-emerald-700' },
 };
 
 /** Receipts grouped by month, newest first (the API already sorts them). */

@@ -1,8 +1,22 @@
 import { Schema, model, type Types } from 'mongoose';
 
-/** What a payment is for. Each purpose registers a payable handler (see payables.ts). */
-export const PAYMENT_PURPOSES = ['appointment', 'membership', 'lab_order', 'home_collection'] as const;
+/**
+ * What a payment is for. Each purpose registers a payable handler (see payables.ts).
+ * `combined`: one bill for a doctor visit and lab tests booked together (see payment.bills.ts).
+ */
+export const PAYMENT_PURPOSES = ['appointment', 'membership', 'lab_order', 'home_collection', 'combined'] as const;
 export type PaymentPurpose = (typeof PAYMENT_PURPOSES)[number];
+
+/** What a combined bill may hold. Home visits are booked and paid on their own. */
+export const BILLABLE_PURPOSES = ['appointment', 'lab_order'] as const;
+export type BillablePurpose = (typeof BILLABLE_PURPOSES)[number];
+
+/** One item paid by a combined payment, with its share of the amount (whole rupees). */
+export interface PaymentPart {
+  purpose: BillablePurpose;
+  referenceId: Types.ObjectId;
+  amount: number;
+}
 
 /** `online` = Razorpay checkout (UPI / card / netbanking); the rest are recorded at the counter. */
 export const PAYMENT_METHODS = ['online', 'cash', 'card', 'upi'] as const;
@@ -28,6 +42,8 @@ export interface Payment {
   description: string;
   /** Whole rupees. */
   amount: number;
+  /** For a combined payment: the items it pays for, so reports can split the money by kind. */
+  parts?: PaymentPart[];
   method: PaymentMethod;
   status: PaymentRecordStatus;
   razorpayOrderId?: string;
@@ -49,6 +65,19 @@ const paymentSchema = new Schema<Payment>(
     branchId: { type: Schema.Types.ObjectId, ref: 'Branch' },
     description: { type: String, required: true, trim: true },
     amount: { type: Number, required: true, min: 1 },
+    parts: {
+      type: [
+        new Schema<PaymentPart>(
+          {
+            purpose: { type: String, enum: BILLABLE_PURPOSES, required: true },
+            referenceId: { type: Schema.Types.ObjectId, required: true },
+            amount: { type: Number, required: true, min: 0 },
+          },
+          { _id: false },
+        ),
+      ],
+      default: undefined,
+    },
     method: { type: String, enum: PAYMENT_METHODS, required: true },
     status: { type: String, enum: PAYMENT_RECORD_STATUSES, required: true },
     razorpayOrderId: { type: String },
@@ -68,6 +97,7 @@ paymentSchema.index(
 paymentSchema.index({ razorpayOrderId: 1 }, { unique: true, sparse: true });
 paymentSchema.index({ status: 1, paidAt: -1 });
 paymentSchema.index({ patientId: 1, createdAt: -1 });
+paymentSchema.index({ 'parts.referenceId': 1 }, { sparse: true });
 
 export const PaymentModel = model<Payment>('Payment', paymentSchema);
 
@@ -78,3 +108,36 @@ interface InvoiceCounter {
 }
 const invoiceCounterSchema = new Schema<InvoiceCounter>({ _id: { type: String }, seq: { type: Number, default: 0 } });
 export const InvoiceCounterModel = model<InvoiceCounter>('InvoiceCounter', invoiceCounterSchema);
+
+/**
+ * A doctor visit and lab tests booked together and paid as one. Each item stays its own booking
+ * (cancel, reschedule and reports work as usual); the bill only groups them for payment.
+ */
+export interface PaymentBill {
+  _id: Types.ObjectId;
+  patientId: Types.ObjectId;
+  parts: { purpose: BillablePurpose; referenceId: Types.ObjectId }[];
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const paymentBillSchema = new Schema<PaymentBill>(
+  {
+    patientId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    parts: {
+      type: [
+        new Schema(
+          {
+            purpose: { type: String, enum: BILLABLE_PURPOSES, required: true },
+            referenceId: { type: Schema.Types.ObjectId, required: true },
+          },
+          { _id: false },
+        ),
+      ],
+      required: true,
+    },
+  },
+  { timestamps: true },
+);
+
+export const PaymentBillModel = model<PaymentBill>('PaymentBill', paymentBillSchema);

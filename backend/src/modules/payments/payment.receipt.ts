@@ -12,6 +12,7 @@ const PURPOSE_LABEL: Record<PaymentDto['purpose'], string> = {
   membership: 'Membership plan',
   lab_order: 'Lab tests',
   home_collection: 'Lab tests (home sample collection)',
+  combined: 'Doctor consultation and lab tests',
 };
 
 const METHOD_LABEL: Record<PaymentDto['method'], string> = {
@@ -110,7 +111,7 @@ export async function invoiceContext(p: PaymentDto): Promise<InvoiceContext> {
     hospitalName: settings.hospitalName,
     lines,
     billTo: {
-      name: details?.billTo.name ?? (p.patient.name || '—'),
+      name: details?.billTo.name || p.patient.name || '—',
       ...((details?.billTo.phone ?? account?.phone) && { phone: details?.billTo.phone ?? account?.phone }),
       ...(details?.billTo.address && { address: details.billTo.address }),
       ...(p.patient.email && { email: p.patient.email }),

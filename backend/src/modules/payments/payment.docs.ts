@@ -8,9 +8,11 @@ import {
   successResponse,
 } from '../../core/openapi/registry.js';
 import {
+  BillSchema,
   CheckoutSchema,
   checkoutSchema,
   counterPaymentSchema,
+  createBillSchema,
   listPaymentsQuerySchema,
   mockCompleteSchema,
   myPaymentsQuerySchema,
@@ -34,6 +36,8 @@ export function registerPaymentDocs() {
   const CounterRequest = registry.register('CounterPaymentRequest', counterPaymentSchema);
   const Payable = registry.register('Payable', PayableSchema);
   const MockCompleteRequest = registry.register('MockCompleteRequest', mockCompleteSchema);
+  const Bill = registry.register('Bill', BillSchema);
+  const CreateBillRequest = registry.register('CreateBillRequest', createBillSchema);
   const security = [{ [bearerAuth.name]: [] }];
   const json = (schema: z.ZodType) => ({ content: { 'application/json': { schema } } });
   const tags = ['Payments'];
@@ -54,6 +58,15 @@ export function registerPaymentDocs() {
     security,
     request: { body: json(CheckoutRequest) },
     responses: { 201: successResponse(Checkout), 400: errorResponses[400], 404: errorResponses[404] },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/payments/bills',
+    tags,
+    summary: 'Group an unpaid doctor visit and lab order into one bill (patient); pay it as purpose "combined"',
+    security,
+    request: { body: json(CreateBillRequest) },
+    responses: { 201: successResponse(Bill), 400: errorResponses[400], 404: errorResponses[404] },
   });
   registry.registerPath({
     method: 'get',

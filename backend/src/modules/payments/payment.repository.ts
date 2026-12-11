@@ -16,6 +16,15 @@ const populate = [
   { path: 'recordedBy', select: 'name' },
 ];
 
+/**
+ * Pipeline stages giving one `line` ({ purpose, amount }) per item a payment paid for: the
+ * payment itself, or each part of a combined payment.
+ */
+export const splitByPart = [
+  { $addFields: { line: { $ifNull: ['$parts', [{ purpose: '$purpose', amount: '$amount' }]] } } },
+  { $unwind: '$line' },
+];
+
 const zeroes = <K extends string>(keys: readonly K[]) =>
   Object.fromEntries(keys.map((k) => [k, 0])) as Record<K, number>;
 
@@ -42,37 +51,36 @@ export const paymentRepository = {
   },
 
   async revenue(match: { from: Date; to: Date; branchId?: string }) {
-    const rows = await PaymentModel.aggregate<{
-      _id: { method: PaymentMethod; purpose: PaymentPurpose };
-      total: number;
-      count: number;
-    }>([
-      {
-        $match: {
-          status: 'paid',
-          paidAt: { $gte: match.from, $lt: match.to },
-          ...(match.branchId && { branchId: new Types.ObjectId(match.branchId) }),
-        },
+    const paid = {
+      $match: {
+        status: 'paid',
+        paidAt: { $gte: match.from, $lt: match.to },
+        ...(match.branchId && { branchId: new Types.ObjectId(match.branchId) }),
       },
-      {
-        $group: {
-          _id: { method: '$method', purpose: '$purpose' },
-          total: { $sum: '$amount' },
-          count: { $sum: 1 },
-        },
-      },
-    ]).exec();
+    };
+    const [methodRows, purposeRows] = await Promise.all([
+      PaymentModel.aggregate<{ _id: PaymentMethod; total: number; count: number }>([
+        paid,
+        { $group: { _id: '$method', total: { $sum: '$amount' }, count: { $sum: 1 } } },
+      ]).exec(),
+      // A combined payment counts each item it paid for under that item's kind.
+      PaymentModel.aggregate<{ _id: PaymentPurpose; total: number }>([
+        paid,
+        ...splitByPart,
+        { $group: { _id: '$line.purpose', total: { $sum: '$line.amount' } } },
+      ]).exec(),
+    ]);
 
     const byMethod = zeroes(PAYMENT_METHODS);
     const byPurpose = zeroes(PAYMENT_PURPOSES);
     let total = 0;
     let count = 0;
-    for (const row of rows) {
-      byMethod[row._id.method] += row.total;
-      byPurpose[row._id.purpose] += row.total;
+    for (const row of methodRows) {
+      byMethod[row._id] += row.total;
       total += row.total;
       count += row.count;
     }
+    for (const row of purposeRows) byPurpose[row._id] += row.total;
     return { total, count, byMethod, byPurpose };
   },
 };

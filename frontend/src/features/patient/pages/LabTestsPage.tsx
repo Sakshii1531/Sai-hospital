@@ -20,6 +20,7 @@ import { EmptyState, QueryState } from '@/components/feedback';
 import { Button, Modal, PageHeader, StickyActionBar } from '@/components/ui';
 import { formatTurnaround, useDiagnosticCategories, useDiagnosticTests } from '@/features/diagnostics';
 import { useAuth } from '@/features/auth';
+import { addDoctorPath } from '@/features/combined-booking';
 import { LabOrderForm } from '@/features/lab-orders';
 import { orUndefined, useListParams } from '@/hooks/use-list-params';
 import { cn } from '@/lib/cn';
@@ -273,9 +274,10 @@ export function LabTestsPage() {
           forPatient
           initialTests={basket}
           onCancel={() => setOrdering(null)}
-          onDone={() => {
+          onDone={(order) => {
             setBasket([]);
-            navigate('/my-reports', { state: { ordered: true } });
+            // Next: "Would you like to book a doctor too?", then the bill.
+            void navigate(addDoctorPath(order.id));
           }}
         />
       </Modal>

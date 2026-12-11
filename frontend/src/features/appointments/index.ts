@@ -1,4 +1,13 @@
-export { appointmentKeys, useCallIn, useMyAppointments, useQueueBoard, useSetAppointmentStatus } from './api';
+export {
+  appointmentKeys,
+  useAppointment,
+  useBookAppointment,
+  useCallIn,
+  useMyAppointments,
+  useQueueBoard,
+  useSetAppointmentStatus,
+} from './api';
+export { DateStrip, SlotGrid } from './components/SlotPicker';
 export { AppointmentActionButton } from './components/AppointmentActionButton';
 export { AppointmentCard } from './components/AppointmentCard';
 export { AppointmentStatusBadge } from './components/AppointmentStatusBadge';

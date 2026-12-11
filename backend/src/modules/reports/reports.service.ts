@@ -67,7 +67,8 @@ export const reportsService = {
       to: r.to,
       revenue: {
         total: Object.values(byPurpose).reduce((a, b) => a + b, 0),
-        count: revenue.byPurpose.reduce((a, b) => a + b.count, 0),
+        // Payments, not items: a combined payment is one payment.
+        count: revenue.byMethod.reduce((a, b) => a + b.count, 0),
         byPurpose,
         byMethod: tally(['online', 'cash', 'card', 'upi'] as const, revenue.byMethod, 'total'),
       },

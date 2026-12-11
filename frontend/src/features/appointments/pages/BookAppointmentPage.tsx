@@ -16,9 +16,9 @@ import { Alert, Avatar, Button, PageHeader, Spinner, StickyActionBar } from '@/c
 import { useBranchOptions } from '@/features/branches';
 import { useDepartmentOptions } from '@/features/departments';
 import { useDoctors } from '@/features/doctors';
+import { addTestsPath } from '@/features/combined-booking';
 import { ForWhomPicker } from '@/features/family';
 import { consultationPrice, useActiveMembership } from '@/features/memberships';
-import { payPath } from '@/features/payments';
 import { toApiError } from '@/lib/api-error';
 import { cn } from '@/lib/cn';
 import { formatCurrency, formatDate, formatTimeOfDay } from '@/lib/format';
@@ -170,11 +170,8 @@ export function BookAppointmentPage() {
         ...(picked.familyMemberId && { familyMemberId: picked.familyMemberId }),
       },
       {
-        // Something to pay: straight to the payment screen. Free visits are done.
-        onSuccess: (appointment) =>
-          appointment.paymentStatus === 'unpaid' && appointment.fee > 0
-            ? navigate(payPath('appointment', appointment.id), { state: { booked: true } })
-            : navigate('/my-appointments', { state: { booked: true } }),
+        // Next: "Would you also like lab tests?", then the bill.
+        onSuccess: (appointment) => navigate(addTestsPath(appointment.id), { replace: true }),
       },
     );
 

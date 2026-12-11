@@ -44,13 +44,14 @@ async function assertReferences(input: { branchId?: string; departmentId?: strin
 }
 
 export const doctorService = {
-  async list({ page, limit, search, isActive, branchId, departmentId }: ListDoctorsQuery) {
+  async list({ page, limit, search, isActive, branchId, departmentId, departmentIds }: ListDoctorsQuery) {
+    const departments = [...new Set([...(departmentId ? [departmentId] : []), ...(departmentIds ?? [])])];
     const { items, total } = await doctorRepository.list(
       {
         ...searchFilter(search, ['name', 'qualification', 'specialization']),
         isActive,
         branchId,
-        departmentId,
+        ...(departments.length && { departmentId: { $in: departments } }),
       },
       { page, limit },
     );

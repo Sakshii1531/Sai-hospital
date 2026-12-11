@@ -23,6 +23,12 @@ export const PAYABLE_PAGES: Record<
     listLabel: 'My home collections',
     counterHint: 'Pay the technician when they collect your sample.',
   },
+  combined: {
+    noun: 'Doctor visit + lab tests',
+    listPath: '/my-appointments',
+    listLabel: 'My appointments',
+    counterHint: 'Pay at the reception when you arrive for your visit.',
+  },
   membership: {
     noun: 'Membership',
     listPath: '/my-membership',

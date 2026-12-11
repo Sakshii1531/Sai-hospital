@@ -30,6 +30,7 @@ export const PAYMENT_PURPOSE_LABEL: Record<PaymentPurpose, string> = {
   membership: 'Membership',
   lab_order: 'Lab order',
   home_collection: 'Home sample collection',
+  combined: 'Consultation + lab tests',
 };
 
 type StatusStyle = { label: string; tone: BadgeTone; icon: LucideIcon };

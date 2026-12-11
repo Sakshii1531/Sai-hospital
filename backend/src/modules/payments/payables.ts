@@ -10,6 +10,11 @@ export interface PayableInfo {
   description: string;
   /** Why it can't be paid now (already paid, cancelled...); undefined when it can. */
   notPayableReason?: string;
+  /**
+   * True once the item is paid. An online payment that completes after that (it was paid
+   * meanwhile at the counter, or in a combined bill) is kept as a refund instead.
+   */
+  settled?: boolean;
 }
 
 /** What an invoice shows beyond the payment itself. Amounts are whole rupees. */

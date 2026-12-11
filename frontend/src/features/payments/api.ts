@@ -25,6 +25,7 @@ export const paymentsApi = {
   checkout: (body: Schemas['CheckoutRequest']) => http.post<Schemas['Checkout']>('/payments/checkout', body),
   verify: (body: Schemas['VerifyPaymentRequest']) => http.post<Payment>('/payments/verify', body),
   payable: (item: PayableItem) => http.get<Schemas['Payable']>('/payments/payable', { params: item }),
+  createBill: (body: Schemas['CreateBillRequest']) => http.post<Schemas['Bill']>('/payments/bills', body),
   mineOne: (id: string) => http.get<Payment>(`/payments/mine/${id}`),
   completeMock: (id: string, outcome: 'success' | 'failure') =>
     http.post<Payment>(`/payments/mock/${id}/complete`, { outcome }),
@@ -42,6 +43,11 @@ export function usePaymentConfig() {
 /** An item's amount and whether the patient can pay it now. */
 export function usePayable(item: PayableItem) {
   return useQuery({ queryKey: paymentKeys.payable(item), queryFn: () => paymentsApi.payable(item) });
+}
+
+/** Groups an unpaid doctor visit and lab order into one bill, paid as purpose "combined". */
+export function useCreateBill() {
+  return useMutation({ mutationFn: paymentsApi.createBill });
 }
 
 /** One of the patient's payments (the result screen). */

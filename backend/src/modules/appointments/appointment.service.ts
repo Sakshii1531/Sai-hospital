@@ -183,11 +183,31 @@ registerPayable('appointment', {
       branchId: dto.branch.id,
       amount: a.fee,
       description: `Consultation · ${dto.doctor.name} · ${formatHospitalDate(a.startsAt)}${a.forPerson ? ` · for ${a.forPerson.name}` : ''}`,
+      settled: a.paymentStatus === 'paid',
       ...(reason && { notPayableReason: reason }),
     };
   },
   async markPaid(id) {
     await appointmentRepository.markPaid(id);
+  },
+  async invoice(id) {
+    const a = await appointmentRepository.findById(id);
+    if (!a) return null;
+    const dto = toAppointmentDto(a);
+    return {
+      billTo: { name: a.forPerson?.name ?? dto.patient.name, ...(dto.patient.phone && { phone: dto.patient.phone }) },
+      facts: [['Visit', `${formatHospitalDate(a.startsAt)}, ${hospitalTimeOf(a.startsAt)} · token ${a.token}`]],
+      items: [
+        {
+          description: `Consultation · ${dto.doctor.name}`,
+          detail: dto.department.name,
+          amount: a.baseFee,
+        },
+      ],
+      adjustments: a.discount
+        ? [{ label: a.usedFreeConsultation ? 'Free consultation (membership)' : 'Membership discount', amount: -a.discount }]
+        : [],
+    };
   },
 });
 

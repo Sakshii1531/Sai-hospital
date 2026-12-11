@@ -6,6 +6,7 @@ import { DepartmentModel } from '../departments/department.model.js';
 import { DoctorModel } from '../doctors/doctor.model.js';
 import { LabOrderModel } from '../lab-orders/lab-order.model.js';
 import { PaymentModel } from '../payments/payment.model.js';
+import { splitByPart } from '../payments/payment.repository.js';
 import { UserModel } from '../users/user.model.js';
 
 /**
@@ -41,17 +42,20 @@ export const reportsRepository = {
   async revenue(r: Range) {
     const [byPurpose, byMethod, daily] = await Promise.all(
       [
-        { $group: { _id: '$purpose', total: { $sum: '$amount' }, count: { $sum: 1 } } },
-        { $group: { _id: '$method', total: { $sum: '$amount' }, count: { $sum: 1 } } },
-        {
-          $group: {
-            _id: { $dateToString: { format: '%Y-%m-%d', date: '$paidAt', timezone: TZ } },
-            total: { $sum: '$amount' },
-            count: { $sum: 1 },
+        // A combined payment counts each item it paid for under that item's kind.
+        [...splitByPart, { $group: { _id: '$line.purpose', total: { $sum: '$line.amount' }, count: { $sum: 1 } } }],
+        [{ $group: { _id: '$method', total: { $sum: '$amount' }, count: { $sum: 1 } } }],
+        [
+          {
+            $group: {
+              _id: { $dateToString: { format: '%Y-%m-%d', date: '$paidAt', timezone: TZ } },
+              total: { $sum: '$amount' },
+              count: { $sum: 1 },
+            },
           },
-        },
-      ].map((group) =>
-        PaymentModel.aggregate<KeyCount>([{ $match: paidIn(r) }, group as PipelineStage]).exec(),
+        ],
+      ].map((stages) =>
+        PaymentModel.aggregate<KeyCount>([{ $match: paidIn(r) }, ...(stages as PipelineStage[])]).exec(),
       ),
     );
     return { byPurpose: byPurpose!, byMethod: byMethod!, daily: daily! };

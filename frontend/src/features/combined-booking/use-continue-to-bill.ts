@@ -1,0 +1,40 @@
+import { useNavigate } from 'react-router';
+
+import { payPath, useCreateBill } from '@/features/payments';
+
+/** A booked item and whether it still has something to pay. */
+export interface BillItem {
+  purpose: 'appointment' | 'lab_order';
+  referenceId: string;
+  due: boolean;
+}
+
+export const isDue = (item: { paymentStatus: string }, amount: number) =>
+  item.paymentStatus === 'unpaid' && amount > 0;
+
+/**
+ * After the patient has said yes or no to the second booking: the total bill to pay.
+ * - Two items to pay: one combined bill, paid in one go.
+ * - One item to pay: that item's own payment screen.
+ * - Nothing to pay (free visit, fully discounted tests): straight to `done`.
+ * The step is replaced in the history, so Back never re-runs a booking.
+ */
+export function useContinueToBill(done: { to: string; state?: object }, heading: string) {
+  const navigate = useNavigate();
+  const createBill = useCreateBill();
+
+  const go = (items: BillItem[]) => {
+    const due = items.filter((i) => i.due);
+    const state = { booked: heading };
+    if (due.length === 0) return void navigate(done.to, { replace: true, state: done.state });
+    if (due.length === 1) {
+      return void navigate(payPath(due[0]!.purpose, due[0]!.referenceId), { replace: true, state });
+    }
+    createBill.mutate(
+      { items: due.map(({ purpose, referenceId }) => ({ purpose, referenceId })) },
+      { onSuccess: (bill) => void navigate(payPath('combined', bill.id), { replace: true, state }) },
+    );
+  };
+
+  return { go, isPending: createBill.isPending, error: createBill.error };
+}

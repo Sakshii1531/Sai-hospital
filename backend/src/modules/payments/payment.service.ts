@@ -12,8 +12,15 @@ import { escapeRegex } from '../../infra/crud-repository.js';
 import { env } from '../../config/env.js';
 import { isRazorpayConfigured, razorpay } from '../../infra/razorpay.js';
 import { userService } from '../users/index.js';
-import { loadPayable, payableHandler } from './payables.js';
-import { InvoiceCounterModel, PaymentModel, type Payment, type PaymentPurpose } from './payment.model.js';
+import { invoiceDetails, loadPayable, payableHandler } from './payables.js';
+import { billService } from './payment.bills.js';
+import {
+  InvoiceCounterModel,
+  PaymentModel,
+  type Payment,
+  type PaymentPart,
+  type PaymentPurpose,
+} from './payment.model.js';
 import { hasReceipt, invoiceContext, receiptFileName, renderReceiptPdf } from './payment.receipt.js';
 import { paymentRepository } from './payment.repository.js';
 import type {
@@ -50,6 +57,13 @@ export function toPaymentDto(p: Payment): PaymentDto {
     ...(p.branchId && { branch: toRef(p.branchId as Ref) }),
     description: p.description,
     amount: p.amount,
+    ...(p.parts?.length && {
+      parts: p.parts.map((part) => ({
+        purpose: part.purpose,
+        referenceId: part.referenceId.toString(),
+        amount: part.amount,
+      })),
+    }),
     method: p.method,
     status: p.status,
     ...(p.razorpayPaymentId && { razorpayPaymentId: p.razorpayPaymentId }),
@@ -113,6 +127,23 @@ async function getDto(id: Types.ObjectId | string) {
   return toPaymentDto(payment);
 }
 
+/** For a combined bill: what each item costs now, to record on its payment. */
+async function paymentParts(purpose: PaymentPurpose, referenceId: string): Promise<{ parts?: PaymentPart[] }> {
+  if (purpose !== 'combined') return {};
+  const parts = await billService.parts(referenceId);
+  return {
+    parts: parts.map((p) => ({ purpose: p.purpose, referenceId: oid(p.referenceId), amount: p.info?.amount ?? 0 })),
+  };
+}
+
+/** An item's bill lines (each test, the consultation, discounts), when they add up to its amount. */
+async function billLines(purpose: PaymentPurpose, referenceId: string, amount: number) {
+  const details = await invoiceDetails(purpose, referenceId).catch(() => null);
+  if (!details?.items.length) return undefined;
+  const lines = [...details.items, ...details.adjustments.map((a) => ({ description: a.label, amount: a.amount }))];
+  return lines.reduce((sum, l) => sum + l.amount, 0) === amount ? lines : undefined;
+}
+
 /** Razorpay Checkout's prefilled contact details: name, plus email and mobile when known. */
 const checkoutPrefill = (p: { name: string; email?: string; mobile?: string }) => ({
   name: p.name,
@@ -131,6 +162,24 @@ export const paymentService = {
     const info = await payableHandler(purpose).describe(referenceId);
     if (!info || info.patientId !== actor.id) throw AppError.notFound('Item not found');
     const reason = info.notPayableReason ?? (info.amount <= 0 ? 'Nothing to pay' : undefined);
+    const lines = await billLines(purpose, referenceId, info.amount);
+    const parts =
+      purpose === 'combined'
+        ? (await billService.parts(referenceId)).flatMap(({ purpose: kind, referenceId: id, info: part }) => {
+            if (!part) return [];
+            const why = part.notPayableReason ?? (part.amount <= 0 ? 'Nothing to pay' : undefined);
+            return [
+              {
+                purpose: kind,
+                referenceId: id,
+                description: part.description,
+                amount: part.amount,
+                payable: !why,
+                ...(why && { reason: why }),
+              },
+            ];
+          })
+        : undefined;
     return {
       purpose,
       referenceId,
@@ -138,6 +187,8 @@ export const paymentService = {
       amount: info.amount,
       payable: !reason,
       ...(reason && { reason }),
+      ...(lines && { lines }),
+      ...(parts && { parts }),
     };
   },
 
@@ -192,6 +243,7 @@ export const paymentService = {
       ...(item.branchId && { branchId: oid(item.branchId) }),
       description: item.description,
       amount: item.amount,
+      ...(await paymentParts(purpose, referenceId)),
       method: 'online',
       status: 'pending',
     });
@@ -269,6 +321,22 @@ export const paymentService = {
   },
 
   async settleOnline(payment: Payment, razorpayPaymentId: string) {
+    // The item was paid another way while this payment was open (at the counter, or on its own
+    // while it was also in a combined bill): keep the money as a refund rather than paying twice.
+    const fresh = await PaymentModel.findById(payment._id).lean<Payment>().exec();
+    if (fresh?.status === 'pending') {
+      const item = await payableHandler(payment.purpose).describe(payment.referenceId.toString());
+      if (item?.settled) {
+        const moved = await paymentRepository.setStatus(payment._id, 'pending', {
+          status: 'refund_due',
+          razorpayPaymentId,
+          paidAt: new Date(),
+        });
+        if (moved.modifiedCount) await issueInvoiceNo(payment._id);
+        logger.warn({ paymentId: payment._id.toString() }, 'Payment for an item already paid: refund due');
+        return;
+      }
+    }
     try {
       // Only the call that moves it from pending to paid gives it a number (verify and webhook both run).
       if (await paymentRepository.settle(payment._id, { razorpayPaymentId })) await issueInvoiceNo(payment._id);
@@ -299,6 +367,7 @@ export const paymentService = {
         ...(item.branchId && { branchId: oid(item.branchId) }),
         description: item.description,
         amount: item.amount,
+        ...(await paymentParts(purpose, referenceId)),
         method,
         status: 'paid',
         paidAt: new Date(),
@@ -314,11 +383,13 @@ export const paymentService = {
     return toPaymentDto(payment);
   },
 
-  async list({ page, limit, from, to, search, ...filter }: ListPaymentsQuery) {
+  async list({ page, limit, from, to, search, purpose, ...filter }: ListPaymentsQuery) {
     const range = from || to ? instantRange(from, to) : undefined;
     const { items, total } = await paymentRepository.list(
       {
         ...filter,
+        // A combined payment also counts as a payment for each kind of item it covers.
+        ...(purpose && { $or: [{ purpose }, { 'parts.purpose': purpose }] }),
         ...(range && { createdAt: { $gte: range.from, $lt: range.to } }),
         ...(search && { receiptNo: new RegExp(escapeRegex(search), 'i') }),
       },

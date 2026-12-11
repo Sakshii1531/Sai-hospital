@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { paginationQuerySchema } from '../../core/http/pagination.js';
 import { dateOnlySchema, nameRefSchema, objectIdSchema } from '../../core/http/schemas.js';
 import {
+  BILLABLE_PURPOSES,
   COUNTER_METHODS,
   PAYMENT_METHODS,
   PAYMENT_PURPOSES,
@@ -19,6 +20,10 @@ export const PaymentSchema = z.object({
   branch: nameRefSchema.optional(),
   description: z.string(),
   amount: z.number().int(),
+  /** For a combined payment: the doctor visit and lab order it pays for, with each one's share. */
+  parts: z
+    .array(z.object({ purpose: z.enum(BILLABLE_PURPOSES), referenceId: z.string(), amount: z.number().int() }))
+    .optional(),
   method: z.enum(PAYMENT_METHODS),
   status: z.enum(PAYMENT_RECORD_STATUSES),
   razorpayPaymentId: z.string().optional(),
@@ -74,17 +79,45 @@ export const paymentIdParamsSchema = z.object({ id: objectIdSchema });
 export const payableQuerySchema = itemSchema;
 export type PayableQuery = z.infer<typeof payableQuerySchema>;
 
-/** An item the patient may pay for, as the payment screen shows it. */
-export const PayableSchema = z.object({
-  purpose: z.enum(PAYMENT_PURPOSES),
+const payableFields = {
   referenceId: z.string(),
   description: z.string(),
   amount: z.number().int(),
   payable: z.boolean(),
   /** Why it can't be paid (already paid, cancelled...), when `payable` is false. */
   reason: z.string().optional(),
+};
+
+/** An item the patient may pay for, as the payment screen shows it. */
+export const PayableSchema = z.object({
+  purpose: z.enum(PAYMENT_PURPOSES),
+  ...payableFields,
+  /** The bill's lines (tests, consultation, discounts), when they add up to the amount. */
+  lines: z.array(z.object({ description: z.string(), detail: z.string().optional(), amount: z.number().int() })).optional(),
+  /** For a combined bill: each item, so ones still unpaid can be paid on their own. */
+  parts: z.array(z.object({ purpose: z.enum(BILLABLE_PURPOSES), ...payableFields })).optional(),
 });
 export type PayableDto = z.infer<typeof PayableSchema>;
+
+/** A doctor visit and lab tests booked together, to pay with one payment. */
+export const createBillSchema = z.object({
+  items: z
+    .array(z.object({ purpose: z.enum(BILLABLE_PURPOSES), referenceId: objectIdSchema }))
+    .min(2, 'A combined bill needs at least two items')
+    .max(4)
+    .refine((items) => new Set(items.map((i) => i.referenceId)).size === items.length, 'Each item can be billed once'),
+});
+export type CreateBillInput = z.infer<typeof createBillSchema>;
+
+export const BillSchema = z.object({
+  /** Pay it as purpose "combined" with this id as the reference. */
+  id: z.string(),
+  items: z.array(
+    z.object({ purpose: z.enum(BILLABLE_PURPOSES), referenceId: z.string(), description: z.string(), amount: z.number().int() }),
+  ),
+  total: z.number().int(),
+});
+export type BillDto = z.infer<typeof BillSchema>;
 
 export const counterPaymentSchema = itemSchema.extend({
   method: z.enum(COUNTER_METHODS),

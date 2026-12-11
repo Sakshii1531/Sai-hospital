@@ -94,6 +94,13 @@ export type UpdateDoctorInput = z.infer<typeof updateDoctorSchema>;
 export const listDoctorsQuerySchema = paginationQuerySchema.extend({
   branchId: objectIdSchema.optional(),
   departmentId: objectIdSchema.optional(),
+  /** Several specialities at once, comma-separated ("id1,id2"): doctors in any of them. */
+  departmentIds: z
+    .string()
+    .trim()
+    .transform((v) => [...new Set(v.split(',').map((s) => s.trim()).filter(Boolean))])
+    .pipe(z.array(objectIdSchema).max(30))
+    .optional(),
   search: searchQuerySchema,
   isActive: isActiveQuerySchema,
 });

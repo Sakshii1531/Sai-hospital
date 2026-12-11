@@ -135,11 +135,24 @@ registerPayable('lab_order', {
       branchId: toRef(o.branchId as Ref).id,
       amount: o.total,
       description: `Lab order ${o.orderNo} · ${o.items.length} test${o.items.length === 1 ? '' : 's'}${o.forPerson ? ` · for ${o.forPerson.name}` : ''}`,
+      settled: o.paymentStatus === 'paid',
       ...(reason && { notPayableReason: reason }),
     };
   },
   async markPaid(id) {
     await LabOrderModel.updateOne({ _id: id, paymentStatus: 'unpaid' }, { paymentStatus: 'paid' }).exec();
+  },
+  async invoice(id) {
+    const o = await repository.findById(id);
+    if (!o) return null;
+    const patient = o.patientId as Ref;
+    const holder = 'name' in patient ? patient : undefined;
+    return {
+      billTo: { name: o.forPerson?.name ?? holder?.name ?? '', ...(holder?.phone && { phone: holder.phone }) },
+      facts: [['Lab order', o.orderNo]],
+      items: o.items.map((i) => ({ description: i.name, detail: `${i.code} · ${i.category}`, amount: i.price })),
+      adjustments: o.discount ? [{ label: 'Membership discount', amount: -o.discount }] : [],
+    };
   },
 });
 

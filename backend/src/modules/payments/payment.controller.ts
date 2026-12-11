@@ -2,9 +2,11 @@ import type { Request, Response } from 'express';
 
 import { sendSuccess } from '../../core/http/response.js';
 import { currentUser } from '../../core/middleware/authenticate.js';
+import { billService } from './payment.bills.js';
 import { paymentService } from './payment.service.js';
 import type {
   CheckoutInput,
+  CreateBillInput,
   CounterPaymentInput,
   ListPaymentsQuery,
   MockCompleteInput,
@@ -22,6 +24,9 @@ export const paymentController = {
     sendSuccess(res, await paymentService.checkout(req.body as CheckoutInput, currentUser(req)), {
       status: 201,
     });
+  },
+  async createBill(req: Request, res: Response) {
+    sendSuccess(res, await billService.create(req.body as CreateBillInput, currentUser(req).id), { status: 201 });
   },
   async payable(req: Request, res: Response) {
     sendSuccess(res, await paymentService.payable(req.query as unknown as PayableQuery, currentUser(req)));

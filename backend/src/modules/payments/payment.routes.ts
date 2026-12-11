@@ -6,6 +6,7 @@ import { paymentController } from './payment.controller.js';
 import {
   checkoutSchema,
   counterPaymentSchema,
+  createBillSchema,
   listPaymentsQuerySchema,
   mockCompleteSchema,
   myPaymentsQuerySchema,
@@ -36,6 +37,12 @@ paymentRouter.post(
   authorize('patient'),
   validate({ body: verifyPaymentSchema }),
   paymentController.verify,
+);
+paymentRouter.post(
+  '/bills',
+  authorize('patient'),
+  validate({ body: createBillSchema }),
+  paymentController.createBill,
 );
 paymentRouter.get(
   '/payable',

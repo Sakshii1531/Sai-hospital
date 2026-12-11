@@ -129,7 +129,9 @@ export const authService = {
 
   /** Patients, step 3 (new number only): their name, an optional email, and the terms. */
   async completeSignup(input: CompleteSignupInput, client: ClientContext) {
-    const mobile = await otpService.consumeSignupToken(input.signupToken);
+    // Used up only once the account exists: a failed attempt (an email already in use...) can be
+    // corrected and sent again. Sending it twice can't make two accounts: the mobile is unique.
+    const mobile = await otpService.peekSignupToken(input.signupToken);
     const user = await userService.create({
       name: input.name,
       mobile,
@@ -139,6 +141,7 @@ export const authService = {
       termsAcceptedAt: new Date(),
       termsVersion: TERMS_VERSION,
     });
+    await otpService.consumeSignupToken(input.signupToken);
     if (user.email) notificationService.sendWelcomeEmail({ email: user.email, name: user.name });
     return issueTokens(user, client);
   },

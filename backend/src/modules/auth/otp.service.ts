@@ -133,17 +133,25 @@ export const otpService = {
     return token;
   },
 
-  /** The verified mobile a sign-up token stands for. Works once. */
-  async consumeSignupToken(token: string): Promise<string> {
-    const challenge = await OtpChallengeModel.findOneAndUpdate(
-      { signupTokenHash: hashToken(token), signupExpiresAt: { $gt: new Date() } },
-      { $unset: { signupTokenHash: 1, signupExpiresAt: 1 } },
-    )
+  /** The verified mobile a sign-up token stands for (still valid; not used up). */
+  async peekSignupToken(token: string): Promise<string> {
+    const challenge = await OtpChallengeModel.findOne({
+      signupTokenHash: hashToken(token),
+      signupExpiresAt: { $gt: new Date() },
+    })
       .lean<OtpChallenge>()
       .exec();
     if (!challenge) {
       throw AppError.badRequest('Your sign-up took too long. Please enter your mobile number again.');
     }
     return challenge.mobile;
+  },
+
+  /** Uses a sign-up token up, once its account exists. */
+  async consumeSignupToken(token: string): Promise<void> {
+    await OtpChallengeModel.updateOne(
+      { signupTokenHash: hashToken(token) },
+      { $unset: { signupTokenHash: 1, signupExpiresAt: 1 } },
+    ).exec();
   },
 };

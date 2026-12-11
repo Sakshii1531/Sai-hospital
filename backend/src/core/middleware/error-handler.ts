@@ -34,7 +34,11 @@ function toAppError(err: unknown): AppError {
 
   // MongoDB duplicate key
   if (typeof err === 'object' && err !== null && 'code' in err && err.code === 11000) {
-    return AppError.conflict();
+    // Name the field, so the cause shows (and the form can mark it): "email", "mobile"...
+    const field = Object.keys((err as { keyPattern?: Record<string, unknown> }).keyPattern ?? {})[0];
+    if (!field) return AppError.conflict();
+    const message = `Another record already uses this ${field}`;
+    return new AppError(409, ErrorCode.CONFLICT, message, [{ path: field, message }]);
   }
 
   // Malformed JSON body from express.json()

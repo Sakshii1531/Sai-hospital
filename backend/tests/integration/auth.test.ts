@@ -122,6 +122,21 @@ describe('patient sign-in with mobile OTP', () => {
     expect(await UserModel.countDocuments()).toBe(1);
   });
 
+  it('keeps the sign-up token when the account is refused, so the patient can fix it and go on', async () => {
+    await signUp('9000000009', { email: 'taken@example.com' });
+    const code = await requestCode(app, MOBILE);
+    const { signupToken } = (await verify(MOBILE, code).expect(200)).body.data;
+    const complete = (body: object) =>
+      request(app)
+        .post('/api/v1/auth/otp/complete-signup')
+        .send({ signupToken, name: 'Asha Patel', acceptTerms: true, ...body });
+
+    const taken = await complete({ email: 'taken@example.com' }).expect(409);
+    expect(taken.body.error.message).toMatch(/email already exists/);
+    await complete({}).expect(201); // same token, without the email
+    expect(await UserModel.countDocuments({ mobile: MOBILE })).toBe(1);
+  });
+
   it('lets many patients sign up without an email', async () => {
     await signUp('9000000001');
     await signUp('9000000002');

@@ -16,6 +16,8 @@ const valid = {
   slotMinutes: 15,
   schedule: [{ day: 1, start: '09:00', end: '13:00' }],
   bio: '',
+  offersVideo: false,
+  userId: '',
 };
 
 describe('doctorFormSchema', () => {
@@ -23,6 +25,14 @@ describe('doctorFormSchema', () => {
     const parsed = doctorFormSchema.parse(valid);
     expect(parsed.email).toBeUndefined();
     expect(parsed.bio).toBeUndefined();
+  });
+
+  it('unlinks the staff account when none is chosen, and keeps a chosen one', () => {
+    expect(doctorFormSchema.parse(valid).userId).toBeNull();
+    expect(doctorFormSchema.parse({ ...valid, userId: 'u1', offersVideo: true })).toMatchObject({
+      userId: 'u1',
+      offersVideo: true,
+    });
   });
 
   it('rejects hours that end before they start', () => {

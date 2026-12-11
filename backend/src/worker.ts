@@ -5,6 +5,11 @@ import { connectDatabase, disconnectDatabase } from './infra/database.js';
 import { closeQueues, startWorker } from './infra/queue.js';
 import { closeRedis, isRedisConfigured } from './infra/redis.js';
 import { emailQueue, processEmailJob } from './modules/notifications/index.js';
+import {
+  processTeleconsultJob,
+  scheduleTeleconsultSweep,
+  teleconsultQueue,
+} from './modules/teleconsult/index.js';
 
 /**
  * Background job process. Deployed separately from the API so heavy or slow
@@ -17,7 +22,12 @@ if (!isRedisConfigured()) {
 
 await connectDatabase(env.MONGODB_URI);
 
-const workers = [startWorker(emailQueue, processEmailJob)];
+const workers = [
+  startWorker(emailQueue, processEmailJob),
+  // One at a time: the sweep is quick, and its updates are conditional anyway.
+  startWorker(teleconsultQueue, processTeleconsultJob, 1),
+];
+await scheduleTeleconsultSweep();
 
 logger.info({ queues: workers.map((w) => w.name) }, 'Worker started');
 

@@ -10,11 +10,12 @@ import { getErrorMessage } from '@/lib/api-error';
 import { cn } from '@/lib/cn';
 import { formatDate, formatTimeOfDay } from '@/lib/format';
 import { hospitalToday } from '@/lib/hospital-date';
-import type { Appointment, QueueBoard } from '@/types/api';
+import type { Appointment, QueueBoard, Schemas } from '@/types/api';
 
 import { useCallIn, useQueueBoard, useSetAppointmentStatus } from '../api';
 import { AppointmentActionButton } from '../components/AppointmentActionButton';
 import { AppointmentStatusBadge } from '../components/AppointmentStatusBadge';
+import { MissedAppointmentsPanel } from '../components/MissedAppointmentsPanel';
 import { PriorityBadge } from '../components/PriorityBadge';
 import { appointmentActions } from '../status';
 
@@ -75,6 +76,8 @@ export function QueuePage() {
 
       {error && <Alert tone="error">{getErrorMessage(error)}</Alert>}
 
+      <MissedAppointmentsPanel branchId={orUndefined(get('branchId'))} />
+
       {!doctorId ? (
         <EmptyState title="No doctors yet" description="Add doctors to run their queues." />
       ) : (
@@ -115,7 +118,7 @@ function Board({
   calling?: string;
   updating?: string;
   onCall: (a: Appointment) => void;
-  onStatus: (a: Appointment, status: Appointment['status']) => void;
+  onStatus: (a: Appointment, status: Schemas['UpdateAppointmentStatusRequest']['status']) => void;
 }) {
   const serving = b.entries.find((e) => e.id === b.nowServingId);
   const next = b.entries.find((e) => e.id === b.nextId);
@@ -134,7 +137,9 @@ function Board({
               <p className="tabular mt-3 text-5xl font-bold">#{serving.token}</p>
               <p className="mt-1 truncate text-lg font-medium">{whoFor(serving)}</p>
               <p className="text-sm text-brand-100">
-                {formatTimeOfDay(serving.time)} slot
+                {serving.missedSlotAt
+                  ? `Arrived ${formatTimeOfDay(serving.time)}`
+                  : `${formatTimeOfDay(serving.time)} slot`}
                 {serving.calledAt &&
                   ` · called ${formatTimeOfDay(formatDate(serving.calledAt, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }))}`}
               </p>
@@ -225,7 +230,14 @@ function Board({
                     <PriorityBadge priority={a.priority} />
                   </p>
                   <p className="flex flex-wrap items-center gap-x-2 text-xs text-slate-500">
-                    <span>{formatTimeOfDay(a.time)}</span>
+                    <span>
+                      {a.missedSlotAt ? `Arrived ${formatTimeOfDay(a.time)}` : formatTimeOfDay(a.time)}
+                    </span>
+                    {a.missedSlotAt && (
+                      <span className="text-amber-700">
+                        Late · booked for {formatDate(a.missedSlotAt, { day: 'numeric', month: 'short' })}
+                      </span>
+                    )}
                     {a.forMember && (
                       <span className="inline-flex items-center gap-1">
                         <UserRound className="size-3" aria-hidden="true" />

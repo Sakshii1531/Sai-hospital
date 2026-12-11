@@ -29,6 +29,10 @@ export interface Doctor {
   schedule: ScheduleWindow[];
   bio?: string;
   photo?: DoctorPhoto;
+  /** Takes online video consultations (in the same schedule as clinic visits). */
+  offersVideo: boolean;
+  /** The admin-panel (staff) account this doctor signs in with, to run video consultations. */
+  userId?: Types.ObjectId | null;
   isActive: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -66,9 +70,17 @@ const doctorSchema = new Schema<Doctor>(
       ),
       required: false,
     },
+    offersVideo: { type: Boolean, default: false },
+    userId: { type: Schema.Types.ObjectId, ref: 'User', default: undefined },
     isActive: { type: Boolean, default: true, index: true },
   },
   { timestamps: true },
+);
+
+// One staff account is one doctor (null / missing: not linked).
+doctorSchema.index(
+  { userId: 1 },
+  { unique: true, partialFilterExpression: { userId: { $type: 'objectId' } }, name: 'one_doctor_per_account' },
 );
 
 export const DoctorModel = model<Doctor>('Doctor', doctorSchema);

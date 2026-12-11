@@ -90,7 +90,7 @@ export function SiteLayout() {
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
   cn(
-    'inline-flex h-8 items-center rounded-full px-3.5 text-sm font-medium transition-colors',
+    'inline-flex h-8 items-center rounded-full px-3.5 text-xs font-medium transition-colors',
     isActive ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
   );
 

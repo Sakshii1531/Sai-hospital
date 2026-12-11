@@ -1,14 +1,15 @@
-import { CalendarCheck, CircleCheck, CircleX, Hourglass, UserX, type LucideIcon } from 'lucide-react';
+import { CalendarCheck, CircleCheck, CircleX, Clock, Hourglass, UserX, type LucideIcon } from 'lucide-react';
 
 import type { BadgeTone } from '@/components/ui';
 import { formatDate, formatTimeOfDay } from '@/lib/format';
 import { hospitalToday } from '@/lib/hospital-date';
-import type { Appointment, AppointmentStatus } from '@/types/api';
+import type { Appointment, AppointmentStatus, Schemas } from '@/types/api';
 
 export const APPOINTMENT_STATUS: Record<
   AppointmentStatus,
   { label: string; tone: BadgeTone; icon: LucideIcon }
 > = {
+  pending_payment: { label: 'Awaiting payment', tone: 'warning', icon: Clock },
   booked: { label: 'Booked', tone: 'info', icon: CalendarCheck },
   checked_in: { label: 'Waiting', tone: 'warning', icon: Hourglass },
   completed: { label: 'Completed', tone: 'success', icon: CircleCheck },
@@ -22,7 +23,7 @@ export const APPOINTMENT_STATUS_OPTIONS = Object.entries(APPOINTMENT_STATUS).map
 }));
 
 export interface AppointmentAction {
-  status: AppointmentStatus;
+  status: Schemas['UpdateAppointmentStatusRequest']['status'];
   label: string;
   /** What the action does, shown on hover. */
   hint: string;
@@ -32,32 +33,50 @@ export interface AppointmentAction {
   quiet?: boolean;
 }
 
+/** "Wed, 9 Dec" */
+const shortDay = (date: string) => formatDate(date, { weekday: 'short', day: 'numeric', month: 'short' });
+
 /**
  * The status changes the front desk can make on an appointment right now, each with a hint.
- * Mirrors the API's transitions and timing rules (check-in on the day, no-show after the
- * appointment time, undoing a no-show until the day ends); the API has the final word.
+ * Mirrors the API's transitions and timing rules (check-in from the appointment day until
+ * `checkInUntil`, the hospital's validity period; no-show after the appointment time; undoing a
+ * no-show while the booking is valid); the API has the final word.
  */
 export function appointmentActions(
-  a: Pick<Appointment, 'status' | 'date' | 'time' | 'startsAt'>,
+  a: Pick<Appointment, 'status' | 'date' | 'time' | 'startsAt' | 'checkInUntil'> & Partial<Pick<Appointment, 'mode'>>,
   now = new Date(),
   today = hospitalToday(),
 ): AppointmentAction[] {
+  // Video consultations are run online (Video consultations), not by the front desk.
+  if (a.mode === 'video') return [];
   const when = `${formatTimeOfDay(a.time)}, ${formatDate(a.date, { day: 'numeric', month: 'short' })}`;
-  const day = formatDate(a.date, { weekday: 'short', day: 'numeric', month: 'short' });
+  const day = shortDay(a.date);
+  const lastDay = a.checkInUntil ?? a.date;
+  const expired = lastDay < today;
   switch (a.status) {
     case 'booked':
       return [
         {
           status: 'checked_in',
           label: 'Check in',
-          hint: 'The patient has arrived. Adds them to the waiting queue for the doctor.',
-          ...(a.date > today && { blockedReason: `Check-in opens on the appointment day (${day}).` }),
+          hint:
+            a.date < today
+              ? `Missed their slot on ${day}; the booking is valid until ${shortDay(lastDay)}. Checks them in and adds them to today's queue.`
+              : 'The patient has arrived. Adds them to the waiting queue for the doctor.',
+          ...(a.date > today
+            ? { blockedReason: `Check-in opens on the appointment day (${day}).` }
+            : expired && {
+                blockedReason:
+                  lastDay === a.date
+                    ? `This booking was for ${day} only. Book a new appointment.`
+                    : `This booking expired on ${shortDay(lastDay)}. Book a new appointment.`,
+              }),
         },
         {
           status: 'no_show',
           label: 'No-show',
           quiet: true,
-          hint: 'The patient did not turn up. Closes the booking; no payment is collected. Can be undone today if they arrive late.',
+          hint: 'The patient did not turn up. Closes the booking; no payment is collected. Can be undone while the booking is valid if they arrive late.',
           ...(new Date(a.startsAt) > now && {
             blockedReason: `Available after the appointment time (${when}), if the patient has not arrived.`,
           }),
@@ -86,7 +105,12 @@ export function appointmentActions(
           label: 'Undo no-show',
           quiet: true,
           hint: 'Marked by mistake, or the patient arrived late? Puts the booking back so you can check them in.',
-          ...(a.date < today && { blockedReason: 'A no-show can only be undone on the appointment day.' }),
+          ...(expired && {
+            blockedReason:
+              lastDay === a.date
+                ? 'A no-show can only be undone on the appointment day.'
+                : `A no-show can only be undone until ${shortDay(lastDay)}, while the booking is valid.`,
+          }),
         },
       ];
     default:

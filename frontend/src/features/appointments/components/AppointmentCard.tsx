@@ -1,10 +1,11 @@
-import { Clock, Gift, Hash, History, MapPin, Stethoscope } from 'lucide-react';
+import { CalendarClock, Clock, Gift, Hash, History, MapPin, Stethoscope } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import { ItemPaymentBadge } from '@/features/payments';
 import { ForMemberTag } from '@/features/family';
 import { cn } from '@/lib/cn';
 import { formatCurrency, formatDate, formatTimeOfDay } from '@/lib/format';
+import { hospitalToday } from '@/lib/hospital-date';
 import type { Appointment } from '@/types/api';
 
 import { AppointmentStatusBadge } from './AppointmentStatusBadge';
@@ -18,6 +19,9 @@ export function AppointmentCard({
   actions?: ReactNode;
 }) {
   const inactive = a.status === 'cancelled' || a.status === 'no_show';
+  // Missed the day, but the hospital keeps bookings valid for a few days: they can still come.
+  const today = hospitalToday();
+  const missedButValid = a.status === 'booked' && a.date < today && a.checkInUntil && a.checkInUntil >= today;
   return (
     <article className="overflow-hidden rounded-xl border border-slate-200 bg-white">
       <div className="flex gap-3.5 p-4 sm:p-5">
@@ -67,6 +71,25 @@ export function AppointmentCard({
               <dd className="truncate">{a.branch.name}</dd>
             </div>
           </dl>
+
+          {missedButValid && (
+            <p className="flex items-start gap-1.5 rounded-md bg-amber-50 px-2.5 py-1.5 text-xs text-amber-800">
+              <CalendarClock className="mt-px size-3.5 shrink-0" aria-hidden="true" />
+              You missed this appointment. Your booking is still valid until{' '}
+              {a.checkInUntil === today
+                ? 'today'
+                : formatDate(a.checkInUntil!, { weekday: 'short', day: 'numeric', month: 'short' })}
+              : visit the hospital and check in at the front desk to join the doctor&apos;s queue.
+            </p>
+          )}
+
+          {a.missedSlotAt && (
+            <p className="flex items-center gap-1.5 text-xs text-slate-500">
+              <History className="size-3.5" aria-hidden="true" />
+              Checked in late · originally booked for{' '}
+              {formatDate(a.missedSlotAt, { weekday: 'short', day: 'numeric', month: 'short' })}
+            </p>
+          )}
 
           {a.originalStartsAt && !inactive && (
             <p className="flex items-center gap-1.5 text-xs text-slate-500">

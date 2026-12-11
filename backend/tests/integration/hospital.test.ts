@@ -481,6 +481,95 @@ describe('hospital setup and booking', () => {
     await setStatus(other.body.data.id, 'booked').expect(400);
   });
 
+  it('keeps a missed booking valid for the set days, lists it to call, and queues a late check-in today', async () => {
+    const book = (time: string) =>
+      request(app)
+        .post('/api/v1/appointments')
+        .set(as(admin))
+        .send({ doctorId, date: daysFromToday(1), time, patientId: patient.id })
+        .expect(201);
+    // Booked for an earlier day, at 09:00 hospital time
+    const backdate = (id: string, daysAgo: number) => {
+      const startsAt = new Date(`${daysFromToday(-daysAgo)}T09:00:00+05:30`);
+      return AppointmentModel.updateOne(
+        { _id: id },
+        { date: daysFromToday(-daysAgo), startsAt, endsAt: new Date(startsAt.getTime() + 20 * 60_000) },
+      );
+    };
+    const setStatus = (id: string, status: string) =>
+      request(app).patch(`/api/v1/appointments/${id}/status`).set(as(admin)).send({ status });
+    const missed = () => request(app).get('/api/v1/appointments/missed').set(as(admin)).expect(200);
+
+    const late = (await book('09:00')).body.data.id;
+    const expired = (await book('09:20')).body.data.id;
+    await backdate(late, 2);
+    await backdate(expired, 3);
+
+    // Default: check-in on the appointment day only, nothing to call back
+    expect((await setStatus(late, 'checked_in').expect(400)).body.error.message).toMatch(
+      /book a new appointment/,
+    );
+    expect((await missed()).body.data).toMatchObject({ total: 0, validityDays: 0 });
+
+    // Admin: bookings stay valid for 2 days after the appointment date
+    await request(app)
+      .patch('/api/v1/settings')
+      .set(as(patient.token))
+      .send({ appointmentValidityDays: 2 })
+      .expect(403);
+    await request(app)
+      .patch('/api/v1/settings')
+      .set(as(admin))
+      .send({ appointmentValidityDays: 31 })
+      .expect(422);
+    const saved = await request(app)
+      .patch('/api/v1/settings')
+      .set(as(admin))
+      .send({ appointmentValidityDays: 2 })
+      .expect(200);
+    expect(saved.body.data.appointmentValidityDays).toBe(2);
+
+    // The front desk sees who to call; the patient still sees the visit as upcoming
+    const list = (await missed()).body.data;
+    expect(list).toMatchObject({ total: 1, validityDays: 2 });
+    expect(list.items[0]).toMatchObject({ id: late, checkInUntil: hospitalToday() });
+    const mine = await request(app)
+      .get('/api/v1/appointments/mine?scope=upcoming')
+      .set(as(patient.token))
+      .expect(200);
+    expect(mine.body.data.map((a: { id: string }) => a.id)).toEqual([late]);
+
+    // Called the patient: off the list
+    const called = await request(app)
+      .post(`/api/v1/appointments/${late}/follow-up`)
+      .set(as(admin))
+      .expect(200);
+    expect(called.body.data.followedUpAt).toBeDefined();
+    expect((await missed()).body.data.total).toBe(0);
+
+    // Past the validity: can't be checked in
+    expect((await setStatus(expired, 'checked_in').expect(400)).body.error.message).toMatch(/expired/);
+
+    // Arrives within the validity: checked in into today's queue, with today's token
+    const checkedIn = (await setStatus(late, 'checked_in').expect(200)).body.data;
+    expect(checkedIn).toMatchObject({ status: 'checked_in', date: hospitalToday(), token: 1 });
+    expect(new Date(checkedIn.missedSlotAt).getTime()).toBe(
+      new Date(`${daysFromToday(-2)}T09:00:00+05:30`).getTime(),
+    );
+    const board = await request(app)
+      .get(`/api/v1/appointments/queue?doctorId=${doctorId}`)
+      .set(as(admin))
+      .expect(200);
+    expect(board.body.data).toMatchObject({ nextId: late, summary: { arrived: 1 } });
+    const status = await request(app)
+      .get(`/api/v1/appointments/${late}/queue`)
+      .set(as(patient.token))
+      .expect(200);
+    expect(status.body.data).toMatchObject({ phase: 'waiting', checkedIn: true });
+    await request(app).post(`/api/v1/appointments/${late}/call`).set(as(admin)).expect(200);
+    await setStatus(late, 'completed').expect(200);
+  });
+
   it('builds the admin overview from live data', async () => {
     const res = await request(app).get('/api/v1/dashboard/overview').set(as(admin)).expect(200);
     expect(res.body.data.kpis).toMatchObject({ totalPatients: 1, activeDoctors: 1 });

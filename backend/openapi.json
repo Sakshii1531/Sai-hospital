@@ -207,6 +207,9 @@
                     "dashboard.view",
                     "appointments.view",
                     "appointments.manage",
+                    "teleconsult.view",
+                    "teleconsult.manage",
+                    "teleconsult.conduct",
                     "lab_orders.view",
                     "lab_orders.manage",
                     "home_collection.view",
@@ -436,6 +439,9 @@
                         "dashboard.view",
                         "appointments.view",
                         "appointments.manage",
+                        "teleconsult.view",
+                        "teleconsult.manage",
+                        "teleconsult.conduct",
                         "lab_orders.view",
                         "lab_orders.manage",
                         "home_collection.view",
@@ -808,6 +814,9 @@
           "dashboard.view",
           "appointments.view",
           "appointments.manage",
+          "teleconsult.view",
+          "teleconsult.manage",
+          "teleconsult.conduct",
           "lab_orders.view",
           "lab_orders.manage",
           "home_collection.view",
@@ -861,6 +870,9 @@
                 "dashboard.view",
                 "appointments.view",
                 "appointments.manage",
+                "teleconsult.view",
+                "teleconsult.manage",
+                "teleconsult.conduct",
                 "lab_orders.view",
                 "lab_orders.manage",
                 "home_collection.view",
@@ -908,6 +920,9 @@
                 "dashboard.view",
                 "appointments.view",
                 "appointments.manage",
+                "teleconsult.view",
+                "teleconsult.manage",
+                "teleconsult.conduct",
                 "lab_orders.view",
                 "lab_orders.manage",
                 "home_collection.view",
@@ -974,6 +989,9 @@
                       "dashboard.view",
                       "appointments.view",
                       "appointments.manage",
+                      "teleconsult.view",
+                      "teleconsult.manage",
+                      "teleconsult.conduct",
                       "lab_orders.view",
                       "lab_orders.manage",
                       "home_collection.view",
@@ -1042,6 +1060,9 @@
                 "dashboard.view",
                 "appointments.view",
                 "appointments.manage",
+                "teleconsult.view",
+                "teleconsult.manage",
+                "teleconsult.conduct",
                 "lab_orders.view",
                 "lab_orders.manage",
                 "home_collection.view",
@@ -1062,7 +1083,7 @@
                 "settings.manage"
               ]
             },
-            "maxItems": 21
+            "maxItems": 24
           }
         },
         "required": [
@@ -1100,6 +1121,9 @@
                 "dashboard.view",
                 "appointments.view",
                 "appointments.manage",
+                "teleconsult.view",
+                "teleconsult.manage",
+                "teleconsult.conduct",
                 "lab_orders.view",
                 "lab_orders.manage",
                 "home_collection.view",
@@ -1120,7 +1144,7 @@
                 "settings.manage"
               ]
             },
-            "maxItems": 21
+            "maxItems": 24
           }
         }
       },
@@ -1451,6 +1475,12 @@
           "photoUrl": {
             "type": "string"
           },
+          "offersVideo": {
+            "type": "boolean"
+          },
+          "userId": {
+            "type": "string"
+          },
           "isActive": {
             "type": "boolean"
           },
@@ -1471,6 +1501,7 @@
           "consultationFee",
           "slotMinutes",
           "schedule",
+          "offersVideo",
           "isActive",
           "createdAt",
           "updatedAt"
@@ -1555,6 +1586,17 @@
           "bio": {
             "type": "string",
             "maxLength": 1000
+          },
+          "offersVideo": {
+            "type": "boolean",
+            "default": false
+          },
+          "userId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[a-f\\d]{24}$/i"
           }
         },
         "required": [
@@ -1643,6 +1685,16 @@
           "bio": {
             "type": "string",
             "maxLength": 1000
+          },
+          "offersVideo": {
+            "type": "boolean"
+          },
+          "userId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[a-f\\d]{24}$/i"
           },
           "isActive": {
             "type": "boolean"
@@ -2326,6 +2378,16 @@
               "name"
             ]
           },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "in_person",
+              "video"
+            ]
+          },
+          "holdExpiresAt": {
+            "type": "string"
+          },
           "date": {
             "type": "string"
           },
@@ -2368,6 +2430,7 @@
           "status": {
             "type": "string",
             "enum": [
+              "pending_payment",
               "booked",
               "checked_in",
               "completed",
@@ -2393,6 +2456,15 @@
           "calledAt": {
             "type": "string"
           },
+          "checkInUntil": {
+            "type": "string"
+          },
+          "missedSlotAt": {
+            "type": "string"
+          },
+          "followedUpAt": {
+            "type": "string"
+          },
           "bookedBy": {
             "type": "string",
             "enum": [
@@ -2410,6 +2482,7 @@
           "doctor",
           "branch",
           "department",
+          "mode",
           "date",
           "time",
           "startsAt",
@@ -2767,6 +2840,16 @@
                     "name"
                   ]
                 },
+                "mode": {
+                  "type": "string",
+                  "enum": [
+                    "in_person",
+                    "video"
+                  ]
+                },
+                "holdExpiresAt": {
+                  "type": "string"
+                },
                 "date": {
                   "type": "string"
                 },
@@ -2809,6 +2892,7 @@
                 "status": {
                   "type": "string",
                   "enum": [
+                    "pending_payment",
                     "booked",
                     "checked_in",
                     "completed",
@@ -2834,6 +2918,15 @@
                 "calledAt": {
                   "type": "string"
                 },
+                "checkInUntil": {
+                  "type": "string"
+                },
+                "missedSlotAt": {
+                  "type": "string"
+                },
+                "followedUpAt": {
+                  "type": "string"
+                },
                 "bookedBy": {
                   "type": "string",
                   "enum": [
@@ -2851,6 +2944,7 @@
                 "doctor",
                 "branch",
                 "department",
+                "mode",
                 "date",
                 "time",
                 "startsAt",
@@ -2879,6 +2973,1407 @@
           "nextId",
           "summary",
           "entries"
+        ]
+      },
+      "MissedAppointments": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "patient": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "email": {
+                      "type": "string"
+                    },
+                    "phone": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "email"
+                  ]
+                },
+                "forMember": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "relation": {
+                      "type": "string",
+                      "enum": [
+                        "spouse",
+                        "child",
+                        "parent",
+                        "sibling",
+                        "grandparent",
+                        "other"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "relation"
+                  ]
+                },
+                "doctor": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ]
+                },
+                "branch": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ]
+                },
+                "department": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ]
+                },
+                "mode": {
+                  "type": "string",
+                  "enum": [
+                    "in_person",
+                    "video"
+                  ]
+                },
+                "holdExpiresAt": {
+                  "type": "string"
+                },
+                "date": {
+                  "type": "string"
+                },
+                "time": {
+                  "type": "string"
+                },
+                "startsAt": {
+                  "type": "string"
+                },
+                "endsAt": {
+                  "type": "string"
+                },
+                "token": {
+                  "type": "integer"
+                },
+                "baseFee": {
+                  "type": "integer"
+                },
+                "discount": {
+                  "type": "integer"
+                },
+                "fee": {
+                  "type": "integer"
+                },
+                "freeConsultation": {
+                  "type": "boolean"
+                },
+                "priority": {
+                  "type": "boolean"
+                },
+                "paymentStatus": {
+                  "type": "string",
+                  "enum": [
+                    "unpaid",
+                    "paid",
+                    "waived",
+                    "refunded"
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "pending_payment",
+                    "booked",
+                    "checked_in",
+                    "completed",
+                    "cancelled",
+                    "no_show"
+                  ]
+                },
+                "notes": {
+                  "type": "string"
+                },
+                "cancelReason": {
+                  "type": "string"
+                },
+                "rescheduleCount": {
+                  "type": "integer"
+                },
+                "canReschedule": {
+                  "type": "boolean"
+                },
+                "originalStartsAt": {
+                  "type": "string"
+                },
+                "calledAt": {
+                  "type": "string"
+                },
+                "checkInUntil": {
+                  "type": "string"
+                },
+                "missedSlotAt": {
+                  "type": "string"
+                },
+                "followedUpAt": {
+                  "type": "string"
+                },
+                "bookedBy": {
+                  "type": "string",
+                  "enum": [
+                    "patient",
+                    "admin"
+                  ]
+                },
+                "createdAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "patient",
+                "doctor",
+                "branch",
+                "department",
+                "mode",
+                "date",
+                "time",
+                "startsAt",
+                "endsAt",
+                "token",
+                "baseFee",
+                "discount",
+                "fee",
+                "freeConsultation",
+                "priority",
+                "paymentStatus",
+                "status",
+                "rescheduleCount",
+                "canReschedule",
+                "bookedBy",
+                "createdAt"
+              ]
+            }
+          },
+          "total": {
+            "type": "integer"
+          },
+          "validityDays": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "validityDays"
+        ]
+      },
+      "Consultation": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "awaiting_payment",
+              "expired",
+              "scheduled",
+              "waiting",
+              "in_progress",
+              "completed",
+              "missed",
+              "doctor_unavailable",
+              "cancelled"
+            ]
+          },
+          "appointment": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "patient": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "email": {
+                    "type": "string"
+                  },
+                  "phone": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "email"
+                ]
+              },
+              "forMember": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "relation": {
+                    "type": "string",
+                    "enum": [
+                      "spouse",
+                      "child",
+                      "parent",
+                      "sibling",
+                      "grandparent",
+                      "other"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "relation"
+                ]
+              },
+              "doctor": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ]
+              },
+              "branch": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ]
+              },
+              "department": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ]
+              },
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "in_person",
+                  "video"
+                ]
+              },
+              "holdExpiresAt": {
+                "type": "string"
+              },
+              "date": {
+                "type": "string"
+              },
+              "time": {
+                "type": "string"
+              },
+              "startsAt": {
+                "type": "string"
+              },
+              "endsAt": {
+                "type": "string"
+              },
+              "token": {
+                "type": "integer"
+              },
+              "baseFee": {
+                "type": "integer"
+              },
+              "discount": {
+                "type": "integer"
+              },
+              "fee": {
+                "type": "integer"
+              },
+              "freeConsultation": {
+                "type": "boolean"
+              },
+              "priority": {
+                "type": "boolean"
+              },
+              "paymentStatus": {
+                "type": "string",
+                "enum": [
+                  "unpaid",
+                  "paid",
+                  "waived",
+                  "refunded"
+                ]
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "pending_payment",
+                  "booked",
+                  "checked_in",
+                  "completed",
+                  "cancelled",
+                  "no_show"
+                ]
+              },
+              "notes": {
+                "type": "string"
+              },
+              "cancelReason": {
+                "type": "string"
+              },
+              "rescheduleCount": {
+                "type": "integer"
+              },
+              "canReschedule": {
+                "type": "boolean"
+              },
+              "originalStartsAt": {
+                "type": "string"
+              },
+              "calledAt": {
+                "type": "string"
+              },
+              "checkInUntil": {
+                "type": "string"
+              },
+              "missedSlotAt": {
+                "type": "string"
+              },
+              "followedUpAt": {
+                "type": "string"
+              },
+              "bookedBy": {
+                "type": "string",
+                "enum": [
+                  "patient",
+                  "admin"
+                ]
+              },
+              "createdAt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "patient",
+              "doctor",
+              "branch",
+              "department",
+              "mode",
+              "date",
+              "time",
+              "startsAt",
+              "endsAt",
+              "token",
+              "baseFee",
+              "discount",
+              "fee",
+              "freeConsultation",
+              "priority",
+              "paymentStatus",
+              "status",
+              "rescheduleCount",
+              "canReschedule",
+              "bookedBy",
+              "createdAt"
+            ]
+          },
+          "doctor": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ]
+          },
+          "startsAt": {
+            "type": "string"
+          },
+          "endsAt": {
+            "type": "string"
+          },
+          "holdExpiresAt": {
+            "type": "string"
+          },
+          "symptoms": {
+            "type": "string"
+          },
+          "concerns": {
+            "type": "string"
+          },
+          "attachments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "fileName": {
+                  "type": "string"
+                },
+                "mimeType": {
+                  "type": "string"
+                },
+                "size": {
+                  "type": "integer"
+                },
+                "uploadedAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "fileName",
+                "mimeType",
+                "size",
+                "uploadedAt"
+              ]
+            }
+          },
+          "joinOpensAt": {
+            "type": "string"
+          },
+          "joinClosesAt": {
+            "type": "string"
+          },
+          "canJoin": {
+            "type": "boolean"
+          },
+          "joinBlockedReason": {
+            "type": "string"
+          },
+          "patientJoinedAt": {
+            "type": "string"
+          },
+          "doctorJoinedAt": {
+            "type": "string"
+          },
+          "startedAt": {
+            "type": "string"
+          },
+          "completedAt": {
+            "type": "string"
+          },
+          "canCancel": {
+            "type": "boolean"
+          },
+          "cancelRefundPercent": {
+            "type": "integer"
+          },
+          "cancelRefundAmount": {
+            "type": "integer"
+          },
+          "canReschedule": {
+            "type": "boolean"
+          },
+          "freeReschedule": {
+            "type": "boolean"
+          },
+          "hasPrescription": {
+            "type": "boolean"
+          },
+          "unavailableReason": {
+            "type": "string"
+          },
+          "cancelReason": {
+            "type": "string"
+          },
+          "cancelledBy": {
+            "type": "string",
+            "enum": [
+              "patient",
+              "staff",
+              "system"
+            ]
+          },
+          "refund": {
+            "type": "object",
+            "properties": {
+              "amount": {
+                "type": "integer"
+              },
+              "percent": {
+                "type": "integer"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "pending",
+                  "processed",
+                  "manual",
+                  "failed"
+                ]
+              },
+              "reason": {
+                "type": "string"
+              },
+              "provider": {
+                "type": "string",
+                "enum": [
+                  "razorpay",
+                  "mock",
+                  "manual"
+                ]
+              },
+              "refundId": {
+                "type": "string"
+              },
+              "error": {
+                "type": "string"
+              },
+              "requestedAt": {
+                "type": "string"
+              },
+              "processedAt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "amount",
+              "percent",
+              "status",
+              "reason",
+              "requestedAt"
+            ]
+          },
+          "patient": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "relation": {
+                "type": "string"
+              },
+              "accountHolder": {
+                "type": "string"
+              },
+              "phone": {
+                "type": "string"
+              },
+              "gender": {
+                "type": "string"
+              },
+              "dateOfBirth": {
+                "type": "string"
+              },
+              "bloodGroup": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "accountHolder"
+            ]
+          },
+          "doctorNotes": {
+            "type": "string"
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "at": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "by": {
+                  "type": "string"
+                },
+                "note": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "at",
+                "type",
+                "by"
+              ]
+            }
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "appointment",
+          "doctor",
+          "startsAt",
+          "endsAt",
+          "symptoms",
+          "attachments",
+          "joinOpensAt",
+          "joinClosesAt",
+          "canJoin",
+          "canCancel",
+          "cancelRefundPercent",
+          "cancelRefundAmount",
+          "canReschedule",
+          "freeReschedule",
+          "hasPrescription",
+          "createdAt"
+        ]
+      },
+      "Prescription": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "consultationId": {
+            "type": "string"
+          },
+          "appointmentId": {
+            "type": "string"
+          },
+          "doctor": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ]
+          },
+          "patientName": {
+            "type": "string"
+          },
+          "diagnosis": {
+            "type": "string"
+          },
+          "complaints": {
+            "type": "string"
+          },
+          "medicines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 150
+                },
+                "dosage": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "frequency": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "duration": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "instructions": {
+                  "type": "string",
+                  "maxLength": 300
+                }
+              },
+              "required": [
+                "name",
+                "dosage",
+                "frequency",
+                "duration"
+              ]
+            }
+          },
+          "tests": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 150
+                },
+                "instructions": {
+                  "type": "string",
+                  "maxLength": 300
+                }
+              },
+              "required": [
+                "name"
+              ]
+            }
+          },
+          "advice": {
+            "type": "string"
+          },
+          "followUpDate": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "issuedAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "consultedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "consultationId",
+          "appointmentId",
+          "doctor",
+          "patientName",
+          "diagnosis",
+          "medicines",
+          "tests",
+          "version",
+          "issuedAt",
+          "updatedAt",
+          "consultedAt"
+        ]
+      },
+      "TeleconsultSettings": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "paymentHoldMinutes": {
+            "type": "integer"
+          },
+          "reminderMinutesBefore": {
+            "type": "integer"
+          },
+          "joinOpensMinutesBefore": {
+            "type": "integer"
+          },
+          "graceMinutes": {
+            "type": "integer"
+          },
+          "fullRefundHoursBefore": {
+            "type": "integer"
+          },
+          "lateCancelRefundPercent": {
+            "type": "integer"
+          },
+          "missedRefundPercent": {
+            "type": "integer"
+          },
+          "rescheduleAfterMissed": {
+            "type": "boolean"
+          },
+          "maxPatientReschedules": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "enabled",
+          "paymentHoldMinutes",
+          "reminderMinutesBefore",
+          "joinOpensMinutesBefore",
+          "graceMinutes",
+          "fullRefundHoursBefore",
+          "lateCancelRefundPercent",
+          "missedRefundPercent",
+          "rescheduleAfterMissed",
+          "maxPatientReschedules"
+        ]
+      },
+      "RoomState": {
+        "type": "object",
+        "properties": {
+          "consultationId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "awaiting_payment",
+              "expired",
+              "scheduled",
+              "waiting",
+              "in_progress",
+              "completed",
+              "missed",
+              "doctor_unavailable",
+              "cancelled"
+            ]
+          },
+          "you": {
+            "type": "string",
+            "enum": [
+              "patient",
+              "doctor"
+            ]
+          },
+          "patientOnline": {
+            "type": "boolean"
+          },
+          "doctorOnline": {
+            "type": "boolean"
+          },
+          "peerOnline": {
+            "type": "boolean"
+          },
+          "startedAt": {
+            "type": "string"
+          },
+          "signals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "seq": {
+                  "type": "integer"
+                },
+                "from": {
+                  "type": "string",
+                  "enum": [
+                    "patient",
+                    "doctor"
+                  ]
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "ready",
+                    "offer",
+                    "answer",
+                    "candidate",
+                    "hangup"
+                  ]
+                },
+                "payload": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "seq",
+                "from",
+                "type"
+              ]
+            }
+          },
+          "lastSeq": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "consultationId",
+          "status",
+          "you",
+          "patientOnline",
+          "doctorOnline",
+          "peerOnline",
+          "signals",
+          "lastSeq"
+        ]
+      },
+      "JoinRoom": {
+        "type": "object",
+        "properties": {
+          "consultationId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "awaiting_payment",
+              "expired",
+              "scheduled",
+              "waiting",
+              "in_progress",
+              "completed",
+              "missed",
+              "doctor_unavailable",
+              "cancelled"
+            ]
+          },
+          "you": {
+            "type": "string",
+            "enum": [
+              "patient",
+              "doctor"
+            ]
+          },
+          "patientOnline": {
+            "type": "boolean"
+          },
+          "doctorOnline": {
+            "type": "boolean"
+          },
+          "peerOnline": {
+            "type": "boolean"
+          },
+          "startedAt": {
+            "type": "string"
+          },
+          "signals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "seq": {
+                  "type": "integer"
+                },
+                "from": {
+                  "type": "string",
+                  "enum": [
+                    "patient",
+                    "doctor"
+                  ]
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "ready",
+                    "offer",
+                    "answer",
+                    "candidate",
+                    "hangup"
+                  ]
+                },
+                "payload": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "seq",
+                "from",
+                "type"
+              ]
+            }
+          },
+          "lastSeq": {
+            "type": "integer"
+          },
+          "iceServers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "urls": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "username": {
+                  "type": "string"
+                },
+                "credential": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "urls"
+              ]
+            }
+          },
+          "pollIntervalMs": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "consultationId",
+          "status",
+          "you",
+          "patientOnline",
+          "doctorOnline",
+          "peerOnline",
+          "signals",
+          "lastSeq",
+          "iceServers",
+          "pollIntervalMs"
+        ]
+      },
+      "UpdateTeleconsultSettingsRequest": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "paymentHoldMinutes": {
+            "type": "integer",
+            "minimum": 5,
+            "maximum": 60
+          },
+          "reminderMinutesBefore": {
+            "type": "integer",
+            "minimum": 5,
+            "maximum": 1440
+          },
+          "joinOpensMinutesBefore": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 60
+          },
+          "graceMinutes": {
+            "type": "integer",
+            "minimum": 5,
+            "maximum": 60
+          },
+          "fullRefundHoursBefore": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 168
+          },
+          "lateCancelRefundPercent": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "missedRefundPercent": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "rescheduleAfterMissed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "BookConsultationRequest": {
+        "type": "object",
+        "properties": {
+          "doctorId": {
+            "type": "string",
+            "pattern": "^[a-f\\d]{24}$/i"
+          },
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "time": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+          },
+          "symptoms": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 2000
+          },
+          "concerns": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "familyMemberId": {
+            "type": "string",
+            "pattern": "^[a-f\\d]{24}$/i"
+          }
+        },
+        "required": [
+          "doctorId",
+          "date",
+          "time",
+          "symptoms"
+        ]
+      },
+      "ConsultationFileLink": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "expiresAt"
+        ]
+      },
+      "JoinRoomRequest": {
+        "type": "object",
+        "properties": {
+          "camera": {
+            "type": "boolean"
+          },
+          "microphone": {
+            "type": "boolean"
+          }
+        },
+        "default": {}
+      },
+      "PollRoomRequest": {
+        "type": "object",
+        "properties": {
+          "after": {
+            "type": "integer",
+            "minimum": 0,
+            "default": 0
+          }
+        }
+      },
+      "SendSignalRequest": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "ready",
+              "offer",
+              "answer",
+              "candidate",
+              "hangup"
+            ]
+          },
+          "payload": {
+            "type": "string",
+            "maxLength": 20000
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "CompleteConsultationRequest": {
+        "type": "object",
+        "properties": {
+          "notes": {
+            "type": "string",
+            "maxLength": 4000
+          }
+        },
+        "default": {}
+      },
+      "SavePrescriptionRequest": {
+        "type": "object",
+        "properties": {
+          "diagnosis": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 1000
+          },
+          "complaints": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "medicines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 150
+                },
+                "dosage": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "frequency": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "duration": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "instructions": {
+                  "type": "string",
+                  "maxLength": 300
+                }
+              },
+              "required": [
+                "name",
+                "dosage",
+                "frequency",
+                "duration"
+              ]
+            },
+            "maxItems": 30,
+            "default": []
+          },
+          "tests": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 150
+                },
+                "instructions": {
+                  "type": "string",
+                  "maxLength": 300
+                }
+              },
+              "required": [
+                "name"
+              ]
+            },
+            "maxItems": 30,
+            "default": []
+          },
+          "advice": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "followUpDate": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          }
+        },
+        "required": [
+          "diagnosis"
+        ]
+      },
+      "DoctorUnavailableRequest": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 300
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "CancelConsultationRequest": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "refundPercent": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          }
+        },
+        "default": {}
+      },
+      "RescheduleConsultationRequest": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "time": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+          }
+        },
+        "required": [
+          "date",
+          "time"
         ]
       },
       "LabOrder": {
@@ -3619,6 +5114,9 @@
                 "payable"
               ]
             }
+          },
+          "onlineOnly": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -3932,6 +5430,16 @@
                     "name"
                   ]
                 },
+                "mode": {
+                  "type": "string",
+                  "enum": [
+                    "in_person",
+                    "video"
+                  ]
+                },
+                "holdExpiresAt": {
+                  "type": "string"
+                },
                 "date": {
                   "type": "string"
                 },
@@ -3974,6 +5482,7 @@
                 "status": {
                   "type": "string",
                   "enum": [
+                    "pending_payment",
                     "booked",
                     "checked_in",
                     "completed",
@@ -3999,6 +5508,15 @@
                 "calledAt": {
                   "type": "string"
                 },
+                "checkInUntil": {
+                  "type": "string"
+                },
+                "missedSlotAt": {
+                  "type": "string"
+                },
+                "followedUpAt": {
+                  "type": "string"
+                },
                 "bookedBy": {
                   "type": "string",
                   "enum": [
@@ -4016,6 +5534,7 @@
                 "doctor",
                 "branch",
                 "department",
+                "mode",
                 "date",
                 "time",
                 "startsAt",
@@ -4105,6 +5624,9 @@
           "chatEnabled": {
             "type": "boolean"
           },
+          "appointmentValidityDays": {
+            "type": "integer"
+          },
           "instagramUrl": {
             "type": "string"
           },
@@ -4129,7 +5651,8 @@
         },
         "required": [
           "hospitalName",
-          "chatEnabled"
+          "chatEnabled",
+          "appointmentValidityDays"
         ]
       },
       "UpdateSettingsRequest": {
@@ -4237,6 +5760,11 @@
           },
           "chatEnabled": {
             "type": "boolean"
+          },
+          "appointmentValidityDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 30
           },
           "instagramUrl": {
             "anyOf": [
@@ -12428,6 +13956,14 @@
             "required": false,
             "name": "isActive",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "offersVideo",
+            "in": "query"
           }
         ],
         "responses": {
@@ -14086,6 +15622,138 @@
         }
       }
     },
+    "/appointments/missed": {
+      "get": {
+        "tags": [
+          "Appointments"
+        ],
+        "summary": "Patients to call: booked visits whose slot is over and that can still be checked in within the validity days (admin)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": false,
+            "name": "branchId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/MissedAppointments"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/appointments/{id}/follow-up": {
+      "post": {
+        "tags": [
+          "Appointments"
+        ],
+        "summary": "Record that the patient was called about a missed visit; takes it off the call list (admin)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Appointment"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/appointments/{id}/queue": {
       "get": {
         "tags": [
@@ -14458,6 +16126,7 @@
             "schema": {
               "type": "string",
               "enum": [
+                "pending_payment",
                 "booked",
                 "checked_in",
                 "completed",
@@ -14481,6 +16150,18 @@
             },
             "required": false,
             "name": "paymentStatus",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "in_person",
+                "video"
+              ]
+            },
+            "required": false,
+            "name": "mode",
             "in": "query"
           }
         ],
@@ -14856,7 +16537,7 @@
         "tags": [
           "Appointments"
         ],
-        "summary": "Check in / complete / cancel / mark no-show (admin)",
+        "summary": "Check in / complete / cancel / mark no-show (admin). Checking in after the appointment day, within the validity days (Settings), moves the visit into today's queue.",
         "security": [
           {
             "bearerAuth": []
@@ -14920,6 +16601,2532 @@
           },
           "404": {
             "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/teleconsult/settings": {
+      "get": {
+        "tags": [
+          "Video consultations"
+        ],
+        "summary": "Video consultation policies (refunds, timings)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/TeleconsultSettings"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Video consultations"
+        ],
+        "summary": "Change the video consultation policies (admin)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTeleconsultSettingsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/TeleconsultSettings"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/teleconsult/me/doctor": {
+      "get": {
+        "tags": [
+          "Video consultations"
+        ],
+        "summary": "The doctor the signed-in staff account runs consultations as (admin panel)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "doctor": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "doctor"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/teleconsult/prescriptions/mine": {
+      "get": {
+        "tags": [
+          "Video consultations"
+        ],
+        "summary": "The patient's prescriptions, newest first (medical history)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            },
+            "required": false,
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Prescription"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PaginationMeta"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/teleconsult/consultations": {
+      "post": {
+        "tags": [
+          "Video consultations"
+        ],
+        "summary": "Book a video consultation: holds the slot while the patient pays (patient)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookConsultationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Consultation"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Video consultations"
+        ],
+        "summary": "Video consultations: all (teleconsult.view) or the linked doctor's own (teleconsult.conduct)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            },
+            "required": false,
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "awaiting_payment",
+                "expired",
+                "scheduled",
+                "waiting",
+                "in_progress",
+                "completed",
+                "missed",
+                "doctor_unavailable",
+                "cancelled"
+              ]
+            },
+            "required": false,
+            "name": "status",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": false,
+            "name": "doctorId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "required": false,
+            "name": "date",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "failed",
+                "manual"
+              ]
+            },
+            "required": false,
+            "name": "refund",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Consultation"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PaginationMeta"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/teleconsult/consultations/mine": {
+      "get": {
+        "tags": [
+          "Video consultations"
+        ],
+        "summary": "The patient's video consultations",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            },
+            "required": false,
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "upcoming",
+                "past"
+              ],
+              "default": "upcoming"
+            },
+            "required": false,
+            "name": "scope",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Consultation"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PaginationMeta"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/teleconsult/consultations/{id}": {
+      "get": {
+        "tags": [
+          "Video consultations"
+        ],
+        "summary": "One video consultation",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Consultation"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/teleconsult/consultations/{id}/history": {
+      "get": {
+        "tags": [
+          "Video consultations"
+        ],
+        "summary": "The same patient's earlier consultations (doctor / staff)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "consultationId": {
+                                "type": "string"
+                              },
+                              "date": {
+                                "type": "string"
+                              },
+                              "doctor": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "name"
+                                ]
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "awaiting_payment",
+                                  "expired",
+                                  "scheduled",
+                                  "waiting",
+                                  "in_progress",
+                                  "completed",
+                                  "missed",
+                                  "doctor_unavailable",
+                                  "cancelled"
+                                ]
+                              },
+                              "symptoms": {
+                                "type": "string"
+                              },
+                              "diagnosis": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "consultationId",
+                              "date",
+                              "doctor",
+                              "status",
+                              "symptoms"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "items"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/teleconsult/consultations/{id}/attachments": {
+      "post": {
+        "tags": [
+          "Video consultations"
+        ],
+        "summary": "Upload a previous prescription or report: PDF, JPG or PNG (patient)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                },
+                "required": [
+                  "file"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Consultation"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/teleconsult/consultations/{id}/attachments/{attachmentId}": {
+      "delete": {
+        "tags": [
+          "Video consultations"
+        ],
+        "summary": "Remove an uploaded document (patient)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": true,
+            "name": "attachmentId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Consultation"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/teleconsult/consultations/{id}/attachments/{attachmentId}/link": {
+      "get": {
+        "tags": [
+          "Video consultations"
+        ],
+        "summary": "A short-lived download link for an uploaded document",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": true,
+            "name": "attachmentId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ConsultationFileLink"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/teleconsult/consultations/{id}/join": {
+      "post": {
+        "tags": [
+          "Video consultations"
+        ],
+        "summary": "Enter the consultation room after the device check (patient / doctor)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JoinRoomRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/JoinRoom"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/teleconsult/consultations/{id}/poll": {
+      "post": {
+        "tags": [
+          "Video consultations"
+        ],
+        "summary": "Presence heartbeat and new signalling messages (patient / doctor)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PollRoomRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/RoomState"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/teleconsult/consultations/{id}/signals": {
+      "post": {
+        "tags": [
+          "Video consultations"
+        ],
+        "summary": "Send a WebRTC signalling message to the other side",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendSignalRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "seq": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "seq"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/teleconsult/consultations/{id}/leave": {
+      "post": {
+        "tags": [
+          "Video consultations"
+        ],
+        "summary": "Leave the room (can be rejoined)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "left": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "left"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/teleconsult/consultations/{id}/complete": {
+      "post": {
+        "tags": [
+          "Video consultations"
+        ],
+        "summary": "Mark the consultation completed (doctor)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompleteConsultationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Consultation"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/teleconsult/consultations/{id}/prescription": {
+      "put": {
+        "tags": [
+          "Video consultations"
+        ],
+        "summary": "Write or amend the digital prescription (doctor)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavePrescriptionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Prescription"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Video consultations"
+        ],
+        "summary": "The prescription",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Prescription"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/teleconsult/consultations/{id}/prescription.pdf": {
+      "get": {
+        "tags": [
+          "Video consultations"
+        ],
+        "summary": "The prescription as a PDF",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The prescription as a PDF file",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/teleconsult/consultations/{id}/doctor-unavailable": {
+      "post": {
+        "tags": [
+          "Video consultations"
+        ],
+        "summary": "The doctor cannot take it: the patient may reschedule free or cancel for a full refund",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DoctorUnavailableRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Consultation"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/teleconsult/consultations/{id}/cancel": {
+      "post": {
+        "tags": [
+          "Video consultations"
+        ],
+        "summary": "Cancel (patient: refund per policy; staff: chosen share, default full)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelConsultationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Consultation"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/teleconsult/consultations/{id}/reschedule": {
+      "post": {
+        "tags": [
+          "Video consultations"
+        ],
+        "summary": "Move to another slot with the same doctor",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RescheduleConsultationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Consultation"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/teleconsult/consultations/{id}/refund/retry": {
+      "post": {
+        "tags": [
+          "Video consultations"
+        ],
+        "summary": "Send a failed refund again (staff)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Consultation"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/teleconsult/consultations/{id}/refund/confirm": {
+      "post": {
+        "tags": [
+          "Video consultations"
+        ],
+        "summary": "Confirm a counter refund was handed back (staff)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Consultation"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/json": {
                 "schema": {

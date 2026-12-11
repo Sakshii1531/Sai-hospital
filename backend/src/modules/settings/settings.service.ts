@@ -18,6 +18,7 @@ const toDto = (s: SiteSettings | null): SiteSettingsDto => ({
   ...(s?.supportEmail && { supportEmail: s.supportEmail }),
   ...(s?.supportHours && { supportHours: s.supportHours }),
   chatEnabled: s?.chatEnabled ?? true,
+  appointmentValidityDays: s?.appointmentValidityDays ?? 0,
   ...(s?.instagramUrl && { instagramUrl: s.instagramUrl }),
   ...(s?.xUrl && { xUrl: s.xUrl }),
   ...(s?.facebookUrl && { facebookUrl: s.facebookUrl }),
@@ -40,6 +41,11 @@ export const settingsService = {
   /** Raw flag for other modules (support chat). */
   async isChatEnabled() {
     return (await this.get()).chatEnabled;
+  },
+
+  /** Days after the appointment date a booking can still be checked in (appointments). */
+  async appointmentValidityDays() {
+    return (await this.get()).appointmentValidityDays;
   },
 
   async update(input: UpdateSettingsInput): Promise<SiteSettingsDto> {

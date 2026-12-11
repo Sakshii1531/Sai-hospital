@@ -31,7 +31,7 @@ describe('site settings', () => {
 
   it('are public to read, admin-only to change, and clearable', async () => {
     const defaults = await request(app).get('/api/v1/settings').expect(200);
-    expect(defaults.body.data).toEqual({ chatEnabled: true, hospitalName: 'Sai Hospital' });
+    expect(defaults.body.data).toEqual({ chatEnabled: true, hospitalName: 'Sai Hospital', appointmentValidityDays: 0 });
 
     // Name and banner text: saved, then cleared back to the default
     const named = await request(app)

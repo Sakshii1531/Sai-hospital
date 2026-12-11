@@ -189,6 +189,7 @@ export const paymentService = {
       ...(reason && { reason }),
       ...(lines && { lines }),
       ...(parts && { parts }),
+      ...(info.onlineOnly && { onlineOnly: true }),
     };
   },
 

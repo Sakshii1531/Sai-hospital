@@ -2223,6 +2223,7 @@ export interface paths {
                     departmentIds?: string;
                     search?: string;
                     isActive?: string;
+                    offersVideo?: string;
                 };
                 header?: never;
                 path?: never;
@@ -3410,6 +3411,117 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/appointments/missed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Patients to call: booked visits whose slot is over and that can still be checked in within the validity days (admin) */
+        get: {
+            parameters: {
+                query?: {
+                    branchId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["MissedAppointments"];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/appointments/{id}/follow-up": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record that the patient was called about a missed visit; takes it off the call list (admin) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["Appointment"];
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/appointments/{id}/queue": {
         parameters: {
             query?: never;
@@ -3608,8 +3720,9 @@ export interface paths {
                     doctorId?: string;
                     patientId?: string;
                     date?: string;
-                    status?: "booked" | "checked_in" | "completed" | "cancelled" | "no_show";
+                    status?: "pending_payment" | "booked" | "checked_in" | "completed" | "cancelled" | "no_show";
                     paymentStatus?: "unpaid" | "paid" | "waived" | "refunded";
+                    mode?: "in_person" | "video";
                 };
                 header?: never;
                 path?: never;
@@ -3953,7 +4066,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Check in / complete / cancel / mark no-show (admin) */
+        /** Check in / complete / cancel / mark no-show (admin). Checking in after the appointment day, within the validity days (Settings), moves the visit into today's queue. */
         patch: {
             parameters: {
                 query?: never;
@@ -4002,6 +4115,1951 @@ export interface paths {
                 };
             };
         };
+        trace?: never;
+    };
+    "/teleconsult/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Video consultation policies (refunds, timings) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["TeleconsultSettings"];
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change the video consultation policies (admin) */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["UpdateTeleconsultSettingsRequest"];
+                };
+            };
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["TeleconsultSettings"];
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/teleconsult/me/doctor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The doctor the signed-in staff account runs consultations as (admin panel) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: {
+                                doctor: {
+                                    id: string;
+                                    name: string;
+                                } | null;
+                            };
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teleconsult/prescriptions/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The patient's prescriptions, newest first (medical history) */
+        get: {
+            parameters: {
+                query?: {
+                    page?: number;
+                    limit?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["Prescription"][];
+                            meta: components["schemas"]["PaginationMeta"];
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teleconsult/consultations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Video consultations: all (teleconsult.view) or the linked doctor's own (teleconsult.conduct) */
+        get: {
+            parameters: {
+                query?: {
+                    page?: number;
+                    limit?: number;
+                    status?: "awaiting_payment" | "expired" | "scheduled" | "waiting" | "in_progress" | "completed" | "missed" | "doctor_unavailable" | "cancelled";
+                    doctorId?: string;
+                    date?: string;
+                    refund?: "failed" | "manual";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["Consultation"][];
+                            meta: components["schemas"]["PaginationMeta"];
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Book a video consultation: holds the slot while the patient pays (patient) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["BookConsultationRequest"];
+                };
+            };
+            responses: {
+                /** @description Success */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["Consultation"];
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teleconsult/consultations/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The patient's video consultations */
+        get: {
+            parameters: {
+                query?: {
+                    page?: number;
+                    limit?: number;
+                    scope?: "upcoming" | "past";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["Consultation"][];
+                            meta: components["schemas"]["PaginationMeta"];
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teleconsult/consultations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One video consultation */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["Consultation"];
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teleconsult/consultations/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The same patient's earlier consultations (doctor / staff) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: {
+                                items: {
+                                    consultationId: string;
+                                    date: string;
+                                    doctor: {
+                                        id: string;
+                                        name: string;
+                                    };
+                                    /** @enum {string} */
+                                    status: "awaiting_payment" | "expired" | "scheduled" | "waiting" | "in_progress" | "completed" | "missed" | "doctor_unavailable" | "cancelled";
+                                    symptoms: string;
+                                    diagnosis?: string;
+                                }[];
+                            };
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teleconsult/consultations/{id}/attachments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Upload a previous prescription or report: PDF, JPG or PNG (patient) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "multipart/form-data": {
+                        /** Format: binary */
+                        file: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Success */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["Consultation"];
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teleconsult/consultations/{id}/attachments/{attachmentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove an uploaded document (patient) */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    attachmentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["Consultation"];
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teleconsult/consultations/{id}/attachments/{attachmentId}/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A short-lived download link for an uploaded document */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    attachmentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["ConsultationFileLink"];
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teleconsult/consultations/{id}/join": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Enter the consultation room after the device check (patient / doctor) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["JoinRoomRequest"];
+                };
+            };
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["JoinRoom"];
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teleconsult/consultations/{id}/poll": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Presence heartbeat and new signalling messages (patient / doctor) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["PollRoomRequest"];
+                };
+            };
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["RoomState"];
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teleconsult/consultations/{id}/signals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send a WebRTC signalling message to the other side */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["SendSignalRequest"];
+                };
+            };
+            responses: {
+                /** @description Success */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: {
+                                seq: number;
+                            };
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teleconsult/consultations/{id}/leave": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Leave the room (can be rejoined) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: {
+                                left: boolean;
+                            };
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teleconsult/consultations/{id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark the consultation completed (doctor) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["CompleteConsultationRequest"];
+                };
+            };
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["Consultation"];
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teleconsult/consultations/{id}/prescription": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The prescription */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["Prescription"];
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        /** Write or amend the digital prescription (doctor) */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["SavePrescriptionRequest"];
+                };
+            };
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["Prescription"];
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teleconsult/consultations/{id}/prescription.pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The prescription as a PDF */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The prescription as a PDF file */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/pdf": string;
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teleconsult/consultations/{id}/doctor-unavailable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The doctor cannot take it: the patient may reschedule free or cancel for a full refund */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["DoctorUnavailableRequest"];
+                };
+            };
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["Consultation"];
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teleconsult/consultations/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel (patient: refund per policy; staff: chosen share, default full) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["CancelConsultationRequest"];
+                };
+            };
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["Consultation"];
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teleconsult/consultations/{id}/reschedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Move to another slot with the same doctor */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["RescheduleConsultationRequest"];
+                };
+            };
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["Consultation"];
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teleconsult/consultations/{id}/refund/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send a failed refund again (staff) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["Consultation"];
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teleconsult/consultations/{id}/refund/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm a counter refund was handed back (staff) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["Consultation"];
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/diagnostics/orders": {
@@ -13152,7 +15210,7 @@ export interface components {
                     name: string;
                     isSuperAdmin: boolean;
                 } | null;
-                permissions: ("dashboard.view" | "appointments.view" | "appointments.manage" | "lab_orders.view" | "lab_orders.manage" | "home_collection.view" | "home_collection.manage" | "diagnostics.manage" | "patients.view" | "memberships.view" | "memberships.manage" | "doctors.manage" | "payments.view" | "payments.manage" | "reports.view" | "support.manage" | "content.manage" | "users.view" | "users.manage" | "roles.manage" | "settings.manage")[];
+                permissions: ("dashboard.view" | "appointments.view" | "appointments.manage" | "teleconsult.view" | "teleconsult.manage" | "teleconsult.conduct" | "lab_orders.view" | "lab_orders.manage" | "home_collection.view" | "home_collection.manage" | "diagnostics.manage" | "patients.view" | "memberships.view" | "memberships.manage" | "doctors.manage" | "payments.view" | "payments.manage" | "reports.view" | "support.manage" | "content.manage" | "users.view" | "users.manage" | "roles.manage" | "settings.manage")[];
             };
             accessToken: string;
         };
@@ -13203,7 +15261,7 @@ export interface components {
                     name: string;
                     isSuperAdmin: boolean;
                 } | null;
-                permissions: ("dashboard.view" | "appointments.view" | "appointments.manage" | "lab_orders.view" | "lab_orders.manage" | "home_collection.view" | "home_collection.manage" | "diagnostics.manage" | "patients.view" | "memberships.view" | "memberships.manage" | "doctors.manage" | "payments.view" | "payments.manage" | "reports.view" | "support.manage" | "content.manage" | "users.view" | "users.manage" | "roles.manage" | "settings.manage")[];
+                permissions: ("dashboard.view" | "appointments.view" | "appointments.manage" | "teleconsult.view" | "teleconsult.manage" | "teleconsult.conduct" | "lab_orders.view" | "lab_orders.manage" | "home_collection.view" | "home_collection.manage" | "diagnostics.manage" | "patients.view" | "memberships.view" | "memberships.manage" | "doctors.manage" | "payments.view" | "payments.manage" | "reports.view" | "support.manage" | "content.manage" | "users.view" | "users.manage" | "roles.manage" | "settings.manage")[];
             };
             accessToken: string;
             /** @enum {string} */
@@ -13267,20 +15325,20 @@ export interface components {
             emergencyContactPhone?: string | "";
         };
         /** @enum {string} */
-        Permission: "dashboard.view" | "appointments.view" | "appointments.manage" | "lab_orders.view" | "lab_orders.manage" | "home_collection.view" | "home_collection.manage" | "diagnostics.manage" | "patients.view" | "memberships.view" | "memberships.manage" | "doctors.manage" | "payments.view" | "payments.manage" | "reports.view" | "support.manage" | "content.manage" | "users.view" | "users.manage" | "roles.manage" | "settings.manage";
+        Permission: "dashboard.view" | "appointments.view" | "appointments.manage" | "teleconsult.view" | "teleconsult.manage" | "teleconsult.conduct" | "lab_orders.view" | "lab_orders.manage" | "home_collection.view" | "home_collection.manage" | "diagnostics.manage" | "patients.view" | "memberships.view" | "memberships.manage" | "doctors.manage" | "payments.view" | "payments.manage" | "reports.view" | "support.manage" | "content.manage" | "users.view" | "users.manage" | "roles.manage" | "settings.manage";
         Access: {
             role: {
                 id: string;
                 name: string;
                 isSuperAdmin: boolean;
             } | null;
-            permissions: ("dashboard.view" | "appointments.view" | "appointments.manage" | "lab_orders.view" | "lab_orders.manage" | "home_collection.view" | "home_collection.manage" | "diagnostics.manage" | "patients.view" | "memberships.view" | "memberships.manage" | "doctors.manage" | "payments.view" | "payments.manage" | "reports.view" | "support.manage" | "content.manage" | "users.view" | "users.manage" | "roles.manage" | "settings.manage")[];
+            permissions: ("dashboard.view" | "appointments.view" | "appointments.manage" | "teleconsult.view" | "teleconsult.manage" | "teleconsult.conduct" | "lab_orders.view" | "lab_orders.manage" | "home_collection.view" | "home_collection.manage" | "diagnostics.manage" | "patients.view" | "memberships.view" | "memberships.manage" | "doctors.manage" | "payments.view" | "payments.manage" | "reports.view" | "support.manage" | "content.manage" | "users.view" | "users.manage" | "roles.manage" | "settings.manage")[];
         };
         Role: {
             id: string;
             name: string;
             description?: string;
-            permissions: ("dashboard.view" | "appointments.view" | "appointments.manage" | "lab_orders.view" | "lab_orders.manage" | "home_collection.view" | "home_collection.manage" | "diagnostics.manage" | "patients.view" | "memberships.view" | "memberships.manage" | "doctors.manage" | "payments.view" | "payments.manage" | "reports.view" | "support.manage" | "content.manage" | "users.view" | "users.manage" | "roles.manage" | "settings.manage")[];
+            permissions: ("dashboard.view" | "appointments.view" | "appointments.manage" | "teleconsult.view" | "teleconsult.manage" | "teleconsult.conduct" | "lab_orders.view" | "lab_orders.manage" | "home_collection.view" | "home_collection.manage" | "diagnostics.manage" | "patients.view" | "memberships.view" | "memberships.manage" | "doctors.manage" | "payments.view" | "payments.manage" | "reports.view" | "support.manage" | "content.manage" | "users.view" | "users.manage" | "roles.manage" | "settings.manage")[];
             isSuperAdmin: boolean;
             userCount: number;
             createdAt: string;
@@ -13291,19 +15349,19 @@ export interface components {
             label: string;
             permissions: {
                 /** @enum {string} */
-                key: "dashboard.view" | "appointments.view" | "appointments.manage" | "lab_orders.view" | "lab_orders.manage" | "home_collection.view" | "home_collection.manage" | "diagnostics.manage" | "patients.view" | "memberships.view" | "memberships.manage" | "doctors.manage" | "payments.view" | "payments.manage" | "reports.view" | "support.manage" | "content.manage" | "users.view" | "users.manage" | "roles.manage" | "settings.manage";
+                key: "dashboard.view" | "appointments.view" | "appointments.manage" | "teleconsult.view" | "teleconsult.manage" | "teleconsult.conduct" | "lab_orders.view" | "lab_orders.manage" | "home_collection.view" | "home_collection.manage" | "diagnostics.manage" | "patients.view" | "memberships.view" | "memberships.manage" | "doctors.manage" | "payments.view" | "payments.manage" | "reports.view" | "support.manage" | "content.manage" | "users.view" | "users.manage" | "roles.manage" | "settings.manage";
                 label: string;
             }[];
         }[];
         CreateRoleRequest: {
             name: string;
             description?: string | "";
-            permissions: ("dashboard.view" | "appointments.view" | "appointments.manage" | "lab_orders.view" | "lab_orders.manage" | "home_collection.view" | "home_collection.manage" | "diagnostics.manage" | "patients.view" | "memberships.view" | "memberships.manage" | "doctors.manage" | "payments.view" | "payments.manage" | "reports.view" | "support.manage" | "content.manage" | "users.view" | "users.manage" | "roles.manage" | "settings.manage")[];
+            permissions: ("dashboard.view" | "appointments.view" | "appointments.manage" | "teleconsult.view" | "teleconsult.manage" | "teleconsult.conduct" | "lab_orders.view" | "lab_orders.manage" | "home_collection.view" | "home_collection.manage" | "diagnostics.manage" | "patients.view" | "memberships.view" | "memberships.manage" | "doctors.manage" | "payments.view" | "payments.manage" | "reports.view" | "support.manage" | "content.manage" | "users.view" | "users.manage" | "roles.manage" | "settings.manage")[];
         };
         UpdateRoleRequest: {
             name?: string;
             description?: string | "";
-            permissions?: ("dashboard.view" | "appointments.view" | "appointments.manage" | "lab_orders.view" | "lab_orders.manage" | "home_collection.view" | "home_collection.manage" | "diagnostics.manage" | "patients.view" | "memberships.view" | "memberships.manage" | "doctors.manage" | "payments.view" | "payments.manage" | "reports.view" | "support.manage" | "content.manage" | "users.view" | "users.manage" | "roles.manage" | "settings.manage")[];
+            permissions?: ("dashboard.view" | "appointments.view" | "appointments.manage" | "teleconsult.view" | "teleconsult.manage" | "teleconsult.conduct" | "lab_orders.view" | "lab_orders.manage" | "home_collection.view" | "home_collection.manage" | "diagnostics.manage" | "patients.view" | "memberships.view" | "memberships.manage" | "doctors.manage" | "payments.view" | "payments.manage" | "reports.view" | "support.manage" | "content.manage" | "users.view" | "users.manage" | "roles.manage" | "settings.manage")[];
         };
         CreateStaffRequest: {
             name: string;
@@ -13389,6 +15447,8 @@ export interface components {
             }[];
             bio?: string;
             photoUrl?: string;
+            offersVideo: boolean;
+            userId?: string;
             isActive: boolean;
             createdAt: string;
             updatedAt: string;
@@ -13412,6 +15472,9 @@ export interface components {
                 end: string;
             }[];
             bio?: string;
+            /** @default false */
+            offersVideo: boolean;
+            userId?: string | null;
         };
         UpdateDoctorRequest: {
             name?: string;
@@ -13430,6 +15493,8 @@ export interface components {
                 end: string;
             }[];
             bio?: string;
+            offersVideo?: boolean;
+            userId?: string | null;
             isActive?: boolean;
         };
         DiagnosticTest: {
@@ -13589,6 +15654,9 @@ export interface components {
                 id: string;
                 name: string;
             };
+            /** @enum {string} */
+            mode: "in_person" | "video";
+            holdExpiresAt?: string;
             date: string;
             time: string;
             startsAt: string;
@@ -13602,13 +15670,16 @@ export interface components {
             /** @enum {string} */
             paymentStatus: "unpaid" | "paid" | "waived" | "refunded";
             /** @enum {string} */
-            status: "booked" | "checked_in" | "completed" | "cancelled" | "no_show";
+            status: "pending_payment" | "booked" | "checked_in" | "completed" | "cancelled" | "no_show";
             notes?: string;
             cancelReason?: string;
             rescheduleCount: number;
             canReschedule: boolean;
             originalStartsAt?: string;
             calledAt?: string;
+            checkInUntil?: string;
+            missedSlotAt?: string;
+            followedUpAt?: string;
             /** @enum {string} */
             bookedBy: "patient" | "admin";
             createdAt: string;
@@ -13694,6 +15765,9 @@ export interface components {
                     id: string;
                     name: string;
                 };
+                /** @enum {string} */
+                mode: "in_person" | "video";
+                holdExpiresAt?: string;
                 date: string;
                 time: string;
                 startsAt: string;
@@ -13707,17 +15781,364 @@ export interface components {
                 /** @enum {string} */
                 paymentStatus: "unpaid" | "paid" | "waived" | "refunded";
                 /** @enum {string} */
-                status: "booked" | "checked_in" | "completed" | "cancelled" | "no_show";
+                status: "pending_payment" | "booked" | "checked_in" | "completed" | "cancelled" | "no_show";
                 notes?: string;
                 cancelReason?: string;
                 rescheduleCount: number;
                 canReschedule: boolean;
                 originalStartsAt?: string;
                 calledAt?: string;
+                checkInUntil?: string;
+                missedSlotAt?: string;
+                followedUpAt?: string;
                 /** @enum {string} */
                 bookedBy: "patient" | "admin";
                 createdAt: string;
             }[];
+        };
+        MissedAppointments: {
+            items: {
+                id: string;
+                patient: {
+                    id: string;
+                    name: string;
+                    email: string;
+                    phone?: string;
+                };
+                forMember?: {
+                    id: string;
+                    name: string;
+                    /** @enum {string} */
+                    relation: "spouse" | "child" | "parent" | "sibling" | "grandparent" | "other";
+                };
+                doctor: {
+                    id: string;
+                    name: string;
+                };
+                branch: {
+                    id: string;
+                    name: string;
+                };
+                department: {
+                    id: string;
+                    name: string;
+                };
+                /** @enum {string} */
+                mode: "in_person" | "video";
+                holdExpiresAt?: string;
+                date: string;
+                time: string;
+                startsAt: string;
+                endsAt: string;
+                token: number;
+                baseFee: number;
+                discount: number;
+                fee: number;
+                freeConsultation: boolean;
+                priority: boolean;
+                /** @enum {string} */
+                paymentStatus: "unpaid" | "paid" | "waived" | "refunded";
+                /** @enum {string} */
+                status: "pending_payment" | "booked" | "checked_in" | "completed" | "cancelled" | "no_show";
+                notes?: string;
+                cancelReason?: string;
+                rescheduleCount: number;
+                canReschedule: boolean;
+                originalStartsAt?: string;
+                calledAt?: string;
+                checkInUntil?: string;
+                missedSlotAt?: string;
+                followedUpAt?: string;
+                /** @enum {string} */
+                bookedBy: "patient" | "admin";
+                createdAt: string;
+            }[];
+            total: number;
+            validityDays: number;
+        };
+        Consultation: {
+            id: string;
+            /** @enum {string} */
+            status: "awaiting_payment" | "expired" | "scheduled" | "waiting" | "in_progress" | "completed" | "missed" | "doctor_unavailable" | "cancelled";
+            appointment: {
+                id: string;
+                patient: {
+                    id: string;
+                    name: string;
+                    email: string;
+                    phone?: string;
+                };
+                forMember?: {
+                    id: string;
+                    name: string;
+                    /** @enum {string} */
+                    relation: "spouse" | "child" | "parent" | "sibling" | "grandparent" | "other";
+                };
+                doctor: {
+                    id: string;
+                    name: string;
+                };
+                branch: {
+                    id: string;
+                    name: string;
+                };
+                department: {
+                    id: string;
+                    name: string;
+                };
+                /** @enum {string} */
+                mode: "in_person" | "video";
+                holdExpiresAt?: string;
+                date: string;
+                time: string;
+                startsAt: string;
+                endsAt: string;
+                token: number;
+                baseFee: number;
+                discount: number;
+                fee: number;
+                freeConsultation: boolean;
+                priority: boolean;
+                /** @enum {string} */
+                paymentStatus: "unpaid" | "paid" | "waived" | "refunded";
+                /** @enum {string} */
+                status: "pending_payment" | "booked" | "checked_in" | "completed" | "cancelled" | "no_show";
+                notes?: string;
+                cancelReason?: string;
+                rescheduleCount: number;
+                canReschedule: boolean;
+                originalStartsAt?: string;
+                calledAt?: string;
+                checkInUntil?: string;
+                missedSlotAt?: string;
+                followedUpAt?: string;
+                /** @enum {string} */
+                bookedBy: "patient" | "admin";
+                createdAt: string;
+            };
+            doctor: {
+                id: string;
+                name: string;
+            };
+            startsAt: string;
+            endsAt: string;
+            holdExpiresAt?: string;
+            symptoms: string;
+            concerns?: string;
+            attachments: {
+                id: string;
+                fileName: string;
+                mimeType: string;
+                size: number;
+                uploadedAt: string;
+            }[];
+            joinOpensAt: string;
+            joinClosesAt: string;
+            canJoin: boolean;
+            joinBlockedReason?: string;
+            patientJoinedAt?: string;
+            doctorJoinedAt?: string;
+            startedAt?: string;
+            completedAt?: string;
+            canCancel: boolean;
+            cancelRefundPercent: number;
+            cancelRefundAmount: number;
+            canReschedule: boolean;
+            freeReschedule: boolean;
+            hasPrescription: boolean;
+            unavailableReason?: string;
+            cancelReason?: string;
+            /** @enum {string} */
+            cancelledBy?: "patient" | "staff" | "system";
+            refund?: {
+                amount: number;
+                percent: number;
+                /** @enum {string} */
+                status: "none" | "pending" | "processed" | "manual" | "failed";
+                reason: string;
+                /** @enum {string} */
+                provider?: "razorpay" | "mock" | "manual";
+                refundId?: string;
+                error?: string;
+                requestedAt: string;
+                processedAt?: string;
+            };
+            patient?: {
+                name: string;
+                relation?: string;
+                accountHolder: string;
+                phone?: string;
+                gender?: string;
+                dateOfBirth?: string;
+                bloodGroup?: string;
+            };
+            doctorNotes?: string;
+            events?: {
+                at: string;
+                type: string;
+                by: string;
+                note?: string;
+            }[];
+            createdAt: string;
+        };
+        Prescription: {
+            id: string;
+            consultationId: string;
+            appointmentId: string;
+            doctor: {
+                id: string;
+                name: string;
+            };
+            patientName: string;
+            diagnosis: string;
+            complaints?: string;
+            medicines: {
+                name: string;
+                dosage: string;
+                frequency: string;
+                duration: string;
+                instructions?: string;
+            }[];
+            tests: {
+                name: string;
+                instructions?: string;
+            }[];
+            advice?: string;
+            followUpDate?: string;
+            version: number;
+            issuedAt: string;
+            updatedAt: string;
+            consultedAt: string;
+        };
+        TeleconsultSettings: {
+            enabled: boolean;
+            paymentHoldMinutes: number;
+            reminderMinutesBefore: number;
+            joinOpensMinutesBefore: number;
+            graceMinutes: number;
+            fullRefundHoursBefore: number;
+            lateCancelRefundPercent: number;
+            missedRefundPercent: number;
+            rescheduleAfterMissed: boolean;
+            maxPatientReschedules: number;
+        };
+        RoomState: {
+            consultationId: string;
+            /** @enum {string} */
+            status: "awaiting_payment" | "expired" | "scheduled" | "waiting" | "in_progress" | "completed" | "missed" | "doctor_unavailable" | "cancelled";
+            /** @enum {string} */
+            you: "patient" | "doctor";
+            patientOnline: boolean;
+            doctorOnline: boolean;
+            peerOnline: boolean;
+            startedAt?: string;
+            signals: {
+                seq: number;
+                /** @enum {string} */
+                from: "patient" | "doctor";
+                /** @enum {string} */
+                type: "ready" | "offer" | "answer" | "candidate" | "hangup";
+                payload?: string;
+            }[];
+            lastSeq: number;
+        };
+        JoinRoom: {
+            consultationId: string;
+            /** @enum {string} */
+            status: "awaiting_payment" | "expired" | "scheduled" | "waiting" | "in_progress" | "completed" | "missed" | "doctor_unavailable" | "cancelled";
+            /** @enum {string} */
+            you: "patient" | "doctor";
+            patientOnline: boolean;
+            doctorOnline: boolean;
+            peerOnline: boolean;
+            startedAt?: string;
+            signals: {
+                seq: number;
+                /** @enum {string} */
+                from: "patient" | "doctor";
+                /** @enum {string} */
+                type: "ready" | "offer" | "answer" | "candidate" | "hangup";
+                payload?: string;
+            }[];
+            lastSeq: number;
+            iceServers: {
+                urls: string[];
+                username?: string;
+                credential?: string;
+            }[];
+            pollIntervalMs: number;
+        };
+        UpdateTeleconsultSettingsRequest: {
+            enabled?: boolean;
+            paymentHoldMinutes?: number;
+            reminderMinutesBefore?: number;
+            joinOpensMinutesBefore?: number;
+            graceMinutes?: number;
+            fullRefundHoursBefore?: number;
+            lateCancelRefundPercent?: number;
+            missedRefundPercent?: number;
+            rescheduleAfterMissed?: boolean;
+        };
+        BookConsultationRequest: {
+            doctorId: string;
+            date: string;
+            time: string;
+            symptoms: string;
+            concerns?: string;
+            familyMemberId?: string;
+        };
+        ConsultationFileLink: {
+            url: string;
+            expiresAt: string;
+        };
+        /** @default {} */
+        JoinRoomRequest: {
+            camera?: boolean;
+            microphone?: boolean;
+        };
+        PollRoomRequest: {
+            /** @default 0 */
+            after: number;
+        };
+        SendSignalRequest: {
+            /** @enum {string} */
+            type: "ready" | "offer" | "answer" | "candidate" | "hangup";
+            payload?: string;
+        };
+        /** @default {} */
+        CompleteConsultationRequest: {
+            notes?: string;
+        };
+        SavePrescriptionRequest: {
+            diagnosis: string;
+            complaints?: string;
+            /** @default [] */
+            medicines: {
+                name: string;
+                dosage: string;
+                frequency: string;
+                duration: string;
+                instructions?: string;
+            }[];
+            /** @default [] */
+            tests: {
+                name: string;
+                instructions?: string;
+            }[];
+            advice?: string;
+            followUpDate?: string;
+        };
+        DoctorUnavailableRequest: {
+            reason: string;
+        };
+        /** @default {} */
+        CancelConsultationRequest: {
+            reason?: string;
+            refundPercent?: number;
+        };
+        RescheduleConsultationRequest: {
+            date: string;
+            time: string;
         };
         LabOrder: {
             id: string;
@@ -13900,6 +16321,7 @@ export interface components {
                 payable: boolean;
                 reason?: string;
             }[];
+            onlineOnly?: boolean;
         };
         MockCompleteRequest: {
             /** @enum {string} */
@@ -13980,6 +16402,9 @@ export interface components {
                     id: string;
                     name: string;
                 };
+                /** @enum {string} */
+                mode: "in_person" | "video";
+                holdExpiresAt?: string;
                 date: string;
                 time: string;
                 startsAt: string;
@@ -13993,13 +16418,16 @@ export interface components {
                 /** @enum {string} */
                 paymentStatus: "unpaid" | "paid" | "waived" | "refunded";
                 /** @enum {string} */
-                status: "booked" | "checked_in" | "completed" | "cancelled" | "no_show";
+                status: "pending_payment" | "booked" | "checked_in" | "completed" | "cancelled" | "no_show";
                 notes?: string;
                 cancelReason?: string;
                 rescheduleCount: number;
                 canReschedule: boolean;
                 originalStartsAt?: string;
                 calledAt?: string;
+                checkInUntil?: string;
+                missedSlotAt?: string;
+                followedUpAt?: string;
                 /** @enum {string} */
                 bookedBy: "patient" | "admin";
                 createdAt: string;
@@ -14022,6 +16450,7 @@ export interface components {
             supportEmail?: string;
             supportHours?: string;
             chatEnabled: boolean;
+            appointmentValidityDays: number;
             instagramUrl?: string;
             xUrl?: string;
             facebookUrl?: string;
@@ -14039,6 +16468,7 @@ export interface components {
             supportEmail?: string | "";
             supportHours?: string | "";
             chatEnabled?: boolean;
+            appointmentValidityDays?: number;
             instagramUrl?: string | "";
             xUrl?: string | "";
             facebookUrl?: string | "";

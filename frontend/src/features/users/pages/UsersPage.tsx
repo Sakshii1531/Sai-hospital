@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { DataTable, FilterSelect, FormActions, Pagination, SearchInput, type Column } from '@/components/data';
 import { EmptyState, QueryState } from '@/components/feedback';
 import { Alert, Badge, Button, Modal, PageHeader, SelectField, Switch, TextField } from '@/components/ui';
-import { useAuth, usePermissions } from '@/features/auth';
+import { PasswordToggle, useAuth, usePermissions } from '@/features/auth';
 import { useEditor } from '@/hooks/use-editor';
 import { orUndefined, useListParams } from '@/hooks/use-list-params';
 import { getErrorMessage } from '@/lib/api-error';
@@ -184,6 +184,7 @@ function StaffForm({
   const update = useUpdateStaff();
   const mine = usePermissions().permissions;
   const [formError, setFormError] = useState<string | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
   // Accounts without a role are Super Admins (the first, seeded admin).
   const currentRoleId = staff ? (staff.roleId ?? roles.find((r) => r.isSuperAdmin)?.id) : undefined;
   const {
@@ -239,9 +240,10 @@ function StaffForm({
           />
           <TextField
             label="Password"
-            type="password"
+            type={showPassword ? 'text' : 'password'}
             autoComplete="new-password"
             maxLength={72}
+            endAdornment={<PasswordToggle shown={showPassword} onToggle={() => setShowPassword((v) => !v)} />}
             hint="Share it with them privately. They can change it from their profile."
             error={errors.password?.message}
             {...register('password')}
@@ -273,10 +275,12 @@ function StaffForm({
 function PasswordDialog({ staff, onClose }: { staff: User | null; onClose: () => void }) {
   const setPassword = useSetStaffPassword();
   const [value, setValue] = useState('');
+  const [shown, setShown] = useState(false);
   const [error, setError] = useState<string | undefined>();
   const close = () => {
     setPassword.reset();
     setValue('');
+    setShown(false);
     setError(undefined);
     onClose();
   };
@@ -297,9 +301,10 @@ function PasswordDialog({ staff, onClose }: { staff: User | null; onClose: () =>
           </p>
           <TextField
             label="New password"
-            type="password"
+            type={shown ? 'text' : 'password'}
             autoComplete="new-password"
             maxLength={72}
+            endAdornment={<PasswordToggle shown={shown} onToggle={() => setShown((v) => !v)} />}
             value={value}
             error={error}
             onChange={(e) => setValue(e.target.value)}

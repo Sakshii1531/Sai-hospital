@@ -1,4 +1,10 @@
 export { appointmentRouter } from './appointment.routes.js';
-export { appointmentService } from './appointment.service.js';
+export {
+  appointmentService,
+  MAX_PATIENT_RESCHEDULES,
+  onVideoPaid,
+  type VideoPaymentOutcome,
+} from './appointment.service.js';
+export type { Appointment, AppointmentStatus } from './appointment.model.js';
 export { registerAppointmentDocs } from './appointment.docs.js';
-export { AppointmentSchema } from './appointment.validators.js';
+export { AppointmentSchema, type AppointmentDto } from './appointment.validators.js';

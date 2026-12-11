@@ -51,6 +51,29 @@ describe('appointmentActions', () => {
     expect(later[0]?.blockedReason).toMatch(/appointment day/);
   });
 
+  it('allows a late check-in until the booking expires', () => {
+    const valid = { ...appointment, status: 'booked' as const, checkInUntil: '2026-12-09' };
+    const onDay9 = appointmentActions(valid, new Date('2026-12-09T06:00:00Z'), '2026-12-09');
+    expect(blocked(onDay9).checked_in).toBeNull();
+    expect(onDay9[0]?.hint).toMatch(/today's queue/);
+    const onDay10 = appointmentActions(valid, new Date('2026-12-10T06:00:00Z'), '2026-12-10');
+    expect(blocked(onDay10).checked_in).toMatch(/expired/);
+    // Same-day only (no validity days)
+    const nextDay = appointmentActions(
+      { ...appointment, status: 'booked', checkInUntil: '2026-12-07' },
+      new Date('2026-12-08T06:00:00Z'),
+      '2026-12-08',
+    );
+    expect(blocked(nextDay).checked_in).toMatch(/only/);
+    // A no-show can be undone while the booking is valid
+    const noShow = appointmentActions(
+      { ...appointment, status: 'no_show', checkInUntil: '2026-12-09' },
+      new Date('2026-12-09T06:00:00Z'),
+      '2026-12-09',
+    );
+    expect(noShow[0]?.blockedReason).toBeUndefined();
+  });
+
   it('every action explains itself', () => {
     for (const status of ['booked', 'checked_in', 'no_show'] as const)
       for (const action of appointmentActions({ ...appointment, status }))

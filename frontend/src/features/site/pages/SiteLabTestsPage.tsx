@@ -147,10 +147,10 @@ export function SiteLabTestsPage() {
 
       <AppPromo
         icon={FlaskConical}
-        title="Order tests online"
+        title="Book lab tests online"
         text="Pick your tests, choose a branch and visit date, pay online and get your reports here."
         to="/order-tests"
-        cta="Order tests"
+        cta="Book tests"
       />
       <AppPromo
         icon={House}

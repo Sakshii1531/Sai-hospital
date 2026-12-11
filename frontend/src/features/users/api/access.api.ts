@@ -59,3 +59,11 @@ export const useDeleteRole = () => useAccessMutation(accessApi.deleteRole);
 export const useCreateStaff = () => useAccessMutation(accessApi.createStaff);
 export const useUpdateStaff = () => useAccessMutation(accessApi.updateStaff);
 export const useSetStaffPassword = () => useAccessMutation(accessApi.setStaffPassword);
+
+/** Active staff accounts as select options (e.g. to link a doctor to the account they sign in with). */
+export function useStaffOptions() {
+  const staff = useStaff({ page: 1, limit: 100 });
+  return (staff.data?.items ?? [])
+    .filter((u) => u.isActive)
+    .map((u) => ({ value: u.id, label: `${u.name} · ${u.email ?? ''}` }));
+}

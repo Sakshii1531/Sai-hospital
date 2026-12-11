@@ -32,6 +32,10 @@ export const doctorFormSchema = z.object({
     );
   }),
   bio: optionalText(1000),
+  /** Takes online video consultations. */
+  offersVideo: z.boolean(),
+  /** The staff account the doctor signs in with ("" = none, sent as null to unlink). */
+  userId: z.string().transform((v) => v || null),
 });
 
 export type DoctorFormValues = z.input<typeof doctorFormSchema>;

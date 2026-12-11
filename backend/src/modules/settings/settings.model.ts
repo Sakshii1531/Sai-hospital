@@ -17,6 +17,11 @@ export interface SiteSettings {
   /** Free text shown to visitors, e.g. "Mon–Sat, 9 AM – 8 PM". */
   supportHours?: string;
   chatEnabled: boolean;
+  /**
+   * Days after the appointment date a booking can still be checked in (0: on the day only).
+   * A late check-in moves the visit into that day's live queue.
+   */
+  appointmentValidityDays?: number;
   /** Social profiles linked from the website footer. */
   instagramUrl?: string;
   xUrl?: string;
@@ -50,6 +55,7 @@ const settingsSchema = new Schema<SiteSettings>(
     supportEmail: { type: String, trim: true, lowercase: true },
     supportHours: { type: String, trim: true, maxlength: 120 },
     chatEnabled: { type: Boolean, default: true },
+    appointmentValidityDays: { type: Number, min: 0, max: 30 },
     instagramUrl: { type: String, trim: true },
     xUrl: { type: String, trim: true },
     facebookUrl: { type: String, trim: true },

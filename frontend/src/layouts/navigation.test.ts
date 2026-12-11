@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { adminNav, filterNav, findCurrentItem, navForPermissions } from './navigation';
+import { adminNav, filterNav, findCurrentItem, navForPermissions, navItemAllowed } from './navigation';
 
 const labels = (query: string) => filterNav(adminNav, query).map((i) => i.label);
 
@@ -33,6 +33,15 @@ describe('navForPermissions', () => {
   it('gives a role without permissions nothing, and every admin item needs one', () => {
     expect(navForPermissions(adminNav, [])).toEqual([]);
     expect(adminNav.every((item) => item.permission)).toBe(true);
+  });
+
+  it('lets any one of an item\'s permissions open it (video consultations: staff or the doctor)', () => {
+    const doctor = navForPermissions(adminNav, ['teleconsult.conduct']).map((i) => i.to);
+    const staff = navForPermissions(adminNav, ['teleconsult.view']).map((i) => i.to);
+    expect(doctor).toEqual(['/admin/consultations']);
+    expect(staff).toEqual(['/admin/consultations']);
+    expect(navItemAllowed({ permission: ['teleconsult.view', 'teleconsult.conduct'] }, ['payments.view'])).toBe(false);
+    expect(navItemAllowed({}, [])).toBe(true);
   });
 
   it('guards pages under an item with its permission', () => {

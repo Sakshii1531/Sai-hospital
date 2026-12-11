@@ -3,6 +3,7 @@ export {
   useAppointment,
   useBookAppointment,
   useCallIn,
+  useMissedAppointments,
   useMyAppointments,
   useQueueBoard,
   useSetAppointmentStatus,

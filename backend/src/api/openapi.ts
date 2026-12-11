@@ -29,6 +29,7 @@ import { registerRoleDocs } from '../modules/roles/index.js';
 import { registerSettingsDocs } from '../modules/settings/index.js';
 import { registerStaffDocs } from '../modules/staff/index.js';
 import { registerSupportDocs } from '../modules/support/index.js';
+import { registerTeleconsultDocs } from '../modules/teleconsult/index.js';
 import { registerUserDocs } from '../modules/users/index.js';
 
 let document: ReturnType<OpenApiGeneratorV31['generateDocument']> | undefined;
@@ -45,6 +46,7 @@ export function getOpenApiDocument() {
     registerDiagnosticsDocs();
     registerMembershipsDocs();
     registerAppointmentDocs();
+    registerTeleconsultDocs();
     registerLabOrderDocs();
     registerPaymentDocs();
     registerDashboardDocs();

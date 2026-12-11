@@ -49,3 +49,9 @@ export const formatHospitalDate = (instant: Date) =>
     month: 'short',
     year: 'numeric',
   }).format(instant);
+
+/** "YYYY-MM-DD" plus n calendar days (n may be negative). */
+export function addHospitalDays(date: string, days: number): string {
+  const [y, m, d] = date.split('-').map(Number) as [number, number, number];
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}

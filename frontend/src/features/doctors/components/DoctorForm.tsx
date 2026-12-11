@@ -1,9 +1,10 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
-import { useForm, useWatch } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 
 import { FormActions } from '@/components/data';
-import { Alert, SelectField, TextAreaField, TextField } from '@/components/ui';
+import { Alert, SelectField, Switch, TextAreaField, TextField } from '@/components/ui';
+import { useStaffOptions } from '@/features/users';
 import { useBranchOptions } from '@/features/branches';
 import { useDepartmentOptions } from '@/features/departments';
 import { getErrorMessage } from '@/lib/api-error';
@@ -31,6 +32,8 @@ const toValues = (d?: Doctor): DoctorFormValues => ({
     { day: 1, start: '09:00', end: '13:00' },
   ],
   bio: d?.bio ?? '',
+  offersVideo: d?.offersVideo ?? false,
+  userId: d?.userId ?? '',
 });
 
 export function DoctorForm({ doctor, onDone }: { doctor?: Doctor; onDone: () => void }) {
@@ -39,6 +42,7 @@ export function DoctorForm({ doctor, onDone }: { doctor?: Doctor; onDone: () => 
   const branches = useBranchOptions();
   const departments = useDepartmentOptions();
   const setPhoto = useSetDoctorPhoto();
+  const staff = useStaffOptions();
   const [formError, setFormError] = useState<string | null>(null);
   const [photo, setPhotoChange] = useState<PhotoChange>({ kind: 'keep' });
   // Set once a new doctor is created, so a retry after a failed photo upload updates it
@@ -151,6 +155,48 @@ export function DoctorForm({ doctor, onDone }: { doctor?: Doctor; onDone: () => 
         <TextField label="Phone (optional)" type="tel" error={errors.phone?.message} {...register('phone')} />
       </div>
       <ScheduleEditor control={control} register={register} errors={errors} />
+      <fieldset className="space-y-3 rounded-lg border border-slate-200 p-4">
+        <legend className="px-1 text-sm font-semibold text-slate-900">Online video consultations</legend>
+        <Controller
+          control={control}
+          name="offersVideo"
+          render={({ field }) => (
+            <label className="flex items-center justify-between gap-3 text-sm text-slate-700">
+              <span>
+                Takes video consultations
+                <span className="block text-xs text-slate-500">
+                  Patients can book online video slots in the same hours as clinic visits.
+                </span>
+              </span>
+              <Switch checked={field.value} onChange={field.onChange} label="Takes video consultations" />
+            </label>
+          )}
+        />
+        {/* Controlled: the account list loads after the form opens, and an uncontrolled select
+            would show (and save) "Not linked" for a linked account whose option wasn't there yet. */}
+        <Controller
+          control={control}
+          name="userId"
+          render={({ field }) => (
+            <SelectField
+              label="Admin panel account"
+              placeholder="Not linked"
+              hint="The staff account the doctor signs in with to run video consultations and write prescriptions. Its role needs the “Run video consultations” permission."
+              options={
+                field.value && !staff.some((o) => o.value === field.value)
+                  ? [...staff, { value: field.value, label: 'Linked account (loading…)' }]
+                  : staff
+              }
+              error={errors.userId?.message}
+              name={field.name}
+              ref={field.ref}
+              value={field.value ?? ''}
+              onChange={field.onChange}
+              onBlur={field.onBlur}
+            />
+          )}
+        />
+      </fieldset>
       <TextAreaField label="Bio (optional)" error={errors.bio?.message} {...register('bio')} />
       <FormActions
         onCancel={onDone}

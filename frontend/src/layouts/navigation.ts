@@ -30,6 +30,7 @@ import {
   Stethoscope,
   User,
   Users,
+  Video,
   Wallet,
   type LucideIcon,
 } from 'lucide-react';
@@ -51,13 +52,21 @@ export interface NavItem {
   /**
    * Admin panel: the permission a role needs to see this item and open its pages (pages under
    * its path included, e.g. /admin/home-collections/refunds). Items without one are for everyone.
+   * A list means any one of them will do.
    */
-  permission?: Permission;
+  permission?: Permission | readonly Permission[];
+}
+
+/** Whether a role with these permissions may use the item. */
+export function navItemAllowed(item: Pick<NavItem, 'permission'>, permissions: readonly Permission[]) {
+  if (!item.permission) return true;
+  const needed: readonly Permission[] = typeof item.permission === 'string' ? [item.permission] : item.permission;
+  return needed.some((p) => permissions.includes(p));
 }
 
 /** The admin nav a role may use: items its permissions allow. */
 export const navForPermissions = (nav: NavItem[], permissions: readonly Permission[]) =>
-  nav.filter((item) => !item.permission || permissions.includes(item.permission));
+  nav.filter((item) => navItemAllowed(item, permissions));
 
 /** The nav item for a URL: the longest matching path (so /admin/doctors beats /admin). */
 export function findCurrentItem(nav: NavItem[], pathname: string) {
@@ -112,6 +121,7 @@ export const appNav: NavItem[] = [
     icon: CalendarDays,
     section: 'Care',
   },
+  { to: '/my-consultations', label: 'Video consultations', icon: Video, section: 'Care' },
   {
     to: '/my-reports',
     label: 'Lab orders & reports',
@@ -134,6 +144,7 @@ export const appNav: NavItem[] = [
 export const accountNav: NavItem[] = [
   { to: '/my-profile', label: 'My profile', icon: User },
   { to: '/my-appointments', label: 'My appointments', icon: CalendarDays },
+  { to: '/my-consultations', label: 'Video consultations', icon: Video },
   { to: '/my-reports', label: 'My reports', icon: FileText },
   { to: '/my-home-collections', label: 'Home collections', icon: HousePlus },
   { to: '/my-notifications', label: 'Notifications', icon: Bell },
@@ -159,7 +170,7 @@ export const adminNav: NavItem[] = [
     mobileLabel: 'Appts',
     icon: CalendarDays,
     section: 'Operations',
-    keywords: 'bookings opd queue visits token check in',
+    keywords: 'bookings opd queue visits token check in missed call back follow up',
   },
   {
     to: '/admin/queue',
@@ -168,6 +179,15 @@ export const adminNav: NavItem[] = [
     icon: MonitorPlay,
     section: 'Operations',
     keywords: 'now serving token call next patient waiting opd',
+  },
+  {
+    to: '/admin/consultations',
+    // Staff who oversee them, or a doctor's own account that conducts them.
+    permission: ['teleconsult.view', 'teleconsult.conduct'],
+    label: 'Video consultations',
+    icon: Video,
+    section: 'Operations',
+    keywords: 'online teleconsultation telemedicine video call waiting room prescription refund',
   },
   {
     to: '/admin/lab-orders',
@@ -353,7 +373,7 @@ export const adminNav: NavItem[] = [
     label: 'Settings',
     icon: Settings,
     section: 'Administration',
-    keywords: 'configuration preferences',
+    keywords: 'configuration preferences appointment validity days missed check in',
   },
 ];
 

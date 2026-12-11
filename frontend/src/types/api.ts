@@ -30,6 +30,7 @@ export type Appointment = Schemas['Appointment'];
 export type AppointmentStatus = Appointment['status'];
 export type QueueStatus = Schemas['QueueStatus'];
 export type QueueBoard = Schemas['QueueBoard'];
+export type MissedAppointments = Schemas['MissedAppointments'];
 export type Membership = Schemas['Membership'];
 export type LabOrder = Schemas['LabOrder'];
 export type LabOrderStatus = LabOrder['status'];
@@ -60,3 +61,12 @@ export interface Paginated<T> {
 export type SupportConversation = Schemas['SupportConversation'];
 export type SupportMessage = Schemas['SupportMessage'];
 export type StartChatResult = Schemas['StartChatResult'];
+
+// Video consultations
+export type Consultation = Schemas['Consultation'];
+export type ConsultationStatus = Consultation['status'];
+export type Prescription = Schemas['Prescription'];
+export type TeleconsultSettings = Schemas['TeleconsultSettings'];
+export type RoomState = Schemas['RoomState'];
+export type JoinRoom = Schemas['JoinRoom'];
+export type RoomSignal = RoomState['signals'][number];

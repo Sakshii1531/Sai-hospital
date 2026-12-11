@@ -7,6 +7,7 @@ import { searchFilter } from '../../infra/crud-repository.js';
 import { imageExtension, storage } from '../../infra/storage.js';
 import { branchService } from '../branches/index.js';
 import { departmentService } from '../departments/index.js';
+import { userService } from '../users/index.js';
 import type { Doctor } from './doctor.model.js';
 import { doctorRepository } from './doctor.repository.js';
 import type {
@@ -33,24 +34,34 @@ export const toDoctorDto = (d: Doctor): DoctorDto => ({
   schedule: d.schedule.map(({ day, start, end }) => ({ day, start, end })),
   ...(d.bio && { bio: d.bio }),
   ...(d.photo && { photoUrl: d.photo.url }),
+  offersVideo: d.offersVideo ?? false,
+  ...(d.userId && { userId: d.userId.toString() }),
   isActive: d.isActive,
   createdAt: d.createdAt.toISOString(),
   updatedAt: d.updatedAt.toISOString(),
 });
 
-async function assertReferences(input: { branchId?: string; departmentId?: string }) {
+async function assertReferences(input: { branchId?: string; departmentId?: string; userId?: string | null }) {
   if (input.branchId) await branchService.assertAssignable(input.branchId);
   if (input.departmentId) await departmentService.assertAssignable(input.departmentId);
+  if (input.userId) {
+    const account = await userService.getById(input.userId).catch(() => null);
+    if (!account || account.role === 'patient' || !account.isActive)
+      throw AppError.badRequest('Link an active staff account (admin panel) to the doctor');
+    const taken = await doctorRepository.findOne({ userId: input.userId });
+    if (taken) throw AppError.conflict(`This account is already linked to ${taken.name}`);
+  }
 }
 
 export const doctorService = {
-  async list({ page, limit, search, isActive, branchId, departmentId, departmentIds }: ListDoctorsQuery) {
+  async list({ page, limit, search, isActive, branchId, departmentId, departmentIds, offersVideo }: ListDoctorsQuery) {
     const departments = [...new Set([...(departmentId ? [departmentId] : []), ...(departmentIds ?? [])])];
     const { items, total } = await doctorRepository.list(
       {
         ...searchFilter(search, ['name', 'qualification', 'specialization']),
         isActive,
         branchId,
+        ...(offersVideo !== undefined && { offersVideo: offersVideo ? true : { $ne: true } }),
         ...(departments.length && { departmentId: { $in: departments } }),
       },
       { page, limit },
@@ -70,7 +81,13 @@ export const doctorService = {
   },
 
   async update(id: string, input: UpdateDoctorInput) {
-    await assertReferences(input);
+    const current = await doctorRepository.findById(id);
+    if (!current) throw AppError.notFound('Doctor not found');
+    // Re-linking the same account is not a conflict.
+    await assertReferences({
+      ...input,
+      userId: input.userId && input.userId === current.userId?.toString() ? undefined : input.userId,
+    });
     const doctor = await doctorRepository.updateById(id, input as unknown as Partial<Doctor>);
     if (!doctor) throw AppError.notFound('Doctor not found');
     return toDoctorDto(doctor);
@@ -127,4 +144,17 @@ export const doctorService = {
   },
 
   countActive: (branchId?: string) => doctorRepository.countActive(branchId),
+
+  /** The doctor a staff account signs in as (video consultations), or null. */
+  async findByUserId(userId: string) {
+    const doctor = await doctorRepository.findOne({ userId });
+    return doctor ? toDoctorDto(doctor) : null;
+  },
+
+  /** For notifications: a doctor's linked account and email (raw ids, no populate needed). */
+  async contact(id: string) {
+    const doctor = await doctorRepository.findById(id);
+    if (!doctor) return null;
+    return { name: doctor.name, email: doctor.email, userId: doctor.userId?.toString() };
+  },
 };

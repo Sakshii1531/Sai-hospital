@@ -9,6 +9,7 @@ import type {
   BookAppointmentInput,
   CancelAppointmentInput,
   ListAppointmentsQuery,
+  MissedAppointmentsQuery,
   MyAppointmentsQuery,
   QueueBoardQuery,
   RescheduleAppointmentInput,
@@ -21,6 +22,12 @@ export const appointmentController = {
   },
   async queueBoard(req: Request, res: Response) {
     sendSuccess(res, await appointmentService.queueBoard(req.query as unknown as QueueBoardQuery));
+  },
+  async missed(req: Request, res: Response) {
+    sendSuccess(res, await appointmentService.missed(req.query as unknown as MissedAppointmentsQuery));
+  },
+  async followUp(req: Request, res: Response) {
+    sendSuccess(res, await appointmentService.followUp(String(req.params.id)));
   },
   async callIn(req: Request, res: Response) {
     sendSuccess(res, await appointmentService.callIn(String(req.params.id)));

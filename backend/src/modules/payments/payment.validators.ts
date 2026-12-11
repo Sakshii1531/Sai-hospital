@@ -96,6 +96,8 @@ export const PayableSchema = z.object({
   lines: z.array(z.object({ description: z.string(), detail: z.string().optional(), amount: z.number().int() })).optional(),
   /** For a combined bill: each item, so ones still unpaid can be paid on their own. */
   parts: z.array(z.object({ purpose: z.enum(BILLABLE_PURPOSES), ...payableFields })).optional(),
+  /** Only payable online (video consultations): no "pay at the counter" option. */
+  onlineOnly: z.boolean().optional(),
 });
 export type PayableDto = z.infer<typeof PayableSchema>;
 

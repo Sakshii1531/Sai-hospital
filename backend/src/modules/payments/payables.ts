@@ -15,6 +15,8 @@ export interface PayableInfo {
    * meanwhile at the counter, or in a combined bill) is kept as a refund instead.
    */
   settled?: boolean;
+  /** Can only be paid online (e.g. a video consultation): the app offers no "pay at the counter". */
+  onlineOnly?: boolean;
 }
 
 /** What an invoice shows beyond the payment itself. Amounts are whole rupees. */

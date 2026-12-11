@@ -1,0 +1,133 @@
+import { PhoneCall, PhoneOutgoing, UserRound } from 'lucide-react';
+
+import { Alert, Badge, Button, Tooltip } from '@/components/ui';
+import { usePermissions } from '@/features/auth';
+import { getErrorMessage } from '@/lib/api-error';
+import { formatDate, formatTimeOfDay } from '@/lib/format';
+import { hospitalToday } from '@/lib/hospital-date';
+import type { Appointment } from '@/types/api';
+
+import { useFollowUp, useMissedAppointments, useSetAppointmentStatus } from '../api';
+
+const whoFor = (a: Appointment) => a.forMember?.name ?? a.patient.name;
+const shortDay = (date: string) => formatDate(date, { weekday: 'short', day: 'numeric', month: 'short' });
+
+/**
+ * Front desk: patients who missed their slot and can still come in (the booking is valid for
+ * the days set in Settings). Call them, then mark them called; check them in when they arrive
+ * (they join today's live queue). Shows nothing when there is nobody to call.
+ */
+export function MissedAppointmentsPanel({ branchId }: { branchId?: string }) {
+  const { can } = usePermissions();
+  const canManage = can('appointments.manage');
+  const missed = useMissedAppointments(branchId ? { branchId } : {});
+  const followUp = useFollowUp();
+  const setStatus = useSetAppointmentStatus();
+  const error = followUp.error ?? setStatus.error;
+  const data = missed.data;
+  if (!data || data.total === 0) return null;
+  const today = hospitalToday();
+
+  return (
+    <section className="rounded-lg border border-amber-200 bg-amber-50/40">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 px-4 py-2.5">
+        <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+          <PhoneCall className="size-4 text-amber-700" aria-hidden="true" />
+          Missed appointments to call ({data.total})
+        </h2>
+        <p className="text-xs text-slate-600">
+          {data.validityDays === 0
+            ? 'Bookings are valid on the appointment day only.'
+            : `Bookings stay valid ${data.validityDays} day${data.validityDays === 1 ? '' : 's'} after the appointment.`}
+        </p>
+      </div>
+      {error && (
+        <div className="px-4 pt-3">
+          <Alert tone="error">{getErrorMessage(error)}</Alert>
+        </div>
+      )}
+      <ul className="divide-y divide-amber-100">
+        {data.items.map((a) => {
+          const phone = a.patient.phone;
+          const busy =
+            (followUp.isPending && followUp.variables.id === a.id) ||
+            (setStatus.isPending && setStatus.variables.id === a.id);
+          return (
+            <li key={a.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-medium text-slate-900">{whoFor(a)}</p>
+                <p className="flex flex-wrap items-center gap-x-2 text-xs text-slate-500">
+                  <span>
+                    Missed {formatTimeOfDay(a.time)}, {shortDay(a.date)} · {a.doctor.name}
+                  </span>
+                  {a.forMember && (
+                    <span className="inline-flex items-center gap-1">
+                      <UserRound className="size-3" aria-hidden="true" />
+                      booked by {a.patient.name}
+                    </span>
+                  )}
+                </p>
+              </div>
+              {a.checkInUntil && (
+                <Badge tone="warning">
+                  {a.checkInUntil === today ? 'Valid until today' : `Valid until ${shortDay(a.checkInUntil)}`}
+                </Badge>
+              )}
+              <div className="flex flex-wrap justify-end gap-1">
+                {phone ? (
+                  <a
+                    href={`tel:${phone.replace(/\s/g, '')}`}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium text-brand-700 hover:bg-brand-50"
+                  >
+                    <PhoneOutgoing className="size-4" aria-hidden="true" />
+                    {phone}
+                  </a>
+                ) : (
+                  <span className="px-2.5 text-xs text-slate-500">
+                    {a.patient.email || 'No phone on file'}
+                  </span>
+                )}
+                {canManage && (
+                  <>
+                    <Tooltip content="You called the patient. Takes them off this list; the booking stays valid.">
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        disabled={busy}
+                        onClick={() => followUp.mutate({ id: a.id })}
+                      >
+                        Mark called
+                      </Button>
+                    </Tooltip>
+                    <Tooltip content="The patient has arrived. Checks them in and adds them to today's live queue.">
+                      <Button
+                        size="sm"
+                        disabled={busy}
+                        onClick={() => setStatus.mutate({ id: a.id, status: 'checked_in' })}
+                      >
+                        Check in
+                      </Button>
+                    </Tooltip>
+                    <Tooltip content="The patient won't come. Closes the booking.">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={busy}
+                        onClick={() => {
+                          if (window.confirm(`Mark ${whoFor(a)} as a no-show?`))
+                            setStatus.mutate({ id: a.id, status: 'no_show' });
+                        }}
+                      >
+                        No-show
+                      </Button>
+                    </Tooltip>
+                  </>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}

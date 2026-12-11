@@ -9,6 +9,7 @@ import {
   bookAppointmentSchema,
   cancelAppointmentSchema,
   listAppointmentsQuerySchema,
+  missedAppointmentsQuerySchema,
   myAppointmentsQuerySchema,
   queueBoardQuerySchema,
   rescheduleAppointmentSchema,
@@ -48,6 +49,19 @@ appointmentRouter.get(
   requirePermission('appointments.view'),
   validate({ query: queueBoardQuerySchema }),
   appointmentController.queueBoard,
+);
+// Patients who missed their slot and can still come in (within the validity days): to call.
+appointmentRouter.get(
+  '/missed',
+  requirePermission('appointments.view'),
+  validate({ query: missedAppointmentsQuerySchema }),
+  appointmentController.missed,
+);
+appointmentRouter.post(
+  '/:id/follow-up',
+  requirePermission('appointments.manage'),
+  validate({ params: idParamsSchema }),
+  appointmentController.followUp,
 );
 appointmentRouter.get(
   '/:id/queue',

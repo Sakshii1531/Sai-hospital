@@ -1,0 +1,22 @@
+import type { TeleconsultSettings } from '@/types/api';
+
+export type NumberKey = Exclude<keyof TeleconsultSettings, 'enabled' | 'rescheduleAfterMissed' | 'maxPatientReschedules'>;
+
+/** Each number setting: label, hint and the range the server accepts. */
+export const NUMBER_FIELDS: Array<{ key: NumberKey; label: string; hint: string; min: number; max: number }> = [
+  { key: 'paymentHoldMinutes', label: 'Hold slot for payment (min)', hint: 'Released if not paid by then.', min: 5, max: 60 },
+  { key: 'reminderMinutesBefore', label: 'Reminder before start (min)', hint: 'Sent to the patient and the doctor.', min: 5, max: 1440 },
+  { key: 'joinOpensMinutesBefore', label: 'Room opens before start (min)', hint: 'When "Join" becomes available.', min: 0, max: 60 },
+  { key: 'graceMinutes', label: 'Grace period (min)', hint: 'Wait this long before marking a no-show.', min: 5, max: 60 },
+  { key: 'fullRefundHoursBefore', label: 'Full refund if cancelled (hours before)', hint: 'Earlier cancellations get everything back.', min: 0, max: 168 },
+  { key: 'lateCancelRefundPercent', label: 'Late cancellation refund (%)', hint: 'Refund for cancellations after that.', min: 0, max: 100 },
+  { key: 'missedRefundPercent', label: 'Refund when the patient misses it (%)', hint: 'Usually 0.', min: 0, max: 100 },
+];
+
+/** Fields whose value is out of the allowed range (empty means valid). */
+export function settingsProblems(values: Record<NumberKey, number>) {
+  return NUMBER_FIELDS.filter(({ key, min, max }) => {
+    const v = values[key];
+    return !Number.isInteger(v) || v < min || v > max;
+  }).map(({ key, min, max }) => ({ key, message: `Between ${min} and ${max}` }));
+}

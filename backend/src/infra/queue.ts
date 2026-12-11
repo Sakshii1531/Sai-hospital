@@ -36,6 +36,14 @@ export function defineQueue<TData>(name: string) {
       }
       return getQueue().add(jobName, data, options);
     },
+    /** Runs `jobName` every `everyMs` (one schedule per id, so calling it again just updates it). */
+    async schedule(schedulerId: string, everyMs: number, jobName: string, data: TData) {
+      if (!isRedisConfigured()) {
+        logger.warn({ queue: name, schedulerId }, 'REDIS_URL not set: scheduled job skipped');
+        return null;
+      }
+      return getQueue().upsertJobScheduler(schedulerId, { every: everyMs }, { name: jobName, data });
+    },
   };
 }
 

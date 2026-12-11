@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { http } from '@/lib/api-client';
-import type { Appointment, QueryOf, QueueBoard, QueueStatus, Schemas } from '@/types/api';
+import type { Appointment, MissedAppointments, QueryOf, QueueBoard, QueueStatus, Schemas } from '@/types/api';
 
 type ListParams = QueryOf<'/appointments'>;
 type MineParams = QueryOf<'/appointments/mine'>;
@@ -15,7 +15,10 @@ export const appointmentKeys = {
   availability: (params: AvailabilityParams) => [...appointmentKeys.all, 'availability', params] as const,
   queue: (id: string) => [...appointmentKeys.all, 'queue', id] as const,
   board: (params: BoardParams) => [...appointmentKeys.all, 'board', params] as const,
+  missed: (params: MissedParams) => [...appointmentKeys.all, 'missed', params] as const,
 };
+
+type MissedParams = QueryOf<'/appointments/missed'>;
 
 type BoardParams = QueryOf<'/appointments/queue'>;
 
@@ -33,6 +36,8 @@ export const appointmentsApi = {
   queue: (id: string) => http.get<QueueStatus>(`/appointments/${id}/queue`),
   board: (params: BoardParams) => http.get<QueueBoard>('/appointments/queue', { params }),
   callIn: ({ id }: { id: string }) => http.post<Appointment>(`/appointments/${id}/call`),
+  missed: (params: MissedParams) => http.get<MissedAppointments>('/appointments/missed', { params }),
+  followUp: ({ id }: { id: string }) => http.post<Appointment>(`/appointments/${id}/follow-up`),
   setStatus: ({ id, ...body }: { id: string } & Schemas['UpdateAppointmentStatusRequest']) =>
     http.patch<Appointment>(`/appointments/${id}/status`, body),
 };
@@ -88,6 +93,20 @@ export function useQueueBoard(params: Partial<BoardParams>) {
   });
 }
 
+/**
+ * Admin: patients who missed their slot and can still come in (within the validity days), to
+ * call. Refreshed every minute, also in the background, so the sidebar badge and alert stay current.
+ */
+export function useMissedAppointments(params: MissedParams = {}, { enabled = true } = {}) {
+  return useQuery({
+    queryKey: appointmentKeys.missed(params),
+    queryFn: () => appointmentsApi.missed(params),
+    enabled,
+    refetchInterval: 60_000,
+    refetchIntervalInBackground: true,
+  });
+}
+
 /** One appointment (the patient's own, or any for admins). */
 export function useAppointment(id: string) {
   return useQuery({ queryKey: appointmentKeys.one(id), queryFn: () => appointmentsApi.get(id) });
@@ -111,3 +130,4 @@ export const useCancelAppointment = () => useAppointmentMutation(appointmentsApi
 export const useRescheduleAppointment = () => useAppointmentMutation(appointmentsApi.reschedule);
 export const useSetAppointmentStatus = () => useAppointmentMutation(appointmentsApi.setStatus);
 export const useCallIn = () => useAppointmentMutation(appointmentsApi.callIn);
+export const useFollowUp = () => useAppointmentMutation(appointmentsApi.followUp);

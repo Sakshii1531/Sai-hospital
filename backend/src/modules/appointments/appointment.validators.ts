@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { paginationQuerySchema } from '../../core/http/pagination.js';
 import { dateOnlySchema, nameRefSchema, objectIdSchema, timeSchema } from '../../core/http/schemas.js';
 import { ForMemberSchema } from '../family/index.js';
-import { APPOINTMENT_STATUSES, PAYMENT_STATUSES } from './appointment.model.js';
+import { APPOINTMENT_MODES, APPOINTMENT_STATUSES, PAYMENT_STATUSES } from './appointment.model.js';
 
 export const AppointmentSchema = z.object({
   id: z.string(),
@@ -14,6 +14,10 @@ export const AppointmentSchema = z.object({
   doctor: nameRefSchema,
   branch: nameRefSchema,
   department: nameRefSchema,
+  /** in_person: clinic visit · video: online video consultation. */
+  mode: z.enum(APPOINTMENT_MODES),
+  /** pending_payment only: when the held slot is released if the payment hasn't come in. */
+  holdExpiresAt: z.string().optional(),
   date: z.string(),
   time: z.string(),
   startsAt: z.string(),
@@ -35,6 +39,15 @@ export const AppointmentSchema = z.object({
   originalStartsAt: z.string().optional(),
   /** When the front desk called the patient in to the doctor. */
   calledAt: z.string().optional(),
+  /**
+   * Booked or no-show visits: the last day the patient can still be checked in (the appointment
+   * date plus the hospital's validity days). A later check-in moves the visit into that day's queue.
+   */
+  checkInUntil: z.string().optional(),
+  /** The slot the patient missed, when they were checked in on a later day. */
+  missedSlotAt: z.string().optional(),
+  /** When the front desk called the patient about the missed slot. */
+  followedUpAt: z.string().optional(),
   bookedBy: z.enum(['patient', 'admin']),
   createdAt: z.string(),
 });
@@ -77,8 +90,21 @@ export const listAppointmentsQuerySchema = paginationQuerySchema.extend({
   date: dateOnlySchema.optional(),
   status: z.enum(APPOINTMENT_STATUSES).optional(),
   paymentStatus: z.enum(PAYMENT_STATUSES).optional(),
+  mode: z.enum(APPOINTMENT_MODES).optional(),
 });
 export type ListAppointmentsQuery = z.infer<typeof listAppointmentsQuerySchema>;
+
+/** Missed visits the front desk should call: booked, slot over, still valid, not called yet. */
+export const missedAppointmentsQuerySchema = z.object({ branchId: objectIdSchema.optional() });
+export type MissedAppointmentsQuery = z.infer<typeof missedAppointmentsQuerySchema>;
+
+export const MissedAppointmentsSchema = z.object({
+  items: z.array(AppointmentSchema),
+  total: z.number().int(),
+  /** The hospital's setting: days after the appointment date a booking stays valid. */
+  validityDays: z.number().int(),
+});
+export type MissedAppointmentsDto = z.infer<typeof MissedAppointmentsSchema>;
 
 export const cancelAppointmentSchema = z
   .object({ reason: z.string().trim().max(300).optional() })

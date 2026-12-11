@@ -15,6 +15,8 @@ import {
   bookAppointmentSchema,
   cancelAppointmentSchema,
   listAppointmentsQuerySchema,
+  MissedAppointmentsSchema,
+  missedAppointmentsQuerySchema,
   myAppointmentsQuerySchema,
   QueueBoardSchema,
   queueBoardQuerySchema,
@@ -43,6 +45,30 @@ export function registerAppointmentDocs() {
     security,
     request: { query: queueBoardQuerySchema },
     responses: { 200: successResponse(QueueBoard), 404: errorResponses[404] },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/appointments/missed',
+    tags,
+    summary:
+      'Patients to call: booked visits whose slot is over and that can still be checked in within the validity days (admin)',
+    security,
+    request: { query: missedAppointmentsQuerySchema },
+    responses: { 200: successResponse(registry.register('MissedAppointments', MissedAppointmentsSchema)) },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/appointments/{id}/follow-up',
+    tags,
+    summary: 'Record that the patient was called about a missed visit; takes it off the call list (admin)',
+    security,
+    request: { params: idParamsSchema },
+    responses: {
+      200: successResponse(Appointment),
+      400: errorResponses[400],
+      404: errorResponses[404],
+      409: errorResponses[409],
+    },
   });
   registry.registerPath({
     method: 'get',
@@ -146,7 +172,8 @@ export function registerAppointmentDocs() {
     method: 'patch',
     path: '/appointments/{id}/status',
     tags,
-    summary: 'Check in / complete / cancel / mark no-show (admin)',
+    summary:
+      "Check in / complete / cancel / mark no-show (admin). Checking in after the appointment day, within the validity days (Settings), moves the visit into today's queue.",
     security,
     request: { params: idParamsSchema, body: json(StatusRequest) },
     responses: { 200: successResponse(Appointment), 400: errorResponses[400], 404: errorResponses[404] },

@@ -6,10 +6,11 @@ import {
   GraduationCap,
   Stethoscope,
   UserRound,
+  Video,
   type LucideIcon,
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 
 import { EmptyState } from '@/components/feedback';
 import { Alert, Avatar, Button, PageHeader, Spinner, StickyActionBar } from '@/components/ui';
@@ -85,7 +86,10 @@ function Step({ icon: Icon, title, children }: { icon: LucideIcon; title: string
   );
 }
 
-/** Square selectable tiles (not pills). */
+/**
+ * Square selectable tiles (not pills). A string value picks one; an array value lets the patient
+ * tick several (onChange then gets the tile clicked, to toggle it).
+ */
 function OptionTiles({
   options,
   value,
@@ -93,14 +97,14 @@ function OptionTiles({
   icon: Icon,
 }: {
   options: Array<{ value: string; label: string }>;
-  value: string;
+  value: string | string[];
   onChange: (value: string) => void;
   icon: LucideIcon;
 }) {
   return (
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
       {options.map((o) => {
-        const selected = o.value === value;
+        const selected = Array.isArray(value) ? value.includes(o.value) : o.value === value;
         return (
           <button
             key={o.value}
@@ -135,7 +139,8 @@ export function BookAppointmentPage() {
   const [search] = useSearchParams();
   const [picked, setPicked] = useState({
     branchId: search.get('branchId') ?? '',
-    departmentId: search.get('departmentId') ?? '',
+    /** One or more specialities; doctors from any of them are listed. */
+    departmentIds: search.get('departmentId') ? [search.get('departmentId')!] : ([] as string[]),
     doctorId: search.get('doctorId') ?? '',
     date: hospitalToday(),
     time: '',
@@ -147,8 +152,8 @@ export function BookAppointmentPage() {
   // A single branch needs no choice.
   const branchId = picked.branchId || (branches.length === 1 ? branches[0]!.value : '');
   const doctors = useDoctors(
-    { page: 1, limit: 50, isActive: 'true', branchId, departmentId: picked.departmentId },
-    { enabled: Boolean(branchId && picked.departmentId) },
+    { page: 1, limit: 50, isActive: 'true', branchId, departmentIds: picked.departmentIds.join(',') },
+    { enabled: Boolean(branchId && picked.departmentIds.length) },
   );
   const doctor = doctors.data?.items.find((d) => d.id === picked.doctorId);
   const book = useBookAppointment();
@@ -159,7 +164,15 @@ export function BookAppointmentPage() {
     (picked.familyMemberId
       ? { fee: doctor.consultationFee, note: undefined }
       : consultationPrice(doctor.consultationFee, membership));
-  const step = !picked.departmentId || !branchId ? 0 : !doctor ? 1 : 2;
+  const step = !picked.departmentIds.length || !branchId ? 0 : !doctor ? 1 : 2;
+  const toggleSpeciality = (id: string) => {
+    const removing = picked.departmentIds.includes(id);
+    pick({
+      departmentIds: removing ? picked.departmentIds.filter((d) => d !== id) : [...picked.departmentIds, id],
+      // Unticking the chosen doctor's speciality drops the doctor (and the time picked with them).
+      ...(removing && doctor?.department.id === id && { doctorId: '', time: '' }),
+    });
+  };
 
   const confirm = () =>
     book.mutate(
@@ -181,6 +194,18 @@ export function BookAppointmentPage() {
         title="Book appointment"
         description="Choose a speciality, a doctor and a time that suits you."
       />
+      <Link
+        to="/video-consult/book"
+        className="flex items-center gap-3 rounded-xl border border-brand-200 bg-brand-50/60 p-4 transition-colors hover:border-brand-400"
+      >
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-white text-brand-600 ring-1 ring-brand-200">
+          <Video className="size-5" aria-hidden="true" />
+        </span>
+        <span className="min-w-0">
+          <span className="block font-semibold text-slate-900">Online video consultation</span>
+          <span className="block text-sm text-slate-600">See a doctor from home over a video call. Pay online to confirm.</span>
+        </span>
+      </Link>
       <div className="rounded-xl border border-slate-200 bg-white p-4">
         <ForWhomPicker
           value={picked.familyMemberId}
@@ -203,19 +228,24 @@ export function BookAppointmentPage() {
       )}
 
       <Step icon={Stethoscope} title="Speciality">
+        {departments.length > 1 && (
+          <p className="-mt-1 text-sm text-slate-500">
+            Choose one or more{picked.departmentIds.length > 1 && ` · ${picked.departmentIds.length} selected`}
+          </p>
+        )}
         {departments.length ? (
           <OptionTiles
             icon={Stethoscope}
             options={departments}
-            value={picked.departmentId}
-            onChange={(id) => pick({ departmentId: id, doctorId: '', time: '' })}
+            value={picked.departmentIds}
+            onChange={toggleSpeciality}
           />
         ) : (
           <p className="text-sm text-slate-500">No specialities are open for booking yet.</p>
         )}
       </Step>
 
-      {branchId && picked.departmentId && (
+      {branchId && picked.departmentIds.length > 0 && (
         <Step icon={UserRound} title="Doctor">
           {doctors.isPending ? (
             <Spinner className="size-5 text-brand-600" />
@@ -239,9 +269,10 @@ export function BookAppointmentPage() {
                     <Avatar name={d.name} src={mediaUrl(d.photoUrl)} size="lg" />
                     <div className="min-w-0 flex-1">
                       <p className="font-semibold text-slate-900">{d.name}</p>
-                      {d.specialization && (
-                        <p className="truncate text-sm text-slate-600">{d.specialization}</p>
-                      )}
+                      <p className="truncate text-sm text-slate-600">
+                        {d.department.name}
+                        {d.specialization && ` · ${d.specialization}`}
+                      </p>
                       <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-500">
                         <span className="inline-flex items-center gap-1">
                           <GraduationCap className="size-3.5" aria-hidden="true" />
@@ -262,7 +293,7 @@ export function BookAppointmentPage() {
               })}
             </div>
           ) : (
-            <EmptyState title="No doctors available" description="Try another speciality or branch." />
+            <EmptyState title="No doctors available" description="Try other specialities or another branch." />
           )}
         </Step>
       )}

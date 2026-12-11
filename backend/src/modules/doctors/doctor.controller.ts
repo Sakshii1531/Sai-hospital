@@ -17,6 +17,7 @@ const forViewer = (req: Request, doctor: DoctorDto): DoctorDto => {
   const publicProfile = { ...doctor };
   delete publicProfile.email;
   delete publicProfile.phone;
+  delete publicProfile.userId;
   return publicProfile;
 };
 

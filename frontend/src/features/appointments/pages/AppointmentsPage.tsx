@@ -19,6 +19,7 @@ import { AdminBookingForm } from '../components/AdminBookingForm';
 import { AppointmentActionButton } from '../components/AppointmentActionButton';
 import { AppointmentPayment } from '../components/AppointmentPayment';
 import { AppointmentStatusBadge } from '../components/AppointmentStatusBadge';
+import { MissedAppointmentsPanel } from '../components/MissedAppointmentsPanel';
 import { RescheduleModal } from '../components/RescheduleModal';
 import { PriorityBadge } from '../components/PriorityBadge';
 import { APPOINTMENT_STATUS_OPTIONS, appointmentActions } from '../status';
@@ -85,6 +86,11 @@ export function AppointmentsPage() {
         <>
           <p>{formatTimeOfDay(a.time)}</p>
           <p className="text-xs text-slate-500">{formatDate(a.date, { day: 'numeric', month: 'short' })}</p>
+          {a.missedSlotAt && (
+            <p className="text-xs text-amber-700">
+              Late · booked for {formatDate(a.missedSlotAt, { day: 'numeric', month: 'short' })}
+            </p>
+          )}
         </>
       ),
     },
@@ -215,6 +221,7 @@ export function AppointmentsPage() {
           Showing one patient's appointments.
         </Alert>
       )}
+      <MissedAppointmentsPanel branchId={orUndefined(get('branchId'))} />
       {setStatus.isError && <Alert tone="error">{getErrorMessage(setStatus.error)}</Alert>}
       <QueryState
         query={query}

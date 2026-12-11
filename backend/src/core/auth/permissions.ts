@@ -20,6 +20,21 @@ export const PERMISSION_GROUPS = [
     ],
   },
   {
+    module: 'teleconsult',
+    label: 'Video consultations',
+    permissions: [
+      { key: 'teleconsult.view', label: 'View all video consultations' },
+      {
+        key: 'teleconsult.manage',
+        label: 'Reschedule, cancel and refund video consultations; mark a doctor unavailable',
+      },
+      {
+        key: 'teleconsult.conduct',
+        label: 'Run video consultations and write prescriptions (accounts linked to a doctor)',
+      },
+    ],
+  },
+  {
     module: 'lab_orders',
     label: 'Lab orders',
     permissions: [

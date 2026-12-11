@@ -2,8 +2,26 @@ import { Schema, model, type Types } from 'mongoose';
 
 import { forPersonSchema, type ForPerson } from '../family/index.js';
 
-export const APPOINTMENT_STATUSES = ['booked', 'checked_in', 'completed', 'cancelled', 'no_show'] as const;
+/**
+ * pending_payment: a video consultation whose slot is held while the patient pays online
+ * (until holdExpiresAt); it becomes booked once the payment is verified.
+ */
+export const APPOINTMENT_STATUSES = [
+  'pending_payment',
+  'booked',
+  'checked_in',
+  'completed',
+  'cancelled',
+  'no_show',
+] as const;
 export type AppointmentStatus = (typeof APPOINTMENT_STATUSES)[number];
+
+/** in_person: a clinic visit (front desk, live queue). video: an online video consultation. */
+export const APPOINTMENT_MODES = ['in_person', 'video'] as const;
+export type AppointmentMode = (typeof APPOINTMENT_MODES)[number];
+
+/** Why a video booking was cancelled when its payment hold ran out (a late payment may revive it). */
+export const HOLD_EXPIRED_REASON = 'Payment not completed in time';
 
 /** `waived`: nothing to pay (e.g. a free consultation from a membership). */
 export const PAYMENT_STATUSES = ['unpaid', 'paid', 'waived', 'refunded'] as const;
@@ -17,6 +35,9 @@ export interface Appointment {
   doctorId: Types.ObjectId;
   branchId: Types.ObjectId;
   departmentId: Types.ObjectId;
+  mode: AppointmentMode;
+  /** pending_payment only: when the held slot is released if the payment hasn't come in. */
+  holdExpiresAt?: Date;
   /** Hospital-local calendar date ("2026-12-09"), for daily queues and tokens. */
   date: string;
   startsAt: Date;
@@ -35,7 +56,7 @@ export interface Appointment {
   priority: boolean;
   paymentStatus: PaymentStatus;
   status: AppointmentStatus;
-  /** True while the appointment occupies its slot; false once cancelled. */
+  /** True while the appointment occupies its slot; false once cancelled or checked in on a later day. */
   holdsSlot: boolean;
   notes?: string;
   cancelReason?: string;
@@ -45,6 +66,13 @@ export interface Appointment {
   originalStartsAt?: Date;
   /** When the front desk called the patient in to the doctor (the live queue's "now serving"). */
   calledAt?: Date;
+  /**
+   * The slot the patient missed, when the front desk checked them in on a later day (within the
+   * hospital's validity period). The visit then moves to that day's queue.
+   */
+  missedSlotAt?: Date;
+  /** When the front desk called a patient who missed their slot (clears the "call back" list). */
+  followedUpAt?: Date;
   bookedBy: 'patient' | 'admin';
   createdAt: Date;
   updatedAt: Date;
@@ -57,6 +85,8 @@ const appointmentSchema = new Schema<Appointment>(
     doctorId: { type: Schema.Types.ObjectId, ref: 'Doctor', required: true },
     branchId: { type: Schema.Types.ObjectId, ref: 'Branch', required: true },
     departmentId: { type: Schema.Types.ObjectId, ref: 'Department', required: true },
+    mode: { type: String, enum: APPOINTMENT_MODES, default: 'in_person' },
+    holdExpiresAt: { type: Date },
     date: { type: String, required: true },
     startsAt: { type: Date, required: true },
     endsAt: { type: Date, required: true },
@@ -75,6 +105,8 @@ const appointmentSchema = new Schema<Appointment>(
     rescheduleCount: { type: Number, default: 0, min: 0 },
     originalStartsAt: { type: Date },
     calledAt: { type: Date },
+    missedSlotAt: { type: Date },
+    followedUpAt: { type: Date },
     bookedBy: { type: String, enum: ['patient', 'admin'], required: true },
   },
   { timestamps: true },
@@ -88,5 +120,6 @@ appointmentSchema.index(
 appointmentSchema.index({ patientId: 1, startsAt: -1 });
 appointmentSchema.index({ branchId: 1, date: 1, status: 1 });
 appointmentSchema.index({ doctorId: 1, date: 1 });
+appointmentSchema.index({ status: 1, date: 1 });
 
 export const AppointmentModel = model<Appointment>('Appointment', appointmentSchema);

@@ -57,6 +57,10 @@ export const DoctorSchema = z.object({
   bio: z.string().optional(),
   /** Absolute URL, or a path relative to the API base URL (e.g. "/media/doctors/x.jpg"). */
   photoUrl: z.string().optional(),
+  /** Takes online video consultations. */
+  offersVideo: z.boolean(),
+  /** Staff only: the admin-panel account the doctor signs in with (for video consultations). */
+  userId: z.string().optional(),
   isActive: z.boolean(),
   createdAt: z.string(),
   updatedAt: z.string(),
@@ -78,10 +82,15 @@ const doctorFields = z.object({
   slotMinutes: z.number().int().min(5).max(120),
   schedule: scheduleSchema,
   bio: z.string().trim().max(1000).optional(),
+  offersVideo: z.boolean(),
+  /** Links a staff account (null unlinks). */
+  userId: objectIdSchema.nullable(),
 });
 export const createDoctorSchema = doctorFields.extend({
   slotMinutes: doctorFields.shape.slotMinutes.default(15),
   schedule: doctorFields.shape.schedule.default([]),
+  offersVideo: doctorFields.shape.offersVideo.default(false),
+  userId: doctorFields.shape.userId.optional(),
 });
 export type CreateDoctorInput = z.infer<typeof createDoctorSchema>;
 
@@ -103,5 +112,7 @@ export const listDoctorsQuerySchema = paginationQuerySchema.extend({
     .optional(),
   search: searchQuerySchema,
   isActive: isActiveQuerySchema,
+  /** Only doctors who take online video consultations. */
+  offersVideo: z.stringbool().optional(),
 });
 export type ListDoctorsQuery = z.infer<typeof listDoctorsQuerySchema>;

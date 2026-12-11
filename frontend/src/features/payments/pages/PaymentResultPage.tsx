@@ -8,7 +8,7 @@ import { cn } from '@/lib/cn';
 import { formatCurrency, formatDate } from '@/lib/format';
 import type { Payment } from '@/types/api';
 
-import { useMyPayment } from '../api';
+import { useMyPayment, usePayable } from '../api';
 import { ReceiptButton } from '../components/ReceiptButton';
 import { PAYABLE_PAGES, payPath } from '../payable-pages';
 
@@ -30,7 +30,12 @@ export function PaymentResultPage() {
 }
 
 function Result({ payment: p }: { payment: Payment }) {
-  const page = PAYABLE_PAGES[p.purpose];
+  // A video consultation: paid online only, and it lives under Video consultations.
+  const payable = usePayable({ purpose: p.purpose, referenceId: p.referenceId });
+  const onlineOnly = Boolean(payable.data?.onlineOnly);
+  const page = onlineOnly
+    ? { ...PAYABLE_PAGES[p.purpose], listPath: '/my-consultations', listLabel: 'Video consultations' }
+    : PAYABLE_PAGES[p.purpose];
 
   if (p.status === 'paid' || p.status === 'refund_due') {
     return (
@@ -87,7 +92,9 @@ function Result({ payment: p }: { payment: Payment }) {
       text={
         failed
           ? `Your payment of ${formatCurrency(p.amount)} didn't go through. No money was taken from your account.`
-          : 'The payment was not finished. You can try again or pay at the hospital.'
+          : onlineOnly
+            ? 'The payment was not finished. Try again to confirm your video consultation.'
+            : 'The payment was not finished. You can try again or pay at the hospital.'
       }
     >
       <div className="rounded-2xl bg-white p-4 text-sm shadow-sm ring-1 ring-slate-200/70">
@@ -98,10 +105,16 @@ function Result({ payment: p }: { payment: Payment }) {
         <RotateCcw className="size-4" aria-hidden="true" />
         Try again
       </Link>
-      <Link to={page.listPath} className={secondary}>
-        <Wallet className="size-4" aria-hidden="true" />
-        Pay at the hospital instead
-      </Link>
+      {onlineOnly ? (
+        <Link to={page.listPath} className={secondary}>
+          View {page.listLabel.toLowerCase()}
+        </Link>
+      ) : (
+        <Link to={page.listPath} className={secondary}>
+          <Wallet className="size-4" aria-hidden="true" />
+          Pay at the hospital instead
+        </Link>
+      )}
     </Screen>
   );
 }

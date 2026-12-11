@@ -14,6 +14,8 @@ export const SiteSettingsSchema = z.object({
   supportEmail: z.string().optional(),
   supportHours: z.string().optional(),
   chatEnabled: z.boolean(),
+  /** Days after the appointment date a booking can still be checked in (0: on the day only). */
+  appointmentValidityDays: z.number().int(),
   instagramUrl: z.string().optional(),
   xUrl: z.string().optional(),
   facebookUrl: z.string().optional(),
@@ -25,6 +27,9 @@ export const SiteSettingsSchema = z.object({
   updatedAt: z.string().optional(),
 });
 export type SiteSettingsDto = z.infer<typeof SiteSettingsSchema>;
+
+/** Longest an admin can keep a missed booking open for a late check-in. */
+export const MAX_APPOINTMENT_VALIDITY_DAYS = 30;
 
 /** A value sets the field, "" clears it, leaving it out keeps it. */
 const clearable = <T extends z.ZodType>(schema: T) => schema.or(z.literal('')).optional();
@@ -52,6 +57,7 @@ export const updateSettingsSchema = z
     supportEmail: clearable(emailSchema),
     supportHours: clearable(z.string().trim().max(120)),
     chatEnabled: z.boolean().optional(),
+    appointmentValidityDays: z.number().int().min(0).max(MAX_APPOINTMENT_VALIDITY_DAYS).optional(),
     instagramUrl: clearable(profileUrl),
     xUrl: clearable(profileUrl),
     facebookUrl: clearable(profileUrl),

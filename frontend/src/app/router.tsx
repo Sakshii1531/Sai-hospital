@@ -265,6 +265,20 @@ export const router = createBrowserRouter([
                     }),
                   },
                   {
+                    path: '/my-consultations',
+                    lazy: async () => ({
+                      Component: (await import('@/features/teleconsult/pages/MyConsultationsPage'))
+                        .MyConsultationsPage,
+                    }),
+                  },
+                  {
+                    path: '/my-consultations/:id',
+                    lazy: async () => ({
+                      Component: (await import('@/features/teleconsult/pages/ConsultationDetailPage'))
+                        .ConsultationDetailPage,
+                    }),
+                  },
+                  {
                     path: '/my-bills',
                     lazy: async () => ({
                       Component: (await import('@/features/payments/pages/BillingPage')).BillingPage,
@@ -309,6 +323,21 @@ export const router = createBrowserRouter([
                     lazy: async () => ({
                       Component: (await import('@/features/payments/pages/PaymentResultPage'))
                         .PaymentResultPage,
+                    }),
+                  },
+                  {
+                    path: '/video-consult/book',
+                    lazy: async () => ({
+                      Component: (await import('@/features/teleconsult/pages/BookVideoConsultPage'))
+                        .BookVideoConsultPage,
+                    }),
+                  },
+                  {
+                    // The call: device check, waiting room, the doctor.
+                    path: '/my-consultations/:id/room',
+                    lazy: async () => ({
+                      Component: (await import('@/features/teleconsult/pages/ConsultationRoomPage'))
+                        .ConsultationRoomPage,
                     }),
                   },
                   {
@@ -373,6 +402,20 @@ export const router = createBrowserRouter([
                     lazy: async () => ({
                       Component: (await import('@/features/appointments/pages/AppointmentsPage'))
                         .AppointmentsPage,
+                    }),
+                  },
+                  {
+                    path: '/admin/consultations',
+                    lazy: async () => ({
+                      Component: (await import('@/features/teleconsult/pages/admin/AdminConsultationsPage'))
+                        .AdminConsultationsPage,
+                    }),
+                  },
+                  {
+                    path: '/admin/consultations/:id',
+                    lazy: async () => ({
+                      Component: (await import('@/features/teleconsult/pages/admin/AdminConsultationPage'))
+                        .AdminConsultationPage,
                     }),
                   },
                   {

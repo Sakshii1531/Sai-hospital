@@ -89,6 +89,14 @@ const envSchema = z.object({
   // the code is written to the log and returned to the app, so sign-in can be tested. A real SMS
   // gateway (MSG91, Twilio…) plugs in here; until then patients can't sign in on production.
   SMS_PROVIDER: z.enum(['log']).default('log'),
+
+  // Video consultations (WebRTC). Browsers connect directly; STUN finds their public address.
+  // Patients behind strict mobile / office networks also need a TURN relay (e.g. coturn, or a
+  // hosted one such as Twilio / Metered / Cloudflare): comma-separated turn: / turns: URLs.
+  WEBRTC_STUN_URLS: z.string().default('stun:stun.l.google.com:19302,stun:stun1.l.google.com:19302'),
+  WEBRTC_TURN_URLS: z.string().min(1).optional(),
+  WEBRTC_TURN_USERNAME: z.string().min(1).optional(),
+  WEBRTC_TURN_CREDENTIAL: z.string().min(1).optional(),
 });
 
 const withoutEmpty = Object.fromEntries(Object.entries(process.env).filter(([, v]) => v !== ''));

@@ -1,14 +1,18 @@
 import { MessagesSquare } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router';
 
+import { useMissedAppointments } from '@/features/appointments';
 import { usePermissions } from '@/features/auth';
 import { useNewMessageAlert, useSupportUnread } from '@/features/support';
+import { useConsultations, useMyDoctor } from '@/features/teleconsult';
 import { cn } from '@/lib/cn';
 
 import { adminNav, navForPermissions } from './navigation';
 import { PanelLayout } from './PanelLayout';
 
 const SUPPORT_PATH = '/admin/support';
+const APPOINTMENTS_PATH = '/admin/appointments';
+const CONSULTATIONS_PATH = '/admin/consultations';
 
 export function AdminLayout() {
   const navigate = useNavigate();
@@ -32,6 +36,38 @@ export function AdminLayout() {
     onClick: () => navigate(SUPPORT_PATH),
   });
 
+  // Patients who missed their slot and can still come in: a badge on Appointments, and a system
+  // notification each time someone new joins the call list.
+  const missed = useMissedAppointments({}, { enabled: can('appointments.view') }).data?.total;
+  useNewMessageAlert({
+    key: 'missed-appointments',
+    count: missed,
+    title: 'Missed appointment',
+    body:
+      missed === 1
+        ? '1 patient missed their appointment and can still come in. Call them.'
+        : `${missed ?? 0} patients missed their appointment and can still come in. Call them.`,
+    onClick: () => navigate(APPOINTMENTS_PATH),
+  });
+
+  // A doctor's account: patients of theirs in the video waiting room. A badge on Video
+  // consultations, and a system notification each time another one comes in.
+  const myDoctor = useMyDoctor({ enabled: can('teleconsult.conduct') }).data?.doctor;
+  const inWaitingRoom = useConsultations(
+    { page: 1, limit: 1, status: 'waiting', doctorId: myDoctor?.id },
+    { enabled: Boolean(myDoctor), refetchInterval: 15_000 },
+  ).data?.meta.total;
+  useNewMessageAlert({
+    key: 'video-waiting-room',
+    count: inWaitingRoom,
+    title: 'Patient in the waiting room',
+    body:
+      inWaitingRoom === 1
+        ? 'A patient is waiting for their video consultation.'
+        : `${inWaitingRoom ?? 0} patients are waiting for their video consultation.`,
+    onClick: () => navigate(myDoctor ? `${CONSULTATIONS_PATH}?status=waiting` : CONSULTATIONS_PATH),
+  });
+
   const count = waiting ?? 0;
   return (
     <PanelLayout
@@ -39,7 +75,7 @@ export function AdminLayout() {
       subtitle="Admin console"
       nav={nav}
       userCaption={role?.name}
-      badges={{ [SUPPORT_PATH]: count }}
+      badges={{ [SUPPORT_PATH]: count, [APPOINTMENTS_PATH]: missed ?? 0, [CONSULTATIONS_PATH]: inWaitingRoom ?? 0 }}
       headerActions={
         canSupport && (
         <Link

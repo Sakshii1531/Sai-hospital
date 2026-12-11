@@ -27,6 +27,7 @@ import { roleRouter } from '../modules/roles/index.js';
 import { settingsRouter } from '../modules/settings/index.js';
 import { staffRouter } from '../modules/staff/index.js';
 import { supportRouter } from '../modules/support/index.js';
+import { teleconsultRouter } from '../modules/teleconsult/index.js';
 import { userRouter } from '../modules/users/index.js';
 
 /** Version 1 of the public API. Breaking changes go into a new `v2.ts` router. */
@@ -45,6 +46,7 @@ v1Router.use('/diagnostics/orders', labOrderRouter);
 v1Router.use('/diagnostics', diagnosticsRouter);
 v1Router.use('/memberships', membershipsRouter);
 v1Router.use('/appointments', appointmentRouter);
+v1Router.use('/teleconsult', teleconsultRouter);
 v1Router.use('/payments', paymentRouter);
 v1Router.use('/dashboard', dashboardRouter);
 v1Router.use('/files', filesRouter);

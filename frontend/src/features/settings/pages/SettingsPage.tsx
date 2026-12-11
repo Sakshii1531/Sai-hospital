@@ -16,6 +16,7 @@ import {
   useSetHeroImage,
   useSiteSettings,
 } from '../api';
+import { AppointmentRulesCard } from '../components/AppointmentRulesCard';
 import { ContactsCard } from '../components/ContactsCard';
 import { SocialLinksCard } from '../components/SocialLinksCard';
 import { WebsiteTextCard } from '../components/WebsiteTextCard';
@@ -26,13 +27,14 @@ export function SettingsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Settings"
-        description="Contacts, chat and what visitors see on the hospital website."
+        description="Contacts, chat, appointment rules and what visitors see on the hospital website."
       />
       <QueryState query={query}>
         {(settings) => (
           <div className="space-y-6">
             <WebsiteTextCard settings={settings} />
             <ContactsCard settings={settings} />
+            <AppointmentRulesCard settings={settings} />
             <SocialLinksCard settings={settings} />
             <HeroImageCard url={mediaUrl(settings.heroImageUrl)} />
           </div>

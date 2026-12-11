@@ -94,6 +94,12 @@ function PayScreen({ purpose, referenceId }: { purpose: PaymentPurpose; referenc
             </div>
 
             <div className="space-y-3 p-5">
+              {item.onlineOnly && !config.data?.onlineEnabled && item.payable ? (
+                <Alert tone="error">
+                  Online payment is not available right now, so this video consultation can't be confirmed. Please try
+                  again later or contact the hospital.
+                </Alert>
+              ) : null}
               {!item.payable ? (
                 <>
                   <Alert tone="info">{item.reason}</Alert>
@@ -109,8 +115,11 @@ function PayScreen({ purpose, referenceId }: { purpose: PaymentPurpose; referenc
                         Pay {formatCurrency(part.amount)} for the {PAYABLE_PAGES[part.purpose].noun.toLowerCase()}
                       </Link>
                     ))}
-                  <Link to={page.listPath} className={cn(buttonStyles({ variant: 'secondary' }), 'w-full')}>
-                    Go to {page.listLabel}
+                  <Link
+                    to={item.onlineOnly ? '/my-consultations' : page.listPath}
+                    className={cn(buttonStyles({ variant: 'secondary' }), 'w-full')}
+                  >
+                    Go to {item.onlineOnly ? 'Video consultations' : page.listLabel}
                   </Link>
                 </>
               ) : (
@@ -144,18 +153,23 @@ function PayScreen({ purpose, referenceId }: { purpose: PaymentPurpose; referenc
                       {pay.isError && <Alert tone="error">{getErrorMessage(pay.error)}</Alert>}
                     </>
                   )}
-                  <Link
-                    to={page.listPath}
-                    state={justBooked ? { booked: true } : undefined}
-                    className={cn(
-                      buttonStyles({ variant: 'secondary' }),
-                      'h-12 w-full rounded-xl text-[15px]',
-                    )}
-                  >
-                    <Wallet className="size-4" aria-hidden="true" />
-                    Pay at the hospital
-                  </Link>
-                  <p className="text-center text-xs text-slate-500">{page.counterHint}</p>
+                  {/* Video consultations are confirmed by the online payment only. */}
+                  {!item.onlineOnly && (
+                    <>
+                      <Link
+                        to={page.listPath}
+                        state={justBooked ? { booked: true } : undefined}
+                        className={cn(
+                          buttonStyles({ variant: 'secondary' }),
+                          'h-12 w-full rounded-xl text-[15px]',
+                        )}
+                      >
+                        <Wallet className="size-4" aria-hidden="true" />
+                        Pay at the hospital
+                      </Link>
+                      <p className="text-center text-xs text-slate-500">{page.counterHint}</p>
+                    </>
+                  )}
                 </>
               )}
             </div>

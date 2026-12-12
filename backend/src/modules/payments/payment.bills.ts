@@ -50,6 +50,7 @@ registerPayable('combined', {
       description: known.map((p) => p.info.description).join(' + ').slice(0, 250) || 'Combined bill',
       // Any part already paid means money for it arrived some other way: refund this payment.
       settled: known.some((p) => p.info.settled),
+      ...(known.some((p) => p.info.onlineOnly) && { onlineOnly: true }),
       ...(reason && { notPayableReason: reason }),
     };
   },
@@ -58,6 +59,12 @@ registerPayable('combined', {
     const bill = await loadBill(id);
     if (!bill) return;
     for (const part of bill.parts) await payableHandler(part.purpose).markPaid(part.referenceId.toString());
+  },
+
+  async markFailed(id) {
+    const bill = await loadBill(id);
+    if (!bill) return;
+    for (const part of bill.parts) await payableHandler(part.purpose).markFailed?.(part.referenceId.toString());
   },
 
   /** The items of every part, each part's lines under its own heading. */

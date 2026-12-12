@@ -28,7 +28,7 @@ export interface TeleconsultPolicy {
 
 export const DEFAULT_POLICY: TeleconsultPolicy = {
   enabled: true,
-  paymentHoldMinutes: 15,
+  paymentHoldMinutes: 10,
   reminderMinutesBefore: 30,
   joinOpensMinutesBefore: 10,
   graceMinutes: 15,
@@ -158,6 +158,27 @@ export function dueAction(c: DueState, now: Date, policy: TeleconsultPolicy): Du
     if (!c.reminderSentAt && t >= remindFrom && t < c.startsAt.getTime()) return 'remind';
   }
   return null;
+}
+
+// --- Payment ---------------------------------------------------------------------------------
+
+/**
+ * The one payment state every screen shows (patient and hospital), from the booking's payment status
+ * and the consultation:
+ * pending: waiting for the payment · failed: the last attempt failed (can be tried again while the
+ * slot is held) · expired: never paid in time · cancelled: cancelled before it was paid
+ */
+export const PAYMENT_STATES = ['pending', 'failed', 'expired', 'cancelled', 'paid', 'refunded', 'waived'] as const;
+export type PaymentState = (typeof PAYMENT_STATES)[number];
+
+export function paymentStateOf(
+  c: Pick<Consultation, 'status' | 'paymentFailedAt'>,
+  paymentStatus: 'unpaid' | 'paid' | 'waived' | 'refunded',
+): PaymentState {
+  if (paymentStatus !== 'unpaid') return paymentStatus;
+  if (c.status === 'cancelled') return 'cancelled';
+  if (c.paymentFailedAt) return 'failed';
+  return c.status === 'expired' ? 'expired' : 'pending';
 }
 
 // --- Cancelling and refunds -----------------------------------------------------------------

@@ -14,7 +14,7 @@ import {
   statusAfterJoin,
 } from '../../src/modules/teleconsult/teleconsult.policy.js';
 
-const policy = DEFAULT_POLICY; // hold 15, reminder 30, join opens 10 before, grace 15, full refund 24h, late 50%, missed 0%
+const policy = DEFAULT_POLICY; // hold 10, reminder 30, join opens 10 before, grace 15, full refund 24h, late 50%, missed 0%
 const MIN = 60_000;
 const HOUR = 60 * MIN;
 const start = new Date('2027-01-10T05:00:00Z');

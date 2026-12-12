@@ -116,7 +116,9 @@ export function useConsultation(id: string, { refetchInterval = 15_000 } = {}) {
   return useQuery({
     queryKey: teleconsultKeys.one(id),
     queryFn: () => teleconsultApi.get(id),
-    refetchInterval,
+    // While the payment is open, its result (or the hold running out) should show quickly.
+    refetchInterval: (query) =>
+      query.state.data?.status === 'awaiting_payment' ? Math.min(5_000, refetchInterval) : refetchInterval,
   });
 }
 

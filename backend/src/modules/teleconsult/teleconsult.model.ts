@@ -2,7 +2,7 @@ import { Schema, model, type Types } from 'mongoose';
 
 /**
  * awaiting_payment:   slot held while the patient pays online (until holdExpiresAt)
- * expired:            the payment never came in; the slot was released
+ * expired:            the payment failed or never came in; the slot was released
  * scheduled:          paid (or free) and confirmed
  * waiting:            the patient is in the virtual waiting room, the doctor hasn't joined
  * in_progress:        both have joined; the call runs (and may be rejoined after a disconnection)
@@ -71,6 +71,8 @@ export interface Consultation {
   startsAt: Date;
   endsAt: Date;
   holdExpiresAt?: Date;
+  /** The gateway reported a failed attempt, and none has succeeded since. */
+  paymentFailedAt?: Date;
   symptoms: string;
   concerns?: string;
   attachments: ConsultationAttachment[];
@@ -129,6 +131,7 @@ const consultationSchema = new Schema<Consultation>(
     startsAt: { type: Date, required: true },
     endsAt: { type: Date, required: true },
     holdExpiresAt: { type: Date },
+    paymentFailedAt: { type: Date },
     symptoms: { type: String, required: true, trim: true },
     concerns: { type: String, trim: true },
     attachments: { type: [attachmentSchema], default: [] },

@@ -23,10 +23,10 @@ export const CONSULTATION_STATUS: Record<
     label: 'Awaiting payment',
     tone: 'warning',
     icon: Clock,
-    hint: 'Pay to confirm your slot. It is held for a few minutes only.',
+    hint: 'Your booking is confirmed only after the payment. The slot is held for a few minutes.',
   },
   expired: {
-    label: 'Not confirmed',
+    label: 'Expired',
     tone: 'neutral',
     icon: TimerOff,
     hint: 'The payment was not completed in time, so the slot was released.',
@@ -54,6 +54,57 @@ export const CONSULTATION_STATUS: Record<
   },
   cancelled: { label: 'Cancelled', tone: 'danger', icon: CircleX, hint: 'This consultation was cancelled.' },
 };
+
+/**
+ * The status as shown to whoever is looking: the consultation's status together with its payment
+ * state, both from the server, so patient and hospital always agree. Only the wording of an unpaid
+ * booking differs (`patient` is in the data only for the hospital's side).
+ */
+export function consultationDisplay(c: Pick<Consultation, 'status' | 'paymentState' | 'patient'>) {
+  const base = CONSULTATION_STATUS[c.status];
+  if (c.paymentState === 'failed' && c.status === 'awaiting_payment')
+    return {
+      ...base,
+      label: 'Payment failed',
+      tone: 'danger' as const,
+      icon: CircleX,
+      hint: 'The last payment did not go through. You can try again while the slot is held.',
+    };
+  if (c.paymentState === 'failed' && c.status === 'expired')
+    return {
+      ...base,
+      label: 'Payment failed',
+      tone: 'danger' as const,
+      icon: CircleX,
+      hint: 'The payment did not go through, so the slot was released. Please book again.',
+    };
+  if (c.status === 'awaiting_payment' && !c.patient) return { ...base, label: 'Payment pending' };
+  return base;
+}
+
+/** The payment in words, for the hospital's lists and details. */
+export const PAYMENT_STATE_LABEL: Record<Consultation['paymentState'], string> = {
+  pending: 'awaiting payment',
+  failed: 'payment failed',
+  expired: 'not paid in time',
+  cancelled: 'not paid',
+  paid: 'paid',
+  refunded: 'refunded',
+  waived: 'free',
+};
+
+const EVENT_LABEL: Record<string, string> = {
+  payment_pending: 'Slot held, payment pending',
+  confirmed_late: 'Confirmed (late payment)',
+};
+
+/** One line of the activity list. */
+export function eventLabel(type: string, paymentState: Consultation['paymentState']) {
+  // Older bookings logged "booked" before they were paid: only free ones really were.
+  const key = type === 'booked' && paymentState !== 'waived' ? 'payment_pending' : type;
+  const text = EVENT_LABEL[key] ?? key.replaceAll('_', ' ');
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
 
 export const CONSULTATION_STATUS_OPTIONS = Object.entries(CONSULTATION_STATUS).map(([value, { label }]) => ({
   value,

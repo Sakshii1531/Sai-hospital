@@ -3237,6 +3237,18 @@
               "cancelled"
             ]
           },
+          "paymentState": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "failed",
+              "expired",
+              "cancelled",
+              "paid",
+              "refunded",
+              "waived"
+            ]
+          },
           "appointment": {
             "type": "object",
             "properties": {
@@ -3692,6 +3704,7 @@
         "required": [
           "id",
           "status",
+          "paymentState",
           "appointment",
           "doctor",
           "startsAt",

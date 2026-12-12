@@ -1,10 +1,14 @@
 import { Badge } from '@/components/ui';
-import type { ConsultationStatus } from '@/types/api';
+import type { Consultation } from '@/types/api';
 
-import { CONSULTATION_STATUS } from '../status';
+import { consultationDisplay } from '../status';
 
-export function ConsultationStatusBadge({ status }: { status: ConsultationStatus }) {
-  const { label, tone, icon } = CONSULTATION_STATUS[status];
+export function ConsultationStatusBadge({
+  consultation,
+}: {
+  consultation: Pick<Consultation, 'status' | 'paymentState' | 'patient'>;
+}) {
+  const { label, tone, icon } = consultationDisplay(consultation);
   return (
     <Badge tone={tone} icon={icon}>
       {label}

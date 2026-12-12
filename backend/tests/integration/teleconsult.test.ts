@@ -614,6 +614,186 @@ describe('online video consultations', () => {
     expect((await get(c.id)).status).toBe('scheduled');
   });
 
+  // --- Payment edge cases -------------------------------------------------------------------
+
+  async function checkoutOrder(c: Consultation) {
+    const res = await request(app)
+      .post('/api/v1/payments/checkout')
+      .set(as(patient.token))
+      .send({ purpose: 'appointment', referenceId: c.appointment.id })
+      .expect(201);
+    return res.body.data.razorpayOrderId as string;
+  }
+
+  function webhook(event: string, orderId: string, paymentId = 'pay_hook') {
+    const body = JSON.stringify({ event, payload: { payment: { entity: { id: paymentId, order_id: orderId } } } });
+    return request(app)
+      .post('/api/v1/payments/webhook')
+      .set('Content-Type', 'application/json')
+      .set('X-Razorpay-Signature', createHmac('sha256', WEBHOOK_SECRET).update(body).digest('hex'))
+      .send(body);
+  }
+
+  async function runOutHold(c: Consultation) {
+    const holdExpiresAt = new Date(Date.now() - 1000);
+    await ConsultationModel.updateOne({ _id: c.id }, { holdExpiresAt }).exec();
+    await AppointmentModel.updateOne({ _id: c.appointment.id }, { holdExpiresAt }).exec();
+  }
+
+  const eventTypes = (c: Consultation) => (c.events as { type: string }[]).map((e) => e.type);
+
+  it('holds for 10 minutes and shows patient and doctor the same state until the payment is verified', async () => {
+    mockRazorpay();
+    const c = (await book()).body.data as Consultation;
+    const left = new Date(c.holdExpiresAt as string).getTime() - Date.now();
+    expect(left).toBeGreaterThan(9 * MIN);
+    expect(left).toBeLessThanOrEqual(10 * MIN);
+    const orderId = await checkoutOrder(c);
+    for (const token of [patient.token, doctor.token]) {
+      const seen = await get(c.id, token);
+      expect(seen).toMatchObject({ status: 'awaiting_payment', paymentState: 'pending' });
+      expect(eventTypes(seen)).toEqual(['payment_pending']); // never "booked" before the payment
+    }
+    await webhook('payment.captured', orderId).then((r) => expect(r.status).toBe(200));
+    for (const token of [patient.token, doctor.token]) {
+      const seen = await get(c.id, token);
+      expect(seen).toMatchObject({ status: 'scheduled', paymentState: 'paid' });
+      expect(eventTypes(seen)).toEqual(['payment_pending', 'confirmed']);
+    }
+  });
+
+  it('shows a failed payment to both sides, and still accepts a later success on the same order', async () => {
+    mockRazorpay();
+    const c = (await book()).body.data as Consultation;
+    const orderId = await checkoutOrder(c);
+    await webhook('payment.failed', orderId, 'pay_1').expect(200);
+    await webhook('payment.failed', orderId, 'pay_1').expect(200); // repeated
+    for (const token of [patient.token, doctor.token]) {
+      const seen = await get(c.id, token);
+      expect(seen).toMatchObject({ status: 'awaiting_payment', paymentState: 'failed' });
+      expect(eventTypes(seen)).toEqual(['payment_pending', 'payment_failed']);
+    }
+    await webhook('payment.captured', orderId, 'pay_2').expect(200);
+    await webhook('payment.failed', orderId, 'pay_1').expect(200); // arrives late: ignored
+    expect(await get(c.id)).toMatchObject({ status: 'scheduled', paymentState: 'paid' });
+  });
+
+  it('releases the slot after a failed payment, and both sides see Payment failed', async () => {
+    mockRazorpay();
+    const c = (await book()).body.data as Consultation;
+    await webhook('payment.failed', await checkoutOrder(c)).expect(200);
+    await runOutHold(c);
+    // The doctor's list is right without the worker, including its status filter.
+    const waiting = await request(app).get(`${api}/consultations?status=awaiting_payment`).set(as(doctor.token)).expect(200);
+    expect(waiting.body.data).toHaveLength(0);
+    for (const token of [patient.token, doctor.token])
+      expect(await get(c.id, token)).toMatchObject({ status: 'expired', paymentState: 'failed' });
+    expect((await book(other.token)).status).toBe(201);
+  });
+
+  it('confirms once when verify and repeated webhooks arrive together', async () => {
+    const spy = mockRazorpay();
+    const c = (await book()).body.data as Consultation;
+    const orderId = await checkoutOrder(c);
+    const verify = () =>
+      request(app)
+        .post('/api/v1/payments/verify')
+        .set(as(patient.token))
+        .send({ razorpayOrderId: orderId, razorpayPaymentId: 'pay_hook', razorpaySignature: signature(orderId, 'pay_hook') });
+    const results = await Promise.all([
+      verify(),
+      webhook('payment.captured', orderId),
+      webhook('order.paid', orderId),
+      webhook('payment.captured', orderId),
+    ]);
+    expect(results.map((r) => r.status)).toEqual([200, 200, 200, 200]);
+    await webhook('payment.captured', orderId).expect(200);
+    const seen = await get(c.id, doctor.token);
+    expect(seen.status).toBe('scheduled');
+    expect(eventTypes(seen)).toEqual(['payment_pending', 'confirmed']);
+    expect(await events(patient.id, 'confirmed')).toBe(1);
+    expect(await PaymentModel.countDocuments({ status: 'paid' }).exec()).toBe(1);
+    expect(refundCalls(spy)).toHaveLength(0);
+  });
+
+  it('refunds a late payment once, however often the webhook repeats', async () => {
+    const spy = mockRazorpay();
+    const c = (await book()).body.data as Consultation;
+    const orderId = await checkoutOrder(c);
+    await runOutHold(c);
+    expect((await book(other.token)).status).toBe(201);
+    await Promise.all([webhook('payment.captured', orderId), webhook('order.paid', orderId)]);
+    await webhook('payment.captured', orderId).expect(200);
+    expect(refundCalls(spy)).toHaveLength(1);
+    expect(await events(patient.id, 'late_payment_refunded')).toBe(1);
+    expect(await get(c.id)).toMatchObject({ status: 'expired', paymentState: 'refunded' });
+    expect(await AppointmentModel.countDocuments({ holdsSlot: true }).exec()).toBe(1);
+  });
+
+  it('refunds a payment that arrives after the consultation time has passed', async () => {
+    const spy = mockRazorpay();
+    const c = (await book()).body.data as Consultation;
+    const orderId = await checkoutOrder(c);
+    await startIn(c.id, -60);
+    await runOutHold(c);
+    await webhook('payment.captured', orderId).expect(200);
+    expect(refundCalls(spy)).toHaveLength(1);
+    expect(await get(c.id)).toMatchObject({ status: 'expired', paymentState: 'refunded' });
+  });
+
+  it('finishes a confirmation that was cut short when the webhook is repeated', async () => {
+    mockRazorpay();
+    const c = (await book()).body.data as Consultation;
+    const orderId = await checkoutOrder(c);
+    await webhook('payment.captured', orderId).expect(200);
+    // As if the server had stopped after the appointment was saved but before the consultation was.
+    await ConsultationModel.updateOne(
+      { _id: c.id },
+      { $set: { status: 'awaiting_payment' }, $pull: { events: { type: 'confirmed' } } },
+    ).exec();
+    await webhook('payment.captured', orderId).expect(200);
+    expect(await get(c.id)).toMatchObject({ status: 'scheduled', paymentState: 'paid' });
+  });
+
+  it('does not refund again when a webhook repeats after the patient cancelled', async () => {
+    const spy = mockRazorpay();
+    const c = (await book()).body.data as Consultation; // tomorrow
+    const orderId = await checkoutOrder(c);
+    await webhook('payment.captured', orderId).expect(200);
+    await startIn(c.id, 120); // late cancellation: 50%
+    await request(app).post(`${api}/consultations/${c.id}/cancel`).set(as(patient.token)).send({}).expect(200);
+    await webhook('payment.captured', orderId).expect(200);
+    const seen = await get(c.id);
+    expect(seen).toMatchObject({ status: 'cancelled', refund: { percent: 50 } });
+    expect(eventTypes(seen)).not.toContain('late_payment_refunded');
+    expect(refundCalls(spy)).toHaveLength(1);
+  });
+
+  it('gives a slot to only one of several patients booking it at once', async () => {
+    mockRazorpay();
+    const results = await Promise.all([book(patient.token), book(other.token), book(patient.token), book(other.token)]);
+    expect(results.filter((r) => r.status === 201).length).toBeGreaterThanOrEqual(1);
+    expect(results.every((r) => r.status === 201 || r.status === 409)).toBe(true);
+    expect(await AppointmentModel.countDocuments({ holdsSlot: true }).exec()).toBe(1);
+    expect(await ConsultationModel.countDocuments().exec()).toBe(1);
+  });
+
+  it('lets a clinic visit take a slot whose video hold ran out, and takes no counter payment for a hold', async () => {
+    mockRazorpay();
+    const c = (await book()).body.data as Consultation;
+    const counter = await request(app)
+      .post('/api/v1/payments/counter')
+      .set(as(admin.token))
+      .send({ purpose: 'appointment', referenceId: c.appointment.id, method: 'cash' });
+    expect(counter.status).toBe(400);
+    await runOutHold(c);
+    const visit = await request(app)
+      .post('/api/v1/appointments')
+      .set(as(other.token))
+      .send({ doctorId, date: tomorrow, time: '10:00' });
+    expect(visit.status).toBe(201);
+  });
+
   it('refunds cancellations by the hospital policy', async () => {
     const spy = mockRazorpay();
     // More than 24 hours ahead: full refund
@@ -876,7 +1056,7 @@ describe('online video consultations', () => {
 
   it('shows and edits the policies; can be switched off', async () => {
     const settings = await request(app).get(`${api}/settings`).set(as(patient.token)).expect(200);
-    expect(settings.body.data).toMatchObject({ enabled: true, paymentHoldMinutes: 15, fullRefundHoursBefore: 24, maxPatientReschedules: 2 });
+    expect(settings.body.data).toMatchObject({ enabled: true, paymentHoldMinutes: 10, fullRefundHoursBefore: 24, maxPatientReschedules: 2 });
     await request(app).patch(`${api}/settings`).set(as(patient.token)).send({ enabled: false }).expect(403);
     await request(app).patch(`${api}/settings`).set(as(admin.token)).send({ lateCancelRefundPercent: 101 }).expect(422);
     await request(app).patch(`${api}/settings`).set(as(admin.token)).send({}).expect(422);

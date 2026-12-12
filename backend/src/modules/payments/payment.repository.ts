@@ -35,10 +35,13 @@ export const paymentRepository = {
     return PaymentModel.findOne({ razorpayOrderId }).lean<Payment>().exec();
   },
 
-  /** Moves a pending payment to paid. Returns null if it was not pending (already settled). */
+  /**
+   * Moves an open payment to paid. Returns null if it was already settled. A failed one can still
+   * be paid: Razorpay lets the patient try again on the same order after a failed attempt.
+   */
   settle(id: Types.ObjectId, update: Partial<Payment>) {
     return PaymentModel.findOneAndUpdate(
-      { _id: id, status: 'pending' },
+      { _id: id, status: { $in: ['pending', 'failed'] } },
       { ...update, status: 'paid', paidAt: new Date() },
       { new: true },
     )
@@ -46,8 +49,8 @@ export const paymentRepository = {
       .exec();
   },
 
-  setStatus(id: Types.ObjectId, from: Payment['status'], update: Partial<Payment>) {
-    return PaymentModel.updateOne({ _id: id, status: from }, update).exec();
+  setStatus(id: Types.ObjectId, from: Payment['status'][], update: Partial<Payment>) {
+    return PaymentModel.updateOne({ _id: id, status: { $in: from } }, update).exec();
   },
 
   async revenue(match: { from: Date; to: Date; branchId?: string }) {

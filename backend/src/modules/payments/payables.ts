@@ -38,6 +38,8 @@ export interface PayableHandler {
   describe(referenceId: string): Promise<PayableInfo | null>;
   /** Called after the money is in. Must be idempotent: it can run more than once. */
   markPaid(referenceId: string): Promise<void>;
+  /** Called when the gateway reports a failed attempt. The patient may still try again. */
+  markFailed?(referenceId: string): Promise<void>;
   /** Line items for the invoice. Without it the invoice has one line: the payment's description. */
   invoice?(referenceId: string): Promise<InvoiceDetails | null>;
 }

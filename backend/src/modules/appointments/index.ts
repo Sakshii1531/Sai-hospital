@@ -3,6 +3,7 @@ export {
   appointmentService,
   MAX_PATIENT_RESCHEDULES,
   onVideoPaid,
+  onVideoPaymentFailed,
   type VideoPaymentOutcome,
 } from './appointment.service.js';
 export type { Appointment, AppointmentStatus } from './appointment.model.js';

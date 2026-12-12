@@ -10,11 +10,12 @@ import { formatCurrency, formatDate } from '@/lib/format';
 import type { Consultation } from '@/types/api';
 
 import { useConsultation, usePrescription, useTeleconsultSettings } from '../api';
+import { ActivityPanel } from '../components/ActivityPanel';
 import { AttachmentsPanel } from '../components/AttachmentsPanel';
 import { CancelConsultModal, RescheduleConsultModal } from '../components/ConsultationModals';
 import { ConsultationStatusBadge } from '../components/ConsultationStatusBadge';
 import { PrescriptionView } from '../components/PrescriptionView';
-import { CONSULTATION_STATUS, holdCountdown, refundLabel, startsInLabel } from '../status';
+import { consultationDisplay, holdCountdown, refundLabel, startsInLabel } from '../status';
 
 const EDITABLE_FILES = new Set<Consultation['status']>([
   'awaiting_payment',
@@ -68,7 +69,7 @@ function Detail({ consultation: c }: { consultation: Consultation }) {
   const [modal, setModal] = useState<'cancel' | 'reschedule' | null>(null);
   const hold = c.status === 'awaiting_payment' ? holdCountdown(c.holdExpiresAt, now) : null;
   const refund = refundLabel(c.refund);
-  const info = CONSULTATION_STATUS[c.status];
+  const info = consultationDisplay(c);
 
   return (
     <>
@@ -80,11 +81,11 @@ function Detail({ consultation: c }: { consultation: Consultation }) {
               {formatDate(c.startsAt, { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' })}
             </p>
           </div>
-          <ConsultationStatusBadge status={c.status} />
+          <ConsultationStatusBadge consultation={c} />
         </div>
         <p className="mt-2 text-sm text-slate-600">{c.status === 'missed' ? 'You did not join this consultation.' : info.hint}</p>
 
-        {justBooked && c.status === 'awaiting_payment' && (
+        {justBooked && hold && c.paymentState === 'pending' && (
           <Alert tone="success" className="mt-3">
             Your slot is held. Add any reports below, then pay to confirm it.
           </Alert>
@@ -98,16 +99,18 @@ function Detail({ consultation: c }: { consultation: Consultation }) {
                   Pay within <span className="font-mono font-semibold tabular-nums">{hold}</span> to keep this slot.
                 </>
               ) : (
-                'The hold on this slot has run out. Paying now confirms it only if the slot is still free; otherwise the payment is refunded.'
+                'The time to pay has run out, so this slot is being released. If you have just paid, this page updates by itself in a moment.'
               )}
             </p>
-            <Button
-              isLoading={pay.isPending}
-              onClick={() => pay.mutate({ purpose: 'appointment', referenceId: c.appointment.id })}
-            >
-              <CreditCard className="size-4" aria-hidden="true" />
-              Pay {formatCurrency(c.appointment.fee)} and confirm
-            </Button>
+            {hold && (
+              <Button
+                isLoading={pay.isPending}
+                onClick={() => pay.mutate({ purpose: 'appointment', referenceId: c.appointment.id })}
+              >
+                <CreditCard className="size-4" aria-hidden="true" />
+                {c.paymentState === 'failed' ? 'Try again: pay' : 'Pay'} {formatCurrency(c.appointment.fee)} and confirm
+              </Button>
+            )}
             {pay.isError && <Alert tone="error">{getErrorMessage(pay.error)}</Alert>}
           </div>
         )}
@@ -197,6 +200,8 @@ function Detail({ consultation: c }: { consultation: Consultation }) {
           <AttachmentsPanel consultation={c} editable={EDITABLE_FILES.has(c.status)} />
         </div>
       </Panel>
+
+      <ActivityPanel consultation={c} />
 
       <CancelConsultModal consultation={c} as="patient" open={modal === 'cancel'} onClose={() => setModal(null)} />
       <RescheduleConsultModal

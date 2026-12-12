@@ -217,36 +217,73 @@ export function onVideoPaid(listener: VideoPaidListener) {
   videoPaidListeners.push(listener);
 }
 
-/** Idempotent: verify and the webhook may both call it. Listeners run only on a real change. */
-async function confirmVideoPayment(a: Appointment) {
+type VideoPaymentFailedListener = (appointmentId: string) => Promise<void>;
+const videoPaymentFailedListeners: VideoPaymentFailedListener[] = [];
+
+/** Told when the gateway reports a failed attempt to pay for a video booking. */
+export function onVideoPaymentFailed(listener: VideoPaymentFailedListener) {
+  videoPaymentFailedListeners.push(listener);
+}
+
+const idOf = (ref: Ref) => ('name' in ref ? ref._id : ref).toString();
+
+/**
+ * Settles what a payment means for the booking as it is now, or null if the booking changed
+ * under us (e.g. its hold was released at that very moment): the caller then looks again.
+ */
+async function applyVideoPayment(a: Appointment, now: Date): Promise<VideoPaymentOutcome | null> {
   const id = a._id.toString();
-  let outcome: VideoPaymentOutcome | null = null;
   if (a.status === 'pending_payment') {
+    if (a.startsAt <= now && a.holdExpiresAt && a.holdExpiresAt <= now) {
+      // So late that the consultation time has passed: release it, then refund.
+      await appointmentRepository.releaseExpiredHolds({ _id: id }, now);
+      return null;
+    }
     const updated = await appointmentRepository.transition(id, ['pending_payment'], {
       $set: { status: 'booked', paymentStatus: 'paid' },
       $unset: { holdExpiresAt: 1 },
     });
-    if (updated) outcome = 'confirmed';
-  } else if (a.status === 'cancelled' && a.paymentStatus === 'unpaid') {
-    if (a.cancelReason === HOLD_EXPIRED_REASON && a.startsAt > new Date()) {
+    return updated && 'confirmed';
+  }
+  if (a.status === 'cancelled') {
+    if (a.cancelReason === HOLD_EXPIRED_REASON && a.startsAt > now) {
       try {
+        // Another patient's run-out hold must not stand in the way.
+        await appointmentRepository.releaseExpiredHolds({ doctorId: idOf(a.doctorId as Ref), startsAt: a.startsAt }, now);
         const revived = await appointmentRepository.transition(id, ['cancelled'], {
           $set: { status: 'booked', paymentStatus: 'paid', holdsSlot: true },
           $unset: { holdExpiresAt: 1, cancelReason: 1 },
         });
-        if (revived) outcome = 'revived';
+        return revived && 'revived';
       } catch (err) {
-        if (!isDuplicateKeyError(err)) throw err; // someone else booked the slot meanwhile
+        if (!isDuplicateKeyError(err)) throw err; // someone else has the slot now
       }
     }
-    if (!outcome) {
-      const lost = await appointmentRepository.transition(id, ['cancelled'], { $set: { paymentStatus: 'paid' } });
-      if (lost && a.paymentStatus === 'unpaid') outcome = 'slot_lost';
-    }
-  } else {
-    await appointmentRepository.markPaid(id);
+    const lost = await appointmentRepository.transition(id, ['cancelled'], { $set: { paymentStatus: 'paid' } });
+    return lost && 'slot_lost';
   }
-  if (outcome) for (const listener of videoPaidListeners) await listener(id, outcome);
+  await appointmentRepository.markPaid(id);
+  return 'confirmed';
+}
+
+/**
+ * Idempotent: verify and the webhook may both call it, and webhooks can be repeated. A repeat tells
+ * the listeners again (they ignore what they already did), so a run that was cut short is finished.
+ */
+async function confirmVideoPayment(id: string) {
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const a = await appointmentRepository.findById(id);
+    if (!a) return;
+    let outcome: VideoPaymentOutcome | null;
+    if (a.paymentStatus === 'unpaid') outcome = await applyVideoPayment(a, new Date());
+    else if (a.paymentStatus === 'paid') outcome = a.status === 'cancelled' ? 'slot_lost' : 'confirmed';
+    else return; // free, or already refunded
+    if (!outcome) continue;
+    for (const listener of videoPaidListeners) await listener(id, outcome);
+    return;
+  }
+  // The gateway sends the webhook again when it gets an error.
+  throw AppError.conflict('The booking is changing, please try again');
 }
 
 registerPayable('appointment', {
@@ -276,8 +313,13 @@ registerPayable('appointment', {
   },
   async markPaid(id) {
     const a = await appointmentRepository.findById(id);
-    if (a?.mode === 'video') return confirmVideoPayment(a);
+    if (a?.mode === 'video') return confirmVideoPayment(id);
     await appointmentRepository.markPaid(id);
+  },
+  async markFailed(id) {
+    const a = await appointmentRepository.findById(id);
+    if (a?.mode === 'video' && a.paymentStatus === 'unpaid')
+      for (const listener of videoPaymentFailedListeners) await listener(id);
   },
   async invoice(id) {
     const a = await appointmentRepository.findById(id);
@@ -329,6 +371,8 @@ export const appointmentService = {
     if (!slot.available) throw AppError.conflict('This slot is no longer available, please pick another');
 
     const startsAt = new Date(slot.startsAt);
+    // A video booking's run-out payment hold no longer counts: release it so the unique index lets us in.
+    await appointmentRepository.releaseExpiredHolds({ doctorId: input.doctorId, startsAt });
     const forPerson = input.familyMemberId
       ? await familyService.forPerson(patientId, input.familyMemberId)
       : undefined;
@@ -462,6 +506,7 @@ export const appointmentService = {
     if (startsAt.getTime() === appointment.startsAt.getTime())
       throw AppError.badRequest('Pick a different time from the current one');
     if (!slot.available) throw AppError.conflict('This slot is no longer available, please pick another');
+    await appointmentRepository.releaseExpiredHolds({ doctorId, startsAt });
 
     const updated = await appointmentRepository.moveSlot(id, appointment.startsAt, {
       date,
@@ -727,6 +772,7 @@ export const appointmentService = {
     if (startsAt.getTime() === appointment.startsAt.getTime())
       throw AppError.badRequest('Pick a different time from the current one');
     if (!slot.available) throw AppError.conflict('This slot is no longer available, please pick another');
+    await appointmentRepository.releaseExpiredHolds({ doctorId, startsAt });
     let updated: Appointment | null;
     try {
       updated = await appointmentRepository.moveVideoSlot(

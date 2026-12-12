@@ -12,6 +12,7 @@ import {
   appointmentService,
   MAX_PATIENT_RESCHEDULES,
   onVideoPaid,
+  onVideoPaymentFailed,
   type Appointment,
   type AppointmentStatus,
   type VideoPaymentOutcome,
@@ -40,6 +41,7 @@ import {
   joinWindow,
   MAX_ATTACHMENTS,
   MAX_OPEN_HOLDS,
+  paymentStateOf,
   percentOf,
   rescheduleDecision,
   statusAfterJoin,
@@ -261,7 +263,9 @@ async function apply(c: Consultation, action: DueAction, policy: TeleconsultPoli
       if (a.status !== 'cancelled') return (await ConsultationModel.findById(id).lean<Consultation>().exec()) ?? c;
       const expired = await transition(id, ['awaiting_payment'], {
         $set: { status: 'expired' },
-        $push: { events: event('expired', 'system', 'Payment not completed in time') },
+        $push: {
+          events: event('expired', 'system', c.paymentFailedAt ? 'Payment failed' : 'Payment not completed in time'),
+        },
       });
       if (expired) await notifyLater(expired, (n) => teleconsultNotify.expired(expired, n));
       return expired ?? c;
@@ -330,6 +334,22 @@ async function load(id: string, policy?: TeleconsultPolicy) {
   return reconcile(await findRaw(id), policy ?? (await teleconsultSettingsService.policy()));
 }
 
+/** The steps of a consultation the patient sees in their own activity list. */
+const PATIENT_EVENTS = new Set([
+  'payment_pending',
+  'payment_failed',
+  'booked',
+  'confirmed',
+  'confirmed_late',
+  'expired',
+  'late_payment_refunded',
+  'rescheduled',
+  'cancelled',
+  'missed',
+  'doctor_unavailable',
+  'completed',
+]);
+
 // --- DTO ---------------------------------------------------------------------------------
 
 async function patientDetails(a: Appointment) {
@@ -367,6 +387,7 @@ async function toDto(
   return {
     id: c._id.toString(),
     status: c.status,
+    paymentState: paymentStateOf(c, a.paymentStatus),
     appointment,
     doctor: appointment.doctor,
     startsAt: c.startsAt.toISOString(),
@@ -413,9 +434,9 @@ async function toDto(
     }),
     ...(staffView && { patient: await patientDetails(a) }),
     ...(staffView && c.doctorNotes && { doctorNotes: c.doctorNotes }),
-    ...(staffView && {
-      events: c.events.map((e) => ({ at: e.at.toISOString(), type: e.type, by: e.by, ...(e.note && { note: e.note }) })),
-    }),
+    events: c.events
+      .filter((e) => staffView || PATIENT_EVENTS.has(e.type))
+      .map((e) => ({ at: e.at.toISOString(), type: e.type, by: e.by, ...(staffView && e.note && { note: e.note }) })),
     createdAt: c.createdAt.toISOString(),
   };
 }
@@ -465,29 +486,58 @@ async function roomState(c: Consultation, who: Participant, after: number, now =
 
 // --- When a payment comes in ---------------------------------------------------------------
 
+/** Whether a payment ever confirmed this consultation. */
+const wasConfirmed = (c: Consultation) => c.events.some((e) => e.type === 'confirmed' || e.type === 'confirmed_late');
+
+/** Paid for a booking that was released or cancelled: gives the money back in full, once. */
+async function refundLatePayment(c: Consultation) {
+  const refunded = await refund(c, 100, 'Payment received after the booking was released or cancelled');
+  const first = await ConsultationModel.updateOne(
+    { _id: c._id, 'events.type': { $ne: 'late_payment_refunded' } },
+    { $push: { events: event('late_payment_refunded', 'system') } },
+  ).exec();
+  if (first.modifiedCount) await notifyLater(refunded, (n) => teleconsultNotify.latePaymentRefunded(refunded, n));
+}
+
+/** Can run more than once for a payment (verify, the webhook, and repeated webhooks). */
 async function handleVideoPaid(appointmentId: string, outcome: VideoPaymentOutcome) {
   const c = await ConsultationModel.findOne({ appointmentId: oid(appointmentId) }).lean<Consultation>().exec();
   if (!c) return;
   if (outcome === 'slot_lost') {
-    // Paid for a booking that was released or cancelled: give the money back in full.
-    const refunded = await refund(c, 100, 'Payment received after the booking was released or cancelled');
-    await ConsultationModel.updateOne(
-      { _id: c._id },
-      { $push: { events: event('late_payment_refunded', 'system') } },
-    ).exec();
-    await notifyLater(refunded, (n) => teleconsultNotify.latePaymentRefunded(refunded, n));
+    // A repeated webhook for a booking confirmed earlier and cancelled since: the cancellation
+    // policy already decided its refund.
+    if (!wasConfirmed(c)) await refundLatePayment(c);
     return;
   }
   const a = await appointmentService.getRecord(appointmentId);
   const confirmed = await transition(c._id, ['awaiting_payment', 'expired'], {
     $set: { status: 'scheduled', startsAt: a.startsAt, endsAt: a.endsAt },
-    $unset: { holdExpiresAt: 1 },
+    $unset: { holdExpiresAt: 1, paymentFailedAt: 1 },
     $push: { events: event(outcome === 'revived' ? 'confirmed_late' : 'confirmed', 'system', 'Payment verified') },
   });
-  if (confirmed) await notifyLater(confirmed, (n) => teleconsultNotify.confirmed(confirmed, n));
+  if (confirmed) {
+    await notifyLater(confirmed, (n) => teleconsultNotify.confirmed(confirmed, n));
+    return;
+  }
+  // Cancelled at the very moment the payment came in: free the slot and give the money back.
+  const now = await findRaw(c._id.toString());
+  if (now.status === 'cancelled' && !wasConfirmed(now)) {
+    await appointmentService.transitionVideo(appointmentId, ['booked'], 'cancelled', {
+      ...(now.cancelReason && { cancelReason: now.cancelReason }),
+    });
+    await refundLatePayment(now);
+  }
 }
 
 onVideoPaid(handleVideoPaid);
+
+/** A failed attempt: the slot stays held until the hold runs out, so the patient can try again. */
+onVideoPaymentFailed(async (appointmentId) => {
+  await ConsultationModel.updateOne(
+    { appointmentId: oid(appointmentId), status: { $in: ['awaiting_payment', 'expired'] } },
+    { $set: { paymentFailedAt: new Date() }, $push: { events: event('payment_failed', 'system') } },
+  ).exec();
+});
 
 // --- The service ---------------------------------------------------------------------------
 
@@ -540,7 +590,12 @@ export const teleconsultService = {
         ...(a.holdExpiresAt && { holdExpiresAt: a.holdExpiresAt }),
         symptoms: input.symptoms,
         ...(input.concerns && { concerns: input.concerns }),
-        events: [event('booked', 'patient', free ? 'Free consultation (membership)' : undefined)],
+        // Not "booked" until the payment is verified.
+        events: [
+          free
+            ? event('booked', 'patient', 'Free consultation (membership)')
+            : event('payment_pending', 'patient', `Slot held for ${policy.paymentHoldMinutes} minutes`),
+        ],
       });
       created = doc.toObject() as Consultation;
     } catch (err) {
@@ -594,6 +649,8 @@ export const teleconsultService = {
     const seesAll = hasPermissions(actor, ['teleconsult.view']);
     if (!seesAll && !ownDoctor)
       throw AppError.forbidden('Your account is not linked to a doctor: ask an admin to link it');
+    // Run-out holds first, so the status filter and the totals are right even if the worker is behind.
+    await this.expireHolds(policy, seesAll ? undefined : ownDoctor!);
     const range = date ? hospitalDayRange(date) : undefined;
     const filter: Record<string, unknown> = {
       ...(status && { status }),
@@ -992,6 +1049,19 @@ export const teleconsultService = {
       .lean<Consultation[]>()
       .exec();
     for (const row of rows) await reconcile(row, policy);
+  },
+
+  /** Expires bookings whose payment hold has run out (one doctor's, or all). */
+  async expireHolds(policy: TeleconsultPolicy, doctorId?: string, now = new Date()) {
+    const rows = await ConsultationModel.find({
+      status: 'awaiting_payment',
+      holdExpiresAt: { $lte: now },
+      ...(doctorId && { doctorId: oid(doctorId) }),
+    })
+      .limit(100)
+      .lean<Consultation[]>()
+      .exec();
+    for (const row of rows) await reconcile(row, policy, now);
   },
 
   /**

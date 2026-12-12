@@ -18,13 +18,14 @@ import {
   usePrescription,
   useRetryRefund,
 } from '../../api';
+import { ActivityPanel } from '../../components/ActivityPanel';
 import { AttachmentsPanel } from '../../components/AttachmentsPanel';
 import { CancelConsultModal, DoctorUnavailableModal, RescheduleConsultModal } from '../../components/ConsultationModals';
 import { ConsultationStatusBadge } from '../../components/ConsultationStatusBadge';
 import { PrescriptionForm } from '../../components/PrescriptionForm';
 import { PrescriptionView } from '../../components/PrescriptionView';
 import { RoomScreen } from '../../components/RoomScreen';
-import { canEditPrescription, refundLabel, startsInLabel } from '../../status';
+import { canEditPrescription, PAYMENT_STATE_LABEL, refundLabel, startsInLabel } from '../../status';
 
 type ModalKind = 'cancel' | 'reschedule' | 'unavailable' | 'complete' | null;
 
@@ -86,7 +87,7 @@ function Detail({
               {c.doctor.name} · {startsInLabel(c.startsAt)}
             </p>
           </div>
-          <ConsultationStatusBadge status={c.status} />
+          <ConsultationStatusBadge consultation={c} />
         </div>
         {conduct && myDoctor.data && !isDoctor && open && (
           <Alert tone="info" className="mt-3" title="You can't start this consultation from this account">
@@ -199,23 +200,7 @@ function Detail({
             </div>
           </Panel>
           <HistoryPanel consultation={c} />
-          {c.events && c.events.length > 0 && (
-            <Panel title="Activity">
-              <ol className="space-y-1.5 py-2 text-sm">
-                {c.events.map((e, i) => (
-                  <li key={i} className="flex gap-3">
-                    <span className="w-28 shrink-0 text-xs text-slate-500">
-                      {formatDate(e.at, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
-                    </span>
-                    <span className="text-slate-800">
-                      {e.type.replaceAll('_', ' ')} <span className="text-slate-500">· {e.by}</span>
-                      {e.note && <span className="block text-xs text-slate-500">{e.note}</span>}
-                    </span>
-                  </li>
-                ))}
-              </ol>
-            </Panel>
-          )}
+          <ActivityPanel consultation={c} />
         </div>
       </div>
 
@@ -249,7 +234,7 @@ function PatientPanel({ consultation: c }: { consultation: Consultation }) {
           </Row>
         )}
         <Row label="Fee">
-          {formatCurrency(c.appointment.fee)} · {c.appointment.paymentStatus}
+          {formatCurrency(c.appointment.fee)} · {PAYMENT_STATE_LABEL[c.paymentState]}
         </Row>
         {c.doctorNotes && (
           <Row label="Doctor's notes">

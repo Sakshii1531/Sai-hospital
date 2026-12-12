@@ -9,6 +9,7 @@ import {
   REFUND_STATUSES,
   SIGNAL_TYPES,
 } from './teleconsult.model.js';
+import { PAYMENT_STATES } from './teleconsult.policy.js';
 
 // --- Settings -------------------------------------------------------------------------------
 
@@ -80,6 +81,8 @@ export const ConsultationPatientSchema = z.object({
 export const ConsultationSchema = z.object({
   id: z.string(),
   status: z.enum(CONSULTATION_STATUSES),
+  /** The same for the patient and the hospital. */
+  paymentState: z.enum(PAYMENT_STATES),
   appointment: AppointmentSchema,
   doctor: nameRefSchema,
   startsAt: z.string(),
@@ -115,6 +118,7 @@ export const ConsultationSchema = z.object({
   /** Staff and the doctor only. */
   patient: ConsultationPatientSchema.optional(),
   doctorNotes: z.string().optional(),
+  /** What happened, oldest first. Patients get the booking and payment steps, without notes. */
   events: z
     .array(z.object({ at: z.string(), type: z.string(), by: z.string(), note: z.string().optional() }))
     .optional(),

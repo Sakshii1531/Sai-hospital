@@ -15860,6 +15860,8 @@ export interface components {
             id: string;
             /** @enum {string} */
             status: "awaiting_payment" | "expired" | "scheduled" | "waiting" | "in_progress" | "completed" | "missed" | "doctor_unavailable" | "cancelled";
+            /** @enum {string} */
+            paymentState: "pending" | "failed" | "expired" | "cancelled" | "paid" | "refunded" | "waived";
             appointment: {
                 id: string;
                 patient: {

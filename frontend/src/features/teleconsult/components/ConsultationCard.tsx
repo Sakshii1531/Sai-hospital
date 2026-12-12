@@ -25,7 +25,7 @@ export function ConsultationCard({ consultation: c, to }: { consultation: Consul
           {c.patient && ` · ${c.doctor.name}`}
         </p>
         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
-          <ConsultationStatusBadge status={c.status} />
+          <ConsultationStatusBadge consultation={c} />
           {c.canJoin && <span className="text-xs font-medium text-emerald-700">Ready to join</span>}
           {refund && <span className="text-xs text-slate-500">{refund}</span>}
         </div>

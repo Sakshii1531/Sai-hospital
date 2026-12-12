@@ -14,7 +14,7 @@ import type { Consultation, ConsultationStatus } from '@/types/api';
 import { useConsultations, useMyDoctor } from '../../api';
 import { ConsultationStatusBadge } from '../../components/ConsultationStatusBadge';
 import { TeleconsultSettingsForm } from '../../components/TeleconsultSettingsForm';
-import { CONSULTATION_STATUS_OPTIONS, refundLabel } from '../../status';
+import { CONSULTATION_STATUS_OPTIONS, PAYMENT_STATE_LABEL, refundLabel } from '../../status';
 
 const dateInputClass =
   'h-9 rounded-md border border-slate-300 bg-white px-2.5 text-sm shadow-xs focus:border-brand-500 focus:ring-2 focus:ring-brand-100 focus:outline-none';
@@ -65,13 +65,13 @@ export function AdminConsultationsPage() {
       ),
     },
     ...(staff ? [{ header: 'Doctor', cell: (c: Consultation) => c.doctor.name }] : []),
-    { header: 'Status', cell: (c) => <ConsultationStatusBadge status={c.status} /> },
+    { header: 'Status', cell: (c) => <ConsultationStatusBadge consultation={c} /> },
     {
       header: 'Payment',
       cell: (c) => (
         <span className="text-sm">
           {formatCurrency(c.appointment.fee)}
-          <span className="block text-xs text-slate-500">{refundLabel(c.refund) ?? c.appointment.paymentStatus}</span>
+          <span className="block text-xs text-slate-500">{refundLabel(c.refund) ?? PAYMENT_STATE_LABEL[c.paymentState]}</span>
         </span>
       ),
     },

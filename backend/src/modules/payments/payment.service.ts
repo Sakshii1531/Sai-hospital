@@ -225,7 +225,7 @@ export const paymentService = {
     if (payment.status !== 'pending') throw AppError.conflict('This payment is already complete');
 
     if (outcome === 'success') await this.settleOnline(payment, `mock_pay_${randomHex()}`);
-    else await paymentRepository.setStatus(payment._id, 'pending', { status: 'failed' });
+    else await this.failOnline(payment);
     return getDto(payment._id);
   },
 
@@ -317,18 +317,24 @@ export const paymentService = {
     if (event.event === 'payment.captured' || event.event === 'order.paid') {
       await this.settleOnline(payment, entity.id);
     } else if (event.event === 'payment.failed') {
-      await paymentRepository.setStatus(payment._id, 'pending', { status: 'failed' });
+      await this.failOnline(payment);
     }
+  },
+
+  /** A failed attempt. Ignored once the payment is settled (events can arrive late or twice). */
+  async failOnline(payment: Payment) {
+    const moved = await paymentRepository.setStatus(payment._id, ['pending'], { status: 'failed' });
+    if (moved.modifiedCount) await payableHandler(payment.purpose).markFailed?.(payment.referenceId.toString());
   },
 
   async settleOnline(payment: Payment, razorpayPaymentId: string) {
     // The item was paid another way while this payment was open (at the counter, or on its own
     // while it was also in a combined bill): keep the money as a refund rather than paying twice.
     const fresh = await PaymentModel.findById(payment._id).lean<Payment>().exec();
-    if (fresh?.status === 'pending') {
+    if (fresh?.status === 'pending' || fresh?.status === 'failed') {
       const item = await payableHandler(payment.purpose).describe(payment.referenceId.toString());
       if (item?.settled) {
-        const moved = await paymentRepository.setStatus(payment._id, 'pending', {
+        const moved = await paymentRepository.setStatus(payment._id, ['pending', 'failed'], {
           status: 'refund_due',
           razorpayPaymentId,
           paidAt: new Date(),
@@ -339,12 +345,15 @@ export const paymentService = {
       }
     }
     try {
-      // Only the call that moves it from pending to paid gives it a number (verify and webhook both run).
+      // Only the call that moves it to paid gives it a number (verify and webhook both run).
       if (await paymentRepository.settle(payment._id, { razorpayPaymentId })) await issueInvoiceNo(payment._id);
     } catch (err) {
       if (!isDuplicateKeyError(err)) throw err;
       // Paid twice (e.g. at the counter while the online payment was in progress).
-      const moved = await paymentRepository.setStatus(payment._id, 'pending', { status: 'refund_due', razorpayPaymentId });
+      const moved = await paymentRepository.setStatus(payment._id, ['pending', 'failed'], {
+        status: 'refund_due',
+        razorpayPaymentId,
+      });
       if (moved.modifiedCount) await issueInvoiceNo(payment._id);
       logger.warn({ paymentId: payment._id.toString() }, 'Duplicate payment received: refund due');
       return;
@@ -358,6 +367,8 @@ export const paymentService = {
   /** Front desk: cash / card machine / UPI QR at the counter. */
   async recordCounter({ purpose, referenceId, method, note }: CounterPaymentInput, actor: AuthUser) {
     const item = await loadPayable(purpose, referenceId);
+    if (item.onlineOnly)
+      throw AppError.badRequest('Video consultations are confirmed by online payment only');
     let payment: Payment;
     try {
       payment = await paymentRepository.create({

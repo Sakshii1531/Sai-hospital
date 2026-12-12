@@ -8,6 +8,8 @@ import {
   canEditPrescription,
   cancelRefundText,
   CONSULTATION_STATUS,
+  consultationDisplay,
+  eventLabel,
   formatBytes,
   holdCountdown,
   isOpenConsultation,
@@ -72,6 +74,29 @@ describe('time labels', () => {
     expect(holdCountdown('2026-12-11T10:00:00Z', now)).toBeNull();
     expect(holdCountdown('2026-12-11T09:59:00Z', now)).toBeNull();
     expect(holdCountdown(undefined, now)).toBeNull();
+  });
+});
+
+describe('payment states', () => {
+  const staff = { patient: { name: 'A', accountHolder: 'A' } };
+  const label = (c: Partial<Consultation>) => consultationDisplay(c as Consultation).label;
+
+  it('names an unpaid booking for each side, and the rest the same for both', () => {
+    expect(label({ status: 'awaiting_payment', paymentState: 'pending' })).toBe('Payment pending');
+    expect(label({ status: 'awaiting_payment', paymentState: 'pending', ...staff })).toBe('Awaiting payment');
+    for (const side of [{}, staff]) {
+      expect(label({ status: 'awaiting_payment', paymentState: 'failed', ...side })).toBe('Payment failed');
+      expect(label({ status: 'expired', paymentState: 'failed', ...side })).toBe('Payment failed');
+      expect(label({ status: 'expired', paymentState: 'expired', ...side })).toBe('Expired');
+      expect(label({ status: 'scheduled', paymentState: 'paid', ...side })).toBe('Confirmed');
+    }
+  });
+
+  it('never says "booked" in the activity of an unpaid booking', () => {
+    expect(eventLabel('payment_pending', 'pending')).toBe('Slot held, payment pending');
+    expect(eventLabel('booked', 'pending')).toBe('Slot held, payment pending'); // logged by older versions
+    expect(eventLabel('booked', 'waived')).toBe('Booked');
+    expect(eventLabel('payment_failed', 'failed')).toBe('Payment failed');
   });
 });
 

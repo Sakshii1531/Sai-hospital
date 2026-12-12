@@ -1,10 +1,10 @@
-import { Award, Check, Clock, MapPin, Stethoscope, X } from 'lucide-react';
+import { Award, Clock, MapPin } from 'lucide-react';
 import { useState } from 'react';
 
 import { Pagination, SearchInput } from '@/components/data';
 import { EmptyState, QueryState } from '@/components/feedback';
 import { Avatar, Button } from '@/components/ui';
-import { useDepartmentOptions } from '@/features/departments';
+import { SpecialitySelect } from '@/features/appointments';
 import { useDoctors } from '@/features/doctors';
 import { cn } from '@/lib/cn';
 import { formatCurrency } from '@/lib/format';
@@ -15,7 +15,6 @@ import type { Doctor } from '@/types/api';
  * All doctors who take bookings, narrowed by any number of specialities (none ticked = all).
  */
 export function DoctorPicker({ value, onChange }: { value?: Doctor; onChange: (doctor: Doctor) => void }) {
-  const specialities = useDepartmentOptions();
   const [picked, setPicked] = useState<string[]>([]);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -33,53 +32,10 @@ export function DoctorPicker({ value, onChange }: { value?: Doctor; onChange: (d
 
   return (
     <div className="space-y-3">
-      <fieldset>
-        <legend className="mb-2 flex w-full items-center justify-between gap-2 text-sm font-medium text-slate-700">
-          <span>
-            Speciality <span className="font-normal text-slate-500">(choose one or more)</span>
-          </span>
-          {picked.length > 0 && (
-            <button
-              type="button"
-              onClick={() => {
-                setPicked([]);
-                setPage(1);
-              }}
-              className="inline-flex items-center gap-1 text-xs font-medium text-brand-700 hover:underline"
-            >
-              <X className="size-3.5" aria-hidden="true" />
-              Clear ({picked.length})
-            </button>
-          )}
-        </legend>
-        <div className="flex flex-wrap gap-2">
-          {specialities.map((s) => {
-            const on = picked.includes(s.value);
-            return (
-              <button
-                key={s.value}
-                type="button"
-                role="checkbox"
-                aria-checked={on}
-                onClick={() => toggle(s.value)}
-                className={cn(
-                  'inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium transition-colors',
-                  on
-                    ? 'border-brand-600 bg-brand-50 text-brand-800 ring-1 ring-brand-600'
-                    : 'border-slate-200 bg-white text-slate-700 hover:border-brand-300',
-                )}
-              >
-                {on ? (
-                  <Check className="size-4 text-brand-600" aria-hidden="true" />
-                ) : (
-                  <Stethoscope className="size-4 text-slate-400" aria-hidden="true" />
-                )}
-                {s.label}
-              </button>
-            );
-          })}
-        </div>
-      </fieldset>
+      <div className="space-y-1.5">
+        <p className="text-sm font-medium text-slate-700">Speciality</p>
+        <SpecialitySelect value={picked} onToggle={toggle} placeholder="All specialities" />
+      </div>
 
       <SearchInput
         value={search}

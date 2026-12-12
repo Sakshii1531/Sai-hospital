@@ -63,7 +63,13 @@ it('uses the nearest branch by itself, and remembers a change', async () => {
   expect(localStorage.getItem('selected-branch')).toContain('"branchId":"b2"');
   expect(localStorage.getItem('selected-branch')).not.toContain('latitude');
 
-  await userEvent.click(screen.getByRole('button', { name: 'Heart' }));
+  // The specialities are in a dropdown, closed until it is opened
+  expect(screen.queryByRole('checkbox', { name: 'Heart' })).not.toBeInTheDocument();
+  await userEvent.click(await screen.findByRole('button', { name: 'Speciality: Select speciality' }));
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Heart' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Done' }));
+  expect(screen.queryByRole('checkbox', { name: 'Heart' })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Speciality: Heart' })).toBeInTheDocument();
   expect(await screen.findByText('Dr. Ravi')).toBeInTheDocument();
   expect(screen.queryByText('Dr. Asha')).not.toBeInTheDocument();
 
@@ -101,17 +107,17 @@ it('online: every branch’s video doctors, narrowed by any speciality', async (
   expect(screen.getByText('Dr. Ravi')).toBeInTheDocument();
   expect(screen.queryByText('Change branch')).not.toBeInTheDocument();
 
-  await userEvent.click(await screen.findByRole('button', { name: 'Heart' }));
+  await userEvent.click(await screen.findByRole('button', { name: /^Speciality/ }));
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Heart' }));
   expect(screen.queryByText('Dr. Asha')).not.toBeInTheDocument();
   // The same section as for a hospital visit: several can be ticked, and none means every doctor
-  expect(screen.getByText('Choose one or more')).toBeInTheDocument();
-  await userEvent.click(screen.getByRole('button', { name: 'Skin' }));
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Skin' }));
   expect(screen.getByText('Dr. Asha')).toBeInTheDocument();
   expect(screen.getByText('Dr. Ravi')).toBeInTheDocument();
-  await userEvent.click(screen.getByRole('button', { name: 'Skin' }));
-  await userEvent.click(screen.getByRole('button', { name: 'Heart' }));
-  await userEvent.click(screen.getByRole('button', { name: 'Bones' }));
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Skin' }));
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Heart' }));
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Bones' }));
   expect(screen.getByText('No online doctor for this speciality right now')).toBeInTheDocument();
-  await userEvent.click(screen.getByRole('button', { name: 'Bones' }));
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Bones' }));
   expect(screen.getByText('Dr. Asha')).toBeInTheDocument();
 });

@@ -1,12 +1,13 @@
-import { Award, Check, Clock, GraduationCap, Stethoscope, type LucideIcon } from 'lucide-react';
+import { Award, Clock, GraduationCap, Stethoscope, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import { Avatar } from '@/components/ui';
-import { useDepartmentOptions } from '@/features/departments';
 import { cn } from '@/lib/cn';
 import { formatCurrency } from '@/lib/format';
 import { mediaUrl } from '@/lib/media';
 import type { Doctor } from '@/types/api';
+
+import { SpecialitySelect } from './SpecialitySelect';
 
 /** One step of a booking page: a titled card. */
 export function BookingStep({ icon: Icon, title, children }: { icon: LucideIcon; title: string; children: ReactNode }) {
@@ -21,66 +22,11 @@ export function BookingStep({ icon: Icon, title, children }: { icon: LucideIcon;
   );
 }
 
-/**
- * Square selectable tiles (not pills). A string value picks one; an array value lets the patient
- * tick several (onChange then gets the tile clicked, to toggle it).
- */
-function OptionTiles({
-  options,
-  value,
-  onChange,
-  icon: Icon,
-}: {
-  options: Array<{ value: string; label: string }>;
-  value: string | string[];
-  onChange: (value: string) => void;
-  icon: LucideIcon;
-}) {
-  return (
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
-      {options.map((o) => {
-        const selected = Array.isArray(value) ? value.includes(o.value) : o.value === value;
-        return (
-          <button
-            key={o.value}
-            type="button"
-            aria-pressed={selected}
-            onClick={() => onChange(o.value)}
-            className={cn(
-              'flex min-h-12 items-center gap-2.5 rounded-lg border px-3 py-2.5 text-left text-sm font-medium transition-colors',
-              selected
-                ? 'border-brand-600 bg-brand-50 text-brand-800 ring-1 ring-brand-600'
-                : 'border-slate-200 bg-white text-slate-700 hover:border-brand-300',
-            )}
-          >
-            <Icon
-              className={cn('size-4 shrink-0', selected ? 'text-brand-600' : 'text-slate-400')}
-              aria-hidden="true"
-            />
-            <span className="min-w-0 flex-1 leading-snug">{o.label}</span>
-            {selected && <Check className="size-4 shrink-0 text-brand-600" aria-hidden="true" />}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-/** The speciality step, the same for a hospital visit and an online consultation: tick one or more. */
+/** The speciality step, the same for a hospital visit and an online consultation. */
 export function SpecialityStep({ value, onToggle }: { value: string[]; onToggle: (id: string) => void }) {
-  const specialities = useDepartmentOptions();
   return (
     <BookingStep icon={Stethoscope} title="Speciality">
-      {specialities.length > 1 && (
-        <p className="-mt-1 text-sm text-slate-500">
-          Choose one or more{value.length > 1 && ` · ${value.length} selected`}
-        </p>
-      )}
-      {specialities.length ? (
-        <OptionTiles icon={Stethoscope} options={specialities} value={value} onChange={onToggle} />
-      ) : (
-        <p className="text-sm text-slate-500">No specialities are open for booking yet.</p>
-      )}
+      <SpecialitySelect value={value} onToggle={onToggle} />
     </BookingStep>
   );
 }

@@ -23,6 +23,8 @@ interface AuthState {
   /** After the user edits their own profile. */
   setUser: (user: User) => void;
   clearSession: () => void;
+  /** Moving between the website and the admin panel: that panel's session is being looked up. */
+  startLoading: () => void;
 }
 
 export const useAuthStore = create<AuthState>()((set) => ({
@@ -33,5 +35,6 @@ export const useAuthStore = create<AuthState>()((set) => ({
   setSession: ({ accessToken, user, access }) =>
     set({ status: 'authenticated', accessToken, user, access: access ?? NO_ACCESS }),
   setUser: (user) => set({ user }),
+  startLoading: () => set({ status: 'loading', accessToken: null, user: null, access: NO_ACCESS }),
   clearSession: () => set({ status: 'unauthenticated', accessToken: null, user: null, access: NO_ACCESS }),
 }));

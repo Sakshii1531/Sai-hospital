@@ -122,6 +122,9 @@ maps `ZodError` → 422, Mongo duplicate key → 409, cast errors / malformed JS
 - **Rotation:** every `/auth/refresh` atomically deletes the session and issues a new refresh token and session.
 - **Reuse detection:** a refresh token with a valid signature whose session is already gone has been used before,
   so a copy may have been stolen. All of that user's sessions are revoked and they must log in again.
+- **Two panels, one browser:** patients and staff have separate refresh cookies (`refresh_token`,
+  `refresh_token_admin`). The frontend sends `X-Panel: patient | admin` (from the URL, `lib/panel.ts`) to say which
+  session to refresh or end, so both can be signed in side by side.
 - **Logout:** `/auth/logout` ends the current session; `/auth/logout-all` ends every session of the user.
 - **Authorization (RBAC):** two account types (`user.role`): `patient`, and `admin` for every admin-panel
   (staff) account. What a staff account may do comes from its **role**: a `Role` document (`modules/roles`) with

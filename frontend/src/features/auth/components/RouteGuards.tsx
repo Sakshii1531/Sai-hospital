@@ -3,10 +3,17 @@ import { Link, Navigate, Outlet, useLocation } from 'react-router';
 
 import { PageLoader } from '@/components/feedback';
 import { buttonStyles } from '@/components/ui';
+import { activePanel, panelForPath } from '@/lib/panel';
 import type { Role } from '@/types/api';
 
 import { homePathFor } from '../home-path';
 import { useAuth } from '../hooks/use-auth';
+
+/**
+ * True while the tab moves between the website and the admin panel and this page is the one being
+ * left: the session is already the other panel's, so it must not decide anything here.
+ */
+const isSwitchingPanel = (pathname: string) => panelForPath(pathname) !== activePanel();
 
 interface RequireAuthProps {
   /** Roles allowed in this area. Omit to allow any signed-in user. */
@@ -19,7 +26,7 @@ export function RequireAuth({ roles, loginPath = '/login' }: RequireAuthProps) {
   const { status, user } = useAuth();
   const location = useLocation();
 
-  if (status === 'loading') return <PageLoader />;
+  if (status === 'loading' || isSwitchingPanel(location.pathname)) return <PageLoader />;
   if (status === 'unauthenticated' || !user) {
     // Keep the query too (e.g. /app/book?doctorId=…), so the visitor returns to the same choice.
     return <Navigate to={loginPath} replace state={{ from: location.pathname + location.search }} />;
@@ -34,7 +41,7 @@ export function GuestOnly() {
   const location = useLocation();
   const from = (location.state as { from?: string } | null)?.from;
 
-  if (status === 'loading') return <PageLoader />;
+  if (status === 'loading' || isSwitchingPanel(location.pathname)) return <PageLoader />;
   if (status === 'authenticated' && user) return <Navigate to={from ?? homePathFor(user.role)} replace />;
   return <Outlet />;
 }

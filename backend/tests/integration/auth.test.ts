@@ -31,7 +31,7 @@ const app = createApp();
 const MOBILE = '9876543210';
 
 const refreshCookie = (res: request.Response) =>
-  ([] as string[]).concat(res.headers['set-cookie'] ?? []).find((c) => c.startsWith('refresh_token='));
+  ([] as string[]).concat(res.headers['set-cookie'] ?? []).find((c) => /^refresh_token(_admin)?=[^;]/.test(c));
 
 const verify = (mobile: string, code: string) =>
   request(app).post('/api/v1/auth/otp/verify').send({ mobile, code });
@@ -323,6 +323,40 @@ describe('staff sign-in (admin panel)', () => {
     const wrongPassword = await adminLogin({ email: STAFF.email, password: 'wrong-password' }).expect(401);
     const unknownEmail = await adminLogin({ email: 'ghost@example.com', password: 'whatever1' }).expect(401);
     expect(wrongPassword.body.error.message).toBe(unknownEmail.body.error.message);
+  });
+
+  it('keeps a patient and a staff member signed in side by side in one browser', async () => {
+    await createStaff();
+    const browser = request.agent(app); // keeps cookies, like one browser
+    const as = (panel: string) => ({ 'X-Panel': panel });
+    await signUp();
+    const code = await requestCode(app, MOBILE);
+    await browser.post('/api/v1/auth/otp/verify').send({ mobile: MOBILE, code }).expect(200);
+    await browser.post('/api/v1/auth/admin/login').send(STAFF).expect(200);
+
+    for (let i = 0; i < 2; i++) {
+      const patient = await browser.post('/api/v1/auth/refresh').set(as('patient')).expect(200);
+      const staff = await browser.post('/api/v1/auth/refresh').set(as('admin')).expect(200);
+      expect(patient.body.data.user.role).toBe('patient');
+      expect(staff.body.data.user.role).toBe('admin');
+    }
+    // Signing out of one panel leaves the other signed in.
+    await browser.post('/api/v1/auth/logout').set(as('admin')).expect(204);
+    await browser.post('/api/v1/auth/refresh').set(as('admin')).expect(401);
+    await browser.post('/api/v1/auth/refresh').set(as('patient')).expect(200);
+  });
+
+  it('moves a staff session from the old shared cookie, and never hands it to the patient side', async () => {
+    await createStaff();
+    const login = await adminLogin(STAFF).expect(200);
+    const old = refreshCookie(login)!.split(';')[0]!.replace('refresh_token_admin=', 'refresh_token=');
+    const refresh = (panel: string) =>
+      request(app).post('/api/v1/auth/refresh').set('Cookie', old).set('X-Panel', panel);
+    await refresh('patient').expect(401); // refused without using it up
+    const moved = await refresh('admin').expect(200);
+    const cookies = moved.headers['set-cookie'] as unknown as string[];
+    expect(cookies.some((c) => c.startsWith('refresh_token_admin='))).toBe(true);
+    expect(cookies.some((c) => c.startsWith('refresh_token=;'))).toBe(true);
   });
 
   it('turns patients away from the admin sign-in', async () => {

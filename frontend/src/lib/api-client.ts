@@ -5,6 +5,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import type { ApiSuccess, Paginated, Schemas } from '@/types/api';
 
 import { toApiError } from './api-error';
+import { activePanel, panelForPath, setActivePanel, type Panel } from './panel';
 import { queryClient } from './query-client';
 import { shareSession, shareSignOut } from './session-sync';
 
@@ -17,6 +18,9 @@ export const apiClient = axios.create({
 apiClient.interceptors.request.use((config) => {
   const { accessToken } = useAuthStore.getState();
   if (accessToken) config.headers.Authorization = `Bearer ${accessToken}`;
+  // Which of the browser's two sessions (patient, staff) a refresh or sign-out is about.
+  if (config.url?.startsWith('/auth/')) config.headers['X-Panel'] = activePanel();
+  (config as RetriableConfig)._panel ??= activePanel();
   return config;
 });
 
@@ -26,55 +30,79 @@ apiClient.interceptors.request.use((config) => {
 //  - within a tab, one in-flight refresh is shared by every caller;
 //  - across tabs, a Web Lock lets one tab refresh at a time, and it shares the new session
 //    (session-sync), so a tab that was waiting just uses that instead of refreshing again.
+// Each panel (patient, admin) has its own session, cookie and lock.
 // ---------------------------------------------------------------------------
-let refreshPromise: Promise<boolean> | null = null;
+const refreshing = new Map<Panel, Promise<boolean>>();
 const REFRESH_LOCK = 'sai-hospital-auth-refresh';
 
-function requestRefresh(): Promise<boolean> {
+function requestRefresh(panel: Panel): Promise<boolean> {
   return axios
-    .post<ApiSuccess<Schemas['AuthResult']>>(`${env.apiUrl}/auth/refresh`, null, { withCredentials: true })
+    .post<ApiSuccess<Schemas['AuthResult']>>(`${env.apiUrl}/auth/refresh`, null, {
+      withCredentials: true,
+      headers: { 'X-Panel': panel },
+    })
     .then(({ data }) => {
+      shareSession(data.data, panel);
+      if (panel !== activePanel()) return false; // this tab has moved to the other panel meanwhile
       useAuthStore.getState().setSession(data.data);
-      shareSession(data.data);
       return true;
     })
     .catch(() => {
+      if (panel !== activePanel()) return false;
       // Only a session that ended has private data cached. A visitor who was never signed in
       // (public website) keeps the public data that is loading.
       const wasSignedIn = useAuthStore.getState().status === 'authenticated';
       useAuthStore.getState().clearSession();
       if (wasSignedIn) {
         queryClient.clear();
-        shareSignOut();
+        shareSignOut(panel);
       }
       return false;
     });
 }
 
 export function refreshSession(): Promise<boolean> {
+  const panel = activePanel();
+  const running = refreshing.get(panel);
+  if (running) return running;
   const tokenBefore = useAuthStore.getState().accessToken;
   const locks = typeof navigator === 'undefined' ? undefined : navigator.locks;
-  refreshPromise ??= (
+  const refresh = (
     locks
-      ? locks.request(REFRESH_LOCK, () => {
+      ? locks.request(`${REFRESH_LOCK}-${panel}`, () => {
+          if (panel !== activePanel()) return false;
           // Another tab refreshed while we waited for the lock and shared its session: use it.
           const now = useAuthStore.getState().accessToken;
-          return now && now !== tokenBefore ? true : requestRefresh();
+          return now && now !== tokenBefore ? true : requestRefresh(panel);
         })
-      : requestRefresh()
+      : requestRefresh(panel)
   ).finally(() => {
-    refreshPromise = null;
+    refreshing.delete(panel);
   });
-  return refreshPromise;
+  refreshing.set(panel, refresh);
+  return refresh;
 }
 
-type RetriableConfig = InternalAxiosRequestConfig & { _retried?: boolean };
+/**
+ * The tab moved to `pathname`. Going from the website to the admin panel (or back) switches to that
+ * panel's own session: nothing of the other account stays on screen or in the cache.
+ */
+export function enterPath(pathname: string) {
+  const panel = panelForPath(pathname);
+  if (panel === activePanel()) return;
+  setActivePanel(panel);
+  useAuthStore.getState().startLoading();
+  queryClient.clear();
+  void refreshSession();
+}
+
+type RetriableConfig = InternalAxiosRequestConfig & { _retried?: boolean; _panel?: Panel };
 
 apiClient.interceptors.response.use(undefined, async (error) => {
   const config = error.config as RetriableConfig | undefined;
   const isAuthRoute = config?.url?.startsWith('/auth/');
 
-  if (error.response?.status === 401 && config && !config._retried && !isAuthRoute) {
+  if (error.response?.status === 401 && config && !config._retried && !isAuthRoute && config._panel === activePanel()) {
     config._retried = true;
     if (await refreshSession()) return apiClient(config);
   }

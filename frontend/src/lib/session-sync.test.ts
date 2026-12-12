@@ -33,10 +33,10 @@ describe('session sync between tabs', () => {
   afterEach(() => stop());
 
   it('switches this tab to the account signed in elsewhere, dropping the old account’s data', async () => {
-    useAuthStore.getState().setSession({ accessToken: 'admin-token', user: user('a1', 'admin') });
-    queryClient.setQueryData(['private'], 'admin data');
+    useAuthStore.getState().setSession({ accessToken: 'old-token', user: user('p0', 'patient') });
+    queryClient.setQueryData(['private'], 'old data');
 
-    await fromOtherTab({ type: 'session', accessToken: 'patient-token', user: user('p1', 'patient') });
+    await fromOtherTab({ type: 'session', panel: 'patient', accessToken: 'patient-token', user: user('p1', 'patient') });
 
     expect(useAuthStore.getState()).toMatchObject({
       accessToken: 'patient-token',
@@ -49,9 +49,20 @@ describe('session sync between tabs', () => {
     useAuthStore.getState().setSession({ accessToken: 'old', user: user('p1', 'patient') });
     queryClient.setQueryData(['private'], 'my data');
 
-    await fromOtherTab({ type: 'session', accessToken: 'renewed', user: user('p1', 'patient') });
+    await fromOtherTab({ type: 'session', panel: 'patient', accessToken: 'renewed', user: user('p1', 'patient') });
 
     expect(useAuthStore.getState().accessToken).toBe('renewed');
+    expect(queryClient.getQueryData(['private'])).toBe('my data');
+  });
+
+  it('leaves a patient tab alone when the admin panel signs in or out in another tab', async () => {
+    useAuthStore.getState().setSession({ accessToken: 't', user: user('p1', 'patient') });
+    queryClient.setQueryData(['private'], 'my data');
+
+    await fromOtherTab({ type: 'session', panel: 'admin', accessToken: 'staff', user: user('a1', 'admin') });
+    await fromOtherTab({ type: 'signed-out', panel: 'admin' });
+
+    expect(useAuthStore.getState()).toMatchObject({ status: 'authenticated', accessToken: 't', user: { id: 'p1' } });
     expect(queryClient.getQueryData(['private'])).toBe('my data');
   });
 
@@ -59,7 +70,7 @@ describe('session sync between tabs', () => {
     useAuthStore.getState().setSession({ accessToken: 't', user: user('p1', 'patient') });
     queryClient.setQueryData(['private'], 'my data');
 
-    await fromOtherTab({ type: 'signed-out' });
+    await fromOtherTab({ type: 'signed-out', panel: 'patient' });
 
     expect(useAuthStore.getState()).toMatchObject({
       status: 'unauthenticated',

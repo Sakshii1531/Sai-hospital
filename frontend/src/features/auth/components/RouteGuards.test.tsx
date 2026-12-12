@@ -3,12 +3,14 @@ import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { panelForPath, setActivePanel } from '@/lib/panel';
 import { useAuthStore } from '@/stores/auth-store';
 import type { Role } from '@/types/api';
 
 import { GuestOnly, RequireAuth } from './RouteGuards';
 
 function renderAt(path: string) {
+  setActivePanel(panelForPath(path));
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter initialEntries={[path]}>

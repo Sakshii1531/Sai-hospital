@@ -10,6 +10,7 @@ import { AccountFrame, AccountLayout, ActionFrame } from '@/layouts/AccountLayou
 import { AppAuthLayout } from '@/layouts/AppAuthLayout';
 import { adminNav, type NavItem } from '@/layouts/navigation';
 import { ContainedPage, SiteLayout } from '@/layouts/SiteLayout';
+import { enterPath } from '@/lib/api-client';
 
 import { Moved } from './Moved';
 
@@ -614,3 +615,6 @@ export const router = createBrowserRouter([
     ],
   },
 ]);
+
+// Before the new page renders: the website and the admin panel each have their own session.
+router.subscribe(({ location }) => enterPath(location.pathname));

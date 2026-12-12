@@ -80,7 +80,7 @@ export interface paths {
         put?: never;
         /**
          * Patients, step 2: check the code; signs in, or starts sign-up for a new number
-         * @description `signed_in`: Also sets the httpOnly `refresh_token` cookie. `new_user`: finish with POST /auth/otp/complete-signup. Five wrong codes end that code.
+         * @description `signed_in`: Also sets the httpOnly refresh cookie: `refresh_token` for patients, `refresh_token_admin` for staff. `new_user`: finish with POST /auth/otp/complete-signup. Five wrong codes end that code.
          */
         post: {
             parameters: {
@@ -163,7 +163,7 @@ export interface paths {
         put?: never;
         /**
          * Patients, step 3 (new number): name, optional email and accepting the terms
-         * @description Also sets the httpOnly `refresh_token` cookie.
+         * @description Also sets the httpOnly refresh cookie: `refresh_token` for patients, `refresh_token_admin` for staff.
          */
         post: {
             parameters: {
@@ -246,7 +246,7 @@ export interface paths {
         put?: never;
         /**
          * Admin panel sign-in: hospital staff only
-         * @description Like /auth/login, but patient accounts are refused (403). The result's `access` holds the staff member's role and permissions. Also sets the httpOnly `refresh_token` cookie.
+         * @description Like /auth/login, but patient accounts are refused (403). The result's `access` holds the staff member's role and permissions. Also sets the httpOnly refresh cookie: `refresh_token` for patients, `refresh_token_admin` for staff.
          */
         post: {
             parameters: {
@@ -329,7 +329,7 @@ export interface paths {
         put?: never;
         /**
          * Exchange the refresh cookie for a new access token
-         * @description Rotates the refresh token: the one sent is invalidated. Re-using an old refresh token revokes all of the user's sessions. Also sets the httpOnly `refresh_token` cookie.
+         * @description Rotates the refresh token: the one sent is invalidated. Re-using an old refresh token revokes all of the user's sessions. Send `X-Panel: patient` or `X-Panel: admin` to say which of the two sessions to refresh. Also sets the httpOnly refresh cookie: `refresh_token` for patients, `refresh_token_admin` for staff.
          */
         post: {
             parameters: {
@@ -379,7 +379,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** End the current session */
+        /**
+         * End the current session
+         * @description With `X-Panel: patient` or `X-Panel: admin`, only the session of that panel ends.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -458,7 +461,7 @@ export interface paths {
         put?: never;
         /**
          * Staff: change your password; signs out every other device
-         * @description Starts a fresh session for this device. Also sets the httpOnly `refresh_token` cookie.
+         * @description Starts a fresh session for this device. Also sets the httpOnly refresh cookie: `refresh_token` for patients, `refresh_token_admin` for staff.
          */
         post: {
             parameters: {

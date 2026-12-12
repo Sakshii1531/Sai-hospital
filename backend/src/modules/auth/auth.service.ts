@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 
+import type { Panel } from '../../config/constants.js';
 import { env } from '../../config/env.js';
 import { signAccessToken, signRefreshToken, verifyRefreshToken } from '../../core/auth/jwt.js';
 import { AppError } from '../../core/errors.js';
@@ -167,12 +168,18 @@ export const authService = {
    * 3. A valid JWT whose session is already gone was used before: either an attacker or
    *    the real user holds a stolen copy. Revoke every session of that user. (Unless the
    *    token predates a password change, which revoked it deliberately.)
+   * With a `panel`, the session must belong there (checked first, so a refused one isn't used up).
    */
-  async refresh(refreshToken: string | undefined, client: ClientContext) {
+  async refresh(refreshToken: string | undefined, client: ClientContext, panel?: Panel) {
     if (!refreshToken) throw AppError.unauthorized('Missing refresh token');
 
     const claims = verifyRefreshToken(refreshToken);
     if (!claims) throw sessionExpired();
+
+    if (panel) {
+      const owner = await userService.getById(claims.userId).catch(() => null);
+      if (!owner || (owner.role === 'patient' ? 'patient' : 'admin') !== panel) throw sessionExpired();
+    }
 
     const session = await sessionRepository.consume(claims.jti, claims.userId);
     if (!session) {

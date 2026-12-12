@@ -15,7 +15,7 @@ import {
 export function registerAuthDocs() {
   const AuthResult = registry.register('AuthResult', AuthResultSchema);
   const LoginRequest = registry.register('LoginRequest', loginSchema);
-  const cookieNote = 'Also sets the httpOnly `refresh_token` cookie.';
+  const cookieNote = 'Also sets the httpOnly refresh cookie: `refresh_token` for patients, `refresh_token_admin` for staff.';
 
   registry.registerPath({
     method: 'post',
@@ -99,7 +99,7 @@ export function registerAuthDocs() {
     path: '/auth/refresh',
     tags: ['Auth'],
     summary: 'Exchange the refresh cookie for a new access token',
-    description: `Rotates the refresh token: the one sent is invalidated. Re-using an old refresh token revokes all of the user's sessions. ${cookieNote}`,
+    description: `Rotates the refresh token: the one sent is invalidated. Re-using an old refresh token revokes all of the user's sessions. Send \`X-Panel: patient\` or \`X-Panel: admin\` to say which of the two sessions to refresh. ${cookieNote}`,
     responses: { 200: successResponse(AuthResult), 401: errorResponses[401] },
   });
 
@@ -108,6 +108,7 @@ export function registerAuthDocs() {
     path: '/auth/logout',
     tags: ['Auth'],
     summary: 'End the current session',
+    description: 'With `X-Panel: patient` or `X-Panel: admin`, only the session of that panel ends.',
     responses: { 204: { description: 'Logged out' } },
   });
 

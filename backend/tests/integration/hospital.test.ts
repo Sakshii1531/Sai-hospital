@@ -89,6 +89,45 @@ describe('hospital setup and booking', () => {
       .expect(403);
   });
 
+  it('keeps branch locations and one primary branch, for picking the nearest', async () => {
+    const first = (await request(app).get('/api/v1/branches').expect(200)).body.data[0];
+    expect(first).toMatchObject({ latitude: null, longitude: null, isPrimary: false });
+    const patch = (id: string, body: object) =>
+      request(app).patch(`/api/v1/branches/${id}`).set(as(admin)).send(body);
+
+    await patch(first.id, { latitude: 18.52, longitude: 73.85, isPrimary: true }).expect(200);
+    const second = await request(app)
+      .post('/api/v1/branches')
+      .set(as(admin))
+      .send({
+        name: 'Sai Hospital West',
+        code: 'west',
+        address: '8 Baner Road',
+        city: 'Pune',
+        phone: '+91 20 1234 5679',
+        latitude: 0,
+        longitude: 73.78,
+        isPrimary: true,
+      })
+      .expect(201);
+    expect(second.body.data).toMatchObject({ latitude: 0, longitude: 73.78, isPrimary: true });
+
+    // Public, and the newer primary replaced the older one
+    const listed = (await request(app).get('/api/v1/branches').expect(200)).body.data;
+    expect(listed.find((b: { id: string }) => b.id === first.id)).toMatchObject({
+      latitude: 18.52,
+      longitude: 73.85,
+      isPrimary: false,
+    });
+
+    // Both or neither, and within range; clearing needs both too
+    await patch(first.id, { latitude: 18.52 }).expect(422);
+    await patch(first.id, { latitude: null, longitude: 73.85 }).expect(422);
+    await patch(first.id, { latitude: 91, longitude: 73.85 }).expect(422);
+    const cleared = await patch(first.id, { latitude: null, longitude: null }).expect(200);
+    expect(cleared.body.data).toMatchObject({ latitude: null, longitude: null });
+  });
+
   it('opens the catalogue to website visitors, read-only', async () => {
     await request(app)
       .patch(`/api/v1/doctors/${doctorId}`)

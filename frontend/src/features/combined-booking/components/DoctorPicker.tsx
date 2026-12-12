@@ -1,4 +1,4 @@
-import { Award, Check, MapPin, Stethoscope, X } from 'lucide-react';
+import { Award, Check, Clock, MapPin, Stethoscope, X } from 'lucide-react';
 import { useState } from 'react';
 
 import { Pagination, SearchInput } from '@/components/data';
@@ -146,6 +146,10 @@ export function DoctorPicker({ value, onChange }: { value?: Doctor; onChange: (d
                         <span className="inline-flex items-center gap-1">
                           <Award className="size-3.5" aria-hidden="true" />
                           {d.experienceYears} yrs
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <Clock className="size-3.5" aria-hidden="true" />
+                          {d.slotMinutes} min
                         </span>
                         <span className="inline-flex items-center gap-1">
                           <MapPin className="size-3.5" aria-hidden="true" />

@@ -377,7 +377,7 @@ function Specialities() {
               Care for every need
             </h2>
             <p className="mt-1.5 text-sm text-slate-600 sm:mt-2 sm:text-lg">
-              Consult experienced specialists across departments.
+              Consult experienced doctors across specialities.
             </p>
           </div>
           <Link to="/doctors" className={cn(linkArrow, 'md:absolute md:right-0 md:bottom-1')}>

@@ -7,6 +7,11 @@ export interface Branch {
   address: string;
   city: string;
   phone: string;
+  /** Where the branch is, so the website can pick the one nearest to the patient. Both or neither. */
+  latitude?: number | null;
+  longitude?: number | null;
+  /** The branch shown when the patient's location isn't known. At most one branch has it. */
+  isPrimary?: boolean;
   isActive: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -19,6 +24,9 @@ const branchSchema = new Schema<Branch>(
     address: { type: String, required: true, trim: true },
     city: { type: String, required: true, trim: true },
     phone: { type: String, required: true, trim: true },
+    latitude: { type: Number, min: -90, max: 90, default: null },
+    longitude: { type: Number, min: -180, max: 180, default: null },
+    isPrimary: { type: Boolean, default: false },
     isActive: { type: Boolean, default: true, index: true },
   },
   { timestamps: true },

@@ -69,6 +69,10 @@ export function PrivacyPolicy() {
           keep your account secure.
         </li>
         <li>
+          <strong>Location, if you allow it:</strong> used in your browser to find the branch nearest to
+          you. We don&apos;t receive or store it; you can refuse and choose a branch yourself.
+        </li>
+        <li>
           <strong>Messages:</strong> what you send us through Support chat or the form on our Contact page. If you write to us without signing in, we also keep
           the name and phone number you give us, and your email if you add one, so we can reply.
         </li>

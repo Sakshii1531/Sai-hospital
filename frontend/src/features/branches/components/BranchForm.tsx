@@ -1,30 +1,48 @@
 import { zodResolver } from '@hookform/resolvers/zod';
+import { LocateFixed } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
 import { FormActions } from '@/components/data';
-import { Alert, TextField } from '@/components/ui';
+import { Alert, Button, TextField } from '@/components/ui';
 import { applyServerErrors } from '@/lib/form';
 import type { Branch, Schemas } from '@/types/api';
 
 import { useCreateBranch, useUpdateBranch } from '../api';
 
-const schema = z.object({
-  name: z.string().trim().min(2, 'Required').max(100),
-  code: z
+/** A text box holding a number, or nothing. */
+const coordinate = (max: number) =>
+  z
     .string()
     .trim()
-    .regex(/^[A-Za-z0-9-]{2,12}$/, '2–12 letters, digits or dashes'),
-  address: z.string().trim().min(5, 'Enter the full address').max(300),
-  city: z.string().trim().min(2, 'Required').max(60),
-  phone: z
-    .string()
-    .trim()
-    .regex(/^\+?[\d\s-]{7,20}$/, 'Invalid phone number'),
-}) satisfies z.ZodType<Schemas['CreateBranchRequest']>;
+    .refine((v) => Math.abs(Number(v)) <= max, `A number from -${max} to ${max}`)
+    .transform((v) => (v === '' ? null : Number(v)));
 
-type Values = z.infer<typeof schema>;
+const schema = z
+  .object({
+    name: z.string().trim().min(2, 'Required').max(100),
+    code: z
+      .string()
+      .trim()
+      .regex(/^[A-Za-z0-9-]{2,12}$/, '2–12 letters, digits or dashes'),
+    address: z.string().trim().min(5, 'Enter the full address').max(300),
+    city: z.string().trim().min(2, 'Required').max(60),
+    phone: z
+      .string()
+      .trim()
+      .regex(/^\+?[\d\s-]{7,20}$/, 'Invalid phone number'),
+    latitude: coordinate(90),
+    longitude: coordinate(180),
+    isPrimary: z.boolean(),
+  })
+  .superRefine((v, ctx) => {
+    if ((v.latitude === null) === (v.longitude === null)) return;
+    const missing = v.latitude === null ? 'latitude' : 'longitude';
+    ctx.addIssue({ code: 'custom', path: [missing], message: 'Enter both, or leave both empty' });
+  }) satisfies z.ZodType<Schemas['CreateBranchRequest']>;
+
+type Values = z.input<typeof schema>;
 
 export function BranchForm({ branch, onDone }: { branch?: Branch; onDone: () => void }) {
   const create = useCreateBranch();
@@ -34,11 +52,45 @@ export function BranchForm({ branch, onDone }: { branch?: Branch; onDone: () => 
     register,
     handleSubmit,
     setError,
+    setValue,
     formState: { errors },
-  } = useForm<Values>({
+  } = useForm<Values, unknown, z.output<typeof schema>>({
     resolver: zodResolver(schema),
-    defaultValues: branch ?? { name: '', code: '', address: '', city: '', phone: '' },
+    defaultValues: {
+      name: branch?.name ?? '',
+      code: branch?.code ?? '',
+      address: branch?.address ?? '',
+      city: branch?.city ?? '',
+      phone: branch?.phone ?? '',
+      latitude: branch?.latitude?.toString() ?? '',
+      longitude: branch?.longitude?.toString() ?? '',
+      isPrimary: branch?.isPrimary ?? false,
+    },
   });
+  const [locating, setLocating] = useState(false);
+  const [locationError, setLocationError] = useState<string | null>(null);
+
+  const setLocation = (latitude: string, longitude: string) => {
+    setValue('latitude', latitude, { shouldDirty: true, shouldValidate: true });
+    setValue('longitude', longitude, { shouldDirty: true, shouldValidate: true });
+  };
+  const fillCurrent = () => {
+    const failed = () => {
+      setLocating(false);
+      setLocationError('Could not get your location. Copy it from Google Maps instead.');
+    };
+    setLocationError(null);
+    if (!navigator.geolocation) return failed();
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        setLocating(false);
+        setLocation(coords.latitude.toFixed(6), coords.longitude.toFixed(6));
+      },
+      failed,
+      { enableHighAccuracy: true, timeout: 15_000 },
+    );
+  };
 
   const onSubmit = handleSubmit((values) => {
     const onError = (error: unknown) => setFormError(applyServerErrors(error, setError));
@@ -63,6 +115,48 @@ export function BranchForm({ branch, onDone }: { branch?: Branch; onDone: () => 
         <TextField label="City" error={errors.city?.message} {...register('city')} />
         <TextField label="Phone" type="tel" error={errors.phone?.message} {...register('phone')} />
       </div>
+      <fieldset className="space-y-3 rounded-lg border border-slate-200 p-4">
+        <legend className="px-1 text-sm font-medium text-slate-700">Location</legend>
+        <p className="text-sm text-slate-500">
+          Patients are sent to the branch nearest to them. In Google Maps, right-click the hospital and click
+          the numbers at the top to copy them, then paste into Latitude: both boxes fill in.
+        </p>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <TextField
+            label="Latitude"
+            placeholder="22.719568"
+            error={errors.latitude?.message}
+            {...register('latitude')}
+            onPaste={(e) => {
+              // Google Maps copies "22.719568, 75.857727".
+              const pair = e.clipboardData.getData('text').match(/^\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*$/);
+              if (!pair) return;
+              e.preventDefault();
+              setLocation(pair[1]!, pair[2]!);
+            }}
+          />
+          <TextField
+            label="Longitude"
+            placeholder="75.857727"
+            error={errors.longitude?.message}
+            {...register('longitude')}
+          />
+        </div>
+        <Button type="button" variant="secondary" size="sm" isLoading={locating} onClick={fillCurrent}>
+          <LocateFixed className="size-4" aria-hidden="true" />
+          I&apos;m at this branch now, use my location
+        </Button>
+        {locationError && <p className="text-sm text-red-600">{locationError}</p>}
+        <label className="flex items-start gap-2.5 text-sm text-slate-700">
+          <input type="checkbox" className="mt-0.5 size-4 accent-brand-600" {...register('isPrimary')} />
+          <span>
+            Main branch
+            <span className="block text-slate-500">
+              Shown to patients who don&apos;t share their location. Only one branch can be the main one.
+            </span>
+          </span>
+        </label>
+      </fieldset>
       <FormActions
         onCancel={onDone}
         isPending={create.isPending || update.isPending}

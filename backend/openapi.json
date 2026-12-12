@@ -1235,6 +1235,21 @@
           "phone": {
             "type": "string"
           },
+          "latitude": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "longitude": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "isPrimary": {
+            "type": "boolean"
+          },
           "isActive": {
             "type": "boolean"
           },
@@ -1252,6 +1267,9 @@
           "address",
           "city",
           "phone",
+          "latitude",
+          "longitude",
+          "isPrimary",
           "isActive",
           "createdAt",
           "updatedAt"
@@ -1282,6 +1300,25 @@
           "phone": {
             "type": "string",
             "pattern": "^\\+?[\\d\\s-]{7,20}$"
+          },
+          "latitude": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": -90,
+            "maximum": 90
+          },
+          "longitude": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": -180,
+            "maximum": 180
+          },
+          "isPrimary": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -1317,6 +1354,25 @@
           "phone": {
             "type": "string",
             "pattern": "^\\+?[\\d\\s-]{7,20}$"
+          },
+          "latitude": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": -90,
+            "maximum": 90
+          },
+          "longitude": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": -180,
+            "maximum": 180
+          },
+          "isPrimary": {
+            "type": "boolean"
           },
           "isActive": {
             "type": "boolean"
@@ -3496,6 +3552,9 @@
           "holdExpiresAt": {
             "type": "string"
           },
+          "holdSecondsLeft": {
+            "type": "integer"
+          },
           "symptoms": {
             "type": "string"
           },
@@ -3857,6 +3916,9 @@
           "enabled": {
             "type": "boolean"
           },
+          "minNoticeMinutes": {
+            "type": "integer"
+          },
           "paymentHoldMinutes": {
             "type": "integer"
           },
@@ -3887,6 +3949,7 @@
         },
         "required": [
           "enabled",
+          "minNoticeMinutes",
           "paymentHoldMinutes",
           "reminderMinutesBefore",
           "joinOpensMinutesBefore",
@@ -4112,6 +4175,11 @@
           "enabled": {
             "type": "boolean"
           },
+          "minNoticeMinutes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2880
+          },
           "paymentHoldMinutes": {
             "type": "integer",
             "minimum": 5,
@@ -4177,6 +4245,10 @@
             "maxLength": 2000
           },
           "familyMemberId": {
+            "type": "string",
+            "pattern": "^[a-f\\d]{24}$/i"
+          },
+          "replacesId": {
             "type": "string",
             "pattern": "^[a-f\\d]{24}$/i"
           }
@@ -15939,6 +16011,19 @@
             "required": true,
             "name": "date",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 2880
+            },
+            "required": false,
+            "name": "noticeMinutes",
+            "in": "query"
           }
         ],
         "responses": {
@@ -17413,6 +17498,105 @@
                     },
                     "data": {
                       "$ref": "#/components/schemas/Consultation"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/teleconsult/consultations/{id}/discard": {
+      "post": {
+        "tags": [
+          "Video consultations"
+        ],
+        "summary": "Put away an unpaid booking whose time ran out (patient)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "discarded": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "discarded"
+                      ]
                     }
                   },
                   "required": [

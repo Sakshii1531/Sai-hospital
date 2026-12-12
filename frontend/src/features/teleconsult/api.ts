@@ -18,6 +18,15 @@ type PrescriptionParams = QueryOf<'/teleconsult/prescriptions/mine'>;
 
 const base = '/teleconsult/consultations';
 
+/**
+ * The payment deadline in this device's own time, from the server's seconds left. A phone whose
+ * clock is wrong would otherwise see a fresh booking as run out (or the reverse).
+ */
+const onThisClock = (c: Consultation): Consultation =>
+  c.holdSecondsLeft === undefined
+    ? c
+    : { ...c, holdExpiresAt: new Date(Date.now() + c.holdSecondsLeft * 1000).toISOString() };
+
 export const teleconsultKeys = {
   all: ['teleconsult'] as const,
   settings: ['teleconsult', 'settings'] as const,
@@ -36,9 +45,13 @@ export const teleconsultApi = {
     http.patch<TeleconsultSettings>('/teleconsult/settings', body),
   myDoctor: () => http.get<{ doctor: { id: string; name: string } | null }>('/teleconsult/me/doctor'),
   book: (body: Schemas['BookConsultationRequest']) => http.post<Consultation>(base, body),
-  mine: (params: MineParams) => http.getPage<Consultation>(`${base}/mine`, { params }),
+  mine: async (params: MineParams) => {
+    const page = await http.getPage<Consultation>(`${base}/mine`, { params });
+    return { ...page, items: page.items.map(onThisClock) };
+  },
   list: (params: ListParams) => http.getPage<Consultation>(base, { params }),
-  get: (id: string) => http.get<Consultation>(`${base}/${id}`),
+  get: async (id: string) => onThisClock(await http.get<Consultation>(`${base}/${id}`)),
+  discard: ({ id }: { id: string }) => http.post<{ discarded: boolean }>(`${base}/${id}/discard`),
   history: (id: string) =>
     http.get<{
       items: {
@@ -162,6 +175,7 @@ export const useRemoveAttachment = () => useTeleconsultMutation(teleconsultApi.r
 export const useCompleteConsultation = () => useTeleconsultMutation(teleconsultApi.complete);
 export const useDoctorUnavailable = () => useTeleconsultMutation(teleconsultApi.doctorUnavailable);
 export const useCancelConsultation = () => useTeleconsultMutation(teleconsultApi.cancel);
+export const useDiscardConsultation = () => useTeleconsultMutation(teleconsultApi.discard);
 export const useRescheduleConsultation = () => useTeleconsultMutation(teleconsultApi.reschedule);
 export const useRetryRefund = () => useTeleconsultMutation(teleconsultApi.retryRefund);
 export const useConfirmRefund = () => useTeleconsultMutation(teleconsultApi.confirmRefund);

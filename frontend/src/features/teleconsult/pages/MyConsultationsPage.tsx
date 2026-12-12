@@ -25,7 +25,7 @@ const emptyBox = (text: string, cta?: boolean) => (
     </span>
     <p className="font-medium text-slate-800">{text}</p>
     {cta && (
-      <Link to="/video-consult/book" className={buttonStyles()}>
+      <Link to="/book-appointment?type=online" className={buttonStyles()}>
         <CalendarPlus className="size-4" aria-hidden="true" />
         Book a video consultation
       </Link>
@@ -45,7 +45,7 @@ export function MyConsultationsPage() {
         title="Video consultations"
         description="Online consultations with our doctors, and your prescriptions."
         actions={
-          <Link to="/video-consult/book" className={cn(buttonStyles(), 'hidden sm:inline-flex')}>
+          <Link to="/book-appointment?type=online" className={cn(buttonStyles(), 'hidden sm:inline-flex')}>
             <CalendarPlus className="size-4" aria-hidden="true" />
             Book new
           </Link>

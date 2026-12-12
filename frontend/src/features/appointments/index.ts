@@ -8,6 +8,7 @@ export {
   useQueueBoard,
   useSetAppointmentStatus,
 } from './api';
+export { BookingStep, DoctorOptions, SpecialityStep } from './components/BookingParts';
 export { DateStrip, SlotGrid } from './components/SlotPicker';
 export { AppointmentActionButton } from './components/AppointmentActionButton';
 export { AppointmentCard } from './components/AppointmentCard';

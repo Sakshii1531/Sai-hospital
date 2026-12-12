@@ -66,7 +66,7 @@ describe('time labels', () => {
     expect(startsInLabel('2026-12-11T12:00:00Z', now)).toBe('Starts in 2 h');
     expect(startsInLabel('2026-12-11T10:03:00Z', now)).toBe('Starts in 3 min');
     expect(startsInLabel('2026-12-11T10:00:00Z', now)).toBe('Starting now');
-    expect(startsInLabel('2026-12-11T09:56:00Z', now)).toBe('Started 4 min ago');
+    expect(startsInLabel('2026-12-11T09:56:00Z', now)).toBe('Slot time was 4 min ago');
   });
 
   it('holdCountdown shows mm:ss and stops at the deadline', () => {
@@ -82,14 +82,20 @@ describe('payment states', () => {
   const label = (c: Partial<Consultation>) => consultationDisplay(c as Consultation).label;
 
   it('names an unpaid booking for each side, and the rest the same for both', () => {
-    expect(label({ status: 'awaiting_payment', paymentState: 'pending' })).toBe('Payment pending');
+    expect(label({ status: 'awaiting_payment', paymentState: 'pending' })).toBe('Draft · payment pending');
     expect(label({ status: 'awaiting_payment', paymentState: 'pending', ...staff })).toBe('Awaiting payment');
     for (const side of [{}, staff]) {
       expect(label({ status: 'awaiting_payment', paymentState: 'failed', ...side })).toBe('Payment failed');
-      expect(label({ status: 'expired', paymentState: 'failed', ...side })).toBe('Payment failed');
-      expect(label({ status: 'expired', paymentState: 'expired', ...side })).toBe('Expired');
+      expect(label({ status: 'expired', paymentState: 'refunded', ...side })).toBe('Expired');
       expect(label({ status: 'scheduled', paymentState: 'paid', ...side })).toBe('Confirmed');
     }
+  });
+
+  it('tells the patient the time is up, and the hospital why', () => {
+    expect(label({ status: 'expired', paymentState: 'expired' })).toBe('Time is up');
+    expect(label({ status: 'expired', paymentState: 'failed' })).toBe('Time is up');
+    expect(label({ status: 'expired', paymentState: 'expired', ...staff })).toBe('Expired');
+    expect(label({ status: 'expired', paymentState: 'failed', ...staff })).toBe('Payment failed');
   });
 
   it('never says "booked" in the activity of an unpaid booking', () => {
@@ -161,6 +167,7 @@ describe('prescription form', () => {
 
 describe('policy settings form', () => {
   const ok = {
+    minNoticeMinutes: 30,
     paymentHoldMinutes: 15,
     reminderMinutesBefore: 30,
     joinOpensMinutesBefore: 10,

@@ -327,11 +327,9 @@ export const router = createBrowserRouter([
                     }),
                   },
                   {
+                    // Online and hospital bookings now share one page.
                     path: '/video-consult/book',
-                    lazy: async () => ({
-                      Component: (await import('@/features/teleconsult/pages/BookVideoConsultPage'))
-                        .BookVideoConsultPage,
-                    }),
+                    element: <Navigate to="/book-appointment?type=online" replace />,
                   },
                   {
                     // The call: device check, waiting room, the doctor.

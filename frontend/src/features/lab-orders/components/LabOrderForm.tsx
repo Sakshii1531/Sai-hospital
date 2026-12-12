@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { FormActions, SearchInput } from '@/components/data';
 import { Alert, SelectField, Spinner, TextAreaField, TextField } from '@/components/ui';
 import { ForWhomPicker } from '@/features/family';
-import { useBranchOptions } from '@/features/branches';
+import { BranchBar, useBranchOptions, useSelectedBranch } from '@/features/branches';
 import { useDiagnosticTests } from '@/features/diagnostics';
 import { PatientPicker } from '@/features/users';
 import { getErrorMessage } from '@/lib/api-error';
@@ -18,7 +18,7 @@ const offeredAt = (test: DiagnosticTest, branchId: string) => test.branches.some
 
 /**
  * Order tests at a branch for a visit date. Patients arrive with tests already picked from the
- * catalogue; the front desk also picks the patient.
+ * catalogue, at the branch the site works with for them; the front desk picks branch and patient.
  */
 export function LabOrderForm({
   forPatient,
@@ -33,6 +33,7 @@ export function LabOrderForm({
   onCancel: () => void;
 }) {
   const branches = useBranchOptions();
+  const selection = useSelectedBranch({ enabled: forPatient });
   const today = hospitalToday();
   const commonBranch = branches.find((b) => initialTests.every((t) => offeredAt(t, b.value)))?.value ?? '';
   const [patientId, setPatientId] = useState('');
@@ -44,7 +45,7 @@ export function LabOrderForm({
   const [familyMemberId, setFamilyMemberId] = useState('');
   const create = useCreateLabOrder();
 
-  const branchId = branchChoice || commonBranch;
+  const branchId = forPatient ? selection.branchId : branchChoice || commonBranch;
   const tests = useDiagnosticTests(
     { page: 1, limit: 100, isActive: 'true', branchId, search: search || undefined },
     { enabled: Boolean(branchId) },
@@ -80,14 +81,17 @@ export function LabOrderForm({
       {create.isError && <Alert tone="error">{getErrorMessage(create.error)}</Alert>}
       {!forPatient && <PatientPicker value={patientId} onChange={setPatientId} />}
       {forPatient && <ForWhomPicker value={familyMemberId} onChange={setFamilyMemberId} noun="test order" />}
+      {forPatient && <BranchBar selection={selection} />}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <SelectField
-          label="Branch"
-          placeholder="Choose branch"
-          value={branchId}
-          onChange={(e) => setBranchChoice(e.target.value)}
-          options={branches}
-        />
+        {!forPatient && (
+          <SelectField
+            label="Branch"
+            placeholder="Choose branch"
+            value={branchId}
+            onChange={(e) => setBranchChoice(e.target.value)}
+            options={branches}
+          />
+        )}
         <TextField
           label="Visit date"
           type="date"

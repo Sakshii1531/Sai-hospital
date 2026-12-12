@@ -40,6 +40,7 @@ import {
   joinProblem,
   joinWindow,
   MAX_ATTACHMENTS,
+  EXPIRED_DRAFT_HOURS,
   MAX_OPEN_HOLDS,
   paymentStateOf,
   percentOf,
@@ -392,7 +393,10 @@ async function toDto(
     doctor: appointment.doctor,
     startsAt: c.startsAt.toISOString(),
     endsAt: c.endsAt.toISOString(),
-    ...(c.status === 'awaiting_payment' && c.holdExpiresAt && { holdExpiresAt: c.holdExpiresAt.toISOString() }),
+    ...(c.status === 'awaiting_payment' && c.holdExpiresAt && {
+      holdExpiresAt: c.holdExpiresAt.toISOString(),
+      holdSecondsLeft: Math.max(0, Math.ceil((c.holdExpiresAt.getTime() - now.getTime()) / 1000)),
+    }),
     symptoms: c.symptoms,
     ...(c.concerns && { concerns: c.concerns }),
     attachments: c.attachments.map((f) => ({
@@ -539,6 +543,26 @@ onVideoPaymentFailed(async (appointmentId) => {
   ).exec();
 });
 
+// --- Drafts whose time ran out ---------------------------------------------------------------
+
+/** Never paid, and the time to pay is over. With a refund it isn't a draft: money moved. */
+const EXPIRED_DRAFT = { status: 'expired' as const, refund: { $exists: false }, discardedAt: { $exists: false } };
+
+/**
+ * Puts an expired draft away. A payment that still comes in for it is refunded instead of reviving
+ * the old time, since the patient has moved on. Nothing happens if it was paid or discarded meanwhile.
+ */
+async function discardDraft(c: Consultation) {
+  const discarded = await ConsultationModel.updateOne(
+    { _id: c._id, ...EXPIRED_DRAFT },
+    { $set: { discardedAt: new Date() }, $push: { events: event('discarded', 'patient') } },
+  ).exec();
+  if (discarded.modifiedCount)
+    await appointmentService.transitionVideo(c.appointmentId.toString(), ['cancelled'], 'cancelled', {
+      cancelReason: 'Not paid in time, discarded by the patient',
+    });
+}
+
 // --- The service ---------------------------------------------------------------------------
 
 export const teleconsultService = {
@@ -561,7 +585,16 @@ export const teleconsultService = {
     })
       .lean<Consultation>()
       .exec();
-    if (existing) return toDto(existing, viewer, policy);
+    // "Pick another slot" after the time ran out: this booking takes the old one's place.
+    const replaced = input.replacesId
+      ? await ConsultationModel.findOne({ _id: oid(input.replacesId), patientId: oid(actor.id), ...EXPIRED_DRAFT })
+          .lean<Consultation>()
+          .exec()
+      : null;
+    if (existing) {
+      if (replaced) await discardDraft(replaced);
+      return toDto(existing, viewer, policy);
+    }
 
     const holds = await ConsultationModel.countDocuments({ patientId: oid(actor.id), status: 'awaiting_payment' }).exec();
     if (holds >= MAX_OPEN_HOLDS)
@@ -575,7 +608,7 @@ export const teleconsultService = {
         time: input.time,
         ...(input.familyMemberId && { familyMemberId: input.familyMemberId }),
       },
-      policy.paymentHoldMinutes,
+      { holdMinutes: policy.paymentHoldMinutes, noticeMinutes: policy.minNoticeMinutes },
     );
     const free = a.status === 'booked';
     let created: Consultation;
@@ -590,6 +623,7 @@ export const teleconsultService = {
         ...(a.holdExpiresAt && { holdExpiresAt: a.holdExpiresAt }),
         symptoms: input.symptoms,
         ...(input.concerns && { concerns: input.concerns }),
+        ...(replaced && { attachments: replaced.attachments }),
         // Not "booked" until the payment is verified.
         events: [
           free
@@ -605,8 +639,19 @@ export const teleconsultService = {
       });
       throw err;
     }
+    if (replaced) await discardDraft(replaced);
     if (free) await notifyLater(created, (n) => teleconsultNotify.confirmed(created, n));
     return toDto(created, viewer, policy);
+  },
+
+  /** Patient: puts away their own unpaid booking whose time ran out. Safe to repeat. */
+  async discard(id: string, actor: AuthUser) {
+    const c = await load(id);
+    if ((await viewerOf(c, actor)).kind !== 'patient') throw AppError.notFound('Consultation not found');
+    if (c.status !== 'expired' || c.refund)
+      throw AppError.badRequest('Only an unpaid booking whose time is up can be discarded');
+    await discardDraft(c);
+    return { discarded: true };
   },
 
   async getById(id: string, actor: AuthUser) {
@@ -619,9 +664,18 @@ export const teleconsultService = {
   async listMine(patientId: string, { page, limit, scope }: MyConsultationsQuery, actor: AuthUser) {
     const policy = await teleconsultSettingsService.policy();
     await this.sweepPatient(patientId, policy);
+    const recent = new Date(Date.now() - EXPIRED_DRAFT_HOURS * 60 * 60_000);
+    // A draft whose time ran out stays on top for a day ("time is up, pick another slot"), then goes:
+    // it never becomes history, unless money moved (a late payment, refunded).
     const filter = {
       patientId: oid(patientId),
-      status: scope === 'upcoming' ? { $in: OPEN_STATUSES } : { $in: FINAL_STATUSES },
+      $or:
+        scope === 'upcoming'
+          ? [{ status: { $in: OPEN_STATUSES } }, { ...EXPIRED_DRAFT, holdExpiresAt: { $gt: recent } }]
+          : [
+              { status: { $in: FINAL_STATUSES.filter((s) => s !== 'expired') } },
+              { status: 'expired' as const, refund: { $exists: true } },
+            ],
     };
     const [items, total] = await Promise.all([
       ConsultationModel.find(filter)
@@ -983,6 +1037,8 @@ export const teleconsultService = {
     const moved = await appointmentService.moveVideo(c.appointmentId.toString(), slot, {
       from,
       countReschedule: decision.counts,
+      // The hospital may agree a closer time with the patient.
+      noticeMinutes: by === 'patient' ? policy.minNoticeMinutes : 0,
     });
     const updated = await transition(c._id, [c.status], {
       $set: {

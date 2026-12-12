@@ -101,6 +101,19 @@ export function useCompleteMockPayment() {
   });
 }
 
+/** Testing: checkout and its outcome in one go, through the same server steps as the test gateway page. */
+export function useMockPay() {
+  const refresh = useRefreshAll();
+  return useMutation({
+    mutationFn: async ({ item, outcome }: { item: PayableItem; outcome: 'success' | 'failure' }) => {
+      const checkout = await paymentsApi.checkout(item);
+      if (checkout.gateway !== 'mock') throw new Error('Test payments are switched off');
+      return paymentsApi.completeMock(checkout.paymentId, outcome);
+    },
+    onSettled: refresh,
+  });
+}
+
 /**
  * Online payment, end to end: create the order on our server, let the patient pay, then show the
  * result screen.

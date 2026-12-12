@@ -7,6 +7,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vites
 import { createApp } from '../../src/app.js';
 import { hospitalToday } from '../../src/core/time/hospital-time.js';
 import { AppointmentModel } from '../../src/modules/appointments/appointment.model.js';
+import { appointmentService } from '../../src/modules/appointments/index.js';
 import { hashPassword } from '../../src/modules/auth/password.js';
 import { InboxModel } from '../../src/modules/inbox/inbox.model.js';
 import { PaymentModel } from '../../src/modules/payments/payment.model.js';
@@ -536,6 +537,118 @@ describe('online video consultations', () => {
     expect(checkout.body.error.message).toMatch(/released/);
     expect((await book(other.token)).status).toBe(201);
     expect(await teleconsultService.sweep()).toEqual({}); // nothing more to do
+  });
+
+  /** Books, then lets the time to pay run out. */
+  async function bookAndRunOut(time = '10:00') {
+    const c = (await book(patient.token, time)).body.data as Consultation;
+    const holdExpiresAt = new Date(Date.now() - 1000);
+    await ConsultationModel.updateOne({ _id: c.id }, { holdExpiresAt }).exec();
+    await AppointmentModel.updateOne({ _id: c.appointment.id }, { holdExpiresAt }).exec();
+    await teleconsultService.sweep();
+    return c;
+  }
+  const mine = async (scope: string) =>
+    (await request(app).get(`${api}/consultations/mine?scope=${scope}`).set(as(patient.token)).expect(200)).body
+      .data as Consultation[];
+
+  it('keeps a draft whose time is up in view until the patient picks another slot', async () => {
+    mockRazorpay();
+    const held = (await book()).body.data as Consultation & { holdSecondsLeft: number };
+    expect(held.holdSecondsLeft).toBeGreaterThan(590);
+    expect(held.holdSecondsLeft).toBeLessThanOrEqual(600);
+    await ConsultationModel.deleteMany({}).exec();
+    await AppointmentModel.deleteMany({}).exec();
+
+    const old = await bookAndRunOut();
+    await ConsultationModel.updateOne(
+      { _id: old.id },
+      { attachments: [{ fileName: 'old.pdf', mimeType: 'application/pdf', size: 9, storageKey: 'k', provider: 'local' }] },
+    ).exec();
+    expect((await mine('upcoming')).map((c) => [c.id, c.status])).toEqual([[old.id, 'expired']]);
+    expect(await mine('past')).toEqual([]);
+
+    // Nobody else's draft can be replaced (or its documents taken)
+    const stranger = await book(other.token, '11:00', tomorrow, { replacesId: old.id });
+    expect(stranger.body.data.attachments).toEqual([]);
+
+    const next = await book(patient.token, '10:20', tomorrow, { replacesId: old.id });
+    expect(next.status).toBe(201);
+    expect(next.body.data.attachments).toMatchObject([{ fileName: 'old.pdf' }]);
+    expect((await mine('upcoming')).map((c) => c.id)).toEqual([next.body.data.id]);
+    expect(await mine('past')).toEqual([]);
+  });
+
+  it('discards a draft whose time is up, and refunds a payment that still comes in for it', async () => {
+    mockRazorpay();
+    const open = (await book(patient.token, '10:40')).body.data as Consultation;
+    const discard = (id: string, token = patient.token) =>
+      request(app).post(`${api}/consultations/${id}/discard`).set(as(token));
+    await discard(open.id).expect(400); // still time to pay
+
+    const c = (await book()).body.data as Consultation;
+    const checkout = await request(app)
+      .post('/api/v1/payments/checkout')
+      .set(as(patient.token))
+      .send({ purpose: 'appointment', referenceId: c.appointment.id })
+      .expect(201);
+    const holdExpiresAt = new Date(Date.now() - 1000);
+    await ConsultationModel.updateOne({ _id: c.id }, { holdExpiresAt }).exec();
+    await AppointmentModel.updateOne({ _id: c.appointment.id }, { holdExpiresAt }).exec();
+    await discard(c.id, other.token).expect(404);
+    await discard(c.id).expect(200);
+    await discard(c.id).expect(200); // repeating is fine
+    expect((await mine('upcoming')).map((x) => x.id)).toEqual([open.id]);
+
+    const orderId = checkout.body.data.razorpayOrderId;
+    await request(app)
+      .post('/api/v1/payments/verify')
+      .set(as(patient.token))
+      .send({ razorpayOrderId: orderId, razorpayPaymentId: 'pay_late', razorpaySignature: signature(orderId, 'pay_late') })
+      .expect(200);
+    expect(await get(c.id)).toMatchObject({ status: 'expired', paymentState: 'refunded' });
+    // Money moved, so the patient can find it in their history
+    expect((await mine('past')).map((x) => x.id)).toEqual([c.id]);
+  });
+
+  it('needs 30 minutes of notice for an online slot, and never holds it past its start', async () => {
+    const input = { patientId: patient.id, doctorId, date: tomorrow, time: '10:00' };
+    const start = new Date(`${tomorrow}T10:00:00+05:30`).getTime();
+    const rules = { holdMinutes: 60, noticeMinutes: 30 };
+    await expect(appointmentService.bookVideo(input, rules, new Date(start - 29 * MIN))).rejects.toThrow(/30 minutes/);
+    const ok = await appointmentService.bookVideo(input, rules, new Date(start - 30 * MIN));
+    expect(ok.holdExpiresAt?.getTime()).toBe(start);
+  });
+
+  it('applies the notice from the settings to booking, moving and the slot list, but not to staff', async () => {
+    const c = await bookAndPay('10:00', daysAhead(5));
+    const settings = await request(app)
+      .patch(`${api}/settings`)
+      .set(as(admin.token))
+      .send({ minNoticeMinutes: 2880 })
+      .expect(200);
+    expect(settings.body.data.minNoticeMinutes).toBe(2880);
+
+    const soon = await book(patient.token, '11:00'); // tomorrow: less than two days away
+    expect(soon.status).toBe(400);
+    expect(soon.body.error.message).toMatch(/notice/);
+    const open = async (extra: string) =>
+      (
+        await request(app)
+          .get(`/api/v1/appointments/availability?doctorId=${doctorId}&date=${tomorrow}${extra}`)
+          .set(as(patient.token))
+          .expect(200)
+      ).body.data.slots.filter((s: { available: boolean }) => s.available).length;
+    expect(await open('&noticeMinutes=2880')).toBe(0);
+    expect(await open('')).toBeGreaterThan(0); // hospital visits are not affected
+
+    const move = (token: string) =>
+      request(app)
+        .post(`${api}/consultations/${c.id}/reschedule`)
+        .set(as(token))
+        .send({ date: tomorrow, time: '11:00' });
+    await move(patient.token).expect(400);
+    await move(admin.token).expect(200);
   });
 
   it('revives a booking paid just after its hold ran out, when the slot is still free', async () => {

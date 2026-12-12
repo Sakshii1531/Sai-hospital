@@ -178,8 +178,8 @@ export const teleconsultNotify = {
     await toPatient(
       c,
       'expired',
-      'Booking not completed',
-      `Your video consultation with ${n.doctorName} for ${when(c)} was not confirmed because the payment was not completed in time, and the slot was released. No money was taken. You can book again at any time.`,
+      'Time is up: pick another slot',
+      `Your video consultation with ${n.doctorName} for ${when(c)} was not confirmed because the payment was not completed in time, and the slot was released. Please pick another slot to book it.`,
     );
   },
 

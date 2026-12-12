@@ -148,10 +148,13 @@ function daysBetween(from: string, to: string) {
   return Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
 }
 
-async function computeSlots(doctorId: string, date: string, now = new Date()) {
+/** `noticeMinutes`: slots starting sooner than this from now are not available (online consultations). */
+async function computeSlots(doctorId: string, date: string, now = new Date(), noticeMinutes = 0) {
   const doctor = await doctorService.getBookable(doctorId);
   const weekday = hospitalWeekday(date);
   const taken = await appointmentRepository.takenSlots(doctorId, date, now);
+
+  const earliest = now.getTime() + noticeMinutes * 60_000;
 
   const slots = doctor.schedule
     .filter((w) => w.day === weekday)
@@ -168,11 +171,19 @@ async function computeSlots(doctorId: string, date: string, now = new Date()) {
       return {
         time,
         startsAt: startsAt.toISOString(),
-        available: startsAt > now && !taken.has(startsAt.getTime()),
+        available: startsAt > now && startsAt.getTime() >= earliest && !taken.has(startsAt.getTime()),
       };
     });
 
   return { doctor, slots };
+}
+
+/** Refuses an online slot that starts too soon for the doctor to prepare and the patient to pay. */
+function assertNotice(startsAt: Date, noticeMinutes: number, now = new Date()) {
+  if (noticeMinutes > 0 && startsAt.getTime() < now.getTime() + noticeMinutes * 60_000)
+    throw AppError.badRequest(
+      `Online consultations need at least ${noticeMinutes} minutes' notice. Please pick a later time.`,
+    );
 }
 
 /**
@@ -348,9 +359,9 @@ registerPayable('appointment', {
 });
 
 export const appointmentService = {
-  async availability({ doctorId, date }: AvailabilityQuery): Promise<AvailabilityDto> {
+  async availability({ doctorId, date, noticeMinutes }: AvailabilityQuery): Promise<AvailabilityDto> {
     checkBookingWindow(date);
-    const { doctor, slots } = await computeSlots(doctorId, date);
+    const { doctor, slots } = await computeSlots(doctorId, date, new Date(), noticeMinutes);
     return { doctorId, date, slotMinutes: doctor.slotMinutes, fee: doctor.consultationFee, slots };
   },
 
@@ -660,11 +671,12 @@ export const appointmentService = {
 
   /**
    * Books a video consultation slot. With something to pay, the slot is held (pending_payment)
-   * for `holdMinutes` while the patient pays online; free ones (membership) are booked at once.
+   * for `holdMinutes` while the patient pays online, but never past its start; free ones
+   * (membership) are booked at once.
    */
   async bookVideo(
     input: { patientId: string; doctorId: string; date: string; time: string; familyMemberId?: string; notes?: string },
-    holdMinutes: number,
+    { holdMinutes, noticeMinutes = 0 }: { holdMinutes: number; noticeMinutes?: number },
     now = new Date(),
   ) {
     checkBookingWindow(input.date);
@@ -673,6 +685,7 @@ export const appointmentService = {
     const { doctor, slots } = await computeSlots(input.doctorId, input.date, now);
     const slot = slots.find((s) => s.time === input.time);
     if (!slot) throw AppError.badRequest('The doctor does not consult at this time');
+    assertNotice(new Date(slot.startsAt), noticeMinutes, now);
     if (!slot.available) throw AppError.conflict('This slot is no longer available, please pick another');
     const startsAt = new Date(slot.startsAt);
     // A run-out hold on this slot no longer counts: release it so the unique index lets us in.
@@ -700,7 +713,7 @@ export const appointmentService = {
         priority: hasBenefit(membership?.benefits, 'priority_appointments'),
         paymentStatus: free ? 'waived' : 'unpaid',
         status: free ? 'booked' : 'pending_payment',
-        ...(!free && { holdExpiresAt: new Date(now.getTime() + holdMinutes * 60_000) }),
+        ...(!free && { holdExpiresAt: new Date(Math.min(now.getTime() + holdMinutes * 60_000, startsAt.getTime())) }),
         ...(input.notes && { notes: input.notes }),
         bookedBy: 'patient',
       })
@@ -758,7 +771,11 @@ export const appointmentService = {
   async moveVideo(
     id: string,
     { date, time }: { date: string; time: string },
-    { from, countReschedule }: { from: AppointmentStatus[]; countReschedule: boolean },
+    {
+      from,
+      countReschedule,
+      noticeMinutes = 0,
+    }: { from: AppointmentStatus[]; countReschedule: boolean; noticeMinutes?: number },
   ) {
     const appointment = await this.getRecord(id);
     if (appointment.mode !== 'video' || !from.includes(appointment.status))
@@ -771,6 +788,7 @@ export const appointmentService = {
     const startsAt = new Date(slot.startsAt);
     if (startsAt.getTime() === appointment.startsAt.getTime())
       throw AppError.badRequest('Pick a different time from the current one');
+    assertNotice(startsAt, noticeMinutes);
     if (!slot.available) throw AppError.conflict('This slot is no longer available, please pick another');
     await appointmentRepository.releaseExpiredHolds({ doctorId, startsAt });
     let updated: Appointment | null;

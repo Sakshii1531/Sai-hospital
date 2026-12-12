@@ -3,7 +3,7 @@ import { CalendarCheck, IndianRupee, SearchX, Stethoscope, Users, X } from 'luci
 import { FilterSelect, Pagination, SearchInput } from '@/components/data';
 import { QueryState } from '@/components/feedback';
 import { buttonStyles } from '@/components/ui';
-import { useBranchOptions } from '@/features/branches';
+import { BranchBar, useSelectedBranch } from '@/features/branches';
 import { useDepartmentOptions } from '@/features/departments';
 import { useDoctors } from '@/features/doctors';
 import { orUndefined, useListParams } from '@/hooks/use-list-params';
@@ -12,21 +12,24 @@ import { cn } from '@/lib/cn';
 import { DoctorCard } from '../components/DoctorCard';
 import { BannerChip, PageBanner } from '../components/PageBanner';
 
-/** Public: browse doctors by speciality and branch, then book one. */
+/** Public: browse the nearest branch's doctors by speciality, then book one. */
 export function FindDoctorPage() {
   const { page, get, set } = useListParams();
   const departments = useDepartmentOptions();
-  const branches = useBranchOptions();
-  const query = useDoctors({
-    page,
-    limit: 12,
-    search: orUndefined(get('search')),
-    departmentId: orUndefined(get('departmentId')),
-    branchId: orUndefined(get('branchId')),
-  });
+  const selection = useSelectedBranch();
+  const query = useDoctors(
+    {
+      page,
+      limit: 12,
+      search: orUndefined(get('search')),
+      departmentId: orUndefined(get('departmentId')),
+      branchId: orUndefined(selection.branchId),
+    },
+    { enabled: selection.ready },
+  );
   const department = departments.find((d) => d.value === get('departmentId'));
-  const filtered = Boolean(get('search') || get('departmentId') || get('branchId'));
-  const clearFilters = () => set({ search: undefined, departmentId: undefined, branchId: undefined });
+  const filtered = Boolean(get('search') || get('departmentId'));
+  const clearFilters = () => set({ search: undefined, departmentId: undefined });
 
   return (
     <div className="space-y-6 sm:space-y-8">
@@ -50,23 +53,16 @@ export function FindDoctorPage() {
             placeholder="Search by doctor name or speciality"
           />
         </div>
-        <div className="grid grid-cols-2 gap-2 sm:flex sm:gap-3">
+        <div className="sm:flex sm:gap-3">
           <FilterSelect
             label="All specialities"
             value={get('departmentId')}
             onChange={(departmentId) => set({ departmentId })}
             options={departments}
           />
-          {branches.length > 1 && (
-            <FilterSelect
-              label="All branches"
-              value={get('branchId')}
-              onChange={(branchId) => set({ branchId })}
-              options={branches}
-            />
-          )}
         </div>
       </div>
+      <BranchBar selection={selection} onChange={() => set({ page: 1 })} className="px-1" />
 
       <QueryState
         query={query}
@@ -76,8 +72,10 @@ export function FindDoctorPage() {
             <span className="flex size-14 items-center justify-center rounded-2xl bg-brand-50 text-brand-600">
               <SearchX className="size-7" aria-hidden="true" />
             </span>
-            <p className="mt-4 text-base font-semibold text-slate-900">No doctors match these filters</p>
-            <p className="mt-1 text-sm text-slate-500">Try another speciality or clear the search.</p>
+            <p className="mt-4 text-base font-semibold text-slate-900">No doctors found at this branch</p>
+            <p className="mt-1 text-sm text-slate-500">
+              Try another speciality, clear the search or change the branch above.
+            </p>
             {filtered && (
               <button
                 type="button"

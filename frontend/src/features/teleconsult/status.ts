@@ -62,6 +62,13 @@ export const CONSULTATION_STATUS: Record<
  */
 export function consultationDisplay(c: Pick<Consultation, 'status' | 'paymentState' | 'patient'>) {
   const base = CONSULTATION_STATUS[c.status];
+  if (!c.patient && c.status === 'expired' && (c.paymentState === 'expired' || c.paymentState === 'failed'))
+    return {
+      ...base,
+      label: 'Time is up',
+      tone: 'warning' as const,
+      hint: 'You did not pay in time, so this slot was released.',
+    };
   if (c.paymentState === 'failed' && c.status === 'awaiting_payment')
     return {
       ...base,
@@ -78,7 +85,12 @@ export function consultationDisplay(c: Pick<Consultation, 'status' | 'paymentSta
       icon: CircleX,
       hint: 'The payment did not go through, so the slot was released. Please book again.',
     };
-  if (c.status === 'awaiting_payment' && !c.patient) return { ...base, label: 'Payment pending' };
+  if (c.status === 'awaiting_payment' && !c.patient) 
+    return {
+      ...base,
+      label: 'Draft · payment pending',
+      hint: 'Saved as a draft. It is booked only after you pay.',
+    };
   return base;
 }
 
@@ -137,7 +149,7 @@ export function cancelRefundText(c: Pick<Consultation, 'status' | 'cancelRefundA
   return `Under the hospital policy you will get ${formatCurrency(c.cancelRefundAmount)} back (${c.cancelRefundPercent}% of the fee).`;
 }
 
-/** "Starts in 1 h 5 min", "Starts in 3 min", "Started 4 min ago" (for the join card). */
+/** "Starts in 1 h 5 min", "Starts in 3 min", "Slot time was 4 min ago" (for the join card). */
 export function startsInLabel(startsAt: string, now = new Date()) {
   const diff = Math.round((new Date(startsAt).getTime() - now.getTime()) / 60_000);
   const span = (m: number) => {
@@ -147,8 +159,35 @@ export function startsInLabel(startsAt: string, now = new Date()) {
   };
   if (diff > 0) return `Starts in ${span(diff)}`;
   if (diff === 0) return 'Starting now';
-  return `Started ${span(-diff)} ago`;
+  return `Slot time was ${span(-diff)} ago`;
 }
+
+/** The patient never paid and the time is up: they pick another slot or discard it. */
+export const isExpiredDraft = (c: Pick<Consultation, 'status' | 'refund'>) => c.status === 'expired' && !c.refund;
+
+/** What "Pick another slot" carries to the booking page, so nothing is typed twice. */
+export interface DraftToRebook {
+  id: string;
+  symptoms: string;
+  concerns?: string;
+  familyMemberId?: string;
+}
+
+export const rebookLink = (c: Consultation) => ({
+  to: `/book-appointment?type=online&doctorId=${c.doctor.id}`,
+  state: {
+    draft: {
+      id: c.id,
+      symptoms: c.symptoms,
+      ...(c.concerns && { concerns: c.concerns }),
+      ...(c.appointment.forMember && { familyMemberId: c.appointment.forMember.id }),
+    } satisfies DraftToRebook,
+  },
+});
+
+/** The draft a "Pick another slot" link brought to the booking page, if any. */
+export const draftFromState = (state: unknown) =>
+  (state as { draft?: DraftToRebook } | null)?.draft;
 
 /** mm:ss left of a payment hold ("04:59"), or null once it has run out. */
 export function holdCountdown(holdExpiresAt: string | undefined, now = new Date()) {

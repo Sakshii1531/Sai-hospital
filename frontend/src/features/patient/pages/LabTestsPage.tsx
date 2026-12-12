@@ -20,6 +20,7 @@ import { EmptyState, QueryState } from '@/components/feedback';
 import { Button, Modal, PageHeader, StickyActionBar } from '@/components/ui';
 import { formatTurnaround, useDiagnosticCategories, useDiagnosticTests } from '@/features/diagnostics';
 import { useAuth } from '@/features/auth';
+import { BranchBar, useSelectedBranch } from '@/features/branches';
 import { addDoctorPath } from '@/features/combined-booking';
 import { LabOrderForm } from '@/features/lab-orders';
 import { orUndefined, useListParams } from '@/hooks/use-list-params';
@@ -151,12 +152,17 @@ function TestCard({
 export function LabTestsPage() {
   const { page, get, set } = useListParams();
   const categories = useDiagnosticCategories();
-  const query = useDiagnosticTests({
-    page,
-    limit: 12,
-    search: orUndefined(get('search')),
-    category: orUndefined(get('category')),
-  });
+  const selection = useSelectedBranch();
+  const query = useDiagnosticTests(
+    {
+      page,
+      limit: 12,
+      search: orUndefined(get('search')),
+      category: orUndefined(get('category')),
+      branchId: orUndefined(selection.branchId),
+    },
+    { enabled: selection.ready },
+  );
   const navigate = useNavigate();
   const location = useLocation();
   const { user } = useAuth();
@@ -187,6 +193,7 @@ export function LabTestsPage() {
         description="Blood tests, scans and more, with prices and how to prepare."
       />
       <SearchInput value={get('search')} onChange={(search) => set({ search })} placeholder="Search tests" />
+      <BranchBar selection={selection} onChange={() => set({ page: 1 })} />
       <CategoryTabs
         categories={categories.data ?? []}
         value={get('category')}
@@ -195,7 +202,7 @@ export function LabTestsPage() {
       <QueryState
         query={query}
         isEmpty={(d) => d.items.length === 0}
-        empty={<EmptyState title="No tests found" description="Try another search or category." />}
+        empty={<EmptyState title="No tests found" description="Try another search or category, or change the branch above." />}
       >
         {({ items, meta }) => (
           <div className="space-y-4">
@@ -244,7 +251,7 @@ export function LabTestsPage() {
           >
             <Building2 className="size-6 text-brand-600" aria-hidden="true" />
             <span className="font-semibold text-slate-900">Visit the hospital</span>
-            <span className="text-sm text-slate-600">Choose a branch and day, and give your sample at the lab.</span>
+            <span className="text-sm text-slate-600">Choose a day, and give your sample at the branch's lab.</span>
           </button>
           <button
             type="button"

@@ -101,6 +101,13 @@ export function registerTeleconsultDocs() {
   );
   path('get', one, 'One video consultation', { params: idParamsSchema }, successResponse(Consultation));
   path(
+    'post',
+    `${one}/discard`,
+    'Put away an unpaid booking whose time ran out (patient)',
+    { params: idParamsSchema },
+    successResponse(z.object({ discarded: z.boolean() })),
+  );
+  path(
     'get',
     `${one}/history`,
     "The same patient's earlier consultations (doctor / staff)",

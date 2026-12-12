@@ -63,7 +63,15 @@ export const AvailabilitySchema = z.object({
 });
 export type AvailabilityDto = z.infer<typeof AvailabilitySchema>;
 
-export const availabilityQuerySchema = z.object({ doctorId: objectIdSchema, date: dateOnlySchema });
+/** The longest notice online consultations can ask for: two days. */
+export const MAX_NOTICE_MINUTES = 2 * 24 * 60;
+
+export const availabilityQuerySchema = z.object({
+  doctorId: objectIdSchema,
+  date: dateOnlySchema,
+  /** Online consultations: slots starting sooner than this are not available. */
+  noticeMinutes: z.coerce.number().int().min(0).max(MAX_NOTICE_MINUTES).optional(),
+});
 export type AvailabilityQuery = z.infer<typeof availabilityQuerySchema>;
 
 export const bookAppointmentSchema = z.object({

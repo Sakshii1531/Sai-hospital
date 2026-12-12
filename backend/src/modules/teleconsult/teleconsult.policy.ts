@@ -8,6 +8,8 @@ import type { Consultation, ConsultationStatus, Participant } from './teleconsul
 /** The hospital's policies (Admin › Video consultations › Settings). */
 export interface TeleconsultPolicy {
   enabled: boolean;
+  /** The closest to now a patient can book or move to: notice for the doctor, and time to pay. */
+  minNoticeMinutes: number;
   /** How long a slot is held while the patient pays online. */
   paymentHoldMinutes: number;
   /** When the reminder goes out before the consultation. */
@@ -28,6 +30,7 @@ export interface TeleconsultPolicy {
 
 export const DEFAULT_POLICY: TeleconsultPolicy = {
   enabled: true,
+  minNoticeMinutes: 30,
   paymentHoldMinutes: 10,
   reminderMinutesBefore: 30,
   joinOpensMinutesBefore: 10,
@@ -46,6 +49,9 @@ export const MAX_ATTACHMENTS = 5;
 
 /** Unpaid holds one patient may have at a time (stops one person holding many slots). */
 export const MAX_OPEN_HOLDS = 2;
+
+/** A draft whose time ran out stays in the patient's list this long, unless they discard it or book again. */
+export const EXPIRED_DRAFT_HOURS = 24;
 
 /** A missed consultation can be moved for this many days after it. */
 export const MISSED_RESCHEDULE_DAYS = 7;

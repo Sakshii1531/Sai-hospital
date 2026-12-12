@@ -60,6 +60,9 @@ export const teleconsultController = {
   async getById(req: Request, res: Response) {
     sendSuccess(res, await teleconsultService.getById(id(req), currentUser(req)));
   },
+  async discard(req: Request, res: Response) {
+    sendSuccess(res, await teleconsultService.discard(id(req), currentUser(req)));
+  },
   async history(req: Request, res: Response) {
     sendSuccess(res, await teleconsultService.history(id(req), currentUser(req)));
   },

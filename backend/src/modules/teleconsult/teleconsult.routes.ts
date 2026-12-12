@@ -104,6 +104,8 @@ teleconsultRouter.get(
   c.history,
 );
 
+teleconsultRouter.post('/consultations/:id/discard', authorize('patient'), params, c.discard);
+
 // Patient documents (previous prescriptions, reports)
 teleconsultRouter.post(
   '/consultations/:id/attachments',

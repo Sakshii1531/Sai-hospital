@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import { paginationQuerySchema } from '../../core/http/pagination.js';
 import { dateOnlySchema, nameRefSchema, objectIdSchema, timeSchema } from '../../core/http/schemas.js';
-import { AppointmentSchema } from '../appointments/index.js';
+import { MAX_NOTICE_MINUTES, AppointmentSchema } from '../appointments/index.js';
 import {
   CONSULTATION_STATUSES,
   PARTICIPANTS,
@@ -15,6 +15,8 @@ import { PAYMENT_STATES } from './teleconsult.policy.js';
 
 export const TeleconsultSettingsSchema = z.object({
   enabled: z.boolean(),
+  /** Patients can only pick online slots that start at least this long from now. */
+  minNoticeMinutes: z.number().int(),
   paymentHoldMinutes: z.number().int(),
   reminderMinutesBefore: z.number().int(),
   joinOpensMinutesBefore: z.number().int(),
@@ -31,6 +33,7 @@ export type TeleconsultSettingsDto = z.infer<typeof TeleconsultSettingsSchema>;
 export const updateTeleconsultSettingsSchema = z
   .object({
     enabled: z.boolean(),
+    minNoticeMinutes: z.number().int().min(0).max(MAX_NOTICE_MINUTES),
     paymentHoldMinutes: z.number().int().min(5).max(60),
     reminderMinutesBefore: z.number().int().min(5).max(24 * 60),
     joinOpensMinutesBefore: z.number().int().min(0).max(60),
@@ -89,6 +92,8 @@ export const ConsultationSchema = z.object({
   endsAt: z.string(),
   /** awaiting_payment: when the held slot is released if the payment hasn't come in. */
   holdExpiresAt: z.string().optional(),
+  /** The same as a countdown, so it is right even when the device's clock is wrong. */
+  holdSecondsLeft: z.number().int().optional(),
   symptoms: z.string(),
   concerns: z.string().optional(),
   attachments: z.array(AttachmentSchema),
@@ -135,6 +140,8 @@ export const bookConsultationSchema = z.object({
   /** Anything else the doctor should know (history, current medicines...). */
   concerns: z.string().trim().max(2000).optional(),
   familyMemberId: objectIdSchema.optional(),
+  /** The patient's draft whose time ran out: its documents move to this booking and it is discarded. */
+  replacesId: objectIdSchema.optional(),
 });
 export type BookConsultationInput = z.infer<typeof bookConsultationSchema>;
 

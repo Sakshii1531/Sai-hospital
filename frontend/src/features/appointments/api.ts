@@ -5,7 +5,7 @@ import type { Appointment, MissedAppointments, QueryOf, QueueBoard, QueueStatus,
 
 type ListParams = QueryOf<'/appointments'>;
 type MineParams = QueryOf<'/appointments/mine'>;
-type AvailabilityParams = { doctorId: string; date: string };
+type AvailabilityParams = { doctorId: string; date: string; noticeMinutes?: number };
 
 export const appointmentKeys = {
   all: ['appointments'] as const,
@@ -62,12 +62,13 @@ export function useMyAppointments(params: MineParams, options: { enabled?: boole
 }
 
 export function useAvailability(params: Partial<AvailabilityParams>) {
-  const { doctorId, date } = params;
+  const { doctorId, date, noticeMinutes } = params;
   return useQuery({
-    queryKey: appointmentKeys.availability({ doctorId: doctorId ?? '', date: date ?? '' }),
-    queryFn: () => appointmentsApi.availability({ doctorId: doctorId!, date: date! }),
+    queryKey: appointmentKeys.availability({ doctorId: doctorId ?? '', date: date ?? '', noticeMinutes }),
+    queryFn: () => appointmentsApi.availability({ doctorId: doctorId!, date: date!, noticeMinutes }),
     enabled: Boolean(doctorId && date),
     staleTime: 15_000, // slots are taken by other patients: keep this fresh
+    refetchInterval: 60_000, // and close as their time comes
   });
 }
 

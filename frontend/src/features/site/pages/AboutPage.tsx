@@ -251,7 +251,7 @@ function Departments() {
   if (items.length === 0) return null;
   return (
     <section>
-      <SectionHeading title="Our departments" text="Specialist care across disciplines, under one roof." />
+      <SectionHeading title="Our specialities" text="Specialist care across disciplines, under one roof." />
       <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {items.map((d) => (
           <DepartmentLink key={d.id} to={`/doctors?departmentId=${d.id}`} name={d.name}>

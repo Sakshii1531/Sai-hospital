@@ -1,8 +1,8 @@
-import { Plus } from 'lucide-react';
+import { MapPinOff, Plus, Star } from 'lucide-react';
 
 import { ActiveToggle, DataTable, Pagination, SearchInput, type Column } from '@/components/data';
 import { EmptyState, QueryState } from '@/components/feedback';
-import { Button, Modal, PageHeader } from '@/components/ui';
+import { Badge, Button, Modal, PageHeader } from '@/components/ui';
 import { useEditor } from '@/hooks/use-editor';
 import { orUndefined, useListParams } from '@/hooks/use-list-params';
 import type { Branch } from '@/types/api';
@@ -23,6 +23,11 @@ export function BranchesPage() {
         <>
           <p className="font-medium">{b.name}</p>
           <p className="text-xs text-slate-500">{b.code}</p>
+          {b.isPrimary && (
+            <Badge tone="info" icon={Star}>
+              Main branch
+            </Badge>
+          )}
         </>
       ),
     },
@@ -32,6 +37,11 @@ export function BranchesPage() {
         <>
           <p>{b.address}</p>
           <p className="text-xs text-slate-500">{b.city}</p>
+          {b.latitude === null && (
+            <Badge tone="warning" icon={MapPinOff}>
+              Location not set
+            </Badge>
+          )}
         </>
       ),
     },

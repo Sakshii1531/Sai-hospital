@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { ItemPaymentBadge } from '@/features/payments';
 import { ForMemberTag } from '@/features/family';
 import { cn } from '@/lib/cn';
-import { formatCurrency, formatDate, formatTimeOfDay } from '@/lib/format';
+import { formatCurrency, formatDate, formatTimeOfDay, slotLength } from '@/lib/format';
 import { hospitalToday } from '@/lib/hospital-date';
 import type { Appointment } from '@/types/api';
 
@@ -58,7 +58,9 @@ export function AppointmentCard({
             <div className="flex items-center gap-1.5">
               <dt className="sr-only">Time</dt>
               <Clock className="size-4 text-slate-400" aria-hidden="true" />
-              <dd>{formatTimeOfDay(a.time)}</dd>
+              <dd>
+                {formatTimeOfDay(a.time)} · {slotLength(a)}
+              </dd>
             </div>
             <div className="flex items-center gap-1.5">
               <dt className="sr-only">Token</dt>

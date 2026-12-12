@@ -17,6 +17,9 @@ export const toBranchDto = (b: Branch): BranchDto => ({
   address: b.address,
   city: b.city,
   phone: b.phone,
+  latitude: b.latitude ?? null,
+  longitude: b.longitude ?? null,
+  isPrimary: b.isPrimary ?? false,
   isActive: b.isActive,
   createdAt: b.createdAt.toISOString(),
   updatedAt: b.updatedAt.toISOString(),
@@ -53,13 +56,16 @@ export const branchService = {
 
   async create(input: CreateBranchInput) {
     await assertUnique(input);
-    return toBranchDto(await branchRepository.create(input));
+    const branch = await branchRepository.create(input);
+    if (branch.isPrimary) await branchRepository.clearOtherPrimaries(branch._id);
+    return toBranchDto(branch);
   },
 
   async update(id: string, input: UpdateBranchInput) {
     await assertUnique(input, id);
     const branch = await branchRepository.updateById(id, input);
     if (!branch) throw AppError.notFound('Branch not found');
+    if (input.isPrimary) await branchRepository.clearOtherPrimaries(branch._id);
     return toBranchDto(branch);
   },
 };

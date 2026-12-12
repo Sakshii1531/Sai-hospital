@@ -7,7 +7,7 @@ import { formatDate, formatTimeOfDay } from '@/lib/format';
 import { hospitalToday } from '@/lib/hospital-date';
 import type { Consultation } from '@/types/api';
 
-import { useCancelConsultation, useDoctorUnavailable, useRescheduleConsultation } from '../api';
+import { useCancelConsultation, useDoctorUnavailable, useRescheduleConsultation, useTeleconsultSettings } from '../api';
 import { cancelRefundText } from '../status';
 
 type As = 'patient' | 'staff';
@@ -92,6 +92,9 @@ export function RescheduleConsultModal({
   as: As;
 }) {
   const move = useRescheduleConsultation();
+  const settings = useTeleconsultSettings();
+  // Staff may agree a closer time with the patient.
+  const noticeMinutes = as === 'patient' ? settings.data?.minNoticeMinutes : undefined;
   const [date, setDate] = useState(hospitalToday());
   const [time, setTime] = useState('');
   const used = c.appointment.rescheduleCount ?? 0;
@@ -115,7 +118,7 @@ export function RescheduleConsultModal({
             setTime('');
           }}
         />
-        <SlotGrid doctorId={c.doctor.id} date={date} value={time} onChange={setTime} />
+        <SlotGrid doctorId={c.doctor.id} date={date} value={time} onChange={setTime} noticeMinutes={noticeMinutes} />
         {move.isError && <Alert tone="error">{getErrorMessage(move.error)}</Alert>}
         <div className="flex items-center justify-end gap-2 border-t border-slate-200 pt-3">
           {time && (

@@ -20,6 +20,10 @@ export function formatTimeOfDay(time: string) {
   return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${suffix}`;
 }
 
+/** "15 min": how long a booked slot lasts. */
+export const slotLength = (slot: { startsAt: string; endsAt: string }) =>
+  `${Math.round((Date.parse(slot.endsAt) - Date.parse(slot.startsAt)) / 60_000)} min`;
+
 export const initials = (name: string) =>
   name
     .replace(/^Dr\.?\s+/i, '')

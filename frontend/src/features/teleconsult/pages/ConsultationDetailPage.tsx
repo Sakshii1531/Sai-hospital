@@ -1,21 +1,22 @@
-import { ArrowLeft, CalendarClock, CreditCard, Video, XCircle } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { ArrowLeft, CalendarClock, CalendarPlus, CreditCard, TimerOff, Trash2, Video, XCircle } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 
 import { QueryState } from '@/components/feedback';
-import { Alert, Button, Panel } from '@/components/ui';
-import { usePayOnline } from '@/features/payments';
+import { Alert, Button, buttonStyles, Panel } from '@/components/ui';
+import { MockPayButtons, usePayOnline } from '@/features/payments';
 import { getErrorMessage } from '@/lib/api-error';
-import { formatCurrency, formatDate } from '@/lib/format';
+import { formatCurrency, formatDate, slotLength } from '@/lib/format';
 import type { Consultation } from '@/types/api';
 
-import { useConsultation, usePrescription, useTeleconsultSettings } from '../api';
+import { useConsultation, useDiscardConsultation, usePrescription, useTeleconsultSettings } from '../api';
 import { ActivityPanel } from '../components/ActivityPanel';
 import { AttachmentsPanel } from '../components/AttachmentsPanel';
 import { CancelConsultModal, RescheduleConsultModal } from '../components/ConsultationModals';
 import { ConsultationStatusBadge } from '../components/ConsultationStatusBadge';
 import { PrescriptionView } from '../components/PrescriptionView';
-import { consultationDisplay, holdCountdown, refundLabel, startsInLabel } from '../status';
+import { consultationDisplay, holdCountdown, isExpiredDraft, rebookLink, refundLabel, startsInLabel } from '../status';
+import { useNow } from '../use-now';
 
 const EDITABLE_FILES = new Set<Consultation['status']>([
   'awaiting_payment',
@@ -24,16 +25,6 @@ const EDITABLE_FILES = new Set<Consultation['status']>([
   'in_progress',
   'doctor_unavailable',
 ]);
-
-/** Re-renders every `ms` (countdowns). */
-function useNow(ms: number) {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const t = window.setInterval(() => setNow(new Date()), ms);
-    return () => window.clearInterval(t);
-  }, [ms]);
-  return now;
-}
 
 /** A patient's video consultation: pay, upload documents, join, and afterwards the prescription. */
 export function ConsultationDetailPage() {
@@ -59,6 +50,44 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
+/** The time to pay ran out: say so, and offer a new slot (with everything filled in) or to drop it. */
+function TimeUp({ consultation: c }: { consultation: Consultation }) {
+  const navigate = useNavigate();
+  const discard = useDiscardConsultation();
+  const rebook = rebookLink(c);
+  return (
+    <div role="alert" className="mt-4 space-y-3 rounded-lg bg-amber-50 p-4 ring-1 ring-amber-200">
+      <div className="flex items-start gap-2.5">
+        <TimerOff className="mt-0.5 size-5 shrink-0 text-amber-700" aria-hidden="true" />
+        <div className="text-sm text-amber-900">
+          <p className="font-semibold">Time is up. Please select another slot</p>
+          <p className="mt-0.5">
+            {c.paymentState === 'failed' ? 'The payment did not go through' : 'The payment was not completed'} in
+            time, so this slot was released. Your details and documents are kept for the new slot.
+          </p>
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Link to={rebook.to} state={rebook.state} className={buttonStyles()}>
+          <CalendarPlus className="size-4" aria-hidden="true" />
+          Select another slot
+        </Link>
+        <Button
+          variant="ghost"
+          isLoading={discard.isPending}
+          onClick={() =>
+            discard.mutate({ id: c.id }, { onSuccess: () => navigate('/my-consultations', { replace: true }) })
+          }
+        >
+          <Trash2 className="size-4" aria-hidden="true" />
+          Discard
+        </Button>
+      </div>
+      {discard.isError && <Alert tone="error">{getErrorMessage(discard.error)}</Alert>}
+    </div>
+  );
+}
+
 function Detail({ consultation: c }: { consultation: Consultation }) {
   const navigate = useNavigate();
   const justBooked = (useLocation().state as { booked?: boolean } | null)?.booked;
@@ -70,6 +99,11 @@ function Detail({ consultation: c }: { consultation: Consultation }) {
   const hold = c.status === 'awaiting_payment' ? holdCountdown(c.holdExpiresAt, now) : null;
   const refund = refundLabel(c.refund);
   const info = consultationDisplay(c);
+  // The slot's time has come but nobody has joined yet: it hasn't "started".
+  const joinText =
+    c.status === 'scheduled' && new Date(c.startsAt) <= now
+      ? `Your slot was at ${formatDate(c.startsAt, { hour: 'numeric', minute: '2-digit' })}. Join now.`
+      : startsInLabel(c.startsAt, now);
 
   return (
     <>
@@ -87,7 +121,7 @@ function Detail({ consultation: c }: { consultation: Consultation }) {
 
         {justBooked && hold && c.paymentState === 'pending' && (
           <Alert tone="success" className="mt-3">
-            Your slot is held. Add any reports below, then pay to confirm it.
+            Saved as a draft and your slot is held. Add any reports below, then pay to book it.
           </Alert>
         )}
 
@@ -99,7 +133,7 @@ function Detail({ consultation: c }: { consultation: Consultation }) {
                   Pay within <span className="font-mono font-semibold tabular-nums">{hold}</span> to keep this slot.
                 </>
               ) : (
-                'The time to pay has run out, so this slot is being released. If you have just paid, this page updates by itself in a moment.'
+                'Time is up, so this slot is being released. If you have just paid, this page updates by itself in a moment.'
               )}
             </p>
             {hold && (
@@ -111,9 +145,12 @@ function Detail({ consultation: c }: { consultation: Consultation }) {
                 {c.paymentState === 'failed' ? 'Try again: pay' : 'Pay'} {formatCurrency(c.appointment.fee)} and confirm
               </Button>
             )}
+            {hold && <MockPayButtons item={{ purpose: 'appointment', referenceId: c.appointment.id }} />}
             {pay.isError && <Alert tone="error">{getErrorMessage(pay.error)}</Alert>}
           </div>
         )}
+
+        {isExpiredDraft(c) && <TimeUp consultation={c} />}
 
         {(c.status === 'scheduled' || c.status === 'waiting' || c.status === 'in_progress') && (
           <div className="mt-4 flex flex-wrap items-center gap-3 rounded-lg bg-brand-50 p-3">
@@ -122,7 +159,7 @@ function Detail({ consultation: c }: { consultation: Consultation }) {
               {c.status === 'scheduled' ? 'Join video consultation' : 'Rejoin video consultation'}
             </Button>
             <p className="text-sm text-slate-700">
-              {c.canJoin ? startsInLabel(c.startsAt, now) : (c.joinBlockedReason ?? startsInLabel(c.startsAt, now))}
+              {c.canJoin ? joinText : (c.joinBlockedReason ?? startsInLabel(c.startsAt, now))}
             </p>
           </div>
         )}
@@ -177,6 +214,7 @@ function Detail({ consultation: c }: { consultation: Consultation }) {
       <Panel title="Details">
         <dl className="divide-y divide-slate-100">
           {c.appointment.forMember && <Row label="For">{c.appointment.forMember.name}</Row>}
+          <Row label="Duration">{slotLength(c)}</Row>
           <Row label="Symptoms">
             <span className="whitespace-pre-line">{c.symptoms}</span>
           </Row>

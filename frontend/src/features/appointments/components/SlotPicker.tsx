@@ -1,4 +1,4 @@
-import { Moon, Sun, Sunrise, type LucideIcon } from 'lucide-react';
+import { Clock, Moon, Sun, Sunrise, type LucideIcon } from 'lucide-react';
 
 import { Alert, Spinner } from '@/components/ui';
 import { cn } from '@/lib/cn';
@@ -64,25 +64,39 @@ export function SlotGrid({
   date,
   value,
   onChange,
+  noticeMinutes,
 }: {
   doctorId: string;
   date: string;
   value: string;
   onChange: (time: string) => void;
+  /** Online consultations: slots starting sooner than this can't be picked. */
+  noticeMinutes?: number;
 }) {
-  const availability = useAvailability({ doctorId, date });
+  const availability = useAvailability({ doctorId, date, noticeMinutes: noticeMinutes || undefined });
 
   if (availability.isPending) return <Spinner className="size-5 text-brand-600" />;
   if (availability.isError) return <Alert tone="error">Couldn't load slots. Try another date.</Alert>;
 
-  const { slots } = availability.data;
+  const { slots, slotMinutes } = availability.data;
   if (slots.length === 0)
     return <p className="text-sm text-slate-500">The doctor has no OPD hours on this day.</p>;
   if (!slots.some((s) => s.available))
-    return <p className="text-sm text-slate-500">Fully booked on this day. Please pick another date.</p>;
+    return <p className="text-sm text-slate-500">No open slots left on this day. Please pick another date.</p>;
 
   return (
     <div className="space-y-4">
+      <p className="flex items-center gap-1.5 text-sm text-slate-700">
+        <Clock className="size-4 text-brand-600" aria-hidden="true" />
+        <span>
+          Consultation duration: <span className="font-semibold">{slotMinutes} minutes</span>
+        </span>
+      </p>
+      {Boolean(noticeMinutes) && date === hospitalToday() && (
+        <p className="text-xs text-slate-500">
+          Online slots can be booked up to {noticeMinutes} minutes before they start.
+        </p>
+      )}
       {PARTS.map(({ label, icon: Icon, from, to }) => {
         const part = slots.filter((s) => {
           const hour = Number(s.time.slice(0, 2));

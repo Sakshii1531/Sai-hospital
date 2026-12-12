@@ -71,6 +71,8 @@ export interface Consultation {
   startsAt: Date;
   endsAt: Date;
   holdExpiresAt?: Date;
+  /** An unpaid booking whose time ran out, put away by the patient (the hospital still sees it). */
+  discardedAt?: Date;
   /** The gateway reported a failed attempt, and none has succeeded since. */
   paymentFailedAt?: Date;
   symptoms: string;
@@ -131,6 +133,7 @@ const consultationSchema = new Schema<Consultation>(
     startsAt: { type: Date, required: true },
     endsAt: { type: Date, required: true },
     holdExpiresAt: { type: Date },
+    discardedAt: { type: Date },
     paymentFailedAt: { type: Date },
     symptoms: { type: String, required: true, trim: true },
     concerns: { type: String, trim: true },
@@ -291,6 +294,7 @@ export interface TeleconsultSettings {
   _id: Types.ObjectId;
   key: 'teleconsult';
   enabled: boolean;
+  minNoticeMinutes: number;
   paymentHoldMinutes: number;
   reminderMinutesBefore: number;
   joinOpensMinutesBefore: number;
@@ -307,6 +311,7 @@ const settingsSchema = new Schema<TeleconsultSettings>(
   {
     key: { type: String, enum: ['teleconsult'], required: true, unique: true },
     enabled: { type: Boolean },
+    minNoticeMinutes: { type: Number },
     paymentHoldMinutes: { type: Number },
     reminderMinutesBefore: { type: Number },
     joinOpensMinutesBefore: { type: Number },

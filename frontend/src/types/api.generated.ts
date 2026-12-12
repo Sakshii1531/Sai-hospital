@@ -3658,6 +3658,7 @@ export interface paths {
                 query: {
                     doctorId: string;
                     date: string;
+                    noticeMinutes?: number | null;
                 };
                 header?: never;
                 path?: never;
@@ -4722,6 +4723,86 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teleconsult/consultations/{id}/discard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Put away an unpaid booking whose time ran out (patient) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: {
+                                discarded: boolean;
+                            };
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -15389,6 +15470,9 @@ export interface components {
             address: string;
             city: string;
             phone: string;
+            latitude: number | null;
+            longitude: number | null;
+            isPrimary: boolean;
             isActive: boolean;
             createdAt: string;
             updatedAt: string;
@@ -15399,6 +15483,9 @@ export interface components {
             address: string;
             city: string;
             phone: string;
+            latitude?: number | null;
+            longitude?: number | null;
+            isPrimary?: boolean;
         };
         UpdateBranchRequest: {
             name?: string;
@@ -15406,6 +15493,9 @@ export interface components {
             address?: string;
             city?: string;
             phone?: string;
+            latitude?: number | null;
+            longitude?: number | null;
+            isPrimary?: boolean;
             isActive?: boolean;
         };
         Department: {
@@ -15928,6 +16018,7 @@ export interface components {
             startsAt: string;
             endsAt: string;
             holdExpiresAt?: string;
+            holdSecondsLeft?: number;
             symptoms: string;
             concerns?: string;
             attachments: {
@@ -16017,6 +16108,7 @@ export interface components {
         };
         TeleconsultSettings: {
             enabled: boolean;
+            minNoticeMinutes: number;
             paymentHoldMinutes: number;
             reminderMinutesBefore: number;
             joinOpensMinutesBefore: number;
@@ -16075,6 +16167,7 @@ export interface components {
         };
         UpdateTeleconsultSettingsRequest: {
             enabled?: boolean;
+            minNoticeMinutes?: number;
             paymentHoldMinutes?: number;
             reminderMinutesBefore?: number;
             joinOpensMinutesBefore?: number;
@@ -16091,6 +16184,7 @@ export interface components {
             symptoms: string;
             concerns?: string;
             familyMemberId?: string;
+            replacesId?: string;
         };
         ConsultationFileLink: {
             url: string;

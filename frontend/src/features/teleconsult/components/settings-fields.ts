@@ -4,7 +4,8 @@ export type NumberKey = Exclude<keyof TeleconsultSettings, 'enabled' | 'reschedu
 
 /** Each number setting: label, hint and the range the server accepts. */
 export const NUMBER_FIELDS: Array<{ key: NumberKey; label: string; hint: string; min: number; max: number }> = [
-  { key: 'paymentHoldMinutes', label: 'Hold slot for payment (min)', hint: 'Released if not paid by then.', min: 5, max: 60 },
+  { key: 'minNoticeMinutes', label: 'Book at least (min before start)', hint: 'Closer online slots are not offered to patients.', min: 0, max: 2880 },
+  { key: 'paymentHoldMinutes', label: 'Hold slot for payment (min)', hint: 'Released if not paid by then, or at the start.', min: 5, max: 60 },
   { key: 'reminderMinutesBefore', label: 'Reminder before start (min)', hint: 'Sent to the patient and the doctor.', min: 5, max: 1440 },
   { key: 'joinOpensMinutesBefore', label: 'Room opens before start (min)', hint: 'When "Join" becomes available.', min: 0, max: 60 },
   { key: 'graceMinutes', label: 'Grace period (min)', hint: 'Wait this long before marking a no-show.', min: 5, max: 60 },

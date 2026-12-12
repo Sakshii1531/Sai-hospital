@@ -202,8 +202,36 @@ describe('patient sign-in with mobile OTP', () => {
     }
   });
 
-  it('accepts Indian mobile numbers only', async () => {
-    for (const mobile of ['12345', '5876543210', '+1 415 555 0100', 'abcdefghij']) {
+  it('signs any number in with the fixed code when MOCK_OTP is on, even on production without SMS', async () => {
+    const appEnv = env.APP_ENV;
+    env.APP_ENV = 'production';
+    env.MOCK_OTP = true;
+    try {
+      for (const mobile of [MOBILE, '+14155550100']) {
+        const sent = await request(app).post('/api/v1/auth/otp/request').send({ mobile }).expect(200);
+        expect(sent.body.data.devCode).toBeUndefined();
+        await verify(mobile, '000000').expect(400);
+        expect((await verify(mobile, '123456').expect(200)).body.data.status).toBe('new_user');
+      }
+    } finally {
+      env.APP_ENV = appEnv;
+      env.MOCK_OTP = false;
+    }
+  });
+
+  it('keeps the same 10 digits in two countries as two accounts', async () => {
+    const india = await signUp(MOBILE);
+    const abroad = await signUp(`+1${MOBILE}`);
+    expect(abroad.body.data.user.mobile).toBe(`+1${MOBILE}`);
+    expect(abroad.body.data.user.id).not.toBe(india.body.data.user.id);
+    expect((await signInAgain(`+1${MOBILE}`)).body.data.user.id).toBe(abroad.body.data.user.id);
+    expect((await signInAgain(`+91 ${MOBILE}`.replace(/\D/g, '').slice(2))).body.data.user.id).toBe(india.body.data.user.id);
+  });
+
+  it('accepts 10-digit mobiles with a supported country code only', async () => {
+    const sent = await request(app).post('/api/v1/auth/otp/request').send({ mobile: '+1 415 555 0100' }).expect(200);
+    expect(sent.body.data.mobile).toBe('+1 41555 50100');
+    for (const mobile of ['12345', '5876543210', '+91 5876543210', '+1 415 555 010', '+999 4155550100', 'abcdefghij']) {
       const res = await request(app).post('/api/v1/auth/otp/request').send({ mobile }).expect(422);
       expect(res.body.error.details[0].path).toBe('mobile');
     }

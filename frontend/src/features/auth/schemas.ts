@@ -19,16 +19,14 @@ export const loginSchema = z.object({
 
 export type LoginFormValues = z.infer<typeof loginSchema>;
 
-/** An Indian mobile: 10 digits starting 6-9, typed with or without +91, spaces or dashes. */
-export const mobileSchema = z
-  .string()
-  .trim()
-  .min(1, 'Enter your mobile number')
-  .transform((v) => {
-    const digits = v.replace(/[\s\-()]/g, '');
-    return /^(?:\+91|91|0)?([6-9]\d{9})$/.exec(digits)?.[1] ?? digits;
-  })
-  .pipe(z.string().regex(/^[6-9]\d{9}$/, 'Enter a valid 10-digit mobile number'));
+/** The country and the 10 digits of a mobile. Indian mobiles start with 6 to 9. */
+export const mobileFormSchema = z
+  .object({ country: z.string(), mobile: z.string().min(1, 'Enter your mobile number') })
+  .refine((v) => !v.mobile || (v.country === 'IN' ? /^[6-9]\d{9}$/ : /^[1-9]\d{9}$/).test(v.mobile), {
+    path: ['mobile'],
+    message: 'Enter a valid 10-digit mobile number',
+  });
+export type MobileFormValues = z.infer<typeof mobileFormSchema>;
 
 export const otpCodeSchema = z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code');
 

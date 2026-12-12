@@ -110,6 +110,15 @@ const envSchema = z.object({
         ),
     ),
 
+  // true: every mobile number signs in with MOCK_OTP_CODE and no SMS is sent, for testing. Works in
+  // any environment. Never leave it on with real patients: anyone who knows the code can open any
+  // patient's account with just their mobile number.
+  MOCK_OTP: z.stringbool().default(false),
+  MOCK_OTP_CODE: z
+    .string()
+    .regex(/^\d{6}$/, 'Use a 6-digit code')
+    .default('123456'),
+
   // Video consultations (WebRTC). Browsers connect directly; STUN finds their public address.
   // Patients behind strict mobile / office networks also need a TURN relay (e.g. coturn, or a
   // hosted one such as Twilio / Metered / Cloudflare): comma-separated turn: / turns: URLs.

@@ -11,7 +11,7 @@ export const UserSchema = z.object({
   name: z.string(),
   /** Staff always have one; for patients it is an optional contact address. */
   email: z.email().optional(),
-  /** Patients: the verified mobile they sign in with, 10 digits. */
+  /** Patients: the verified mobile they sign in with: 10 digits, or "+14155550100" outside India. */
   mobile: z.string().optional(),
   role: z.enum(ROLES),
   /** Staff accounts: their admin role (see /roles). */

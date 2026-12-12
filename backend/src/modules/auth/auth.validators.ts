@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { emailSchema } from '../../core/http/schemas.js';
+import { parseMobile } from '../../core/mobile.js';
 import { AccessSchema } from '../roles/index.js';
 import { UserSchema } from '../users/index.js';
 
@@ -8,19 +9,19 @@ import { UserSchema } from '../users/index.js';
 const newPasswordSchema = z.string().min(8, 'Password must be at least 8 characters').max(72);
 
 /**
- * An Indian mobile number, in any common spelling ("98765 43210", "+91-98765-43210",
- * "098765 43210"), stored as its 10 digits.
+ * A mobile number: Indian, in any common spelling ("98765 43210", "+91-98765-43210",
+ * "098765 43210"), or with the code of another supported country ("+1 415 555 0100").
  */
 export const mobileSchema = z
   .string()
   .trim()
   .max(20)
-  .transform((v) => {
-    const digits = v.replace(/[\s\-()]/g, '');
-    const m = /^(?:\+91|91|0)?([6-9]\d{9})$/.exec(digits);
-    return m ? m[1]! : digits;
-  })
-  .pipe(z.string().regex(/^[6-9]\d{9}$/, 'Enter a valid 10-digit mobile number'));
+  .transform((v, ctx) => {
+    const mobile = parseMobile(v);
+    if (mobile) return mobile;
+    ctx.addIssue({ code: 'custom', message: 'Enter a valid 10-digit mobile number' });
+    return z.NEVER;
+  });
 
 /** Patients: step 1, text a code to this mobile. */
 export const requestOtpSchema = z.object({ mobile: mobileSchema });

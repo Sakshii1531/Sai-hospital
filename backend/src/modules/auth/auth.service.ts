@@ -7,6 +7,7 @@ import { AppError } from '../../core/errors.js';
 import { TERMS_VERSION } from '../../core/legal.js';
 import { logger } from '../../core/logger.js';
 import { sendMail } from '../../infra/mailer.js';
+import { displayMobile } from '../../core/mobile.js';
 import { notificationService } from '../notifications/index.js';
 import { roleService, type AccessDto } from '../roles/index.js';
 import { settingsService } from '../settings/index.js';
@@ -20,7 +21,7 @@ import type {
   ResetPasswordInput,
   VerifyOtpInput,
 } from './auth.validators.js';
-import { displayMobile, otpService } from './otp.service.js';
+import { otpService } from './otp.service.js';
 import { hashPassword, verifyPassword } from './password.js';
 import { sessionRepository } from './session.repository.js';
 

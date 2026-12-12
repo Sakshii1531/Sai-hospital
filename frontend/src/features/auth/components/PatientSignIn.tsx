@@ -1,8 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ArrowRight, Mail, MessageSquareText, Phone, User } from 'lucide-react';
+import { ArrowRight, ChevronDown, Mail, MessageSquareText, Phone, User } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { z } from 'zod';
 
 import { Alert, Button, TextField } from '@/components/ui';
 import { LegalLink } from '@/features/legal';
@@ -12,7 +11,14 @@ import { applyServerErrors } from '@/lib/form';
 import type { Schemas } from '@/types/api';
 
 import { useCompleteSignup, useRequestOtp, useVerifyOtp } from '../hooks/use-auth';
-import { mobileSchema, otpCodeSchema, signupDetailsSchema, type SignupDetailsValues } from '../schemas';
+import { COUNTRIES, countryOf, tenDigits, toApiMobile } from '../countries';
+import {
+  mobileFormSchema,
+  otpCodeSchema,
+  signupDetailsSchema,
+  type MobileFormValues,
+  type SignupDetailsValues,
+} from '../schemas';
 import { AUTH_FIELD } from './field';
 
 type OtpSent = Schemas['OtpSent'];
@@ -28,7 +34,7 @@ const primaryButton =
  * Once signed in, the guest-only route sends them on (back to where they came from).
  */
 export function PatientSignIn({ onStepChange }: { onStepChange?: (step: 'mobile' | 'code' | 'details') => void }) {
-  const [mobile, setMobile] = useState('');
+  const [number, setNumber] = useState<MobileFormValues>({ country: 'IN', mobile: '' });
   const [sent, setSent] = useState<OtpSent | null>(null);
   /** Each code sent starts the code step afresh (empty box, new resend timer). */
   const [sends, setSends] = useState(0);
@@ -42,7 +48,7 @@ export function PatientSignIn({ onStepChange }: { onStepChange?: (step: 'mobile'
     return (
       <CodeStep
         key={sends}
-        mobile={mobile}
+        mobile={toApiMobile(number.country, number.mobile)}
         sent={sent}
         onResent={(result) => {
           setSent(result);
@@ -55,9 +61,9 @@ export function PatientSignIn({ onStepChange }: { onStepChange?: (step: 'mobile'
   }
   return (
     <MobileStep
-      initial={mobile}
-      onSent={(number, result) => {
-        setMobile(number);
+      initial={number}
+      onSent={(entered, result) => {
+        setNumber(entered);
         setSent(result);
         setSends((n) => n + 1);
       }}
@@ -65,26 +71,33 @@ export function PatientSignIn({ onStepChange }: { onStepChange?: (step: 'mobile'
   );
 }
 
-function MobileStep({ initial, onSent }: { initial: string; onSent: (mobile: string, sent: OtpSent) => void }) {
+function MobileStep({
+  initial,
+  onSent,
+}: {
+  initial: MobileFormValues;
+  onSent: (number: MobileFormValues, sent: OtpSent) => void;
+}) {
   const request = useRequestOtp();
   const [formError, setFormError] = useState<string | null>(null);
-  const schema = z.object({ mobile: mobileSchema });
   const {
     register,
     handleSubmit,
     setError,
+    setValue,
+    getValues,
     formState: { errors },
-  } = useForm<z.input<typeof schema>, unknown, z.output<typeof schema>>({
-    resolver: zodResolver(schema),
-    defaultValues: { mobile: initial },
-  });
+  } = useForm<MobileFormValues>({ resolver: zodResolver(mobileFormSchema), defaultValues: initial });
+  const [country, setCountry] = useState(countryOf(initial.country));
+  const countryField = register('country');
+  const mobileField = register('mobile');
 
-  const onSubmit = handleSubmit(({ mobile }) => {
+  const onSubmit = handleSubmit((number) => {
     setFormError(null);
     request.mutate(
-      { mobile },
+      { mobile: toApiMobile(number.country, number.mobile) },
       {
-        onSuccess: (result) => onSent(mobile, result),
+        onSuccess: (result) => onSent(number, result),
         onError: (error) => setFormError(applyServerErrors(error, setError)),
       },
     );
@@ -93,20 +106,60 @@ function MobileStep({ initial, onSent }: { initial: string; onSent: (mobile: str
   return (
     <form onSubmit={onSubmit} noValidate className="space-y-4">
       {formError && <Alert tone="error">{formError}</Alert>}
-      <TextField
-        label="Mobile number"
-        type="tel"
-        inputMode="tel"
-        autoComplete="tel-national"
-        placeholder="98765 43210"
-        maxLength={20}
-        autoFocus
-        icon={<Phone />}
-        className={AUTH_FIELD}
-        hint={errors.mobile ? undefined : "We'll text you a 6-digit code to sign in."}
-        error={errors.mobile?.message}
-        {...register('mobile')}
-      />
+      <div className="flex items-start gap-2">
+        <div className="shrink-0 space-y-1.5">
+          <label htmlFor="sign-in-country" className="block text-[13px] font-medium text-slate-700">
+            Country code
+          </label>
+          {/* The list shows full names; closed, only the short code, so the number keeps its room. */}
+          <div className="relative">
+            <div
+              aria-hidden="true"
+              className={`${AUTH_FIELD} flex w-28 items-center justify-between border px-3 font-medium text-slate-900 shadow-xs`}
+            >
+              {country.iso} +{country.code}
+              <ChevronDown className="size-4 text-slate-400" />
+            </div>
+            <select
+              id="sign-in-country"
+              autoComplete="off"
+              className="peer absolute inset-0 size-full cursor-pointer opacity-0"
+              {...countryField}
+              onChange={(e) => {
+                void countryField.onChange(e);
+                setCountry(countryOf(e.target.value));
+              }}
+            >
+              {COUNTRIES.map((c) => (
+                <option key={c.iso} value={c.iso}>
+                  {c.name} (+{c.code})
+                </option>
+              ))}
+            </select>
+            <span className="pointer-events-none absolute inset-0 rounded-xl peer-focus-visible:ring-2 peer-focus-visible:ring-brand-500" />
+          </div>
+        </div>
+        <div className="min-w-0 flex-1">
+          <TextField
+            label="Mobile number"
+            type="tel"
+            inputMode="numeric"
+            autoComplete="tel-national"
+            placeholder="10-digit number"
+            autoFocus
+            icon={<Phone />}
+            className={AUTH_FIELD}
+            error={errors.mobile?.message}
+            {...mobileField}
+            onChange={(e) => {
+              setValue('mobile', tenDigits(e.target.value, countryOf(getValues('country')).code), {
+                shouldValidate: Boolean(errors.mobile),
+              });
+            }}
+          />
+        </div>
+      </div>
+      {!errors.mobile && <p className="text-sm text-slate-500">We'll text you a 6-digit code to sign in.</p>}
       <Button type="submit" size="lg" className={primaryButton} isLoading={request.isPending}>
         Get code
         {!request.isPending && (

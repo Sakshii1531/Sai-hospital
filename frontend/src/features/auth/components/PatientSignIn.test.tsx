@@ -49,7 +49,9 @@ describe('PatientSignIn', () => {
     vi.mocked(authApi.verifyOtp).mockResolvedValue({ status: 'signed_in', ...session });
     renderWithProviders(<PatientSignIn />);
 
-    await userEvent.type(screen.getByLabelText('Mobile number'), '+91 98765-43210');
+    await userEvent.click(screen.getByLabelText('Mobile number'));
+    await userEvent.paste('+91 98765-43210');
+    expect(screen.getByLabelText('Mobile number')).toHaveValue('9876543210');
     await userEvent.click(screen.getByRole('button', { name: /get code/i }));
     expect(lastArg(authApi.requestOtp)).toEqual({ mobile: '9876543210' });
 
@@ -59,6 +61,22 @@ describe('PatientSignIn', () => {
 
     expect(lastArg(authApi.verifyOtp)).toEqual({ mobile: '9876543210', code: '123456' });
     await vi.waitFor(() => expect(useAuthStore.getState().status).toBe('authenticated'));
+  });
+
+  it('takes 10 digits only, with the chosen country code', async () => {
+    vi.mocked(authApi.requestOtp).mockResolvedValue({ ...sent, mobile: '+1 41555 50100' });
+    renderWithProviders(<PatientSignIn />);
+    expect(screen.getByLabelText('Country code')).toHaveValue('IN');
+    await userEvent.selectOptions(screen.getByLabelText('Country code'), 'US');
+    await userEvent.type(screen.getByLabelText('Mobile number'), '41a5-555 0100999');
+    expect(screen.getByLabelText('Mobile number')).toHaveValue('4155550100');
+    await userEvent.click(screen.getByRole('button', { name: /get code/i }));
+    expect(lastArg(authApi.requestOtp)).toEqual({ mobile: '+14155550100' });
+
+    // "Change" brings back what was entered
+    await userEvent.click(await screen.findByRole('button', { name: 'Change' }));
+    expect(screen.getByLabelText('Country code')).toHaveValue('US');
+    expect(screen.getByLabelText('Mobile number')).toHaveValue('4155550100');
   });
 
   it('shows a wrong code and lets the patient try again', async () => {

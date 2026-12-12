@@ -7,6 +7,7 @@ import { AppError, isDuplicateKeyError } from '../../core/errors.js';
 import { buildPaginationMeta } from '../../core/http/pagination.js';
 import { toRef } from '../../core/http/refs.js';
 import { logger } from '../../core/logger.js';
+import { e164Mobile } from '../../core/mobile.js';
 import { hospitalDayRange, hospitalToday } from '../../core/time/hospital-time.js';
 import { escapeRegex } from '../../infra/crud-repository.js';
 import { env } from '../../config/env.js';
@@ -148,7 +149,7 @@ async function billLines(purpose: PaymentPurpose, referenceId: string, amount: n
 const checkoutPrefill = (p: { name: string; email?: string; mobile?: string }) => ({
   name: p.name,
   ...(p.email && { email: p.email }),
-  ...(p.mobile && { contact: `+91${p.mobile}` }),
+  ...(p.mobile && { contact: e164Mobile(p.mobile) }),
 });
 
 export const paymentService = {

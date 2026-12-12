@@ -38,8 +38,11 @@ export const WEEKDAYS = [
   'Saturday',
 ] as const;
 
-/** "9876543210" → "+91 98765 43210" */
-export const formatMobile = (mobile: string) => `+91 ${mobile.slice(0, 5)} ${mobile.slice(5)}`;
+/** "9876543210" → "+91 98765 43210"; outside India the country code is already there. */
+export function formatMobile(mobile: string) {
+  const full = mobile.startsWith('+') ? mobile : `+91${mobile}`;
+  return `${full.slice(0, -10)} ${full.slice(-10, -5)} ${full.slice(-5)}`;
+}
 
 /**
  * How to reach a person, for the line under their name: their email, else their phone (patients

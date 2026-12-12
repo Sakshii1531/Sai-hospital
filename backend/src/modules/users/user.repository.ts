@@ -9,7 +9,7 @@ export interface NewUser {
   /** Required for staff; patients signing up by mobile have none. */
   email?: string;
   passwordHash?: string;
-  /** Patients: the verified sign-in mobile (10 digits). */
+  /** Patients: the verified sign-in mobile (see core/mobile.ts). */
   mobile?: string;
   role?: Role;
   roleId?: Types.ObjectId;
@@ -113,12 +113,14 @@ export const userRepository = {
    * in any common spelling ("+91 98765 43210", "098765-43210"…). The most recently used wins.
    */
   findLegacyPatientByPhone(mobile: string) {
-    const digits = mobile.split('').join('[\\s-]*');
+    // Outside India the country code must be there too: the same digits are someone else's elsewhere.
+    const abroad = mobile.startsWith('+');
+    const digits = mobile.replace('+', '').split('').join('[\\s-]*');
     return UserModel.findOne({
       role: 'patient',
       mobile: { $exists: false },
       deletedAt: { $exists: false },
-      phone: new RegExp(`^(?:\\+?91[\\s-]*|0)?${digits}$`),
+      phone: new RegExp(abroad ? `^\\+${digits}$` : `^(?:\\+?91[\\s-]*|0)?${digits}$`),
     })
       .sort({ updatedAt: -1 })
       .lean<User>()

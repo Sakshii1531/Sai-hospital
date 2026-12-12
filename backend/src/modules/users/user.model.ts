@@ -19,7 +19,7 @@ export interface User {
   email?: string;
   /** Staff only: patients have no password. */
   passwordHash?: string;
-  /** Patients: the verified mobile they sign in with, 10 digits ("9876543210"). */
+  /** Patients: the verified mobile they sign in with: "9876543210", or "+14155550100" outside India. */
   mobile?: string;
   /** Account type: `patient`, or `admin` for every admin-panel (staff) account. */
   role: Role;

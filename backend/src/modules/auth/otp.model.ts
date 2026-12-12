@@ -9,7 +9,7 @@ export type OtpPurpose = (typeof OTP_PURPOSES)[number];
  */
 export interface OtpChallenge {
   _id: Types.ObjectId;
-  /** 10 digits, e.g. "9876543210". */
+  /** As stored on accounts (core/mobile.ts): "9876543210", or "+14155550100" outside India. */
   mobile: string;
   purpose: OtpPurpose;
   codeHash: string;

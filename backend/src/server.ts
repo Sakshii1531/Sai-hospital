@@ -20,6 +20,10 @@ if (env.APP_ENV === 'production' && env.OTP_TEST_NUMBERS.size > 0) {
   );
 }
 
+if (env.APP_ENV === 'production' && env.MOCK_OTP) {
+  logger.warn('MOCK_OTP is on in production: anyone can sign in to any patient account with the fixed code');
+}
+
 const server = createApp().listen(env.PORT, () => {
   logger.info(`API listening on http://localhost:${env.PORT} (${env.APP_ENV})`);
 });

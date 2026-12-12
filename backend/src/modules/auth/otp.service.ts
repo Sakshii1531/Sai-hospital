@@ -2,6 +2,7 @@ import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 
 
 import { env } from '../../config/env.js';
 import { AppError, ErrorCode } from '../../core/errors.js';
+import { displayMobile } from '../../core/mobile.js';
 import { isSmsDevMode, sendOtpSms } from '../../infra/sms.js';
 import { settingsService } from '../settings/index.js';
 import { OtpChallengeModel, type OtpChallenge, type OtpPurpose } from './otp.model.js';
@@ -17,9 +18,6 @@ const SIGNUP_TTL_SECONDS = 15 * 60;
 const hashCode = (mobile: string, purpose: OtpPurpose, code: string) =>
   createHmac('sha256', env.JWT_ACCESS_SECRET).update(`${purpose}:${mobile}:${code}`).digest('hex');
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
-
-/** "9876543210" → "+91 98765 43210" */
-export const displayMobile = (mobile: string) => `+91 ${mobile.slice(0, 5)} ${mobile.slice(5)}`;
 
 const codeError = (message: string) =>
   AppError.badRequest(message, [{ path: 'code', message }]);
@@ -56,9 +54,9 @@ export const otpService = {
       throw new AppError(429, ErrorCode.RATE_LIMITED, 'Too many codes asked for this number. Try again in an hour.');
     }
 
-    // A configured test number: its fixed code, and no SMS.
-    const testCode = env.OTP_TEST_NUMBERS.get(mobile);
-    const code = testCode ?? String(randomInt(0, 1_000_000)).padStart(6, '0');
+    // A configured test number, or every number with MOCK_OTP: a fixed code, and no SMS.
+    const fixedCode = env.OTP_TEST_NUMBERS.get(mobile) ?? (env.MOCK_OTP ? env.MOCK_OTP_CODE : undefined);
+    const code = fixedCode ?? String(randomInt(0, 1_000_000)).padStart(6, '0');
     const challenge = await OtpChallengeModel.create({
       mobile,
       purpose,
@@ -66,7 +64,7 @@ export const otpService = {
       expiresAt: new Date(now + OTP_TTL_SECONDS * 1000),
     });
     try {
-      if (!testCode) await sendOtpSms(mobile, code, await settingsService.hospitalName());
+      if (!fixedCode) await sendOtpSms(mobile, code, await settingsService.hospitalName());
     } catch (error) {
       await OtpChallengeModel.deleteOne({ _id: challenge._id }).exec();
       throw error;

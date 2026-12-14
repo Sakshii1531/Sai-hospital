@@ -7,6 +7,8 @@ import { APPOINTMENT_MODES, APPOINTMENT_STATUSES, PAYMENT_STATUSES } from './app
 
 export const AppointmentSchema = z.object({
   id: z.string(),
+  /** Short number the patient can read out at the reception, e.g. "APT-5F2A9C01". */
+  bookingNo: z.string(),
   /** The patient: email ("" if none), and their phone when known. */
   patient: z.object({ id: z.string(), name: z.string(), email: z.string(), phone: z.string().optional() }),
   /** Who the visit is for, when it's one of the patient's family members. */
@@ -27,6 +29,8 @@ export const AppointmentSchema = z.object({
   discount: z.number().int(),
   fee: z.number().int(),
   freeConsultation: z.boolean(),
+  /** Booked at the hospital's follow-up price, which is good until this date. */
+  followUpPrice: z.object({ validUntil: z.string() }).optional(),
   priority: z.boolean(),
   paymentStatus: z.enum(PAYMENT_STATUSES),
   status: z.enum(APPOINTMENT_STATUSES),
@@ -48,6 +52,15 @@ export const AppointmentSchema = z.object({
   missedSlotAt: z.string().optional(),
   /** When the front desk called the patient about the missed slot. */
   followedUpAt: z.string().optional(),
+  /** When the visit was marked done. */
+  completedAt: z.string().optional(),
+  /** Until when marking it done can be undone, right after it. */
+  undoUntil: z.string().optional(),
+  /** Hospital visits: see GET /visits/{id}. */
+  hasPrescription: z.boolean().optional(),
+  followUpDate: z.string().optional(),
+  /** The patient's rating of the visit. */
+  feedback: z.object({ rating: z.number().int(), comment: z.string().optional(), at: z.string() }).optional(),
   bookedBy: z.enum(['patient', 'admin']),
   createdAt: z.string(),
 });
@@ -86,8 +99,40 @@ export const bookAppointmentSchema = z.object({
 });
 export type BookAppointmentInput = z.infer<typeof bookAppointmentSchema>;
 
+/** What a booking would cost the patient. Admins pass the patient; patients ask for themselves. */
+export const quoteQuerySchema = z.object({
+  doctorId: objectIdSchema,
+  date: dateOnlySchema,
+  patientId: objectIdSchema.optional(),
+  familyMemberId: objectIdSchema.optional(),
+});
+export type QuoteQuery = z.infer<typeof quoteQuerySchema>;
+
+export const QuoteSchema = z.object({
+  baseFee: z.number().int(),
+  discount: z.number().int(),
+  fee: z.number().int(),
+  /** Why it is less than the doctor's fee, if it is. */
+  reason: z.enum(['standard', 'follow_up', 'membership_free', 'membership_discount']),
+  /** A follow-up price the patient is entitled to, whether or not the chosen date is within it. */
+  followUp: z
+    .object({
+      visitDate: z.string(),
+      validUntil: z.string(),
+      charge: z.enum(['discounted', 'free']),
+      discountPercent: z.number().int(),
+    })
+    .optional(),
+});
+export type QuoteDto = z.infer<typeof QuoteSchema>;
+
+/**
+ * upcoming: still to happen · completed: done · cancelled: cancelled, missed or never attended ·
+ * past: completed and cancelled together.
+ */
+export const APPOINTMENT_SCOPES = ['upcoming', 'completed', 'cancelled', 'past'] as const;
 export const myAppointmentsQuerySchema = paginationQuerySchema.extend({
-  scope: z.enum(['upcoming', 'past']).default('upcoming'),
+  scope: z.enum(APPOINTMENT_SCOPES).default('upcoming'),
 });
 export type MyAppointmentsQuery = z.infer<typeof myAppointmentsQuerySchema>;
 
@@ -148,6 +193,10 @@ export const QueueStatusSchema = z.object({
   ahead: z.number().int().nullable(),
   /** Estimated time the patient will be called (null unless waiting today). */
   expectedAt: z.string().nullable(),
+  /** When the patient was called in to the doctor (only during `your_turn`). */
+  startedAt: z.string().nullable(),
+  /** How long a consultation with this doctor usually takes (null unless in today's queue). */
+  slotMinutes: z.number().int().nullable(),
   updatedAt: z.string(),
 });
 export type QueueStatusDto = z.infer<typeof QueueStatusSchema>;
@@ -171,6 +220,17 @@ export const QueueBoardSchema = z.object({
   entries: z.array(AppointmentSchema),
 });
 export type QueueBoardDto = z.infer<typeof QueueBoardSchema>;
+
+/** The signed-in doctor's own day; both null when the account isn't linked to a doctor. */
+export const MyDaySchema = z.object({
+  doctor: nameRefSchema.extend({ department: nameRefSchema, branch: nameRefSchema }).nullable(),
+  board: QueueBoardSchema.nullable(),
+});
+export type MyDayDto = z.infer<typeof MyDaySchema>;
+
+/** Defaults to today (hospital time). */
+export const myDayQuerySchema = z.object({ date: dateOnlySchema.optional() });
+export type MyDayQuery = z.infer<typeof myDayQuerySchema>;
 
 export const queueBoardQuerySchema = z.object({
   doctorId: objectIdSchema,

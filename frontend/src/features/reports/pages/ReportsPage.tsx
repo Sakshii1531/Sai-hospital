@@ -101,7 +101,10 @@ export function ReportsPage() {
           className={dateInputClass}
           value={from}
           max={to}
-          onChange={(e) => e.target.value && set({ from: e.target.value })}
+          // A range can't end before it starts: move the other end along.
+          onChange={(e) =>
+            e.target.value && set({ from: e.target.value, ...(e.target.value > to && { to: e.target.value }) })
+          }
         />
         <span className="text-sm text-slate-500">to</span>
         <input
@@ -110,7 +113,9 @@ export function ReportsPage() {
           className={dateInputClass}
           value={to}
           min={from}
-          onChange={(e) => e.target.value && set({ to: e.target.value })}
+          onChange={(e) =>
+            e.target.value && set({ to: e.target.value, ...(e.target.value < from && { from: e.target.value }) })
+          }
         />
         <FilterSelect
           label="All branches"
@@ -177,7 +182,7 @@ function Report({ report: r, dimmed }: { report: ReportSummary; dimmed: boolean 
           note={`${percent(s.completed, closed)} of finished visits`}
         />
         <Stat
-          label="No-shows"
+          label="Did not come"
           value={count(s.no_show)}
           note={`${percent(s.no_show, closed)} of finished visits`}
         />
@@ -275,7 +280,7 @@ function Report({ report: r, dimmed }: { report: ReportSummary; dimmed: boolean 
                     <th className="px-4 py-2 font-medium sm:px-2">Doctor</th>
                     <th className="px-2 py-2 text-right font-medium">Visits</th>
                     <th className="px-2 py-2 text-right font-medium">Completed</th>
-                    <th className="px-2 py-2 text-right font-medium">No-shows</th>
+                    <th className="px-2 py-2 text-right font-medium">Did not come</th>
                     <th className="px-4 py-2 text-right font-medium sm:px-2">Fees collected</th>
                   </tr>
                 </thead>

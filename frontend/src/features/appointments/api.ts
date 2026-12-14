@@ -1,7 +1,18 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { http } from '@/lib/api-client';
-import type { Appointment, MissedAppointments, QueryOf, QueueBoard, QueueStatus, Schemas } from '@/types/api';
+import { downloadFile } from '@/lib/download';
+import type {
+  Appointment,
+  AppointmentQuote,
+  MissedAppointments,
+  QueryOf,
+  QueueBoard,
+  QueueStatus,
+  Schemas,
+  Visit,
+  VisitHistory,
+} from '@/types/api';
 
 type ListParams = QueryOf<'/appointments'>;
 type MineParams = QueryOf<'/appointments/mine'>;
@@ -12,11 +23,17 @@ export const appointmentKeys = {
   list: (params: ListParams) => [...appointmentKeys.all, 'list', params] as const,
   mine: (params: MineParams) => [...appointmentKeys.all, 'mine', params] as const,
   one: (id: string) => [...appointmentKeys.all, 'one', id] as const,
+  visit: (id: string) => [...appointmentKeys.all, 'visit', id] as const,
+  history: (id: string) => [...appointmentKeys.all, 'history', id] as const,
   availability: (params: AvailabilityParams) => [...appointmentKeys.all, 'availability', params] as const,
+  quote: (params: QuoteParams | undefined) => [...appointmentKeys.all, 'quote', params] as const,
   queue: (id: string) => [...appointmentKeys.all, 'queue', id] as const,
   board: (params: BoardParams) => [...appointmentKeys.all, 'board', params] as const,
   missed: (params: MissedParams) => [...appointmentKeys.all, 'missed', params] as const,
+  myDay: (date?: string) => [...appointmentKeys.all, 'my-day', date ?? 'today'] as const,
 };
+
+type QuoteParams = QueryOf<'/appointments/quote'>;
 
 type MissedParams = QueryOf<'/appointments/missed'>;
 
@@ -28,6 +45,7 @@ export const appointmentsApi = {
   get: (id: string) => http.get<Appointment>(`/appointments/${id}`),
   availability: (params: AvailabilityParams) =>
     http.get<Schemas['Availability']>('/appointments/availability', { params }),
+  quote: (params: QuoteParams) => http.get<AppointmentQuote>('/appointments/quote', { params }),
   book: (body: Schemas['BookAppointmentRequest']) => http.post<Appointment>('/appointments', body),
   cancel: ({ id, reason }: { id: string; reason?: string }) =>
     http.post<Appointment>(`/appointments/${id}/cancel`, { reason }),
@@ -35,9 +53,22 @@ export const appointmentsApi = {
     http.post<Appointment>(`/appointments/${id}/reschedule`, body),
   queue: (id: string) => http.get<QueueStatus>(`/appointments/${id}/queue`),
   board: (params: BoardParams) => http.get<QueueBoard>('/appointments/queue', { params }),
+  myDay: (date?: string) => http.get<Schemas['MyDay']>('/appointments/my-day', { params: { date } }),
   callIn: ({ id }: { id: string }) => http.post<Appointment>(`/appointments/${id}/call`),
   missed: (params: MissedParams) => http.get<MissedAppointments>('/appointments/missed', { params }),
   followUp: ({ id }: { id: string }) => http.post<Appointment>(`/appointments/${id}/follow-up`),
+  reopen: ({ id }: { id: string }) => http.post<Appointment>(`/appointments/${id}/reopen`),
+  visit: (id: string) => http.get<Visit>(`/visits/${id}`),
+  history: (id: string) => http.get<VisitHistory>(`/visits/${id}/history`),
+  historyReportLink: ({ id, orderId, reportId }: { id: string; orderId: string; reportId: string }) =>
+    http.get<Schemas['ReportLink']>(`/visits/${id}/history/reports/${orderId}/${reportId}/link`),
+  finishVisit: ({ id, ...body }: { id: string } & Schemas['FinishVisitRequest']) =>
+    http.post<Visit>(`/visits/${id}/finish`, body),
+  updateVisit: ({ id, ...body }: { id: string } & Schemas['UpdateVisitRequest']) =>
+    http.patch<Visit>(`/visits/${id}`, body),
+  rateVisit: ({ id, ...body }: { id: string } & Schemas['VisitFeedbackRequest']) =>
+    http.post<Visit>(`/visits/${id}/feedback`, body),
+  downloadPrescription: (id: string) => downloadFile(`/visits/${id}/prescription.pdf`, 'prescription.pdf'),
   setStatus: ({ id, ...body }: { id: string } & Schemas['UpdateAppointmentStatusRequest']) =>
     http.patch<Appointment>(`/appointments/${id}/status`, body),
 };
@@ -95,6 +126,21 @@ export function useQueueBoard(params: Partial<BoardParams>) {
 }
 
 /**
+ * A doctor's account: their own patients of a day (today without `date`), refreshed every 15
+ * seconds. `doctor` is null for every other account, which is then not asked about again.
+ */
+export function useMyDay(date?: string, { enabled = true } = {}) {
+  return useQuery({
+    queryKey: appointmentKeys.myDay(date),
+    queryFn: () => appointmentsApi.myDay(date),
+    enabled,
+    placeholderData: keepPreviousData,
+    refetchInterval: (query) => (query.state.data && !query.state.data.doctor ? false : 15_000),
+    refetchIntervalInBackground: true,
+  });
+}
+
+/**
  * Admin: patients who missed their slot and can still come in (within the validity days), to
  * call. Refreshed every minute, also in the background, so the sidebar badge and alert stay current.
  */
@@ -113,8 +159,22 @@ export function useAppointment(id: string) {
   return useQuery({ queryKey: appointmentKeys.one(id), queryFn: () => appointmentsApi.get(id) });
 }
 
+/** A hospital visit with its prescription (the patient's own; its doctor; staff). */
+export function useVisit(id: string, { enabled = true } = {}) {
+  return useQuery({ queryKey: appointmentKeys.visit(id), queryFn: () => appointmentsApi.visit(id), enabled });
+}
+
+/** The visit's doctor: the patient's earlier visits and lab reports. */
+export function useVisitHistory(id: string) {
+  return useQuery({
+    queryKey: appointmentKeys.history(id),
+    queryFn: () => appointmentsApi.history(id),
+    staleTime: 60_000,
+  });
+}
+
 /** Any change to an appointment can change lists, slots and the dashboard. */
-function useAppointmentMutation<TVars>(mutationFn: (vars: TVars) => Promise<Appointment>) {
+function useAppointmentMutation<TVars, TData = Appointment>(mutationFn: (vars: TVars) => Promise<TData>) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn,
@@ -131,4 +191,8 @@ export const useCancelAppointment = () => useAppointmentMutation(appointmentsApi
 export const useRescheduleAppointment = () => useAppointmentMutation(appointmentsApi.reschedule);
 export const useSetAppointmentStatus = () => useAppointmentMutation(appointmentsApi.setStatus);
 export const useCallIn = () => useAppointmentMutation(appointmentsApi.callIn);
+export const useReopen = () => useAppointmentMutation(appointmentsApi.reopen);
+export const useFinishVisit = () => useAppointmentMutation(appointmentsApi.finishVisit);
+export const useUpdateVisit = () => useAppointmentMutation(appointmentsApi.updateVisit);
+export const useRateVisit = () => useAppointmentMutation(appointmentsApi.rateVisit);
 export const useFollowUp = () => useAppointmentMutation(appointmentsApi.followUp);

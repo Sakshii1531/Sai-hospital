@@ -1,7 +1,7 @@
 import { Router } from 'express';
 
 import { idParamsSchema } from '../../core/http/schemas.js';
-import { authenticate, authorize, patientOr, requirePermission } from '../../core/middleware/authenticate.js';
+import { authenticate, authorize, patientOr, patientOrAny, requireAnyPermission, requirePermission } from '../../core/middleware/authenticate.js';
 import { validate } from '../../core/middleware/validate.js';
 import { appointmentController } from './appointment.controller.js';
 import {
@@ -11,7 +11,9 @@ import {
   listAppointmentsQuerySchema,
   missedAppointmentsQuerySchema,
   myAppointmentsQuerySchema,
+  myDayQuerySchema,
   queueBoardQuerySchema,
+  quoteQuerySchema,
   rescheduleAppointmentSchema,
   updateAppointmentStatusSchema,
 } from './appointment.validators.js';
@@ -24,6 +26,12 @@ appointmentRouter.get(
   '/availability',
   validate({ query: availabilityQuerySchema }),
   appointmentController.availability,
+);
+appointmentRouter.get(
+  '/quote',
+  patientOr('appointments.manage'),
+  validate({ query: quoteQuerySchema }),
+  appointmentController.quote,
 );
 appointmentRouter.get(
   '/mine',
@@ -50,6 +58,13 @@ appointmentRouter.get(
   validate({ query: queueBoardQuerySchema }),
   appointmentController.queueBoard,
 );
+// A doctor's own patients for a day (their own only, so either permission will do).
+appointmentRouter.get(
+  '/my-day',
+  requireAnyPermission('appointments.view', 'teleconsult.conduct'),
+  validate({ query: myDayQuerySchema }),
+  appointmentController.myDay,
+);
 // Patients who missed their slot and can still come in (within the validity days): to call.
 appointmentRouter.get(
   '/missed',
@@ -69,15 +84,23 @@ appointmentRouter.get(
   validate({ params: idParamsSchema }),
   appointmentController.queueStatus,
 );
+// Running a visit: the front office for any doctor, a doctor for their own patients (the service checks whose).
+const runVisit = requireAnyPermission('appointments.manage', 'teleconsult.conduct');
+appointmentRouter.post(
+  '/:id/reopen',
+  runVisit,
+  validate({ params: idParamsSchema }),
+  appointmentController.reopen,
+);
 appointmentRouter.post(
   '/:id/call',
-  requirePermission('appointments.manage'),
+  runVisit,
   validate({ params: idParamsSchema }),
   appointmentController.callIn,
 );
 appointmentRouter.get(
   '/:id',
-  patientOr('appointments.view'),
+  patientOrAny('appointments.view', 'teleconsult.conduct'),
   validate({ params: idParamsSchema }),
   appointmentController.getById,
 );
@@ -95,7 +118,7 @@ appointmentRouter.post(
 );
 appointmentRouter.patch(
   '/:id/status',
-  requirePermission('appointments.manage'),
+  runVisit,
   validate({ params: idParamsSchema, body: updateAppointmentStatusSchema }),
   appointmentController.updateStatus,
 );

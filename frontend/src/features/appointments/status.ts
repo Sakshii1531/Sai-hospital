@@ -1,25 +1,120 @@
-import { CalendarCheck, CircleCheck, CircleX, Clock, Hourglass, UserX, type LucideIcon } from 'lucide-react';
+import {
+  CalendarCheck,
+  CircleAlert,
+  CircleCheck,
+  CircleX,
+  Clock,
+  Hourglass,
+  Stethoscope,
+  UserX,
+  type LucideIcon,
+} from 'lucide-react';
 
 import type { BadgeTone } from '@/components/ui';
 import { formatDate, formatTimeOfDay } from '@/lib/format';
 import { hospitalToday } from '@/lib/hospital-date';
 import type { Appointment, AppointmentStatus, Schemas } from '@/types/api';
 
-export const APPOINTMENT_STATUS: Record<
-  AppointmentStatus,
-  { label: string; tone: BadgeTone; icon: LucideIcon }
-> = {
-  pending_payment: { label: 'Awaiting payment', tone: 'warning', icon: Clock },
-  booked: { label: 'Booked', tone: 'info', icon: CalendarCheck },
-  checked_in: { label: 'Waiting', tone: 'warning', icon: Hourglass },
-  completed: { label: 'Completed', tone: 'success', icon: CircleCheck },
-  cancelled: { label: 'Cancelled', tone: 'danger', icon: CircleX },
-  no_show: { label: 'No-show', tone: 'neutral', icon: UserX },
+interface StatusDisplay {
+  label: string;
+  tone: BadgeTone;
+  icon: LucideIcon;
+  /** What it means, for staff. */
+  hint: string;
+}
+
+export const APPOINTMENT_STATUS: Record<AppointmentStatus, StatusDisplay> = {
+  pending_payment: {
+    label: 'Awaiting payment',
+    tone: 'warning',
+    icon: Clock,
+    hint: 'The slot is held while the patient pays online. It is booked once the payment comes in.',
+  },
+  booked: {
+    label: 'Booked',
+    tone: 'info',
+    icon: CalendarCheck,
+    hint: 'Confirmed. The patient has not arrived yet.',
+  },
+  checked_in: {
+    label: 'Waiting',
+    tone: 'warning',
+    icon: Hourglass,
+    hint: 'The patient has arrived and is waiting for the doctor.',
+  },
+  completed: {
+    label: 'Completed',
+    tone: 'success',
+    icon: CircleCheck,
+    hint: 'The doctor has seen the patient.',
+  },
+  cancelled: {
+    label: 'Cancelled',
+    tone: 'neutral',
+    icon: CircleX,
+    hint: 'The appointment was cancelled and will not take place.',
+  },
+  no_show: {
+    label: 'Did not come',
+    tone: 'danger',
+    icon: UserX,
+    hint: 'The patient did not come for the visit, so it did not take place.',
+  },
 };
+
+/** How a status differs for an online video consultation. */
+const VIDEO_STATUS: Partial<Record<AppointmentStatus, Partial<StatusDisplay>>> = {
+  booked: { hint: 'Confirmed. The video call has not taken place yet.' },
+  completed: { hint: 'The video call took place.' },
+  no_show: {
+    label: 'Did not join',
+    hint: 'The patient did not join the video call, so it did not take place.',
+  },
+};
+
+/**
+ * "checked_in" covers a patient from their arrival until the visit is marked done. In words that is
+ * three different things: waiting, in with the doctor (once called in), or never closed (the day
+ * is over and nobody marked it done).
+ */
+function checkedInStatus(a: Pick<Appointment, 'calledAt' | 'date'>, today: string): Partial<StatusDisplay> {
+  if (a.date < today)
+    return {
+      label: 'Not closed',
+      tone: 'neutral',
+      icon: CircleAlert,
+      hint: 'The patient checked in, but the visit was never marked as completed.',
+    };
+  if (a.calledAt)
+    return {
+      label: 'With doctor',
+      tone: 'success',
+      icon: Stethoscope,
+      hint: 'The patient was called in and is with the doctor now.',
+    };
+  return {};
+}
+
+/** What the wording of a status depends on. */
+export type StatusSource = Pick<Appointment, 'status' | 'mode' | 'calledAt' | 'date'>;
+
+/** A status in words: for staff, or (`forPatient`) as the patient reads about their own visit. */
+export function appointmentStatus(
+  a: StatusSource,
+  forPatient = false,
+  today = hospitalToday(),
+): StatusDisplay {
+  return {
+    ...APPOINTMENT_STATUS[a.status],
+    ...(a.status === 'checked_in' && checkedInStatus(a, today)),
+    ...(a.mode === 'video' && VIDEO_STATUS[a.status]),
+    ...(forPatient && a.status === 'no_show' && { label: 'Missed' }),
+  };
+}
 
 export const APPOINTMENT_STATUS_OPTIONS = Object.entries(APPOINTMENT_STATUS).map(([value, { label }]) => ({
   value,
-  label,
+  label: value === 'no_show' ? 'Did not come / join' : value === 'checked_in' ? 'Checked in' : label,
 }));
 
 export interface AppointmentAction {
@@ -39,11 +134,12 @@ const shortDay = (date: string) => formatDate(date, { weekday: 'short', day: 'nu
 /**
  * The status changes the front desk can make on an appointment right now, each with a hint.
  * Mirrors the API's transitions and timing rules (check-in from the appointment day until
- * `checkInUntil`, the hospital's validity period; no-show after the appointment time; undoing a
- * no-show while the booking is valid); the API has the final word.
+ * `checkInUntil`, the hospital's validity period; "did not come" (no_show) after the appointment time;
+ * undoing that while the booking is valid); the API has the final word.
  */
 export function appointmentActions(
-  a: Pick<Appointment, 'status' | 'date' | 'time' | 'startsAt' | 'checkInUntil'> & Partial<Pick<Appointment, 'mode'>>,
+  a: Pick<Appointment, 'status' | 'date' | 'time' | 'startsAt' | 'checkInUntil'> &
+    Partial<Pick<Appointment, 'mode'>>,
   now = new Date(),
   today = hospitalToday(),
 ): AppointmentAction[] {
@@ -74,7 +170,7 @@ export function appointmentActions(
         },
         {
           status: 'no_show',
-          label: 'No-show',
+          label: 'Did not come',
           quiet: true,
           hint: 'The patient did not turn up. Closes the booking; no payment is collected. Can be undone while the booking is valid if they arrive late.',
           ...(new Date(a.startsAt) > now && {
@@ -102,14 +198,14 @@ export function appointmentActions(
       return [
         {
           status: 'booked',
-          label: 'Undo no-show',
+          label: 'Undo “Did not come”',
           quiet: true,
           hint: 'Marked by mistake, or the patient arrived late? Puts the booking back so you can check them in.',
           ...(expired && {
             blockedReason:
               lastDay === a.date
-                ? 'A no-show can only be undone on the appointment day.'
-                : `A no-show can only be undone until ${shortDay(lastDay)}, while the booking is valid.`,
+                ? 'This can only be undone on the appointment day.'
+                : `This can only be undone until ${shortDay(lastDay)}, while the booking is valid.`,
           }),
         },
       ];

@@ -16,6 +16,7 @@ import {
   listPaymentsQuerySchema,
   mockCompleteSchema,
   myPaymentsQuerySchema,
+  itemInvoiceQuerySchema,
   payableQuerySchema,
   PayableSchema,
   paymentIdParamsSchema,
@@ -99,6 +100,21 @@ export function registerPaymentDocs() {
         content: { 'application/pdf': { schema: { type: 'string', format: 'binary' } } },
       },
       400: errorResponses[400],
+      404: errorResponses[404],
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/payments/invoice.pdf',
+    tags,
+    summary: 'PDF invoice of a paid visit, order or membership (patient: own only; admin: any)',
+    security,
+    request: { query: itemInvoiceQuerySchema },
+    responses: {
+      200: {
+        description: 'The invoice as a PDF file',
+        content: { 'application/pdf': { schema: { type: 'string', format: 'binary' } } },
+      },
       404: errorResponses[404],
     },
   });

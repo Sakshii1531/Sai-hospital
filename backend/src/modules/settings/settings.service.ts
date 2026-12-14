@@ -1,6 +1,6 @@
 import { AppError } from '../../core/errors.js';
 import { imageExtension, storage } from '../../infra/storage.js';
-import { SettingsModel, type SiteSettings } from './settings.model.js';
+import { SettingsModel, type FollowUpCharge, type SiteSettings } from './settings.model.js';
 import type { SiteSettingsDto, UpdateSettingsInput } from './settings.validators.js';
 
 /** Website pictures admins can upload: home banner and FAQ section. */
@@ -8,6 +8,14 @@ export type SiteImageSlot = 'heroImage' | 'faqImage';
 
 /** Used until an admin saves a name in Settings. */
 export const DEFAULT_HOSPITAL_NAME = 'Sai Hospital';
+
+export interface FollowUpRule {
+  charge: FollowUpCharge;
+  /** Only for `discounted`. */
+  discountPercent: number;
+  /** Days after the visit the follow-up must take place in. */
+  validityDays: number;
+}
 
 const toDto = (s: SiteSettings | null): SiteSettingsDto => ({
   hospitalName: s?.hospitalName || DEFAULT_HOSPITAL_NAME,
@@ -19,6 +27,10 @@ const toDto = (s: SiteSettings | null): SiteSettingsDto => ({
   ...(s?.supportHours && { supportHours: s.supportHours }),
   chatEnabled: s?.chatEnabled ?? true,
   appointmentValidityDays: s?.appointmentValidityDays ?? 0,
+  // Until an admin decides otherwise a follow-up costs the same as any visit.
+  followUpCharge: s?.followUpCharge ?? 'full',
+  followUpDiscountPercent: s?.followUpDiscountPercent ?? 50,
+  followUpValidityDays: s?.followUpValidityDays ?? 7,
   ...(s?.instagramUrl && { instagramUrl: s.instagramUrl }),
   ...(s?.xUrl && { xUrl: s.xUrl }),
   ...(s?.facebookUrl && { facebookUrl: s.facebookUrl }),
@@ -46,6 +58,16 @@ export const settingsService = {
   /** Days after the appointment date a booking can still be checked in (appointments). */
   async appointmentValidityDays() {
     return (await this.get()).appointmentValidityDays;
+  },
+
+  /** What a follow-up visit costs (appointments). */
+  async followUpRule(): Promise<FollowUpRule> {
+    const s = await this.get();
+    return {
+      charge: s.followUpCharge,
+      discountPercent: s.followUpDiscountPercent,
+      validityDays: s.followUpValidityDays,
+    };
   },
 
   async update(input: UpdateSettingsInput): Promise<SiteSettingsDto> {

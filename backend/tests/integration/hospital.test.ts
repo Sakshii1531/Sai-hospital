@@ -120,6 +120,12 @@ describe('hospital setup and booking', () => {
       isPrimary: false,
     });
 
+    // Opening hours: optional, and "" clears them
+    const timed = await patch(first.id, { timings: ' Mon–Sat, 8 AM – 9 PM ' }).expect(200);
+    expect(timed.body.data.timings).toBe('Mon–Sat, 8 AM – 9 PM');
+    expect((await patch(first.id, { timings: '' }).expect(200)).body.data).not.toHaveProperty('timings');
+    await patch(first.id, { timings: 'x'.repeat(121) }).expect(422);
+
     // Both or neither, and within range; clearing needs both too
     await patch(first.id, { latitude: 18.52 }).expect(422);
     await patch(first.id, { latitude: null, longitude: 73.85 }).expect(422);
@@ -337,8 +343,8 @@ describe('hospital setup and booking', () => {
     expect(upcoming.body.data).toMatchObject({ phase: 'upcoming', ahead: null, nowServingToken: null });
     await request(app).post(`/api/v1/appointments/${first}/call`).set(as(admin)).expect(400);
 
-    // Move the day to today, the slots an hour ago onwards
-    const base = Date.now() - 60 * 60_000;
+    // Move the day to today, the slots 45 minutes ago onwards
+    const base = Date.now() - 45 * 60_000;
     for (const [i, id] of [first, second, mine].entries()) {
       const startsAt = new Date(base + i * 20 * 60_000);
       await AppointmentModel.updateOne(

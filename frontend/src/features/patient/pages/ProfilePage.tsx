@@ -1,15 +1,15 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { CalendarDays, HeartPulse, Mail, Phone, UserRound, type LucideIcon } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
 
-import { Alert, Button, PageHeader, SelectField, TextAreaField, TextField } from '@/components/ui';
+import { Alert, BirthDateField, Button, PageHeader, SelectField, TextAreaField, TextField } from '@/components/ui';
 import { DeleteAccountSection } from '@/features/account';
 import { useAuth, useUpdateProfile } from '@/features/auth';
 import { applyServerErrors } from '@/lib/form';
 import { contactLine, formatDate, formatMobile } from '@/lib/format';
-import { hospitalToday } from '@/lib/hospital-date';
+import { birthDate, emailAddress, orEmpty, personName, phoneNumber } from '@/lib/schemas';
 import type { User } from '@/types/api';
 
 import { ProfilePhoto } from '../components/ProfilePhoto';
@@ -21,23 +21,16 @@ const GENDERS = [
 ];
 const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].map((g) => ({ value: g, label: g }));
 
-const phone = z
-  .string()
-  .trim()
-  .refine((v) => v === '' || /^\+?[\d\s-]{7,20}$/.test(v), 'Enter a valid phone number');
-
 const profileSchema = z.object({
-  name: z.string().trim().min(2, 'Enter your full name').max(100),
-  email: z.union([z.literal(''), z.string().trim().pipe(z.email('Enter a valid email, like name@example.com'))]),
-  phone,
-  dateOfBirth: z
-    .string()
-    .refine((v) => v === '' || (v >= '1900-01-01' && v <= hospitalToday()), 'Enter a real date'),
+  name: personName,
+  email: orEmpty(emailAddress),
+  phone: orEmpty(phoneNumber),
+  dateOfBirth: orEmpty(birthDate),
   gender: z.enum(['', 'female', 'male', 'other']),
   bloodGroup: z.enum(['', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-']),
-  address: z.string().trim().max(300),
-  emergencyContactName: z.string().trim().max(100),
-  emergencyContactPhone: phone,
+  address: orEmpty(z.string().min(5, 'Enter the full address').max(300)),
+  emergencyContactName: orEmpty(personName),
+  emergencyContactPhone: orEmpty(phoneNumber),
 });
 type ProfileValues = z.infer<typeof profileSchema>;
 
@@ -85,11 +78,16 @@ function ProfileForm({ user }: { user: User }) {
   const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
   const {
     register,
+    control,
     handleSubmit,
     setError,
     reset,
     formState: { errors, isDirty },
-  } = useForm<ProfileValues>({ resolver: zodResolver(profileSchema), defaultValues: toValues(user) });
+  } = useForm<ProfileValues>({
+    resolver: zodResolver(profileSchema),
+    mode: 'onTouched',
+    defaultValues: toValues(user),
+  });
 
   const onSubmit = handleSubmit((values) => {
     setMessage(null);
@@ -117,6 +115,7 @@ function ProfileForm({ user }: { user: User }) {
             <TextField
               label="Full name"
               autoComplete="name"
+              maxLength={100}
               error={errors.name?.message}
               {...register('name')}
             />
@@ -134,6 +133,7 @@ function ProfileForm({ user }: { user: User }) {
             label="Email (optional)"
             type="email"
             autoComplete="email"
+            maxLength={254}
             inputMode="email"
             placeholder="you@example.com"
             hint={errors.email ? undefined : 'For receipts and reports by email.'}
@@ -144,29 +144,31 @@ function ProfileForm({ user }: { user: User }) {
             label="Contact number"
             type="tel"
             autoComplete="tel"
+            maxLength={20}
             inputMode="tel"
             placeholder="+91 98765 43210"
             error={errors.phone?.message}
             {...register('phone')}
           />
-          <TextField
-            label="Date of birth"
-            type="date"
-            max={hospitalToday()}
-            autoComplete="bday"
-            error={errors.dateOfBirth?.message}
-            {...register('dateOfBirth')}
+          <Controller
+            control={control}
+            name="dateOfBirth"
+            render={({ field }) => (
+              <BirthDateField label="Date of birth" autoComplete error={errors.dateOfBirth?.message} {...field} />
+            )}
           />
           <SelectField
             label="Gender"
             placeholder="Prefer not to say"
             options={GENDERS}
+            error={errors.gender?.message}
             {...register('gender')}
           />
           <SelectField
             label="Blood group"
             placeholder="Not known"
             options={BLOOD_GROUPS}
+            error={errors.bloodGroup?.message}
             {...register('bloodGroup')}
           />
           <div className="sm:col-span-2">
@@ -174,6 +176,7 @@ function ProfileForm({ user }: { user: User }) {
               label="Address"
               rows={2}
               autoComplete="street-address"
+              maxLength={300}
               error={errors.address?.message}
               {...register('address')}
             />
@@ -189,6 +192,7 @@ function ProfileForm({ user }: { user: User }) {
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <TextField
             label="Contact name"
+            maxLength={100}
             error={errors.emergencyContactName?.message}
             {...register('emergencyContactName')}
           />
@@ -196,6 +200,7 @@ function ProfileForm({ user }: { user: User }) {
             label="Contact number"
             type="tel"
             inputMode="tel"
+            maxLength={20}
             error={errors.emergencyContactPhone?.message}
             {...register('emergencyContactPhone')}
           />

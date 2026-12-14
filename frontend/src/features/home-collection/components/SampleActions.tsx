@@ -1,6 +1,8 @@
 import { useState } from 'react';
+import { z } from 'zod';
 
 import { Alert, Button, Modal, SelectField, Switch, TextAreaField } from '@/components/ui';
+import { useFieldErrors } from '@/hooks/use-field-errors';
 import { getErrorMessage } from '@/lib/api-error';
 
 import { useRejectSample, useSampleStatus, type RejectionReason, type SampleStatus } from '../api';
@@ -16,18 +18,23 @@ const REJECTABLE: SampleStatus[] = ['collected', 'received', 'processing', 'proc
 
 type Sample = { id: string; sampleCode: string; status: SampleStatus; replaced: boolean };
 
+const rejectSchema = z
+  .object({ reason: z.string().min(1, 'Choose the reason'), note: z.string().trim().max(300) })
+  .refine((v) => v.reason !== 'other' || v.note.length >= 3, { path: ['note'], message: 'Say what was wrong' });
+
 function RejectDialog({ sample, onClose }: { sample: Sample; onClose: () => void }) {
   const reject = useRejectSample();
   const [reason, setReason] = useState<RejectionReason | ''>('');
   const [note, setNote] = useState('');
   const [recollect, setRecollect] = useState(true);
+  const { errors, validate } = useFieldErrors(rejectSchema, { reason, note });
   return (
     <Modal open onClose={onClose} title={`Reject sample ${sample.sampleCode}`}>
       <form
         className="space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
-          if (!reason) return;
+          if (!validate() || !reason) return;
           reject.mutate(
             { id: sample.id, reason, recollect, ...(note.trim() && { note: note.trim() }) },
             { onSuccess: onClose },
@@ -40,9 +47,10 @@ function RejectDialog({ sample, onClose }: { sample: Sample; onClose: () => void
           placeholder="Choose"
           value={reason}
           onChange={(e) => setReason(e.target.value as RejectionReason)}
+          error={errors.reason}
           options={Object.entries(REJECTION_REASON).map(([value, label]) => ({ value, label }))}
         />
-        <TextAreaField label="Note" rows={2} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} />
+        <TextAreaField label={reason === 'other' ? 'Note' : 'Note (optional)'} rows={2} error={errors.note} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} />
         <Switch checked={recollect} onChange={setRecollect} label="Ask for a new sample (free re-visit)" />
         {!recollect && (
           <p className="text-xs text-slate-500">
@@ -53,7 +61,7 @@ function RejectDialog({ sample, onClose }: { sample: Sample; onClose: () => void
           <Button variant="secondary" onClick={onClose}>
             Back
           </Button>
-          <Button type="submit" variant="danger" disabled={!reason} isLoading={reject.isPending}>
+          <Button type="submit" variant="danger" isLoading={reject.isPending}>
             Reject sample
           </Button>
         </div>

@@ -1,5 +1,7 @@
 import { Navigate, Outlet, useLocation } from 'react-router';
 
+import { PageLoader } from '@/components/feedback';
+import { useMyDay } from '@/features/appointments';
 import { AccessDenied, usePermissions } from '@/features/auth';
 
 import { adminNav, findCurrentItem, navForPermissions, navItemAllowed } from './navigation';
@@ -11,12 +13,16 @@ import { adminNav, findCurrentItem, navForPermissions, navItemAllowed } from './
  */
 export function AdminPermissionGate() {
   const { pathname } = useLocation();
-  const { permissions } = usePermissions();
-  const allowed = navForPermissions(adminNav, permissions);
+  const { permissions, canAny } = usePermissions();
+  const mayBeDoctor = canAny('appointments.view', 'teleconsult.conduct');
+  const myDay = useMyDay(undefined, { enabled: mayBeDoctor });
+  const allowed = navForPermissions(adminNav, permissions, { isDoctor: Boolean(myDay.data?.doctor) });
   const first = allowed[0]?.to;
   const item = findCurrentItem(adminNav, pathname);
 
   if (item && !navItemAllowed(item, permissions)) {
+    // A doctor's first section is their own patients: wait to know whether this is a doctor.
+    if (mayBeDoctor && myDay.isPending) return <PageLoader />;
     // A section the role can't use (a typed or old link, a bookmark): go to its first allowed
     // section instead of a dead end. Only a role with no section at all is told so.
     if (first) return <Navigate to={first} replace />;

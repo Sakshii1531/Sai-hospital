@@ -1,7 +1,7 @@
 import { BellRing, CheckCircle2, MonitorPlay, UserRound } from 'lucide-react';
 
 import { FilterSelect } from '@/components/data';
-import { EmptyState, QueryState } from '@/components/feedback';
+import { EmptyState, PageLoader, QueryState } from '@/components/feedback';
 import { Alert, Badge, Button, PageHeader, Stat, StatGroup, Tooltip } from '@/components/ui';
 import { useBranchOptions } from '@/features/branches';
 import { useDoctorOptions } from '@/features/doctors';
@@ -12,9 +12,10 @@ import { formatDate, formatTimeOfDay } from '@/lib/format';
 import { hospitalToday } from '@/lib/hospital-date';
 import type { Appointment, QueueBoard, Schemas } from '@/types/api';
 
-import { useCallIn, useQueueBoard, useSetAppointmentStatus } from '../api';
+import { useCallIn, useMyDay, useQueueBoard, useSetAppointmentStatus } from '../api';
 import { AppointmentActionButton } from '../components/AppointmentActionButton';
 import { AppointmentStatusBadge } from '../components/AppointmentStatusBadge';
+import { ConsultationProgress } from '../components/ConsultationProgress';
 import { MissedAppointmentsPanel } from '../components/MissedAppointmentsPanel';
 import { PriorityBadge } from '../components/PriorityBadge';
 import { appointmentActions } from '../status';
@@ -33,7 +34,9 @@ export function QueuePage() {
   const { get, set } = useListParams();
   const branches = useBranchOptions();
   const doctors = useDoctorOptions(orUndefined(get('branchId')));
-  const doctorId = get('doctorId') || doctors[0]?.value;
+  // A doctor opens their own queue, everyone else the first doctor's.
+  const myDay = useMyDay();
+  const doctorId = get('doctorId') || (myDay.isPending ? undefined : (myDay.data?.doctor?.id ?? doctors[0]?.value));
   const today = hospitalToday();
   const date = get('date') || today;
   const board = useQueueBoard({ doctorId, date });
@@ -78,7 +81,9 @@ export function QueuePage() {
 
       <MissedAppointmentsPanel branchId={orUndefined(get('branchId'))} />
 
-      {!doctorId ? (
+      {myDay.isPending && !doctorId ? (
+        <PageLoader />
+      ) : !doctorId ? (
         <EmptyState title="No doctors yet" description="Add doctors to run their queues." />
       ) : (
         <QueryState query={board}>
@@ -86,13 +91,14 @@ export function QueuePage() {
             <Board
               board={b}
               isToday={date === today}
+              now={board.dataUpdatedAt}
               dimmed={board.isPlaceholderData}
               calling={callIn.isPending ? callIn.variables.id : undefined}
               updating={setStatus.isPending ? setStatus.variables.id : undefined}
               onCall={(a) => callIn.mutate({ id: a.id })}
               onStatus={(a, status) => {
                 if (status === 'cancelled' && !window.confirm(`Cancel ${whoFor(a)}'s appointment?`)) return;
-                if (status === 'no_show' && !window.confirm(`Mark ${whoFor(a)} as a no-show?`)) return;
+                if (status === 'no_show' && !window.confirm(`Mark ${whoFor(a)} as “Did not come”? This closes the booking.`)) return;
                 setStatus.mutate({ id: a.id, status });
               }}
             />
@@ -106,6 +112,7 @@ export function QueuePage() {
 function Board({
   board: b,
   isToday,
+  now,
   dimmed,
   calling,
   updating,
@@ -114,6 +121,7 @@ function Board({
 }: {
   board: QueueBoard;
   isToday: boolean;
+  now: number;
   dimmed: boolean;
   calling?: string;
   updating?: string;
@@ -140,9 +148,10 @@ function Board({
                 {serving.missedSlotAt
                   ? `Arrived ${formatTimeOfDay(serving.time)}`
                   : `${formatTimeOfDay(serving.time)} slot`}
-                {serving.calledAt &&
-                  ` · called ${formatTimeOfDay(formatDate(serving.calledAt, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }))}`}
               </p>
+              {isToday && serving.calledAt && (
+                <ConsultationProgress calledAt={serving.calledAt} slotMinutes={b.slotMinutes} now={now} />
+              )}
               <Button
                 variant="secondary"
                 size="sm"
@@ -189,7 +198,7 @@ function Board({
           <Stat label="Waiting" value={b.summary.waiting} />
           <Stat label="Arrived" value={b.summary.arrived} />
           <Stat label="Completed" value={b.summary.completed} />
-          <Stat label="No-show" value={b.summary.noShow} />
+          <Stat label="Did not come" value={b.summary.noShow} />
         </StatGroup>
       </div>
 
@@ -253,7 +262,7 @@ function Board({
                 ) : a.calledAt && a.status === 'checked_in' ? (
                   <Badge tone="info">Called</Badge>
                 ) : (
-                  <AppointmentStatusBadge status={a.status} />
+                  <AppointmentStatusBadge appointment={a} />
                 )}
                 <div className="flex flex-wrap justify-end gap-1">
                   {canCall && (

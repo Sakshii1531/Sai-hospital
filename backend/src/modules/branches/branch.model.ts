@@ -7,6 +7,8 @@ export interface Branch {
   address: string;
   city: string;
   phone: string;
+  /** Opening hours as patients read them, e.g. "Mon–Sat, 8 AM – 9 PM". */
+  timings?: string;
   /** Where the branch is, so the website can pick the one nearest to the patient. Both or neither. */
   latitude?: number | null;
   longitude?: number | null;
@@ -24,6 +26,7 @@ const branchSchema = new Schema<Branch>(
     address: { type: String, required: true, trim: true },
     city: { type: String, required: true, trim: true },
     phone: { type: String, required: true, trim: true },
+    timings: { type: String, trim: true, maxlength: 120 },
     latitude: { type: Number, min: -90, max: 90, default: null },
     longitude: { type: Number, min: -180, max: 180, default: null },
     isPrimary: { type: Boolean, default: false },

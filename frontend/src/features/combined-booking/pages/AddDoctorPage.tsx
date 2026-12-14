@@ -4,9 +4,8 @@ import { Link, useParams } from 'react-router';
 
 import { QueryState } from '@/components/feedback';
 import { Alert, Button, buttonStyles, PageHeader, StickyActionBar } from '@/components/ui';
-import { DateStrip, SlotGrid, useBookAppointment } from '@/features/appointments';
+import { DateStrip, SlotGrid, useBookAppointment, useBookingPrice } from '@/features/appointments';
 import { useLabOrder } from '@/features/lab-orders';
-import { consultationPrice, useActiveMembership } from '@/features/memberships';
 import { getErrorMessage } from '@/lib/api-error';
 import { cn } from '@/lib/cn';
 import { formatCurrency, formatDate, formatTimeOfDay } from '@/lib/format';
@@ -54,14 +53,10 @@ function AddDoctor({ order: o }: { order: LabOrder }) {
   const [date, setDate] = useState(firstDate(o.date));
   const [time, setTime] = useState('');
   const book = useBookAppointment();
-  const membership = useActiveMembership();
   const bill = useContinueToBill({ to: '/my-reports', state: { ordered: true } }, 'Lab tests ordered!');
   const tests: BillItem = { purpose: 'lab_order', referenceId: o.id, due: isDue(o, o.total) };
   const forWhom = o.forMember ? ` for ${o.forMember.name}` : '';
-  // Membership benefits are the account holder's: family members' visits are full price.
-  const price =
-    doctor &&
-    (o.forMember ? { fee: doctor.consultationFee, note: undefined } : consultationPrice(doctor.consultationFee, membership));
+  const price = useBookingPrice(doctor, date, o.forMember?.id);
 
   const bookAndBill = () => {
     if (!doctor || !time) return;
@@ -135,6 +130,7 @@ function AddDoctor({ order: o }: { order: LabOrder }) {
               setTime('');
             }}
           />
+          {price?.hint && <p className="text-sm text-amber-800">{price.hint}</p>}
           <SlotGrid doctorId={doctor.id} date={date} value={time} onChange={setTime} />
         </section>
       )}

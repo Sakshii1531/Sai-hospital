@@ -18,6 +18,10 @@ const populate = [
 export const appointmentRepository = {
   ...crudRepository(AppointmentModel, { populate, sort: { startsAt: 1 } }),
 
+  findByIds(ids: string[]) {
+    return AppointmentModel.find({ _id: { $in: ids } }).populate(populate).lean<Appointment[]>().exec();
+  },
+
   /** Slots held on a date. A video booking's payment hold stops counting once it runs out. */
   async takenSlots(doctorId: string, date: string, now = new Date()): Promise<Set<number>> {
     const rows = await AppointmentModel.find(
@@ -149,8 +153,10 @@ export const appointmentRepository = {
       .exec();
   },
 
-  countForDoctorOnDate(doctorId: string, date: string) {
-    return AppointmentModel.countDocuments({ doctorId, date }).exec();
+  /** The highest token given for a doctor's day (0 if none): a visit moved away doesn't free a number in use. */
+  async lastToken(doctorId: string, date: string) {
+    const last = await AppointmentModel.findOne({ doctorId, date }, { token: 1 }).sort({ token: -1 }).lean().exec();
+    return last?.token ?? 0;
   },
 
   async statusCounts(filter: Record<string, unknown>): Promise<Partial<Record<AppointmentStatus, number>>> {
@@ -176,6 +182,73 @@ export const appointmentRepository = {
       .exec();
   },
 
+  /** One branch's hospital visits of a date, and earlier ones since `from` still waiting to be checked in. */
+  deskDay(branchId: string, date: string, from: string) {
+    return AppointmentModel.find({
+      branchId,
+      mode: { $ne: 'video' },
+      $or: [
+        { date, status: { $ne: 'pending_payment' } },
+        { date: { $gte: from, $lt: date }, status: 'booked' },
+      ],
+    })
+      .sort({ startsAt: 1 })
+      .populate(populate)
+      .lean<Appointment[]>()
+      .exec();
+  },
+
+  /** Whether this person already has an unfinished hospital visit with the doctor on a date. */
+  async openOn(
+    date: string,
+    { patientId, doctorId, familyMemberId }: { patientId: string; doctorId: string; familyMemberId?: string },
+  ) {
+    const found = await AppointmentModel.exists({
+      patientId,
+      doctorId,
+      date,
+      mode: { $ne: 'video' },
+      'forPerson.memberId': familyMemberId ?? { $exists: false },
+      status: { $in: ['booked', 'checked_in'] },
+    });
+    return found !== null;
+  },
+
+  undoCheckIn(id: string) {
+    return AppointmentModel.findOneAndUpdate(
+      {
+        _id: id,
+        status: 'checked_in',
+        mode: { $ne: 'video' },
+        calledAt: { $exists: false },
+        missedSlotAt: { $exists: false },
+      },
+      { $set: { status: 'booked' } },
+      { returnDocument: 'after' },
+    )
+      .populate(populate)
+      .lean<Appointment>()
+      .exec();
+  },
+
+  completedBefore(
+    before: Date,
+    { patientId, familyMemberId, exceptId }: { patientId: string; familyMemberId?: string; exceptId: string },
+  ) {
+    return AppointmentModel.find({
+      _id: { $ne: exceptId },
+      patientId,
+      'forPerson.memberId': familyMemberId ?? { $exists: false },
+      status: 'completed',
+      startsAt: { $lt: before },
+    })
+      .sort({ startsAt: -1 })
+      .limit(50)
+      .populate(populate)
+      .lean<Appointment[]>()
+      .exec();
+  },
+
   /** Calls a booked or checked-in patient in to the doctor (checks them in if needed). */
   callIn(id: string) {
     return AppointmentModel.findOneAndUpdate(
@@ -186,6 +259,78 @@ export const appointmentRepository = {
       .populate(populate)
       .lean<Appointment>()
       .exec();
+  },
+
+  /** Back to "with the doctor": only if it was marked done after `since`. */
+  reopen(id: string, since: Date) {
+    return AppointmentModel.findOneAndUpdate(
+      { _id: id, status: 'completed', mode: { $ne: 'video' }, completedAt: { $gte: since } },
+      { $set: { status: 'checked_in' }, $unset: { completedAt: 1 } },
+      { returnDocument: 'after' },
+    )
+      .populate(populate)
+      .lean<Appointment>()
+      .exec();
+  },
+
+  async setPrescribed(id: string, followUpDate?: string) {
+    await AppointmentModel.updateOne(
+      { _id: id },
+      {
+        $set: { hasPrescription: true, ...(followUpDate && { followUpDate }) },
+        ...(!followUpDate && { $unset: { followUpDate: 1 } }),
+      },
+    ).exec();
+  },
+
+  /**
+   * The latest completed visit since `since` that entitles this person to a follow-up with the same
+   * doctor: one was advised, none was booked yet (a cancelled one doesn't count), and it was not a
+   * follow-up itself.
+   */
+  async followUpSource({
+    patientId,
+    doctorId,
+    familyMemberId,
+    since,
+  }: {
+    patientId: string;
+    doctorId: string;
+    familyMemberId?: string;
+    since: string;
+  }) {
+    const visits = await AppointmentModel.find({
+      patientId,
+      doctorId,
+      'forPerson.memberId': familyMemberId ?? { $exists: false },
+      status: 'completed',
+      date: { $gte: since },
+      followUpDate: { $exists: true },
+      followUpOf: { $exists: false },
+    })
+      .sort({ startsAt: -1 })
+      .lean<Appointment[]>()
+      .exec();
+    if (!visits.length) return null;
+    const used = await AppointmentModel.distinct('followUpOf', {
+      followUpOf: { $in: visits.map((v) => v._id) },
+      status: { $ne: 'cancelled' },
+    }).exec();
+    const taken = new Set(used.map(String));
+    return visits.find((v) => !taken.has(v._id.toString())) ?? null;
+  },
+
+  /** False when the visit was rated already. */
+  async setFeedback(id: string, feedback: NonNullable<Appointment['feedback']>) {
+    const res = await AppointmentModel.updateOne(
+      { _id: id, status: 'completed', feedback: { $exists: false } },
+      { $set: { feedback } },
+    ).exec();
+    return res.modifiedCount > 0;
+  },
+
+  async setCompletionNotified(id: string) {
+    await AppointmentModel.updateOne({ _id: id }, { $set: { completionNotifiedAt: new Date() } }).exec();
   },
 
   /** A patient's visits still to happen: booked or checked in, today or later. */

@@ -15,7 +15,6 @@ import type {
   JoinRoomInput,
   ListConsultationsQuery,
   MyConsultationsQuery,
-  MyPrescriptionsQuery,
   PollRoomInput,
   RescheduleConsultationInput,
   SavePrescriptionInput,
@@ -133,12 +132,5 @@ export const teleconsultController = {
     res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
     res.setHeader('Cache-Control', 'private, no-store');
     res.send(pdf);
-  },
-  async myPrescriptions(req: Request, res: Response) {
-    const { items, meta } = await prescriptionService.listMine(
-      currentUser(req).id,
-      req.query as unknown as MyPrescriptionsQuery,
-    );
-    sendSuccess(res, items, { meta });
   },
 };

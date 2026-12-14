@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { paginationQuerySchema } from '../../core/http/pagination.js';
-import { dateOnlySchema, nameRefSchema, objectIdSchema } from '../../core/http/schemas.js';
+import { dateOnlySchema, dateRangeIssue, isDateRange, nameRefSchema, objectIdSchema } from '../../core/http/schemas.js';
 import {
   BILLABLE_PURPOSES,
   COUNTER_METHODS,
@@ -76,6 +76,9 @@ export type MockCompleteInput = z.infer<typeof mockCompleteSchema>;
 
 export const paymentIdParamsSchema = z.object({ id: objectIdSchema });
 
+export const itemInvoiceQuerySchema = itemSchema;
+export type ItemInvoiceQuery = z.infer<typeof itemInvoiceQuerySchema>;
+
 export const payableQuerySchema = itemSchema;
 export type PayableQuery = z.infer<typeof payableQuerySchema>;
 
@@ -141,13 +144,15 @@ export const listPaymentsQuerySchema = paginationQuerySchema.extend({
   status: z.enum(PAYMENT_RECORD_STATUSES).optional(),
   search: z.string().trim().min(1).max(50).optional(),
   ...dateRange,
-});
+}).refine(isDateRange, dateRangeIssue);
 export type ListPaymentsQuery = z.infer<typeof listPaymentsQuerySchema>;
 
 export const myPaymentsQuerySchema = paginationQuerySchema;
 export type MyPaymentsQuery = z.infer<typeof myPaymentsQuerySchema>;
 
-export const revenueQuerySchema = z.object({ branchId: objectIdSchema.optional(), ...dateRange });
+export const revenueQuerySchema = z
+  .object({ branchId: objectIdSchema.optional(), ...dateRange })
+  .refine(isDateRange, dateRangeIssue);
 export type RevenueQuery = z.infer<typeof revenueQuerySchema>;
 
 export const RevenueSchema = z.object({

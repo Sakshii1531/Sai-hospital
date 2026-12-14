@@ -6,6 +6,8 @@ import { env } from '../../src/config/env.js';
 import { TERMS_VERSION } from '../../src/core/legal.js';
 import { OtpChallengeModel } from '../../src/modules/auth/otp.model.js';
 import { hashPassword } from '../../src/modules/auth/password.js';
+import { SessionModel } from '../../src/modules/auth/session.model.js';
+import { REFRESH_GRACE_MS } from '../../src/modules/auth/session.repository.js';
 import { UserModel } from '../../src/modules/users/user.model.js';
 import { requestCode, signIn } from '../helpers/auth.js';
 import { useTestDatabase } from '../helpers/db.js';
@@ -264,13 +266,30 @@ describe('patient sign-in with mobile OTP', () => {
 });
 
 describe('sessions', () => {
+  it('accepts a token exchanged seconds ago: a reload cut off the answer with the new one', async () => {
+    const original = refreshCookie(await signUp())!;
+    const refresh = (cookie: string) => request(app).post('/api/v1/auth/refresh').set('Cookie', cookie);
+
+    await refresh(original).expect(200); // this answer never reached the browser
+    const second = refreshCookie(await refresh(original).expect(200))!;
+    await refresh(second).expect(200);
+
+    // Signing out ends the tokens still in their grace period too.
+    await request(app).post('/api/v1/auth/logout').set('Cookie', second).expect(204);
+    await refresh(original).expect(401);
+  });
+
   it('revokes every session when an old refresh token is reused', async () => {
     const original = refreshCookie(await signUp())!;
     const otherDevice = refreshCookie(await signInAgain())!;
 
     const rotated = refreshCookie(await request(app).post('/api/v1/auth/refresh').set('Cookie', original).expect(200))!;
 
-    // Replaying the already-rotated token looks like theft...
+    // Replaying a token rotated a while ago looks like theft...
+    await SessionModel.updateMany(
+      { rotatedAt: { $exists: true } },
+      { rotatedAt: new Date(Date.now() - REFRESH_GRACE_MS - 1000) },
+    );
     await request(app).post('/api/v1/auth/refresh').set('Cookie', original).expect(401);
     // ...so all sessions are gone, including the legitimate ones
     await request(app).post('/api/v1/auth/refresh').set('Cookie', rotated).expect(401);

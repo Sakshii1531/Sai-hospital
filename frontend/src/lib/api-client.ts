@@ -1,10 +1,10 @@
-import axios, { type AxiosRequestConfig, type InternalAxiosRequestConfig } from 'axios';
+import axios, { isAxiosError, type AxiosRequestConfig, type InternalAxiosRequestConfig } from 'axios';
 
 import { env } from '@/config/env';
 import { useAuthStore } from '@/stores/auth-store';
 import type { ApiSuccess, Paginated, Schemas } from '@/types/api';
 
-import { toApiError } from './api-error';
+import { ApiError, toApiError } from './api-error';
 import { activePanel, panelForPath, setActivePanel, type Panel } from './panel';
 import { queryClient } from './query-client';
 import { shareSession, shareSignOut } from './session-sync';
@@ -35,6 +35,29 @@ apiClient.interceptors.request.use((config) => {
 const refreshing = new Map<Panel, Promise<boolean>>();
 const REFRESH_LOCK = 'sai-hospital-auth-refresh';
 
+/**
+ * Only the server saying "this session ended" signs anyone out. A dropped connection, a restarting
+ * server or too many requests says nothing about the session: it is kept, and tried again.
+ */
+const sessionEnded = (error: unknown) => isAxiosError(error) && error.response?.status === 401;
+
+/** While the page is still finding out who is signed in: how long to wait before asking again. */
+const RETRY_DELAYS_MS = [1_000, 2_000, 4_000, 8_000, 15_000];
+let failures = 0;
+let retryTimer: ReturnType<typeof setTimeout> | undefined;
+
+function retryWhileLoading() {
+  if (useAuthStore.getState().status !== 'loading') return; // signed in: the next request tries again
+  useAuthStore.getState().setUnreachable(true);
+  clearTimeout(retryTimer);
+  retryTimer = setTimeout(
+    () => {
+      if (useAuthStore.getState().status === 'loading') void refreshSession();
+    },
+    RETRY_DELAYS_MS[Math.min(failures++, RETRY_DELAYS_MS.length - 1)],
+  );
+}
+
 function requestRefresh(panel: Panel): Promise<boolean> {
   return axios
     .post<ApiSuccess<Schemas['AuthResult']>>(`${env.apiUrl}/auth/refresh`, null, {
@@ -42,13 +65,19 @@ function requestRefresh(panel: Panel): Promise<boolean> {
       headers: { 'X-Panel': panel },
     })
     .then(({ data }) => {
+      failures = 0;
       shareSession(data.data, panel);
       if (panel !== activePanel()) return false; // this tab has moved to the other panel meanwhile
       useAuthStore.getState().setSession(data.data);
       return true;
     })
-    .catch(() => {
+    .catch((error: unknown) => {
       if (panel !== activePanel()) return false;
+      if (!sessionEnded(error)) {
+        retryWhileLoading();
+        return false;
+      }
+      failures = 0;
       // Only a session that ended has private data cached. A visitor who was never signed in
       // (public website) keeps the public data that is loading.
       const wasSignedIn = useAuthStore.getState().status === 'authenticated';
@@ -105,6 +134,15 @@ apiClient.interceptors.response.use(undefined, async (error) => {
   if (error.response?.status === 401 && config && !config._retried && !isAuthRoute && config._panel === activePanel()) {
     config._retried = true;
     if (await refreshSession()) return apiClient(config);
+    // Still signed in, so the session couldn't be renewed because the server wasn't reachable.
+    // Reported as that, not as "not signed in", so it is retried like any connection problem.
+    if (useAuthStore.getState().status === 'authenticated' && config._panel === activePanel()) {
+      throw new ApiError({
+        status: 0,
+        code: 'NETWORK_ERROR',
+        message: 'The server is not responding right now. Wait a moment and try again.',
+      });
+    }
   }
   // File downloads (responseType 'blob') get their JSON error body as a Blob: read it back.
   const data: unknown = error.response?.data;

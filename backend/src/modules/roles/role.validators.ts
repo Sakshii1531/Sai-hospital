@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { PERMISSIONS } from '../../core/auth/permissions.js';
+import { titleSchema } from '../../core/http/schemas.js';
 
 export const PermissionSchema = z.enum(PERMISSIONS);
 
@@ -34,7 +35,7 @@ export const PermissionCatalogueSchema = z.array(
 );
 
 const fields = {
-  name: z.string().trim().min(2, 'Enter a role name').max(60),
+  name: titleSchema(2, 60),
   description: z.string().trim().max(300).or(z.literal('')).optional(),
   permissions: z.array(PermissionSchema).max(PERMISSIONS.length),
 };

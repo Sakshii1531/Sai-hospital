@@ -2,6 +2,10 @@ import { Schema, model, type Types } from 'mongoose';
 
 import type { PublicImage } from '../../infra/storage.js';
 
+/** What a follow-up costs: the doctor's full fee, part of it, or nothing. */
+export const FOLLOW_UP_CHARGES = ['full', 'discounted', 'free'] as const;
+export type FollowUpCharge = (typeof FOLLOW_UP_CHARGES)[number];
+
 /** Hospital-wide settings edited in the admin console. A single document (key "site"). */
 export interface SiteSettings {
   _id: Types.ObjectId;
@@ -22,6 +26,10 @@ export interface SiteSettings {
    * A late check-in moves the visit into that day's live queue.
    */
   appointmentValidityDays?: number;
+  /** What a follow-up visit the doctor advised costs, and for how many days after the visit. */
+  followUpCharge?: FollowUpCharge;
+  followUpDiscountPercent?: number;
+  followUpValidityDays?: number;
   /** Social profiles linked from the website footer. */
   instagramUrl?: string;
   xUrl?: string;
@@ -56,6 +64,9 @@ const settingsSchema = new Schema<SiteSettings>(
     supportHours: { type: String, trim: true, maxlength: 120 },
     chatEnabled: { type: Boolean, default: true },
     appointmentValidityDays: { type: Number, min: 0, max: 30 },
+    followUpCharge: { type: String, enum: FOLLOW_UP_CHARGES },
+    followUpDiscountPercent: { type: Number, min: 1, max: 99 },
+    followUpValidityDays: { type: Number, min: 1, max: 90 },
     instagramUrl: { type: String, trim: true },
     xUrl: { type: String, trim: true },
     facebookUrl: { type: String, trim: true },

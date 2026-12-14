@@ -48,6 +48,8 @@ backend/src/
     ├── diagnostics/      # one test catalogue: pathology, radiology, … (per branch)
     ├── memberships/      # plans, and patients' memberships (purchase, benefits)
     ├── appointments/     # availability from schedules, booking, status lifecycle
+    ├── front-desk/       # reception: today's visits of one branch, check-in, walk-ins, counter payments
+    ├── visits/           # finishing a visit, prescription, follow-up, medical history for the visit's doctor
     ├── lab-orders/       # diagnostic orders, status, report files (/diagnostics/orders)
     ├── home-collection/  # home sample collection: areas, slots, bookings, technicians, samples, lab reports, refunds
     ├── inbox/            # in-app notifications + email/SMS/WhatsApp delivery log
@@ -141,6 +143,14 @@ maps `ZodError` → 422, Mongo duplicate key → 409, cast errors / malformed JS
     the service), `authorize('patient')` for patient-only routes.
   - **No escalation:** a role can only grant, and a staff account only be given, permissions the caller holds;
     the last active Super Admin cannot be disabled or moved to another role.
+  - **Front desk** (`front_desk.use`, `modules/front-desk`): stands alone, so a role that has it has nothing
+    else. The account must have a `branchId`, which is read from the database on every request; visits of
+    other branches, and video visits, answer 404. Its responses never carry anything clinical.
+    `tests/integration/front-desk.test.ts` calls every documented route as a receptionist and fails if one
+    outside the allowed list opens up.
+  - **Doctor** (`teleconsult.conduct`): works only on visits of the doctor profile linked to the account: call
+    in, finish, prescribe, and read that patient's history (`GET /visits/:id/history`). Cannot cancel a visit
+    or see another doctor's list. `appointments.manage` is the wider, hospital-wide right.
   - `POST /auth/admin/login` is the admin console's sign-in: it refuses patient accounts.
   - The admin panel shows only the sidebar items whose `permission` the session has (`layouts/navigation.ts`)
     and `AdminPermissionGate` shows *Access denied* for any page under an item the role lacks.

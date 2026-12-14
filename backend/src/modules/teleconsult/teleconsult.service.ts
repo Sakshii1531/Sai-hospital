@@ -19,7 +19,7 @@ import {
 } from '../appointments/index.js';
 import { doctorService } from '../doctors/index.js';
 import { paymentService } from '../payments/index.js';
-import { userService } from '../users/index.js';
+import { userService, type UserDto } from '../users/index.js';
 import { teleconsultNotify, type Names } from './notify.js';
 import { teleconsultSettingsService } from './settings.service.js';
 import {
@@ -130,14 +130,18 @@ async function linkedDoctorId(actor: AuthUser) {
   return (await doctorService.findByUserId(actor.id))?.id ?? null;
 }
 
-/** Who the actor is to this consultation; 404 when they may not see it at all. */
-async function viewerOf(c: Consultation, actor: AuthUser): Promise<Viewer> {
+/**
+ * Who the actor is to this consultation; 404 when they may not see it at all. Lists pass the
+ * actor's doctor id, so it isn't looked up again for every row.
+ */
+async function viewerOf(c: Consultation, actor: AuthUser, ownDoctorId?: string | null): Promise<Viewer> {
   if (actor.role === 'patient') {
     if (c.patientId.toString() !== actor.id) throw AppError.notFound('Consultation not found');
     return { kind: 'patient', actor, canManage: false };
   }
   const canManage = hasPermissions(actor, ['teleconsult.manage']);
-  if ((await linkedDoctorId(actor)) === c.doctorId.toString()) return { kind: 'doctor', actor, canManage };
+  const doctorId = ownDoctorId === undefined ? await linkedDoctorId(actor) : ownDoctorId;
+  if (doctorId === c.doctorId.toString()) return { kind: 'doctor', actor, canManage };
   if (hasPermissions(actor, ['teleconsult.view'])) return { kind: 'staff', actor, canManage };
   throw AppError.notFound('Consultation not found');
 }
@@ -353,8 +357,26 @@ const PATIENT_EVENTS = new Set([
 
 // --- DTO ---------------------------------------------------------------------------------
 
-async function patientDetails(a: Appointment) {
-  const holder = await userService.getById(idOf(a.patientId)).catch(() => null);
+/** What a DTO needs besides the consultation itself, loaded for a whole page at once. */
+interface Related {
+  appointments: Map<string, Appointment>;
+  holders: Map<string, UserDto>;
+  /** Consultations that have a prescription. */
+  prescribed: Set<string>;
+}
+
+async function loadRelated(list: Consultation[], withHolders: boolean): Promise<Related> {
+  const [appointments, holders, prescriptions] = await Promise.all([
+    appointmentService.getRecords(list.map((c) => c.appointmentId.toString())),
+    withHolders ? userService.getByIds([...new Set(list.map((c) => c.patientId.toString()))]) : new Map<string, UserDto>(),
+    PrescriptionModel.find({ consultationId: { $in: list.map((c) => c._id) } }, { consultationId: 1 }).lean().exec(),
+  ]);
+  return { appointments, holders, prescribed: new Set(prescriptions.map((p) => p.consultationId.toString())) };
+}
+
+async function patientDetails(a: Appointment, related?: Related) {
+  const holderId = idOf(a.patientId);
+  const holder = related?.holders.get(holderId) ?? (await userService.getById(holderId).catch(() => null));
   return {
     name: a.forPerson?.name ?? holder?.name ?? '',
     ...(a.forPerson && { relation: a.forPerson.relation }),
@@ -372,8 +394,10 @@ async function toDto(
   viewer: Viewer,
   policy: TeleconsultPolicy,
   now = new Date(),
+  related?: Related,
 ): Promise<ConsultationDto> {
-  const a = await appointmentService.getRecord(c.appointmentId.toString());
+  const appointmentId = c.appointmentId.toString();
+  const a = related?.appointments.get(appointmentId) ?? (await appointmentService.getRecord(appointmentId));
   const appointment = appointmentService.toDto(a);
   const { opensAt, closesAt } = joinWindow(c, policy);
   const who: Participant | null = viewer.kind === 'staff' ? null : viewer.kind;
@@ -384,7 +408,9 @@ async function toDto(
   const move = rescheduleDecision(c, by, a.rescheduleCount ?? 0, MAX_PATIENT_RESCHEDULES, now, policy);
   const paid = a.paymentStatus === 'paid';
   const staffView = viewer.kind !== 'patient';
-  const hasPrescription = await PrescriptionModel.exists({ consultationId: c._id }).then(Boolean);
+  const hasPrescription = related
+    ? related.prescribed.has(c._id.toString())
+    : await PrescriptionModel.exists({ consultationId: c._id }).then(Boolean);
   return {
     id: c._id.toString(),
     status: c.status,
@@ -436,7 +462,7 @@ async function toDto(
         ...(c.refund.processedAt && { processedAt: c.refund.processedAt.toISOString() }),
       },
     }),
-    ...(staffView && { patient: await patientDetails(a) }),
+    ...(staffView && { patient: await patientDetails(a, related) }),
     ...(staffView && c.doctorNotes && { doctorNotes: c.doctorNotes }),
     events: c.events
       .filter((e) => staffView || PATIENT_EVENTS.has(e.type))
@@ -660,22 +686,26 @@ export const teleconsultService = {
     return toDto(c, await viewerOf(c, actor), policy);
   },
 
-  /** Patient: their consultations, upcoming (soonest first) or past (latest first). */
+  /** Patient: their consultations, upcoming (soonest first), completed, or cancelled and missed (latest first). */
   async listMine(patientId: string, { page, limit, scope }: MyConsultationsQuery, actor: AuthUser) {
     const policy = await teleconsultSettingsService.policy();
     await this.sweepPatient(patientId, policy);
     const recent = new Date(Date.now() - EXPIRED_DRAFT_HOURS * 60 * 60_000);
     // A draft whose time ran out stays on top for a day ("time is up, pick another slot"), then goes:
     // it never becomes history, unless money moved (a late payment, refunded).
+    const completed = { status: 'completed' as const };
+    const cancelled = [
+      { status: { $in: FINAL_STATUSES.filter((s) => s !== 'expired' && s !== 'completed') } },
+      { status: 'expired' as const, refund: { $exists: true } },
+    ];
     const filter = {
       patientId: oid(patientId),
-      $or:
-        scope === 'upcoming'
-          ? [{ status: { $in: OPEN_STATUSES } }, { ...EXPIRED_DRAFT, holdExpiresAt: { $gt: recent } }]
-          : [
-              { status: { $in: FINAL_STATUSES.filter((s) => s !== 'expired') } },
-              { status: 'expired' as const, refund: { $exists: true } },
-            ],
+      $or: {
+        upcoming: [{ status: { $in: OPEN_STATUSES } }, { ...EXPIRED_DRAFT, holdExpiresAt: { $gt: recent } }],
+        completed: [completed],
+        cancelled,
+        past: [completed, ...cancelled],
+      }[scope],
     };
     const [items, total] = await Promise.all([
       ConsultationModel.find(filter)
@@ -687,8 +717,9 @@ export const teleconsultService = {
       ConsultationModel.countDocuments(filter).exec(),
     ]);
     const viewer: Viewer = { kind: 'patient', actor, canManage: false };
+    const related = await loadRelated(items, false);
     return {
-      items: await Promise.all(items.map((c) => toDto(c, viewer, policy))),
+      items: await Promise.all(items.map((c) => toDto(c, viewer, policy, undefined, related))),
       meta: buildPaginationMeta({ page, limit }, total),
     };
   },
@@ -697,9 +728,8 @@ export const teleconsultService = {
    * Admin panel. Staff with teleconsult.view see every consultation; a doctor (teleconsult.conduct
    * only) sees their own.
    */
-  async list({ page, limit, status, doctorId, date, refund: refundState }: ListConsultationsQuery, actor: AuthUser) {
-    const policy = await teleconsultSettingsService.policy();
-    const ownDoctor = await linkedDoctorId(actor);
+  async list({ page, limit, status, doctorId, appointmentId, date, refund: refundState }: ListConsultationsQuery, actor: AuthUser) {
+    const [policy, ownDoctor] = await Promise.all([teleconsultSettingsService.policy(), linkedDoctorId(actor)]);
     const seesAll = hasPermissions(actor, ['teleconsult.view']);
     if (!seesAll && !ownDoctor)
       throw AppError.forbidden('Your account is not linked to a doctor: ask an admin to link it');
@@ -708,6 +738,7 @@ export const teleconsultService = {
     const range = date ? hospitalDayRange(date) : undefined;
     const filter: Record<string, unknown> = {
       ...(status && { status }),
+      ...(appointmentId && { appointmentId: oid(appointmentId) }),
       ...(seesAll ? doctorId && { doctorId: oid(doctorId) } : { doctorId: oid(ownDoctor!) }),
       ...(range && { startsAt: { $gte: range.start, $lt: range.end } }),
       ...(refundState && { 'refund.status': refundState }),
@@ -721,11 +752,11 @@ export const teleconsultService = {
         .exec(),
       ConsultationModel.countDocuments(filter).exec(),
     ]);
+    // First what is due (it can change the appointments), then everything the page shows, in one go.
+    const current = await Promise.all(rows.map((row) => reconcile(row, policy)));
+    const related = await loadRelated(current, true);
     const items = await Promise.all(
-      rows.map(async (row) => {
-        const c = await reconcile(row, policy);
-        return toDto(c, await viewerOf(c, actor), policy);
-      }),
+      current.map(async (c) => toDto(c, await viewerOf(c, actor, ownDoctor), policy, undefined, related)),
     );
     return { items, meta: buildPaginationMeta({ page, limit }, total) };
   },

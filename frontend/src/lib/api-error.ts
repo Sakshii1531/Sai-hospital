@@ -56,6 +56,14 @@ export function toApiError(error: unknown): ApiError {
     }
     const { status, data } = error.response;
     if (isErrorEnvelope(data)) return new ApiError({ status, ...data.error });
+    // No answer from the API itself: the proxy in front of it says it is down or restarting.
+    if (status >= 502 && status <= 504) {
+      return new ApiError({
+        status,
+        code: 'NETWORK_ERROR',
+        message: 'The server is not responding right now. Wait a moment and try again.',
+      });
+    }
   }
 
   return new ApiError({
@@ -65,4 +73,8 @@ export function toApiError(error: unknown): ApiError {
   });
 }
 
-export const getErrorMessage = (error: unknown) => toApiError(error).message;
+/** One message for the whole form: for a refused field, what's wrong with it. */
+export const getErrorMessage = (error: unknown) => {
+  const apiError = toApiError(error);
+  return apiError.fieldIssues[0]?.message ?? apiError.message;
+};

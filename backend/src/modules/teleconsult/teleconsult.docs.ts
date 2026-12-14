@@ -21,7 +21,6 @@ import {
   listConsultationsQuerySchema,
   MyDoctorSchema,
   myConsultationsQuerySchema,
-  myPrescriptionsQuerySchema,
   PatientHistorySchema,
   pollRoomSchema,
   PrescriptionSchema,
@@ -69,13 +68,6 @@ export function registerTeleconsultDocs() {
     'The doctor the signed-in staff account runs consultations as (admin panel)',
     {},
     successResponse(MyDoctorSchema),
-  );
-  path(
-    'get',
-    '/teleconsult/prescriptions/mine',
-    "The patient's prescriptions, newest first (medical history)",
-    { query: myPrescriptionsQuerySchema },
-    paginatedResponse(Prescription),
   );
   path(
     'post',

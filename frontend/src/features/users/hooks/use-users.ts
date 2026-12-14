@@ -7,6 +7,11 @@ export function useCurrentUser() {
   return useQuery({ queryKey: usersKeys.me(), queryFn: usersApi.getMe });
 }
 
+/** One patient's account, for staff who may look patients up. */
+export function useUser(id: string, options: { enabled?: boolean } = {}) {
+  return useQuery({ queryKey: usersKeys.detail(id), queryFn: () => usersApi.getById(id), ...options });
+}
+
 export function useUsers(params: ListUsersParams) {
   return useQuery({
     queryKey: usersKeys.list(params),

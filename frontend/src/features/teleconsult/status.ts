@@ -45,7 +45,7 @@ export const CONSULTATION_STATUS: Record<
   },
   in_progress: { label: 'In progress', tone: 'success', icon: Video, hint: 'The consultation is under way.' },
   completed: { label: 'Completed', tone: 'success', icon: CircleCheck, hint: 'The consultation is complete.' },
-  missed: { label: 'Missed', tone: 'neutral', icon: UserX, hint: 'The patient did not join.' },
+  missed: { label: 'Missed', tone: 'danger', icon: UserX, hint: 'The patient did not join.' },
   doctor_unavailable: {
     label: 'Doctor unavailable',
     tone: 'danger',
@@ -62,6 +62,8 @@ export const CONSULTATION_STATUS: Record<
  */
 export function consultationDisplay(c: Pick<Consultation, 'status' | 'paymentState' | 'patient'>) {
   const base = CONSULTATION_STATUS[c.status];
+  // The hospital's side, in the same words as its Appointments page.
+  if (c.patient && c.status === 'missed') return { ...base, label: 'Did not join' };
   if (!c.patient && c.status === 'expired' && (c.paymentState === 'expired' || c.paymentState === 'failed'))
     return {
       ...base,
@@ -120,7 +122,7 @@ export function eventLabel(type: string, paymentState: Consultation['paymentStat
 
 export const CONSULTATION_STATUS_OPTIONS = Object.entries(CONSULTATION_STATUS).map(([value, { label }]) => ({
   value,
-  label,
+  label: value === 'missed' ? 'Did not join' : label,
 }));
 
 /** "₹800 refunded", "₹400 refund being processed"... or null when there is no refund. */
@@ -210,7 +212,7 @@ export const formatBytes = (bytes: number) =>
   bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 
 /** How long after completing the doctor may still revise the prescription (as the server). */
-export const PRESCRIPTION_EDIT_HOURS = 72;
+export const PRESCRIPTION_EDIT_HOURS = 24;
 
 /** Whether the doctor may still write or revise the prescription: during the call or soon after. */
 export function canEditPrescription(c: Pick<Consultation, 'status' | 'completedAt'>, now = new Date()) {

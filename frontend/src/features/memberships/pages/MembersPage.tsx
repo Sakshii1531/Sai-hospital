@@ -1,5 +1,6 @@
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
+import { z } from 'zod';
 
 import { DataTable, FilterSelect, FormActions, Pagination, type Column } from '@/components/data';
 import { EmptyState, QueryState } from '@/components/feedback';
@@ -15,6 +16,7 @@ import {
 } from '@/components/ui';
 import { COUNTER_METHOD_OPTIONS } from '@/features/payments';
 import { PatientPicker } from '@/features/users';
+import { useFieldErrors } from '@/hooks/use-field-errors';
 import { orUndefined, useListParams } from '@/hooks/use-list-params';
 import { getErrorMessage } from '@/lib/api-error';
 import { contactLine, formatCurrency, formatDate } from '@/lib/format';
@@ -31,11 +33,17 @@ const STATUS: Record<Membership['status'], { label: string; tone: BadgeTone }> =
   cancelled: { label: 'Cancelled', tone: 'danger' },
 };
 
+const sellSchema = z.object({
+  patientId: z.string().min(1, 'Choose the patient'),
+  planId: z.string().min(1, 'Choose the plan'),
+});
+
 function SellMembershipForm({ onDone }: { onDone: () => void }) {
   const plans = usePlans({ page: 1, limit: 100, isActive: 'true' });
   const sell = useSellMembership();
   const [form, setForm] = useState({ patientId: '', planId: '', method: 'cash', note: '' });
   const update = (next: Partial<typeof form>) => setForm((f) => ({ ...f, ...next }));
+  const { errors, validate } = useFieldErrors(sellSchema, form);
   const plan = plans.data?.items.find((p) => p.id === form.planId);
 
   return (
@@ -43,7 +51,7 @@ function SellMembershipForm({ onDone }: { onDone: () => void }) {
       className="space-y-4"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!form.patientId || !form.planId) return;
+        if (!validate()) return;
         sell.mutate(
           {
             patientId: form.patientId,
@@ -56,12 +64,13 @@ function SellMembershipForm({ onDone }: { onDone: () => void }) {
       }}
     >
       {sell.isError && <Alert tone="error">{getErrorMessage(sell.error)}</Alert>}
-      <PatientPicker value={form.patientId} onChange={(patientId) => update({ patientId })} />
+      <PatientPicker value={form.patientId} onChange={(patientId) => update({ patientId })} error={errors.patientId} />
       <SelectField
         label="Plan"
         placeholder="Choose plan"
         value={form.planId}
         onChange={(e) => update({ planId: e.target.value })}
+        error={errors.planId}
         options={(plans.data?.items ?? []).map((p) => ({
           value: p.id,
           label: `${p.name} · ${formatCurrency(p.price)}`,

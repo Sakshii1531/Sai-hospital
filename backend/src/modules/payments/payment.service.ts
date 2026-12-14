@@ -28,6 +28,7 @@ import type {
   CheckoutDto,
   CheckoutInput,
   CounterPaymentInput,
+  ItemInvoiceQuery,
   ListPaymentsQuery,
   MockCompleteInput,
   MyPaymentsQuery,
@@ -213,6 +214,13 @@ export const paymentService = {
       throw AppError.notFound('Payment not found');
     if (!hasReceipt(dto)) throw AppError.badRequest('A receipt is issued only once the payment is made');
     return { fileName: receiptFileName(dto), pdf: await renderReceiptPdf(dto, await invoiceContext(dto)) };
+  },
+
+  /** The PDF invoice of one item (a visit, a lab order...), paid on its own or within a combined bill. */
+  async invoiceFor({ purpose, referenceId }: ItemInvoiceQuery, actor: AuthUser) {
+    const payment = await paymentRepository.settledFor(purpose, referenceId);
+    if (!payment) throw AppError.notFound('There is no invoice for this yet: it is issued once the payment is made');
+    return this.receipt(payment._id.toString(), actor);
   },
 
   /** The mock gateway's "Pay" / "Fail" buttons: settles or fails a pending mock payment. */

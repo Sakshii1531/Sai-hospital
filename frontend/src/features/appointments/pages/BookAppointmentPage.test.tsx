@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it, vi } from 'vitest';
 
 import { http } from '@/lib/api-client';
-import { useBranchSelection } from '@/features/branches';
+import { BranchMenu, useBranchSelection } from '@/features/branches';
 import { renderWithProviders } from '@/test/render';
 
 import { BookAppointmentPage } from './BookAppointmentPage';
@@ -38,8 +38,8 @@ beforeEach(() => {
     if (url === '/branches')
       return Promise.resolve(
         page([
-          { id: 'b1', name: 'Branch 1', city: 'Bhopal', latitude: 23.25, longitude: 77.41, isPrimary: true },
-          { id: 'b2', name: 'Branch 2', city: 'Indore', latitude: 22.77, longitude: 75.89, isPrimary: false },
+          { id: 'b1', name: 'Branch 1', address: '1 Lake Road', city: 'Bhopal', latitude: 23.25, longitude: 77.41, isPrimary: true },
+          { id: 'b2', name: 'Branch 2', address: '2 Ring Road', city: 'Indore', latitude: 22.77, longitude: 75.89, isPrimary: false },
         ]) as never,
       );
     if (url === '/departments')
@@ -98,6 +98,23 @@ it('keeps the branch of a doctor opened from a link, even when another is nearer
   expect(await screen.findByText('15 minutes')).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: /^10:00/ }));
   expect(screen.getByText(/10:00 .* · 15 min$/)).toBeInTheDocument();
+});
+
+it('follows a branch switched in the website header, dropping the other branch’s doctor', async () => {
+  renderWithProviders(
+    <>
+      <BranchMenu />
+      <BookAppointmentPage />
+    </>,
+    { route: '/book-appointment?branchId=b1&departmentId=Skin&doctorId=1' },
+  );
+  expect(await screen.findByRole('button', { name: /Dr. Asha/, pressed: true })).toBeInTheDocument();
+  // The header already shows the nearest branch: picking that same one still moves the booking.
+  await userEvent.click(screen.getByRole('button', { name: /Branch 2\s?\(Nearest • 2\.2 km\)/ }));
+  await userEvent.click(screen.getByRole('button', { name: /2 Ring Road/ }));
+  expect(await branchLine(/^Nearest branch: Branch 2/)).toBeInTheDocument();
+  expect(screen.queryByText('Dr. Asha')).not.toBeInTheDocument();
+  expect(screen.queryByText('Choose your branch')).not.toBeInTheDocument();
 });
 
 it('online: every branch’s video doctors, narrowed by any speciality', async () => {

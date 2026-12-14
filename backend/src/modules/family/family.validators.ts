@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { dateOnlySchema, phoneSchema } from '../../core/http/schemas.js';
+import { birthDateSchema, personNameSchema, phoneSchema } from '../../core/http/schemas.js';
 import { GENDERS, RELATIONS } from './family.model.js';
 
 /** Most family members one account can hold. */
@@ -21,19 +21,10 @@ export type FamilyMemberDto = z.infer<typeof FamilyMemberSchema>;
 export const ForMemberSchema = z.object({ id: z.string(), name: z.string(), relation: z.enum(RELATIONS) });
 export type ForMemberDto = z.infer<typeof ForMemberSchema>;
 
-const notInFuture = (v: string) => v <= new Date().toISOString().slice(0, 10);
-
 const fields = {
-  name: z
-    .string()
-    .trim()
-    .min(2, 'Name must be at least 2 characters')
-    .max(100)
-    .regex(/^\p{L}[\p{L}\p{M} .'-]*$/u, "Use letters and spaces only (. ' - allowed)"),
+  name: personNameSchema,
   relation: z.enum(RELATIONS),
-  dateOfBirth: dateOnlySchema
-    .refine(notInFuture, 'Date of birth cannot be in the future')
-    .refine((v) => v >= '1900-01-01', 'Enter a real date of birth'),
+  dateOfBirth: birthDateSchema,
   gender: z.enum(GENDERS),
   phone: phoneSchema,
 };

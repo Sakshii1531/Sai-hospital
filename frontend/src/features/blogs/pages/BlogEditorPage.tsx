@@ -14,6 +14,7 @@ import { readAsDataUrl } from '@/lib/crop';
 import { applyServerErrors } from '@/lib/form';
 import { HOSPITAL_TIME_ZONE } from '@/lib/hospital-date';
 import { mediaUrl } from '@/lib/media';
+import { dateText, orEmpty } from '@/lib/schemas';
 import type { Blog } from '@/types/api';
 
 import {
@@ -55,7 +56,7 @@ const schema = z.object({
     .toLowerCase()
     .max(120)
     .refine((v) => v === '' || /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(v), 'Use lowercase letters, numbers and hyphens'),
-  publishedAt: z.string(),
+  publishedAt: orEmpty(dateText),
   isPublished: z.boolean(),
   sections: z
     .array(
@@ -64,7 +65,8 @@ const schema = z.object({
         body: z.string().trim().min(1, 'Write this section').max(20_000),
       }),
     )
-    .min(1, 'Add at least one section'),
+    .min(1, 'Add at least one section')
+    .max(30, 'At most 30 sections'),
 });
 type Values = z.infer<typeof schema>;
 
@@ -375,7 +377,7 @@ function BlogEditor({ blog }: { blog?: Blog }) {
           ))}
         </ol>
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="secondary" size="sm" onClick={() => addSection()}>
+          <Button variant="secondary" size="sm" disabled={sections.fields.length >= 30} onClick={() => addSection()}>
             <Plus className="size-4" aria-hidden="true" />
             Add section
           </Button>
@@ -384,6 +386,7 @@ function BlogEditor({ blog }: { blog?: Blog }) {
             <button
               key={heading}
               type="button"
+              disabled={sections.fields.length >= 30}
               onClick={() => addSection(heading)}
               className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 transition-colors hover:border-brand-300 hover:text-brand-700"
             >

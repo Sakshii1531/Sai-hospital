@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
-import { optionalText } from '@/lib/schemas';
+import { hospitalToday } from '@/lib/hospital-date';
+import { dateText, optionalText, orEmpty } from '@/lib/schemas';
 import type { Prescription } from '@/types/api';
 
 const required = (max: number, message = 'Required') => z.string().trim().min(1, message).max(max);
@@ -13,7 +14,12 @@ const medicine = z.object({
   instructions: optionalText(300),
 });
 
-const test = z.object({ name: required(150, 'Test name'), instructions: optionalText(300) });
+const test = z.object({
+  /** Set when picked from the hospital's tests; cleared by typing something else. */
+  testId: z.string().optional(),
+  name: required(150, 'Test name'),
+  instructions: optionalText(300),
+});
 
 /** The doctor's prescription, as the form edits it (mirrors the API's SavePrescriptionRequest). */
 export const prescriptionFormSchema = z.object({
@@ -23,8 +29,7 @@ export const prescriptionFormSchema = z.object({
   tests: z.array(test).max(30, 'At most 30 tests'),
   advice: optionalText(2000),
   /** yyyy-mm-dd, or '' for none. Not in the past. */
-  followUpDate: z
-    .string()
+  followUpDate: orEmpty(dateText.refine((v) => v >= hospitalToday(), 'The follow-up date must be today or later'))
     .transform((v) => v || undefined)
     .optional(),
 });
@@ -36,7 +41,7 @@ export const EMPTY_MEDICINE = { name: '', dosage: '', frequency: '', duration: '
 export const EMPTY_TEST = { name: '', instructions: '' };
 
 /** The form's starting values: the saved prescription, or a blank one with the patient's symptoms. */
-export function prescriptionDefaults(saved: Prescription | undefined, symptoms: string): PrescriptionFormValues {
+export function prescriptionDefaults(saved: Omit<Prescription, 'consultationId'> | undefined, symptoms: string): PrescriptionFormValues {
   return {
     diagnosis: saved?.diagnosis ?? '',
     complaints: saved?.complaints ?? symptoms,

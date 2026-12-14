@@ -1,28 +1,38 @@
-import { Plus } from 'lucide-react';
+import { Ban, CalendarClock, Eye, Plus, Undo2, UserX, type LucideIcon } from 'lucide-react';
 import { useState } from 'react';
 
 import { DataTable, FilterSelect, Pagination, type Column } from '@/components/data';
 import { EmptyState, QueryState } from '@/components/feedback';
-import { Alert, Button, Modal, PageHeader, Tooltip } from '@/components/ui';
+import { ActionMenu, Alert, Button, Modal, PageHeader, Tooltip, type ActionMenuItem } from '@/components/ui';
 import { useBranchOptions } from '@/features/branches';
 import { useDoctorOptions } from '@/features/doctors';
 import { ForMemberTag } from '@/features/family';
 import { RecordPaymentModal, type CounterPaymentItem } from '@/features/payments';
+import { OpenConsultationButton } from '@/features/teleconsult';
 import { orUndefined, useListParams } from '@/hooks/use-list-params';
 import { getErrorMessage } from '@/lib/api-error';
 import { contactLine, formatCurrency, formatDate, formatTimeOfDay } from '@/lib/format';
 import { hospitalToday } from '@/lib/hospital-date';
 import type { Appointment, AppointmentStatus } from '@/types/api';
 
-import { useAppointments, useSetAppointmentStatus } from '../api';
+import { useAppointments, useReopen, useSetAppointmentStatus } from '../api';
 import { AdminBookingForm } from '../components/AdminBookingForm';
 import { AppointmentActionButton } from '../components/AppointmentActionButton';
+import { AppointmentDetailsModal } from '../components/AppointmentDetailsModal';
 import { AppointmentPayment } from '../components/AppointmentPayment';
 import { AppointmentStatusBadge } from '../components/AppointmentStatusBadge';
 import { MissedAppointmentsPanel } from '../components/MissedAppointmentsPanel';
 import { RescheduleModal } from '../components/RescheduleModal';
 import { PriorityBadge } from '../components/PriorityBadge';
-import { APPOINTMENT_STATUS_OPTIONS, appointmentActions } from '../status';
+import { TokenTag, VideoTag } from '../components/VideoTag';
+import { APPOINTMENT_STATUS_OPTIONS, appointmentActions, type AppointmentAction } from '../status';
+
+/** Icons in the "⋯" menu. */
+const MENU_ICONS: Partial<Record<AppointmentAction['status'], LucideIcon>> = {
+  no_show: UserX,
+  cancelled: Ban,
+  booked: Undo2,
+};
 
 const dateInputClass =
   'h-9 rounded-md border border-slate-300 bg-white px-2.5 text-sm shadow-xs focus:border-brand-500 focus:ring-2 focus:ring-brand-100 focus:outline-none';
@@ -39,22 +49,106 @@ export function AppointmentsPage() {
     patientId: orUndefined(get('patientId')), // set by the Patients page link
     date: orUndefined(get('date')),
     status: orUndefined(get('status')) as AppointmentStatus | undefined,
+    mode: orUndefined(get('type')) as Appointment['mode'] | undefined,
     paymentStatus: orUndefined(get('paymentStatus')) as Appointment['paymentStatus'] | undefined,
   });
   const setStatus = useSetAppointmentStatus();
+  const reopen = useReopen();
   const [booking, setBooking] = useState(false);
   const [paying, setPaying] = useState<CounterPaymentItem | null>(null);
+  const [viewing, setViewing] = useState<Appointment | null>(null);
   const [moving, setMoving] = useState<Appointment | null>(null);
+
+  const run = (a: Appointment, status: AppointmentAction['status']) => {
+    if (status === 'cancelled' && !window.confirm(`Cancel ${a.patient.name}'s appointment?`)) return;
+    if (
+      status === 'no_show' &&
+      !window.confirm(`Mark ${a.patient.name} as “Did not come”? This closes the booking.`)
+    )
+      return;
+    setStatus.mutate({ id: a.id, status });
+  };
+
+  /** One line per row: view, the next step, and everything else in the "⋯" menu. */
+  const rowActions = (a: Appointment) => {
+    const who = a.forMember?.name ?? a.patient.name;
+    const isVideo = a.mode === 'video';
+    const busy = setStatus.isPending && setStatus.variables.id === a.id;
+    const actions = appointmentActions(a);
+    const more: ActionMenuItem[] = [
+      // Video calls are moved, cancelled and refunded on their own page.
+      ...(a.status === 'booked' && !isVideo
+        ? [{ label: 'Reschedule', icon: CalendarClock, onSelect: () => setMoving(a) }]
+        : []),
+      ...(a.undoUntil && Date.parse(a.undoUntil) > query.dataUpdatedAt
+        ? [{ label: 'Undo “Completed”', icon: Undo2, onSelect: () => reopen.mutate({ id: a.id }) }]
+        : []),
+      ...actions
+        .filter((action) => action.quiet)
+        .map((action) => ({
+          label: action.label,
+          icon: MENU_ICONS[action.status] ?? Undo2,
+          danger: action.status === 'cancelled',
+          blockedReason: action.blockedReason,
+          onSelect: () => run(a, action.status),
+        })),
+    ];
+    return (
+      <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
+        <Button
+          size="sm"
+          variant="ghost"
+          aria-label={`View ${who}'s appointment`}
+          onClick={() => setViewing(a)}
+        >
+          <Eye className="size-4" aria-hidden="true" />
+          View
+        </Button>
+        {isVideo && <OpenConsultationButton appointmentId={a.id} date={a.date} />}
+        {!isVideo && a.paymentStatus === 'unpaid' && a.status !== 'cancelled' && a.status !== 'no_show' && (
+          <Tooltip
+            content={`Record the ${formatCurrency(a.fee)} fee paid at the counter by cash, card or UPI.`}
+          >
+            <Button
+              size="sm"
+              onClick={() =>
+                setPaying({
+                  purpose: 'appointment',
+                  referenceId: a.id,
+                  amount: a.fee,
+                  title: `Consultation · ${a.patient.name} · ${a.doctor.name}`,
+                })
+              }
+            >
+              Take payment
+            </Button>
+          </Tooltip>
+        )}
+        {actions
+          .filter((action) => !action.quiet)
+          .map((action) => (
+            <AppointmentActionButton
+              key={action.status}
+              action={action}
+              busy={busy}
+              onRun={() => run(a, action.status)}
+            />
+          ))}
+        {more.length > 0 ? (
+          <ActionMenu label={`More actions for ${who}`} items={more} disabled={busy} />
+        ) : (
+          // Keeps the buttons of every row in line.
+          <span aria-hidden="true" className="w-8 shrink-0" />
+        )}
+      </div>
+    );
+  };
 
   const columns: Column<Appointment>[] = [
     {
       header: 'Token',
       className: 'w-16',
-      cell: (a) => (
-        <span className="tabular inline-flex h-7 min-w-9 items-center justify-center rounded border border-slate-200 bg-slate-50 px-1.5 font-mono text-xs font-medium text-slate-700">
-          {a.token}
-        </span>
-      ),
+      cell: (a) => <TokenTag appointment={a} />,
     },
     {
       header: 'Patient',
@@ -74,9 +168,16 @@ export function AppointmentsPage() {
       cell: (a) => (
         <>
           <p>{a.doctor.name}</p>
-          <p className="text-xs text-slate-500">
-            {a.department.name} · {a.branch.name}
-          </p>
+          {a.mode === 'video' ? (
+            <p className="flex flex-wrap items-center gap-x-2 text-xs text-slate-500">
+              {a.department.name}
+              <VideoTag />
+            </p>
+          ) : (
+            <p className="text-xs text-slate-500">
+              {a.department.name} · {a.branch.name}
+            </p>
+          )}
         </>
       ),
     },
@@ -84,7 +185,7 @@ export function AppointmentsPage() {
       header: 'When',
       cell: (a) => (
         <>
-          <p>{formatTimeOfDay(a.time)}</p>
+          <p className="whitespace-nowrap">{formatTimeOfDay(a.time)}</p>
           <p className="text-xs text-slate-500">{formatDate(a.date, { day: 'numeric', month: 'short' })}</p>
           {a.missedSlotAt && (
             <p className="text-xs text-amber-700">
@@ -103,57 +204,11 @@ export function AppointmentsPage() {
         </div>
       ),
     },
-    { header: 'Status', cell: (a) => <AppointmentStatusBadge status={a.status} /> },
+    { header: 'Status', cell: (a) => <AppointmentStatusBadge appointment={a} /> },
     {
       header: 'Actions',
       className: 'text-right',
-      cell: (a) => (
-        <div className="flex flex-wrap justify-end gap-1">
-          {a.paymentStatus === 'unpaid' && a.status !== 'cancelled' && a.status !== 'no_show' && (
-            <Tooltip
-              content={`Record the ${formatCurrency(a.fee)} fee paid at the counter by cash, card or UPI.`}
-            >
-              <Button
-                size="sm"
-                onClick={() =>
-                  setPaying({
-                    purpose: 'appointment',
-                    referenceId: a.id,
-                    amount: a.fee,
-                    title: `Consultation · ${a.patient.name} · ${a.doctor.name}`,
-                  })
-                }
-              >
-                Take payment
-              </Button>
-            </Tooltip>
-          )}
-          {a.status === 'booked' && (
-            <Tooltip content="Move to another date or time with the same doctor. Fee and payment stay as they are.">
-              <Button size="sm" variant="ghost" onClick={() => setMoving(a)}>
-                Reschedule
-              </Button>
-            </Tooltip>
-          )}
-          {appointmentActions(a).map((action) => (
-            <AppointmentActionButton
-              key={action.status}
-              action={action}
-              busy={setStatus.isPending && setStatus.variables.id === a.id}
-              onRun={() => {
-                if (
-                  action.status === 'cancelled' &&
-                  !window.confirm(`Cancel ${a.patient.name}'s appointment?`)
-                )
-                  return;
-                if (action.status === 'no_show' && !window.confirm(`Mark ${a.patient.name} as a no-show?`))
-                  return;
-                setStatus.mutate({ id: a.id, status: action.status });
-              }}
-            />
-          ))}
-        </div>
-      ),
+      cell: rowActions,
     },
   ];
 
@@ -161,7 +216,7 @@ export function AppointmentsPage() {
     <div className="space-y-5">
       <PageHeader
         title="Appointments"
-        description="Every booking across branches. Check patients in as they arrive and close visits when done."
+        description="Hospital visits and video calls across branches. Check patients in as they arrive and close visits when done."
         actions={
           <Button onClick={() => setBooking(true)}>
             <Plus className="size-4" aria-hidden="true" />
@@ -193,6 +248,15 @@ export function AppointmentsPage() {
           options={doctors}
         />
         <FilterSelect
+          label="All types"
+          value={get('type')}
+          onChange={(type) => set({ type })}
+          options={[
+            { value: 'in_person', label: 'Hospital visits' },
+            { value: 'video', label: 'Video calls' },
+          ]}
+        />
+        <FilterSelect
           label="Any status"
           value={get('status')}
           onChange={(status) => set({ status })}
@@ -221,8 +285,9 @@ export function AppointmentsPage() {
           Showing one patient's appointments.
         </Alert>
       )}
-      <MissedAppointmentsPanel branchId={orUndefined(get('branchId'))} />
+      <MissedAppointmentsPanel branchId={orUndefined(get('branchId'))} onView={setViewing} />
       {setStatus.isError && <Alert tone="error">{getErrorMessage(setStatus.error)}</Alert>}
+      {reopen.isError && <Alert tone="error">{getErrorMessage(reopen.error)}</Alert>}
       <QueryState
         query={query}
         isEmpty={(d) => d.items.length === 0}
@@ -235,12 +300,13 @@ export function AppointmentsPage() {
             columns={columns}
             rows={items}
             rowKey={(a) => a.id}
-            minWidth={1000}
+            minWidth={940}
             dimmed={query.isPlaceholderData}
             footer={<Pagination meta={meta} onPageChange={(p) => set({ page: p })} noun="appointments" />}
           />
         )}
       </QueryState>
+      <AppointmentDetailsModal appointment={viewing} onClose={() => setViewing(null)} />
       <RecordPaymentModal item={paying} onClose={() => setPaying(null)} />
       <RescheduleModal appointment={moving} onClose={() => setMoving(null)} asStaff />
       <Modal open={booking} onClose={() => setBooking(false)} title="New appointment" size="lg">

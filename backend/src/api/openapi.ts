@@ -17,6 +17,7 @@ import { registerDiagnosticsDocs } from '../modules/diagnostics/index.js';
 import { registerDoctorDocs } from '../modules/doctors/index.js';
 import { registerFamilyDocs } from '../modules/family/index.js';
 import { registerFaqDocs } from '../modules/faqs/index.js';
+import { registerFrontDeskDocs } from '../modules/front-desk/index.js';
 import { registerHomeCollectionDocs } from '../modules/home-collection/index.js';
 import { registerInboxDocs } from '../modules/inbox/index.js';
 import { registerLabOrderDocs } from '../modules/lab-orders/index.js';
@@ -31,6 +32,7 @@ import { registerStaffDocs } from '../modules/staff/index.js';
 import { registerSupportDocs } from '../modules/support/index.js';
 import { registerTeleconsultDocs } from '../modules/teleconsult/index.js';
 import { registerUserDocs } from '../modules/users/index.js';
+import { registerVisitDocs } from '../modules/visits/index.js';
 
 let document: ReturnType<OpenApiGeneratorV31['generateDocument']> | undefined;
 
@@ -46,7 +48,9 @@ export function getOpenApiDocument() {
     registerDiagnosticsDocs();
     registerMembershipsDocs();
     registerAppointmentDocs();
+    registerFrontDeskDocs();
     registerTeleconsultDocs();
+    registerVisitDocs();
     registerLabOrderDocs();
     registerPaymentDocs();
     registerDashboardDocs();

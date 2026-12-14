@@ -3,10 +3,11 @@ export {
   appointmentService,
   MAX_PATIENT_RESCHEDULES,
   onVideoPaid,
+  onVisitCompleted,
   onVideoPaymentFailed,
   type VideoPaymentOutcome,
 } from './appointment.service.js';
 export type { Appointment, AppointmentStatus } from './appointment.model.js';
 export { registerAppointmentDocs } from './appointment.docs.js';
 export { AppointmentSchema, type AppointmentDto } from './appointment.validators.js';
-export { MAX_NOTICE_MINUTES } from './appointment.validators.js';
+export { APPOINTMENT_SCOPES, MAX_NOTICE_MINUTES } from './appointment.validators.js';

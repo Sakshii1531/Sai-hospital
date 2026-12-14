@@ -1361,6 +1361,7 @@ export interface paths {
                                 /** @enum {string} */
                                 role: "admin" | "doctor" | "staff" | "patient";
                                 roleId?: string;
+                                branchId?: string;
                                 isActive: boolean;
                                 phone?: string;
                                 dateOfBirth?: string;
@@ -1426,6 +1427,7 @@ export interface paths {
                                 /** @enum {string} */
                                 role: "admin" | "doctor" | "staff" | "patient";
                                 roleId?: string;
+                                branchId?: string;
                                 isActive: boolean;
                                 phone?: string;
                                 dateOfBirth?: string;
@@ -1515,6 +1517,7 @@ export interface paths {
                                 /** @enum {string} */
                                 role: "admin" | "doctor" | "staff" | "patient";
                                 roleId?: string;
+                                branchId?: string;
                                 isActive: boolean;
                                 phone?: string;
                                 dateOfBirth?: string;
@@ -1558,7 +1561,7 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Change name, phone, role, or enable/disable (users.manage)
+         * Change name, phone, role, front desk branch, or enable/disable (users.manage)
          * @description A new role or disabling signs the account out everywhere. The last active Super Admin stays.
          */
         patch: {
@@ -1594,6 +1597,7 @@ export interface paths {
                                 /** @enum {string} */
                                 role: "admin" | "doctor" | "staff" | "patient";
                                 roleId?: string;
+                                branchId?: string;
                                 isActive: boolean;
                                 phone?: string;
                                 dateOfBirth?: string;
@@ -2580,6 +2584,7 @@ export interface paths {
                     search?: string;
                     isActive?: string;
                     homeCollection?: string;
+                    ids?: string;
                 };
                 header?: never;
                 path?: never;
@@ -3414,6 +3419,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/appointments/my-day": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The signed-in doctor's own queue for a day (null for accounts not linked to a doctor) */
+        get: {
+            parameters: {
+                query?: {
+                    date?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["MyDay"];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/appointments/missed": {
         parameters: {
             query?: never;
@@ -3576,6 +3623,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/appointments/{id}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Undo marking a hospital visit done, within 10 minutes (admin; its doctor) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["Appointment"];
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/appointments/{id}/call": {
         parameters: {
             query?: never;
@@ -3585,7 +3683,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Call a patient in to the doctor, checking them in if needed; today only (admin) */
+        /** Call a patient in to the doctor, checking them in if needed; today only (admin; its doctor) */
         post: {
             parameters: {
                 query?: never;
@@ -3676,6 +3774,69 @@ export interface paths {
                             /** @enum {boolean} */
                             success: true;
                             data: components["schemas"]["Availability"];
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/appointments/quote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What a booking would cost, with the follow-up price or membership benefit it gets (admins pass patientId) */
+        get: {
+            parameters: {
+                query: {
+                    doctorId: string;
+                    date: string;
+                    patientId?: string;
+                    familyMemberId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["AppointmentQuote"];
                         };
                     };
                 };
@@ -3835,7 +3996,7 @@ export interface paths {
                 query?: {
                     page?: number;
                     limit?: number;
-                    scope?: "upcoming" | "past";
+                    scope?: "upcoming" | "completed" | "cancelled" | "past";
                 };
                 header?: never;
                 path?: never;
@@ -4121,6 +4282,663 @@ export interface paths {
         };
         trace?: never;
     };
+    "/front-desk/today": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Today's hospital visits, or a search by name, phone or booking ID. No clinical details (front_desk.use, own branch) */
+        get: {
+            parameters: {
+                query?: {
+                    branchId?: string;
+                    search?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["DeskToday"];
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/front-desk/doctors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Doctors seeing patients today, with their queue and free times (front_desk.use, own branch) */
+        get: {
+            parameters: {
+                query?: {
+                    branchId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["DeskDoctor"][];
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/front-desk/patient": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The patient with exactly this mobile number (front_desk.use, own branch) */
+        get: {
+            parameters: {
+                query: {
+                    branchId?: string;
+                    mobile: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["DeskPatient"];
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/front-desk/quote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What a walk-in would pay today (front_desk.use, own branch) */
+        get: {
+            parameters: {
+                query: {
+                    branchId?: string;
+                    doctorId: string;
+                    patientId?: string;
+                    familyMemberId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: {
+                                baseFee: number;
+                                fee: number;
+                            };
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/front-desk/walk-ins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Book a walk-in for today and check them in, paid or not (front_desk.use, own branch) */
+        post: {
+            parameters: {
+                query?: {
+                    branchId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["WalkInRequest"];
+                };
+            };
+            responses: {
+                /** @description Success */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["DeskVisit"];
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/front-desk/visits/{id}/check-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check a patient in: they join their doctor's live queue (front_desk.use, own branch) */
+        post: {
+            parameters: {
+                query?: {
+                    branchId?: string;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["DeskVisit"];
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/front-desk/visits/{id}/undo-check-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Undo a check-in, until the patient is called in (front_desk.use, own branch) */
+        post: {
+            parameters: {
+                query?: {
+                    branchId?: string;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["DeskVisit"];
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/front-desk/visits/{id}/payment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record the fee as paid at the counter (front_desk.use, own branch) */
+        post: {
+            parameters: {
+                query?: {
+                    branchId?: string;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["DeskPaymentRequest"];
+                };
+            };
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["DeskVisit"];
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/front-desk/visits/{id}/invoice.pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The PDF invoice of a paid visit (front_desk.use, own branch) */
+        get: {
+            parameters: {
+                query?: {
+                    branchId?: string;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description PDF file */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/teleconsult/settings": {
         parameters: {
             query?: never;
@@ -4342,86 +5160,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/teleconsult/prescriptions/mine": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** The patient's prescriptions, newest first (medical history) */
-        get: {
-            parameters: {
-                query?: {
-                    page?: number;
-                    limit?: number;
-                };
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Success */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            /** @enum {boolean} */
-                            success: true;
-                            data: components["schemas"]["Prescription"][];
-                            meta: components["schemas"]["PaginationMeta"];
-                        };
-                    };
-                };
-                /** @description Bad request */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-                /** @description Not allowed */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-                /** @description Not found */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-                /** @description Conflict */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/teleconsult/consultations": {
         parameters: {
             query?: never;
@@ -4437,6 +5175,7 @@ export interface paths {
                     limit?: number;
                     status?: "awaiting_payment" | "expired" | "scheduled" | "waiting" | "in_progress" | "completed" | "missed" | "doctor_unavailable" | "cancelled";
                     doctorId?: string;
+                    appointmentId?: string;
                     date?: string;
                     refund?: "failed" | "manual";
                 };
@@ -4583,7 +5322,7 @@ export interface paths {
                 query?: {
                     page?: number;
                     limit?: number;
-                    scope?: "upcoming" | "past";
+                    scope?: "upcoming" | "completed" | "cancelled" | "past";
                 };
                 header?: never;
                 path?: never;
@@ -6146,6 +6885,485 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/visits/prescriptions/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The patient's prescriptions from hospital visits and video consultations, newest first */
+        get: {
+            parameters: {
+                query?: {
+                    page?: number;
+                    limit?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["PrescriptionListItem"][];
+                            meta: components["schemas"]["PaginationMeta"];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/visits/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A hospital visit by appointment id, with its prescription (patient: own; its doctor; staff). Private notes: its doctor only */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["Visit"];
+                        };
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Write or amend the prescription and private notes, during the visit or up to 24 hours after (its doctor) */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["UpdateVisitRequest"];
+                };
+            };
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["Visit"];
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/visits/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The patient's medical history: earlier visits, prescriptions and lab reports (the visit's doctor only) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["VisitHistory"];
+                        };
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/visits/{id}/history/reports/{orderId}/{reportId}/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A short-lived link to a lab report of that history (the visit's doctor only) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    orderId: string;
+                    reportId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: {
+                                url: string;
+                                expiresAt: string;
+                            };
+                        };
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/visits/{id}/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Complete the visit, with an optional prescription and private notes; the patient is told (its doctor) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["FinishVisitRequest"];
+                };
+            };
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["Visit"];
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/visits/{id}/prescription.pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The prescription as a PDF */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The prescription as a PDF file */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/pdf": string;
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/visits/{id}/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rate a completed visit, once, within 30 days (patient) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["VisitFeedbackRequest"];
+                };
+            };
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["Visit"];
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/diagnostics/orders": {
         parameters: {
             query?: never;
@@ -6931,6 +8149,54 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/payments/invoice.pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** PDF invoice of a paid visit, order or membership (patient: own only; admin: any) */
+        get: {
+            parameters: {
+                query: {
+                    purpose: "appointment" | "membership" | "lab_order" | "home_collection" | "combined";
+                    referenceId: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The invoice as a PDF file */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/pdf": string;
                     };
                 };
                 /** @description Not found */
@@ -15129,6 +16395,158 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/inbox/push": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The key a browser subscribes to notifications with (null when they are not set up) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["PushConfig"];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/inbox/push/subscribe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Show notifications on this browser */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["SubscribePushRequest"];
+                };
+            };
+            responses: {
+                /** @description Done */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Validation failed */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/inbox/push/unsubscribe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop notifications on this browser */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["UnsubscribePushRequest"];
+                };
+            };
+            responses: {
+                /** @description Done */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Validation failed */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/inbox/deliveries": {
         parameters: {
             query?: never;
@@ -15274,6 +16692,7 @@ export interface components {
                 /** @enum {string} */
                 role: "admin" | "doctor" | "staff" | "patient";
                 roleId?: string;
+                branchId?: string;
                 isActive: boolean;
                 phone?: string;
                 dateOfBirth?: string;
@@ -15294,7 +16713,7 @@ export interface components {
                     name: string;
                     isSuperAdmin: boolean;
                 } | null;
-                permissions: ("dashboard.view" | "appointments.view" | "appointments.manage" | "teleconsult.view" | "teleconsult.manage" | "teleconsult.conduct" | "lab_orders.view" | "lab_orders.manage" | "home_collection.view" | "home_collection.manage" | "diagnostics.manage" | "patients.view" | "memberships.view" | "memberships.manage" | "doctors.manage" | "payments.view" | "payments.manage" | "reports.view" | "support.manage" | "content.manage" | "users.view" | "users.manage" | "roles.manage" | "settings.manage")[];
+                permissions: ("dashboard.view" | "front_desk.use" | "appointments.view" | "appointments.manage" | "teleconsult.view" | "teleconsult.manage" | "teleconsult.conduct" | "lab_orders.view" | "lab_orders.manage" | "home_collection.view" | "home_collection.manage" | "diagnostics.manage" | "patients.view" | "memberships.view" | "memberships.manage" | "doctors.manage" | "payments.view" | "payments.manage" | "reports.view" | "support.manage" | "content.manage" | "users.view" | "users.manage" | "roles.manage" | "settings.manage")[];
             };
             accessToken: string;
         };
@@ -15325,6 +16744,7 @@ export interface components {
                 /** @enum {string} */
                 role: "admin" | "doctor" | "staff" | "patient";
                 roleId?: string;
+                branchId?: string;
                 isActive: boolean;
                 phone?: string;
                 dateOfBirth?: string;
@@ -15345,7 +16765,7 @@ export interface components {
                     name: string;
                     isSuperAdmin: boolean;
                 } | null;
-                permissions: ("dashboard.view" | "appointments.view" | "appointments.manage" | "teleconsult.view" | "teleconsult.manage" | "teleconsult.conduct" | "lab_orders.view" | "lab_orders.manage" | "home_collection.view" | "home_collection.manage" | "diagnostics.manage" | "patients.view" | "memberships.view" | "memberships.manage" | "doctors.manage" | "payments.view" | "payments.manage" | "reports.view" | "support.manage" | "content.manage" | "users.view" | "users.manage" | "roles.manage" | "settings.manage")[];
+                permissions: ("dashboard.view" | "front_desk.use" | "appointments.view" | "appointments.manage" | "teleconsult.view" | "teleconsult.manage" | "teleconsult.conduct" | "lab_orders.view" | "lab_orders.manage" | "home_collection.view" | "home_collection.manage" | "diagnostics.manage" | "patients.view" | "memberships.view" | "memberships.manage" | "doctors.manage" | "payments.view" | "payments.manage" | "reports.view" | "support.manage" | "content.manage" | "users.view" | "users.manage" | "roles.manage" | "settings.manage")[];
             };
             accessToken: string;
             /** @enum {string} */
@@ -15383,6 +16803,7 @@ export interface components {
             /** @enum {string} */
             role: "admin" | "doctor" | "staff" | "patient";
             roleId?: string;
+            branchId?: string;
             isActive: boolean;
             phone?: string;
             dateOfBirth?: string;
@@ -15409,20 +16830,20 @@ export interface components {
             emergencyContactPhone?: string | "";
         };
         /** @enum {string} */
-        Permission: "dashboard.view" | "appointments.view" | "appointments.manage" | "teleconsult.view" | "teleconsult.manage" | "teleconsult.conduct" | "lab_orders.view" | "lab_orders.manage" | "home_collection.view" | "home_collection.manage" | "diagnostics.manage" | "patients.view" | "memberships.view" | "memberships.manage" | "doctors.manage" | "payments.view" | "payments.manage" | "reports.view" | "support.manage" | "content.manage" | "users.view" | "users.manage" | "roles.manage" | "settings.manage";
+        Permission: "dashboard.view" | "front_desk.use" | "appointments.view" | "appointments.manage" | "teleconsult.view" | "teleconsult.manage" | "teleconsult.conduct" | "lab_orders.view" | "lab_orders.manage" | "home_collection.view" | "home_collection.manage" | "diagnostics.manage" | "patients.view" | "memberships.view" | "memberships.manage" | "doctors.manage" | "payments.view" | "payments.manage" | "reports.view" | "support.manage" | "content.manage" | "users.view" | "users.manage" | "roles.manage" | "settings.manage";
         Access: {
             role: {
                 id: string;
                 name: string;
                 isSuperAdmin: boolean;
             } | null;
-            permissions: ("dashboard.view" | "appointments.view" | "appointments.manage" | "teleconsult.view" | "teleconsult.manage" | "teleconsult.conduct" | "lab_orders.view" | "lab_orders.manage" | "home_collection.view" | "home_collection.manage" | "diagnostics.manage" | "patients.view" | "memberships.view" | "memberships.manage" | "doctors.manage" | "payments.view" | "payments.manage" | "reports.view" | "support.manage" | "content.manage" | "users.view" | "users.manage" | "roles.manage" | "settings.manage")[];
+            permissions: ("dashboard.view" | "front_desk.use" | "appointments.view" | "appointments.manage" | "teleconsult.view" | "teleconsult.manage" | "teleconsult.conduct" | "lab_orders.view" | "lab_orders.manage" | "home_collection.view" | "home_collection.manage" | "diagnostics.manage" | "patients.view" | "memberships.view" | "memberships.manage" | "doctors.manage" | "payments.view" | "payments.manage" | "reports.view" | "support.manage" | "content.manage" | "users.view" | "users.manage" | "roles.manage" | "settings.manage")[];
         };
         Role: {
             id: string;
             name: string;
             description?: string;
-            permissions: ("dashboard.view" | "appointments.view" | "appointments.manage" | "teleconsult.view" | "teleconsult.manage" | "teleconsult.conduct" | "lab_orders.view" | "lab_orders.manage" | "home_collection.view" | "home_collection.manage" | "diagnostics.manage" | "patients.view" | "memberships.view" | "memberships.manage" | "doctors.manage" | "payments.view" | "payments.manage" | "reports.view" | "support.manage" | "content.manage" | "users.view" | "users.manage" | "roles.manage" | "settings.manage")[];
+            permissions: ("dashboard.view" | "front_desk.use" | "appointments.view" | "appointments.manage" | "teleconsult.view" | "teleconsult.manage" | "teleconsult.conduct" | "lab_orders.view" | "lab_orders.manage" | "home_collection.view" | "home_collection.manage" | "diagnostics.manage" | "patients.view" | "memberships.view" | "memberships.manage" | "doctors.manage" | "payments.view" | "payments.manage" | "reports.view" | "support.manage" | "content.manage" | "users.view" | "users.manage" | "roles.manage" | "settings.manage")[];
             isSuperAdmin: boolean;
             userCount: number;
             createdAt: string;
@@ -15433,30 +16854,32 @@ export interface components {
             label: string;
             permissions: {
                 /** @enum {string} */
-                key: "dashboard.view" | "appointments.view" | "appointments.manage" | "teleconsult.view" | "teleconsult.manage" | "teleconsult.conduct" | "lab_orders.view" | "lab_orders.manage" | "home_collection.view" | "home_collection.manage" | "diagnostics.manage" | "patients.view" | "memberships.view" | "memberships.manage" | "doctors.manage" | "payments.view" | "payments.manage" | "reports.view" | "support.manage" | "content.manage" | "users.view" | "users.manage" | "roles.manage" | "settings.manage";
+                key: "dashboard.view" | "front_desk.use" | "appointments.view" | "appointments.manage" | "teleconsult.view" | "teleconsult.manage" | "teleconsult.conduct" | "lab_orders.view" | "lab_orders.manage" | "home_collection.view" | "home_collection.manage" | "diagnostics.manage" | "patients.view" | "memberships.view" | "memberships.manage" | "doctors.manage" | "payments.view" | "payments.manage" | "reports.view" | "support.manage" | "content.manage" | "users.view" | "users.manage" | "roles.manage" | "settings.manage";
                 label: string;
             }[];
         }[];
         CreateRoleRequest: {
             name: string;
             description?: string | "";
-            permissions: ("dashboard.view" | "appointments.view" | "appointments.manage" | "teleconsult.view" | "teleconsult.manage" | "teleconsult.conduct" | "lab_orders.view" | "lab_orders.manage" | "home_collection.view" | "home_collection.manage" | "diagnostics.manage" | "patients.view" | "memberships.view" | "memberships.manage" | "doctors.manage" | "payments.view" | "payments.manage" | "reports.view" | "support.manage" | "content.manage" | "users.view" | "users.manage" | "roles.manage" | "settings.manage")[];
+            permissions: ("dashboard.view" | "front_desk.use" | "appointments.view" | "appointments.manage" | "teleconsult.view" | "teleconsult.manage" | "teleconsult.conduct" | "lab_orders.view" | "lab_orders.manage" | "home_collection.view" | "home_collection.manage" | "diagnostics.manage" | "patients.view" | "memberships.view" | "memberships.manage" | "doctors.manage" | "payments.view" | "payments.manage" | "reports.view" | "support.manage" | "content.manage" | "users.view" | "users.manage" | "roles.manage" | "settings.manage")[];
         };
         UpdateRoleRequest: {
             name?: string;
             description?: string | "";
-            permissions?: ("dashboard.view" | "appointments.view" | "appointments.manage" | "teleconsult.view" | "teleconsult.manage" | "teleconsult.conduct" | "lab_orders.view" | "lab_orders.manage" | "home_collection.view" | "home_collection.manage" | "diagnostics.manage" | "patients.view" | "memberships.view" | "memberships.manage" | "doctors.manage" | "payments.view" | "payments.manage" | "reports.view" | "support.manage" | "content.manage" | "users.view" | "users.manage" | "roles.manage" | "settings.manage")[];
+            permissions?: ("dashboard.view" | "front_desk.use" | "appointments.view" | "appointments.manage" | "teleconsult.view" | "teleconsult.manage" | "teleconsult.conduct" | "lab_orders.view" | "lab_orders.manage" | "home_collection.view" | "home_collection.manage" | "diagnostics.manage" | "patients.view" | "memberships.view" | "memberships.manage" | "doctors.manage" | "payments.view" | "payments.manage" | "reports.view" | "support.manage" | "content.manage" | "users.view" | "users.manage" | "roles.manage" | "settings.manage")[];
         };
         CreateStaffRequest: {
             name: string;
             email: string;
             password: string;
             roleId: string;
+            branchId?: string;
             phone?: string;
         };
         UpdateStaffRequest: {
             name?: string;
             roleId?: string;
+            branchId?: string;
             isActive?: boolean;
             phone?: string;
         };
@@ -15470,6 +16893,7 @@ export interface components {
             address: string;
             city: string;
             phone: string;
+            timings?: string;
             latitude: number | null;
             longitude: number | null;
             isPrimary: boolean;
@@ -15483,6 +16907,7 @@ export interface components {
             address: string;
             city: string;
             phone: string;
+            timings?: string;
             latitude?: number | null;
             longitude?: number | null;
             isPrimary?: boolean;
@@ -15493,6 +16918,7 @@ export interface components {
             address?: string;
             city?: string;
             phone?: string;
+            timings?: string;
             latitude?: number | null;
             longitude?: number | null;
             isPrimary?: boolean;
@@ -15723,6 +17149,7 @@ export interface components {
         };
         Appointment: {
             id: string;
+            bookingNo: string;
             patient: {
                 id: string;
                 name: string;
@@ -15759,6 +17186,9 @@ export interface components {
             discount: number;
             fee: number;
             freeConsultation: boolean;
+            followUpPrice?: {
+                validUntil: string;
+            };
             priority: boolean;
             /** @enum {string} */
             paymentStatus: "unpaid" | "paid" | "waived" | "refunded";
@@ -15773,6 +17203,15 @@ export interface components {
             checkInUntil?: string;
             missedSlotAt?: string;
             followedUpAt?: string;
+            completedAt?: string;
+            undoUntil?: string;
+            hasPrescription?: boolean;
+            followUpDate?: string;
+            feedback?: {
+                rating: number;
+                comment?: string;
+                at: string;
+            };
             /** @enum {string} */
             bookedBy: "patient" | "admin";
             createdAt: string;
@@ -15815,6 +17254,8 @@ export interface components {
             nowServingToken: number | null;
             ahead: number | null;
             expectedAt: string | null;
+            startedAt: string | null;
+            slotMinutes: number | null;
             updatedAt: string;
         };
         QueueBoard: {
@@ -15834,6 +17275,7 @@ export interface components {
             };
             entries: {
                 id: string;
+                bookingNo: string;
                 patient: {
                     id: string;
                     name: string;
@@ -15870,6 +17312,9 @@ export interface components {
                 discount: number;
                 fee: number;
                 freeConsultation: boolean;
+                followUpPrice?: {
+                    validUntil: string;
+                };
                 priority: boolean;
                 /** @enum {string} */
                 paymentStatus: "unpaid" | "paid" | "waived" | "refunded";
@@ -15884,14 +17329,123 @@ export interface components {
                 checkInUntil?: string;
                 missedSlotAt?: string;
                 followedUpAt?: string;
+                completedAt?: string;
+                undoUntil?: string;
+                hasPrescription?: boolean;
+                followUpDate?: string;
+                feedback?: {
+                    rating: number;
+                    comment?: string;
+                    at: string;
+                };
                 /** @enum {string} */
                 bookedBy: "patient" | "admin";
                 createdAt: string;
             }[];
         };
+        MyDay: {
+            doctor: {
+                id: string;
+                name: string;
+                department: {
+                    id: string;
+                    name: string;
+                };
+                branch: {
+                    id: string;
+                    name: string;
+                };
+            } | null;
+            board: {
+                doctor: {
+                    id: string;
+                    name: string;
+                };
+                date: string;
+                slotMinutes: number;
+                nowServingId: string | null;
+                nextId: string | null;
+                summary: {
+                    waiting: number;
+                    arrived: number;
+                    completed: number;
+                    noShow: number;
+                };
+                entries: {
+                    id: string;
+                    bookingNo: string;
+                    patient: {
+                        id: string;
+                        name: string;
+                        email: string;
+                        phone?: string;
+                    };
+                    forMember?: {
+                        id: string;
+                        name: string;
+                        /** @enum {string} */
+                        relation: "spouse" | "child" | "parent" | "sibling" | "grandparent" | "other";
+                    };
+                    doctor: {
+                        id: string;
+                        name: string;
+                    };
+                    branch: {
+                        id: string;
+                        name: string;
+                    };
+                    department: {
+                        id: string;
+                        name: string;
+                    };
+                    /** @enum {string} */
+                    mode: "in_person" | "video";
+                    holdExpiresAt?: string;
+                    date: string;
+                    time: string;
+                    startsAt: string;
+                    endsAt: string;
+                    token: number;
+                    baseFee: number;
+                    discount: number;
+                    fee: number;
+                    freeConsultation: boolean;
+                    followUpPrice?: {
+                        validUntil: string;
+                    };
+                    priority: boolean;
+                    /** @enum {string} */
+                    paymentStatus: "unpaid" | "paid" | "waived" | "refunded";
+                    /** @enum {string} */
+                    status: "pending_payment" | "booked" | "checked_in" | "completed" | "cancelled" | "no_show";
+                    notes?: string;
+                    cancelReason?: string;
+                    rescheduleCount: number;
+                    canReschedule: boolean;
+                    originalStartsAt?: string;
+                    calledAt?: string;
+                    checkInUntil?: string;
+                    missedSlotAt?: string;
+                    followedUpAt?: string;
+                    completedAt?: string;
+                    undoUntil?: string;
+                    hasPrescription?: boolean;
+                    followUpDate?: string;
+                    feedback?: {
+                        rating: number;
+                        comment?: string;
+                        at: string;
+                    };
+                    /** @enum {string} */
+                    bookedBy: "patient" | "admin";
+                    createdAt: string;
+                }[];
+            } | null;
+        };
         MissedAppointments: {
             items: {
                 id: string;
+                bookingNo: string;
                 patient: {
                     id: string;
                     name: string;
@@ -15928,6 +17482,9 @@ export interface components {
                 discount: number;
                 fee: number;
                 freeConsultation: boolean;
+                followUpPrice?: {
+                    validUntil: string;
+                };
                 priority: boolean;
                 /** @enum {string} */
                 paymentStatus: "unpaid" | "paid" | "waived" | "refunded";
@@ -15942,12 +17499,148 @@ export interface components {
                 checkInUntil?: string;
                 missedSlotAt?: string;
                 followedUpAt?: string;
+                completedAt?: string;
+                undoUntil?: string;
+                hasPrescription?: boolean;
+                followUpDate?: string;
+                feedback?: {
+                    rating: number;
+                    comment?: string;
+                    at: string;
+                };
                 /** @enum {string} */
                 bookedBy: "patient" | "admin";
                 createdAt: string;
             }[];
             total: number;
             validityDays: number;
+        };
+        AppointmentQuote: {
+            baseFee: number;
+            discount: number;
+            fee: number;
+            /** @enum {string} */
+            reason: "standard" | "follow_up" | "membership_free" | "membership_discount";
+            followUp?: {
+                visitDate: string;
+                validUntil: string;
+                /** @enum {string} */
+                charge: "discounted" | "free";
+                discountPercent: number;
+            };
+        };
+        DeskVisit: {
+            id: string;
+            bookingNo: string;
+            name: string;
+            phone?: string;
+            bookedUnder?: string;
+            doctor: {
+                id: string;
+                name: string;
+            };
+            department: {
+                id: string;
+                name: string;
+            };
+            date: string;
+            time: string;
+            startsAt: string;
+            token: number;
+            priority: boolean;
+            /** @enum {string} */
+            state: "expected" | "waiting" | "with_doctor" | "done" | "missed" | "cancelled";
+            fee: number;
+            /** @enum {string} */
+            payment: "unpaid" | "paid" | "nothing_to_pay" | "refunded";
+            validUntil?: string;
+            canCheckIn: boolean;
+            canUndoCheckIn: boolean;
+        };
+        DeskToday: {
+            branch: {
+                id: string;
+                name: string;
+            };
+            date: string;
+            summary: {
+                total: number;
+                expected: number;
+                waiting: number;
+                withDoctor: number;
+                done: number;
+                unpaid: number;
+            };
+            visits: {
+                id: string;
+                bookingNo: string;
+                name: string;
+                phone?: string;
+                bookedUnder?: string;
+                doctor: {
+                    id: string;
+                    name: string;
+                };
+                department: {
+                    id: string;
+                    name: string;
+                };
+                date: string;
+                time: string;
+                startsAt: string;
+                token: number;
+                priority: boolean;
+                /** @enum {string} */
+                state: "expected" | "waiting" | "with_doctor" | "done" | "missed" | "cancelled";
+                fee: number;
+                /** @enum {string} */
+                payment: "unpaid" | "paid" | "nothing_to_pay" | "refunded";
+                validUntil?: string;
+                canCheckIn: boolean;
+                canUndoCheckIn: boolean;
+            }[];
+        };
+        DeskDoctor: {
+            id: string;
+            name: string;
+            department: {
+                id: string;
+                name: string;
+            };
+            fee: number;
+            waiting: number;
+            nowServing: number | null;
+            freeTimes: string[];
+        };
+        DeskPatient: {
+            patient: {
+                id: string;
+                name: string;
+                family: {
+                    id: string;
+                    name: string;
+                    /** @enum {string} */
+                    relation: "spouse" | "child" | "parent" | "sibling" | "grandparent" | "other";
+                }[];
+            } | null;
+        };
+        WalkInRequest: {
+            mobile: string;
+            name?: string;
+            familyMemberId?: string;
+            newFamilyMember?: {
+                name: string;
+                /** @enum {string} */
+                relation: "spouse" | "child" | "parent" | "sibling" | "grandparent" | "other";
+            };
+            doctorId: string;
+            time?: string;
+            /** @enum {string} */
+            paymentMethod?: "cash" | "card" | "upi";
+        };
+        DeskPaymentRequest: {
+            /** @enum {string} */
+            method: "cash" | "card" | "upi";
         };
         Consultation: {
             id: string;
@@ -15957,6 +17650,7 @@ export interface components {
             paymentState: "pending" | "failed" | "expired" | "cancelled" | "paid" | "refunded" | "waived";
             appointment: {
                 id: string;
+                bookingNo: string;
                 patient: {
                     id: string;
                     name: string;
@@ -15993,6 +17687,9 @@ export interface components {
                 discount: number;
                 fee: number;
                 freeConsultation: boolean;
+                followUpPrice?: {
+                    validUntil: string;
+                };
                 priority: boolean;
                 /** @enum {string} */
                 paymentStatus: "unpaid" | "paid" | "waived" | "refunded";
@@ -16007,6 +17704,15 @@ export interface components {
                 checkInUntil?: string;
                 missedSlotAt?: string;
                 followedUpAt?: string;
+                completedAt?: string;
+                undoUntil?: string;
+                hasPrescription?: boolean;
+                followUpDate?: string;
+                feedback?: {
+                    rating: number;
+                    comment?: string;
+                    at: string;
+                };
                 /** @enum {string} */
                 bookedBy: "patient" | "admin";
                 createdAt: string;
@@ -16085,6 +17791,16 @@ export interface components {
                 id: string;
                 name: string;
             };
+            branch: {
+                id: string;
+                name: string;
+            };
+            forMember?: {
+                id: string;
+                name: string;
+                /** @enum {string} */
+                relation: "spouse" | "child" | "parent" | "sibling" | "grandparent" | "other";
+            };
             patientName: string;
             diagnosis: string;
             complaints?: string;
@@ -16096,6 +17812,7 @@ export interface components {
                 instructions?: string;
             }[];
             tests: {
+                testId?: string;
                 name: string;
                 instructions?: string;
             }[];
@@ -16221,6 +17938,7 @@ export interface components {
             }[];
             /** @default [] */
             tests: {
+                testId?: string;
                 name: string;
                 instructions?: string;
             }[];
@@ -16238,6 +17956,261 @@ export interface components {
         RescheduleConsultationRequest: {
             date: string;
             time: string;
+        };
+        Visit: {
+            appointment: {
+                id: string;
+                bookingNo: string;
+                patient: {
+                    id: string;
+                    name: string;
+                    email: string;
+                    phone?: string;
+                };
+                forMember?: {
+                    id: string;
+                    name: string;
+                    /** @enum {string} */
+                    relation: "spouse" | "child" | "parent" | "sibling" | "grandparent" | "other";
+                };
+                doctor: {
+                    id: string;
+                    name: string;
+                };
+                branch: {
+                    id: string;
+                    name: string;
+                };
+                department: {
+                    id: string;
+                    name: string;
+                };
+                /** @enum {string} */
+                mode: "in_person" | "video";
+                holdExpiresAt?: string;
+                date: string;
+                time: string;
+                startsAt: string;
+                endsAt: string;
+                token: number;
+                baseFee: number;
+                discount: number;
+                fee: number;
+                freeConsultation: boolean;
+                followUpPrice?: {
+                    validUntil: string;
+                };
+                priority: boolean;
+                /** @enum {string} */
+                paymentStatus: "unpaid" | "paid" | "waived" | "refunded";
+                /** @enum {string} */
+                status: "pending_payment" | "booked" | "checked_in" | "completed" | "cancelled" | "no_show";
+                notes?: string;
+                cancelReason?: string;
+                rescheduleCount: number;
+                canReschedule: boolean;
+                originalStartsAt?: string;
+                calledAt?: string;
+                checkInUntil?: string;
+                missedSlotAt?: string;
+                followedUpAt?: string;
+                completedAt?: string;
+                undoUntil?: string;
+                hasPrescription?: boolean;
+                followUpDate?: string;
+                feedback?: {
+                    rating: number;
+                    comment?: string;
+                    at: string;
+                };
+                /** @enum {string} */
+                bookedBy: "patient" | "admin";
+                createdAt: string;
+            };
+            prescription: {
+                id: string;
+                appointmentId: string;
+                doctor: {
+                    id: string;
+                    name: string;
+                };
+                branch: {
+                    id: string;
+                    name: string;
+                };
+                forMember?: {
+                    id: string;
+                    name: string;
+                    /** @enum {string} */
+                    relation: "spouse" | "child" | "parent" | "sibling" | "grandparent" | "other";
+                };
+                patientName: string;
+                diagnosis: string;
+                complaints?: string;
+                medicines: {
+                    name: string;
+                    dosage: string;
+                    frequency: string;
+                    duration: string;
+                    instructions?: string;
+                }[];
+                tests: {
+                    testId?: string;
+                    name: string;
+                    instructions?: string;
+                }[];
+                advice?: string;
+                followUpDate?: string;
+                version: number;
+                issuedAt: string;
+                updatedAt: string;
+                consultedAt: string;
+            } | null;
+            canEdit: boolean;
+            doctorNotes?: string;
+        };
+        PrescriptionListItem: {
+            id: string;
+            consultationId?: string;
+            appointmentId: string;
+            doctor: {
+                id: string;
+                name: string;
+            };
+            branch: {
+                id: string;
+                name: string;
+            };
+            forMember?: {
+                id: string;
+                name: string;
+                /** @enum {string} */
+                relation: "spouse" | "child" | "parent" | "sibling" | "grandparent" | "other";
+            };
+            patientName: string;
+            diagnosis: string;
+            complaints?: string;
+            medicines: {
+                name: string;
+                dosage: string;
+                frequency: string;
+                duration: string;
+                instructions?: string;
+            }[];
+            tests: {
+                testId?: string;
+                name: string;
+                instructions?: string;
+            }[];
+            advice?: string;
+            followUpDate?: string;
+            version: number;
+            issuedAt: string;
+            updatedAt: string;
+            consultedAt: string;
+            /** @enum {string} */
+            mode: "in_person" | "video";
+        };
+        VisitHistory: {
+            patient: {
+                name: string;
+                age?: number;
+                gender?: string;
+                bloodGroup?: string;
+            };
+            visits: {
+                id: string;
+                /** @enum {string} */
+                mode: "in_person" | "video";
+                date: string;
+                doctor: {
+                    id: string;
+                    name: string;
+                };
+                department: {
+                    id: string;
+                    name: string;
+                };
+                reason?: string;
+                prescription: {
+                    diagnosis: string;
+                    complaints?: string;
+                    medicines: {
+                        name: string;
+                        dosage: string;
+                        frequency: string;
+                        duration: string;
+                        instructions?: string;
+                    }[];
+                    tests: {
+                        testId?: string;
+                        name: string;
+                        instructions?: string;
+                    }[];
+                    advice?: string;
+                    followUpDate?: string;
+                } | null;
+                doctorNotes?: string;
+            }[];
+            reports: {
+                orderId: string;
+                date: string;
+                tests: string[];
+                files: {
+                    id: string;
+                    fileName: string;
+                }[];
+            }[];
+        };
+        FinishVisitRequest: {
+            notes?: string;
+            prescription?: {
+                diagnosis: string;
+                complaints?: string;
+                /** @default [] */
+                medicines: {
+                    name: string;
+                    dosage: string;
+                    frequency: string;
+                    duration: string;
+                    instructions?: string;
+                }[];
+                /** @default [] */
+                tests: {
+                    testId?: string;
+                    name: string;
+                    instructions?: string;
+                }[];
+                advice?: string;
+                followUpDate?: string;
+            };
+        };
+        UpdateVisitRequest: {
+            notes?: string;
+            prescription?: {
+                diagnosis: string;
+                complaints?: string;
+                /** @default [] */
+                medicines: {
+                    name: string;
+                    dosage: string;
+                    frequency: string;
+                    duration: string;
+                    instructions?: string;
+                }[];
+                /** @default [] */
+                tests: {
+                    testId?: string;
+                    name: string;
+                    instructions?: string;
+                }[];
+                advice?: string;
+                followUpDate?: string;
+            };
+        };
+        VisitFeedbackRequest: {
+            rating: number;
+            comment?: string;
         };
         LabOrder: {
             id: string;
@@ -16477,6 +18450,7 @@ export interface components {
             };
             todayAppointments: {
                 id: string;
+                bookingNo: string;
                 patient: {
                     id: string;
                     name: string;
@@ -16513,6 +18487,9 @@ export interface components {
                 discount: number;
                 fee: number;
                 freeConsultation: boolean;
+                followUpPrice?: {
+                    validUntil: string;
+                };
                 priority: boolean;
                 /** @enum {string} */
                 paymentStatus: "unpaid" | "paid" | "waived" | "refunded";
@@ -16527,6 +18504,15 @@ export interface components {
                 checkInUntil?: string;
                 missedSlotAt?: string;
                 followedUpAt?: string;
+                completedAt?: string;
+                undoUntil?: string;
+                hasPrescription?: boolean;
+                followUpDate?: string;
+                feedback?: {
+                    rating: number;
+                    comment?: string;
+                    at: string;
+                };
                 /** @enum {string} */
                 bookedBy: "patient" | "admin";
                 createdAt: string;
@@ -16550,6 +18536,10 @@ export interface components {
             supportHours?: string;
             chatEnabled: boolean;
             appointmentValidityDays: number;
+            /** @enum {string} */
+            followUpCharge: "full" | "discounted" | "free";
+            followUpDiscountPercent: number;
+            followUpValidityDays: number;
             instagramUrl?: string;
             xUrl?: string;
             facebookUrl?: string;
@@ -16568,6 +18558,10 @@ export interface components {
             supportHours?: string | "";
             chatEnabled?: boolean;
             appointmentValidityDays?: number;
+            /** @enum {string} */
+            followUpCharge?: "full" | "discounted" | "free";
+            followUpDiscountPercent?: number;
+            followUpValidityDays?: number;
             instagramUrl?: string | "";
             xUrl?: string | "";
             facebookUrl?: string | "";
@@ -17737,7 +19731,7 @@ export interface components {
             read: boolean;
             deliveries: {
                 /** @enum {string} */
-                channel: "in_app" | "email" | "sms" | "whatsapp";
+                channel: "in_app" | "push" | "email" | "sms" | "whatsapp";
                 /** @enum {string} */
                 status: "pending" | "sent" | "failed" | "skipped";
                 error?: string;
@@ -17755,7 +19749,7 @@ export interface components {
             read: boolean;
             deliveries: {
                 /** @enum {string} */
-                channel: "in_app" | "email" | "sms" | "whatsapp";
+                channel: "in_app" | "push" | "email" | "sms" | "whatsapp";
                 /** @enum {string} */
                 status: "pending" | "sent" | "failed" | "skipped";
                 error?: string;
@@ -17771,6 +19765,19 @@ export interface components {
         };
         InboxUnreadCount: {
             unread: number;
+        };
+        PushConfig: {
+            publicKey: string | null;
+        };
+        SubscribePushRequest: {
+            endpoint: string;
+            keys: {
+                p256dh: string;
+                auth: string;
+            };
+        };
+        UnsubscribePushRequest: {
+            endpoint: string;
         };
     };
     responses: never;

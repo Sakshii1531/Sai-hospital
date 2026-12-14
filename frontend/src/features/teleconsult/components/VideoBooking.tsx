@@ -4,12 +4,18 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router';
 
 import { EmptyState, PageLoader, QueryState } from '@/components/feedback';
 import { Alert, Button, StickyActionBar, TextAreaField } from '@/components/ui';
-import { BookingStep as Step, DateStrip, DoctorOptions, SlotGrid, SpecialityStep } from '@/features/appointments';
+import {
+  bookableDate,
+  BookingStep as Step,
+  DateStrip,
+  DoctorOptions,
+  SlotGrid,
+  SpecialityStep,
+  useBookingPrice,
+} from '@/features/appointments';
 import { useDoctors } from '@/features/doctors';
-import { consultationPrice, useActiveMembership } from '@/features/memberships';
 import { toApiError } from '@/lib/api-error';
 import { formatCurrency, formatDate, formatTimeOfDay } from '@/lib/format';
-import { hospitalToday } from '@/lib/hospital-date';
 
 import { useBookConsultation, useTeleconsultSettings } from '../api';
 import { draftFromState } from '../status';
@@ -29,7 +35,8 @@ export function VideoBooking({ familyMemberId }: { familyMemberId: string }) {
   const [specialityIds, setSpecialityIds] = useState<string[]>([]);
   const [picked, setPicked] = useState({
     doctorId: search.get('doctorId') ?? '',
-    date: hospitalToday(),
+    // A follow-up link brings the day the doctor advised.
+    date: bookableDate(search.get('date')),
     time: '',
   });
   const [symptoms, setSymptoms] = useState(draft?.symptoms ?? '');
@@ -46,11 +53,8 @@ export function VideoBooking({ familyMemberId }: { familyMemberId: string }) {
     // A doctor who is no longer in the list can't stay chosen out of sight.
     if (next.length && doctor && !next.includes(doctor.department.id)) pick({ doctorId: '', time: '' });
   };
-  const membership = useActiveMembership();
   const book = useBookConsultation();
-  const price =
-    doctor &&
-    (familyMemberId ? { fee: doctor.consultationFee, note: undefined } : consultationPrice(doctor.consultationFee, membership));
+  const price = useBookingPrice(doctor, picked.date, familyMemberId);
   const symptomsOk = symptoms.trim().length >= 3;
 
   if (settings.isPending) return <PageLoader />;
@@ -118,6 +122,7 @@ export function VideoBooking({ familyMemberId }: { familyMemberId: string }) {
       {doctor && (
         <Step icon={CalendarCheck} title="Date & time">
           <DateStrip value={picked.date} onChange={(date) => pick({ date, time: '' })} />
+          {price?.hint && <p className="text-sm text-amber-800">{price.hint}</p>}
           <div className="pt-2">
             <SlotGrid doctorId={doctor.id} date={picked.date} value={picked.time} onChange={(time) => pick({ time })} noticeMinutes={settings.data?.minNoticeMinutes} />
           </div>
@@ -133,7 +138,8 @@ export function VideoBooking({ familyMemberId }: { familyMemberId: string }) {
             value={symptoms}
             onChange={(e) => setSymptoms(e.target.value)}
             placeholder="Fever and sore throat for 3 days…"
-            error={symptoms && !symptomsOk ? 'Describe your symptoms' : undefined}
+            error={symptoms && !symptomsOk ? 'Describe your symptoms (at least 3 characters)' : undefined}
+            hint="Required, so the doctor can prepare."
           />
           <TextAreaField
             label="Other concerns (optional)"

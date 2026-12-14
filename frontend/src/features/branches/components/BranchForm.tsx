@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { FormActions } from '@/components/data';
 import { Alert, Button, TextField } from '@/components/ui';
 import { applyServerErrors } from '@/lib/form';
+import { phoneNumber, titleText } from '@/lib/schemas';
 import type { Branch, Schemas } from '@/types/api';
 
 import { useCreateBranch, useUpdateBranch } from '../api';
@@ -21,17 +22,15 @@ const coordinate = (max: number) =>
 
 const schema = z
   .object({
-    name: z.string().trim().min(2, 'Required').max(100),
+    name: titleText(2, 100),
     code: z
       .string()
       .trim()
       .regex(/^[A-Za-z0-9-]{2,12}$/, '2–12 letters, digits or dashes'),
-    address: z.string().trim().min(5, 'Enter the full address').max(300),
-    city: z.string().trim().min(2, 'Required').max(60),
-    phone: z
-      .string()
-      .trim()
-      .regex(/^\+?[\d\s-]{7,20}$/, 'Invalid phone number'),
+    address: titleText(5, 300),
+    city: titleText(2, 60),
+    phone: phoneNumber,
+    timings: z.string().trim().max(120),
     latitude: coordinate(90),
     longitude: coordinate(180),
     isPrimary: z.boolean(),
@@ -62,6 +61,7 @@ export function BranchForm({ branch, onDone }: { branch?: Branch; onDone: () => 
       address: branch?.address ?? '',
       city: branch?.city ?? '',
       phone: branch?.phone ?? '',
+      timings: branch?.timings ?? '',
       latitude: branch?.latitude?.toString() ?? '',
       longitude: branch?.longitude?.toString() ?? '',
       isPrimary: branch?.isPrimary ?? false,
@@ -102,19 +102,34 @@ export function BranchForm({ branch, onDone }: { branch?: Branch; onDone: () => 
     <form onSubmit={onSubmit} noValidate className="space-y-4">
       {formError && <Alert tone="error">{formError}</Alert>}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-[2fr_1fr]">
-        <TextField label="Branch name" error={errors.name?.message} {...register('name')} />
+        <TextField label="Branch name" maxLength={100} error={errors.name?.message} {...register('name')} />
         <TextField
           label="Code"
+          maxLength={12}
           hint="Short ID, e.g. MAIN"
           error={errors.code?.message}
           {...register('code')}
         />
       </div>
-      <TextField label="Address" error={errors.address?.message} {...register('address')} />
+      <TextField label="Address" maxLength={300} error={errors.address?.message} {...register('address')} />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <TextField label="City" error={errors.city?.message} {...register('city')} />
-        <TextField label="Phone" type="tel" error={errors.phone?.message} {...register('phone')} />
+        <TextField label="City" maxLength={60} error={errors.city?.message} {...register('city')} />
+        <TextField
+          label="Phone"
+          type="tel"
+          maxLength={20}
+          error={errors.phone?.message}
+          {...register('phone')}
+        />
       </div>
+      <TextField
+        label="Timings (optional)"
+        placeholder="Mon–Sat, 8 AM – 9 PM"
+        hint="Shown to patients when they choose a branch."
+        maxLength={120}
+        error={errors.timings?.message}
+        {...register('timings')}
+      />
       <fieldset className="space-y-3 rounded-lg border border-slate-200 p-4">
         <legend className="px-1 text-sm font-medium text-slate-700">Location</legend>
         <p className="text-sm text-slate-500">

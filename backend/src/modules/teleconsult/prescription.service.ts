@@ -2,24 +2,35 @@ import { Types } from 'mongoose';
 
 import type { AuthUser } from '../../core/auth/jwt.js';
 import { AppError } from '../../core/errors.js';
-import { buildPaginationMeta, toSkip } from '../../core/http/pagination.js';
 import { hospitalToday } from '../../core/time/hospital-time.js';
-import { appointmentService } from '../appointments/index.js';
+import { appointmentService, type Appointment } from '../appointments/index.js';
+import { diagnosticTestService } from '../diagnostics/index.js';
 import { teleconsultNotify } from './notify.js';
 import { renderPrescriptionPdf } from './prescription.pdf.js';
-import { PrescriptionModel, type Consultation, type Prescription } from './teleconsult.model.js';
+import {
+  PrescriptionModel,
+  type Consultation,
+  type Prescription,
+  type PrescriptionContent,
+} from './teleconsult.model.js';
 import { PRESCRIPTION_EDIT_HOURS } from './teleconsult.policy.js';
 import { teleconsultService } from './teleconsult.service.js';
-import type { MyPrescriptionsQuery, PrescriptionDto, SavePrescriptionInput } from './teleconsult.validators.js';
+import type { PrescriptionDto, SavePrescriptionInput } from './teleconsult.validators.js';
 
-async function toDto(p: Prescription, c?: Pick<Consultation, 'startsAt'>): Promise<PrescriptionDto> {
-  const a = await appointmentService.getRecord(p.appointmentId.toString());
+/** What every prescription shows, from a video consultation or a hospital visit (the visits module). */
+export function prescriptionDetails(
+  p: PrescriptionContent,
+  appointment: Appointment,
+): Omit<
+  PrescriptionDto,
+  'id' | 'consultationId' | 'patientName' | 'version' | 'issuedAt' | 'updatedAt' | 'consultedAt'
+> {
+  const a = appointmentService.toDto(appointment);
   return {
-    id: p._id.toString(),
-    consultationId: p.consultationId.toString(),
-    appointmentId: p.appointmentId.toString(),
-    doctor: appointmentService.toDto(a).doctor,
-    patientName: p.patientName,
+    appointmentId: a.id,
+    doctor: a.doctor,
+    branch: a.branch,
+    ...(a.forMember && { forMember: a.forMember }),
     diagnosis: p.diagnosis,
     ...(p.complaints && { complaints: p.complaints }),
     medicines: p.medicines.map((m) => ({
@@ -29,9 +40,36 @@ async function toDto(p: Prescription, c?: Pick<Consultation, 'startsAt'>): Promi
       duration: m.duration,
       ...(m.instructions && { instructions: m.instructions }),
     })),
-    tests: p.tests.map((t) => ({ name: t.name, ...(t.instructions && { instructions: t.instructions }) })),
+    tests: p.tests.map((t) => ({
+      ...(t.testId && { testId: t.testId.toString() }),
+      name: t.name,
+      ...(t.instructions && { instructions: t.instructions }),
+    })),
     ...(p.advice && { advice: p.advice }),
     ...(p.followUpDate && { followUpDate: p.followUpDate }),
+  };
+}
+
+/**
+ * Ties the prescribed tests to the hospital's catalogue, so the patient can book them: those the
+ * doctor picked from it, and those typed exactly as they are called there. Others stay as written.
+ */
+export async function linkTests(tests: SavePrescriptionInput['tests']) {
+  const found = await diagnosticTestService.match(tests);
+  return tests.map(({ name, instructions }, i) => ({
+    ...(found[i] && { testId: found[i].id }),
+    name: found[i]?.name ?? name,
+    ...(instructions && { instructions }),
+  }));
+}
+
+async function toDto(p: Prescription, c?: Pick<Consultation, 'startsAt'>): Promise<PrescriptionDto> {
+  const a = await appointmentService.getRecord(p.appointmentId.toString());
+  return {
+    ...prescriptionDetails(p, a),
+    id: p._id.toString(),
+    consultationId: p.consultationId.toString(),
+    patientName: p.patientName,
     version: p.version,
     issuedAt: p.issuedAt.toISOString(),
     updatedAt: p.updatedAt.toISOString(),
@@ -66,7 +104,7 @@ export const prescriptionService = {
       diagnosis: input.diagnosis,
       complaints: input.complaints,
       medicines: input.medicines,
-      tests: input.tests,
+      tests: await linkTests(input.tests),
       advice: input.advice,
       followUpDate: input.followUpDate,
     };
@@ -96,6 +134,8 @@ export const prescriptionService = {
             issuedAt: new Date(),
           })
         ).toObject();
+    // On the booking too, where the follow-up price is worked out.
+    await appointmentService.setPrescribed(c.appointmentId.toString(), input.followUpDate);
     // The patient hears about a new prescription, and about changes made after the consultation.
     if (!existing || c.status === 'completed')
       await teleconsultService.notifyLater(c, (n) => teleconsultNotify.prescription(c, n, Boolean(existing)));
@@ -119,21 +159,10 @@ export const prescriptionService = {
     };
   },
 
-  /** Patient: every prescription issued to them (and their family), newest first: their medical history. */
-  async listMine(patientId: string, { page, limit }: MyPrescriptionsQuery) {
-    const filter = { patientId: new Types.ObjectId(patientId) };
-    const [items, total] = await Promise.all([
-      PrescriptionModel.find(filter)
-        .sort({ issuedAt: -1 })
-        .skip(toSkip({ page, limit }))
-        .limit(limit)
-        .lean<Prescription[]>()
-        .exec(),
-      PrescriptionModel.countDocuments(filter).exec(),
-    ]);
-    return {
-      items: await Promise.all(items.map((p) => toDto(p))),
-      meta: buildPaginationMeta({ page, limit }, total),
-    };
-  },
+  /** Every prescription issued to a patient by video. The visits module lists them with its own. */
+  issuedTo: (patientId: string) =>
+    PrescriptionModel.find({ patientId: new Types.ObjectId(patientId) })
+      .lean<Prescription[]>()
+      .exec(),
+  toDto: (p: Prescription) => toDto(p),
 };

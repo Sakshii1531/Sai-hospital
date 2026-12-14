@@ -7,7 +7,7 @@ import { FormActions } from '@/components/data';
 import { Alert, TextField } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { applyServerErrors } from '@/lib/form';
-import { requiredNumber } from '@/lib/schemas';
+import { requiredNumber, titleText } from '@/lib/schemas';
 import type { BenefitKey, MembershipPlan, PlanBenefit } from '@/types/api';
 
 import { useCreatePlan, useUpdatePlan } from '../api';
@@ -22,7 +22,7 @@ const row = z.object({
 
 const schema = z
   .object({
-    name: z.string().trim().min(2, 'Required').max(60),
+    name: titleText(2, 60),
     price: requiredNumber(0, 1000000),
     validityDays: requiredNumber(1, 3650),
     benefits: z.object(
@@ -119,6 +119,7 @@ export function PlanForm({ plan, onDone }: { plan?: MembershipPlan; onDone: () =
         <div className="sm:col-span-3">
           <TextField
             label="Plan name"
+            maxLength={60}
             placeholder="Gold"
             error={errors.name?.message}
             {...register('name')}

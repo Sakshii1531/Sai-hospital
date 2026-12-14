@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { paginationQuerySchema } from '../../core/http/pagination.js';
-import { amountSchema, isActiveQuerySchema, searchQuerySchema } from '../../core/http/schemas.js';
+import { amountSchema, isActiveQuerySchema, searchQuerySchema, titleSchema } from '../../core/http/schemas.js';
 import { benefitsInputSchema, PlanBenefitSchema } from './benefits.js';
 
 export const MembershipPlanSchema = z.object({
@@ -17,7 +17,7 @@ export const MembershipPlanSchema = z.object({
 export type MembershipPlanDto = z.infer<typeof MembershipPlanSchema>;
 
 const planFields = z.object({
-  name: z.string().trim().min(2).max(60),
+  name: titleSchema(2, 60),
   price: amountSchema,
   validityDays: z.number().int().min(1).max(3650),
   benefits: benefitsInputSchema,

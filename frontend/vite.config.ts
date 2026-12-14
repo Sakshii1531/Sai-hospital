@@ -16,6 +16,23 @@ function listFiles(dir: string, base = ''): string[] {
   );
 }
 
+const pushSource = () => readFileSync(path.resolve(import.meta.dirname, 'pwa/push.js'), 'utf8');
+
+/** In development /sw.js only handles notifications: caching would fight hot reload. */
+function devPushWorker(): Plugin {
+  return {
+    name: 'sai-dev-push-worker',
+    apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use('/sw.js', (_req, res) => {
+        res.setHeader('Content-Type', 'text/javascript');
+        res.setHeader('Cache-Control', 'no-store');
+        res.end(pushSource());
+      });
+    },
+  };
+}
+
 /**
  * Builds the service worker (pwa/sw.js → dist/sw.js) with the list of files to precache: every
  * file of this build (all page chunks, so the whole app opens offline) plus the public folder
@@ -40,13 +57,13 @@ function pwaServiceWorker(): Plugin {
       const source = readFileSync(path.resolve(import.meta.dirname, 'pwa/sw.js'), 'utf8')
         .replace('self.__PRECACHE_MANIFEST__', JSON.stringify(files))
         .replace('__BUILD_ID__', version);
-      this.emitFile({ type: 'asset', fileName: 'sw.js', source });
+      this.emitFile({ type: 'asset', fileName: 'sw.js', source: `${source}\n${pushSource()}` });
     },
   };
 }
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), pwaServiceWorker()],
+  plugins: [react(), tailwindcss(), pwaServiceWorker(), devPushWorker()],
   resolve: {
     alias: { '@': path.resolve(import.meta.dirname, 'src') },
   },

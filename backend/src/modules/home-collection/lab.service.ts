@@ -351,6 +351,46 @@ export const labService = {
     });
   },
 
+  /**
+   * For a doctor seeing this person: their released reports, newest first. `familyMemberId` left out
+   * means the account holder.
+   */
+  async releasedFor(patientId: string, familyMemberId?: string) {
+    const bookings = await HomeCollectionBookingModel.find({ patientId, personKey: familyMemberId ?? 'self' })
+      .sort({ startsAt: -1 })
+      .limit(50)
+      .select('date')
+      .lean<Pick<HomeCollectionBooking, '_id' | 'date'>[]>()
+      .exec();
+    const reports = await CollectionReportModel.find({
+      bookingId: { $in: bookings.map((b) => b._id) },
+      status: 'approved',
+    })
+      .lean<CollectionReport[]>()
+      .exec();
+    return bookings.flatMap((b) => {
+      const own = reports.filter((r) => r.bookingId.equals(b._id));
+      if (!own.length) return [];
+      return [
+        {
+          orderId: b._id.toString(),
+          date: b.date,
+          tests: [...new Set(own.flatMap((r) => r.testNames))],
+          files: own.map((r) => ({ id: r._id.toString(), fileName: r.fileName })),
+        },
+      ];
+    });
+  },
+
+  /** A 5-minute link to a released report. The caller has checked who may see it. */
+  async releasedLink(bookingId: string, reportId: string, apiBaseUrl: string) {
+    const report = await CollectionReportModel.findOne({ _id: reportId, bookingId, status: 'approved' })
+      .lean<CollectionReport>()
+      .exec();
+    if (!report) throw AppError.notFound('Report not found');
+    return storage.downloadLink({ key: report.storageKey, provider: report.provider }, report.fileName, apiBaseUrl);
+  },
+
   /** A 5-minute download link. Patients: approved reports of a paid booking only. */
   async reportLink(bookingId: string, reportId: string, actor: AuthUser, apiBaseUrl: string) {
     const { booking, view } = await loadFor(bookingId, actor);

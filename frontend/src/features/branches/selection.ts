@@ -1,11 +1,11 @@
-import { useEffect } from 'react';
+import { useEffect, useEffectEvent, useRef } from 'react';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
 import type { Branch } from '@/types/api';
 
 import { useBranches } from './api';
-import { branchPosition, distanceKm, nearestBranch, resolveBranch, type Position } from './nearest';
+import { branchPosition, distanceKm, formatDistance, nearestBranch, resolveBranch, type Position } from './nearest';
 
 interface BranchSelection {
   /** Remembered on this device. `chosen`: the patient picked it, so location doesn't override it. */
@@ -14,6 +14,11 @@ interface BranchSelection {
   /** This visit only: the patient's location is never saved or sent to the hospital. */
   position: Position | null;
   location: 'idle' | 'asking' | 'known' | 'unavailable';
+  /**
+   * Goes up whenever the patient picks a branch (or "nearest to me") themselves, even the same one
+   * again: a page holding on to another branch, such as a booking, then follows. Not saved.
+   */
+  picks: number;
   choose: (branchId: string) => void;
   remember: (branchId: string) => void;
   locate: () => void;
@@ -26,7 +31,8 @@ export const useBranchSelection = create<BranchSelection>()(
       chosen: false,
       position: null,
       location: 'idle',
-      choose: (branchId) => set({ branchId, chosen: true }),
+      picks: 0,
+      choose: (branchId) => set({ branchId, chosen: true, picks: get().picks + 1 }),
       remember: (branchId) => set({ branchId, chosen: false }),
       locate: () => {
         if (get().location === 'asking') return;
@@ -89,6 +95,7 @@ export function useSelectedBranch({ enabled = true }: { enabled?: boolean } = {}
     choose,
     /** Back to automatic, asking for the location again if it isn't known. */
     chooseNearest: () => {
+      useBranchSelection.setState((s) => ({ picks: s.picks + 1 }));
       if (nearest) remember(nearest.id);
       else {
         if (branch) remember(branch.id);
@@ -99,3 +106,23 @@ export function useSelectedBranch({ enabled = true }: { enabled?: boolean } = {}
 }
 
 export type SelectedBranch = ReturnType<typeof useSelectedBranch>;
+
+/** Runs `onPick` when the patient switches branch anywhere on the page (its own bar or the header). */
+export function useBranchPicked(onPick: () => void) {
+  const picks = useBranchSelection((s) => s.picks);
+  const seen = useRef(picks);
+  const run = useEffectEvent(onPick);
+  useEffect(() => {
+    if (seen.current === picks) return;
+    seen.current = picks;
+    run();
+  }, [picks]);
+}
+
+/** "Nearest • 2.1 km", "10 km", or "" when the distance isn't known. */
+export function branchNote({ nearestId, distanceTo }: SelectedBranch, branch: Branch) {
+  const km = distanceTo(branch);
+  return [branch.id === nearestId && 'Nearest', km !== undefined && formatDistance(km)]
+    .filter(Boolean)
+    .join(' • ');
+}

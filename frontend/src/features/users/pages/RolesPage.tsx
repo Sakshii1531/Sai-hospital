@@ -7,6 +7,7 @@ import { Alert, Badge, Button, Modal, PageHeader, TextField } from '@/components
 import { usePermissions } from '@/features/auth';
 import { useEditor } from '@/hooks/use-editor';
 import { getErrorMessage, toApiError } from '@/lib/api-error';
+import { titleText } from '@/lib/schemas';
 import type { AdminRole, Permission } from '@/types/api';
 
 import { useCreateRole, useDeleteRole, usePermissionCatalogue, useRoles, useUpdateRole } from '../api/access.api';
@@ -39,7 +40,9 @@ export function RolesPage() {
           <Badge tone="info">Everything</Badge>
         ) : (
           <span className="text-slate-600">
-            {r.permissions.length === 0 ? 'None' : `${r.permissions.length} permissions`}
+            {r.permissions.length === 0
+              ? 'None'
+              : `${r.permissions.length} permission${r.permissions.length === 1 ? '' : 's'}`}
           </span>
         ),
     },
@@ -101,6 +104,8 @@ export function RolesPage() {
   );
 }
 
+const FRONT_DESK: Permission = 'front_desk.use';
+
 function RoleForm({ role, readOnly, onDone }: { role?: AdminRole; readOnly: boolean; onDone: () => void }) {
   const catalogue = usePermissionCatalogue();
   const mine = usePermissions().permissions;
@@ -114,9 +119,12 @@ function RoleForm({ role, readOnly, onDone }: { role?: AdminRole; readOnly: bool
 
   // "Manage" includes "view" (the server adds it too); unticking "view" unticks "manage".
   const toggle = (key: Permission, on: boolean) => {
+    // The front desk stands alone: it is kept to one branch, everything else shows them all.
+    if (on && key === FRONT_DESK) return setSelected(new Set([key]));
     const next = new Set(selected);
     const [module, action] = key.split('.');
     if (on) {
+      next.delete(FRONT_DESK);
       next.add(key);
       if (action === 'manage') next.add(`${module}.view` as Permission);
     } else {
@@ -128,7 +136,8 @@ function RoleForm({ role, readOnly, onDone }: { role?: AdminRole; readOnly: bool
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (name.trim().length < 2) return setErrors({ name: 'Enter a role name' });
+    const nameIssue = titleText(2, 60).safeParse(name).error?.issues[0];
+    if (nameIssue) return setErrors({ name: nameIssue.message });
     setErrors({});
     setFormError(null);
     // Keep only keys the catalogue knows ("x.view" added above may not exist for every module).
@@ -142,7 +151,7 @@ function RoleForm({ role, readOnly, onDone }: { role?: AdminRole; readOnly: bool
       const apiError = toApiError(error);
       const nameIssue = apiError.fieldIssues.find((issue) => issue.path === 'name');
       if (nameIssue) setErrors({ name: nameIssue.message });
-      else setFormError(apiError.message);
+      else setFormError(getErrorMessage(apiError));
     };
     if (role) update.mutate({ id: role.id, data }, { onSuccess: onDone, onError });
     else create.mutate(data, { onSuccess: onDone, onError });
@@ -154,6 +163,12 @@ function RoleForm({ role, readOnly, onDone }: { role?: AdminRole; readOnly: bool
       {role?.isSuperAdmin && (
         <Alert tone="info">The Super Admin role always has every permission and cannot be changed.</Alert>
       )}
+      {selected.has(FRONT_DESK) && !role?.isSuperAdmin && (
+        <Alert tone="info">
+          Front desk access can&apos;t be combined with other permissions. Each account with this role works at
+          one branch, chosen in Staff accounts.
+        </Alert>
+      )}
       <div className="grid gap-4 sm:grid-cols-2">
         <TextField
           label="Role name"
@@ -162,7 +177,10 @@ function RoleForm({ role, readOnly, onDone }: { role?: AdminRole; readOnly: bool
           value={name}
           disabled={readOnly}
           error={errors.name}
-          onChange={(e) => setName(e.target.value)}
+          onChange={(e) => {
+            setName(e.target.value);
+            setErrors({});
+          }}
         />
         <TextField
           label="Description (optional)"
@@ -194,7 +212,7 @@ function RoleForm({ role, readOnly, onDone }: { role?: AdminRole; readOnly: bool
                           <label className="flex items-start gap-2 text-[13px] text-slate-700">
                             <input
                               type="checkbox"
-                              className="mt-0.5 size-4 rounded border-slate-300 text-brand-600"
+                              className="mt-0.5 size-4 shrink-0 rounded border-slate-300 text-brand-600"
                               checked={role?.isSuperAdmin || selected.has(p.key)}
                               disabled={readOnly || ungrantable}
                               onChange={(e) => toggle(p.key, e.target.checked)}

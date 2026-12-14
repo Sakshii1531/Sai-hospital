@@ -28,8 +28,17 @@ export type PlanBenefit = MembershipPlan['benefits'][number];
 export type BenefitKey = PlanBenefit['key'];
 export type Appointment = Schemas['Appointment'];
 export type AppointmentStatus = Appointment['status'];
+/** A hospital visit with what the doctor wrote about it. */
+export type Visit = Schemas['Visit'];
+export type AppointmentQuote = Schemas['AppointmentQuote'];
+export type PrescriptionListItem = Schemas['PrescriptionListItem'];
 export type QueueStatus = Schemas['QueueStatus'];
 export type QueueBoard = Schemas['QueueBoard'];
+/** A visit as the reception sees it: nothing clinical. */
+export type DeskVisit = Schemas['DeskVisit'];
+export type DeskDoctor = Schemas['DeskDoctor'];
+/** The patient's earlier visits and reports, for the doctor seeing them. */
+export type VisitHistory = Schemas['VisitHistory'];
 export type MissedAppointments = Schemas['MissedAppointments'];
 export type Membership = Schemas['Membership'];
 export type LabOrder = Schemas['LabOrder'];

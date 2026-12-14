@@ -1,14 +1,13 @@
 import { FileText, Lock, Trash2, Upload } from 'lucide-react';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 
 import { Alert, Badge, Button } from '@/components/ui';
 import { getErrorMessage } from '@/lib/api-error';
+import { REPORT_ACCEPT, reportFileProblem } from '@/lib/files';
 import { formatDate } from '@/lib/format';
 import type { LabOrder } from '@/types/api';
 
 import { useOpenReport, useRemoveReport, useUploadReport } from '../api';
-
-const ACCEPT = 'application/pdf,image/jpeg,image/png';
 
 /** Report files of an order. Admins can also upload and remove them. */
 export function ReportList({ order, admin = false }: { order: LabOrder; admin?: boolean }) {
@@ -16,6 +15,7 @@ export function ReportList({ order, admin = false }: { order: LabOrder; admin?: 
   const upload = useUploadReport();
   const remove = useRemoveReport();
   const input = useRef<HTMLInputElement>(null);
+  const [fileProblem, setFileProblem] = useState<string>();
   const error = open.error ?? upload.error ?? remove.error;
 
   if (order.reportsLocked) {
@@ -64,12 +64,15 @@ export function ReportList({ order, admin = false }: { order: LabOrder; admin?: 
           <input
             ref={input}
             type="file"
-            accept={ACCEPT}
+            accept={REPORT_ACCEPT}
             className="hidden"
             onChange={(e) => {
               const file = e.target.files?.[0];
-              if (file) upload.mutate({ id: order.id, file });
               e.target.value = '';
+              if (!file) return;
+              const problem = reportFileProblem(file);
+              setFileProblem(problem);
+              if (!problem) upload.mutate({ id: order.id, file });
             }}
           />
           <Button
@@ -86,6 +89,7 @@ export function ReportList({ order, admin = false }: { order: LabOrder; admin?: 
       {!admin && order.reports.length === 0 && order.status !== 'cancelled' && (
         <Badge tone="neutral">Report not ready yet</Badge>
       )}
+      {fileProblem && <Alert tone="error">{fileProblem}</Alert>}
       {error && <Alert tone="error">{getErrorMessage(error)}</Alert>}
     </div>
   );

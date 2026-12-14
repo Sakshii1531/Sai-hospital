@@ -17,9 +17,13 @@ import {
   listAppointmentsQuerySchema,
   MissedAppointmentsSchema,
   missedAppointmentsQuerySchema,
+  MyDaySchema,
+  myDayQuerySchema,
   myAppointmentsQuerySchema,
   QueueBoardSchema,
   queueBoardQuerySchema,
+  QuoteSchema,
+  quoteQuerySchema,
   QueueStatusSchema,
   rescheduleAppointmentSchema,
   updateAppointmentStatusSchema,
@@ -45,6 +49,15 @@ export function registerAppointmentDocs() {
     security,
     request: { query: queueBoardQuerySchema },
     responses: { 200: successResponse(QueueBoard), 404: errorResponses[404] },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/appointments/my-day',
+    tags,
+    summary: "The signed-in doctor's own queue for a day (null for accounts not linked to a doctor)",
+    security,
+    request: { query: myDayQuerySchema },
+    responses: { 200: successResponse(registry.register('MyDay', MyDaySchema)) },
   });
   registry.registerPath({
     method: 'get',
@@ -81,9 +94,18 @@ export function registerAppointmentDocs() {
   });
   registry.registerPath({
     method: 'post',
+    path: '/appointments/{id}/reopen',
+    tags,
+    summary: 'Undo marking a hospital visit done, within 10 minutes (admin; its doctor)',
+    security,
+    request: { params: idParamsSchema },
+    responses: { 200: successResponse(Appointment), 400: errorResponses[400] },
+  });
+  registry.registerPath({
+    method: 'post',
     path: '/appointments/{id}/call',
     tags,
-    summary: 'Call a patient in to the doctor, checking them in if needed; today only (admin)',
+    summary: 'Call a patient in to the doctor, checking them in if needed; today only (admin; its doctor)',
     security,
     request: { params: idParamsSchema },
     responses: {
@@ -102,6 +124,19 @@ export function registerAppointmentDocs() {
     security,
     request: { query: availabilityQuerySchema },
     responses: { 200: successResponse(Availability), 400: errorResponses[400], 404: errorResponses[404] },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/appointments/quote',
+    tags,
+    summary: 'What a booking would cost, with the follow-up price or membership benefit it gets (admins pass patientId)',
+    security,
+    request: { query: quoteQuerySchema },
+    responses: {
+      200: successResponse(registry.register('AppointmentQuote', QuoteSchema)),
+      400: errorResponses[400],
+      404: errorResponses[404],
+    },
   });
   registry.registerPath({
     method: 'post',

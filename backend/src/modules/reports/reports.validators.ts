@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { dateOnlySchema, objectIdSchema } from '../../core/http/schemas.js';
+import { dateOnlySchema, dateRangeIssue, isDateRange, objectIdSchema } from '../../core/http/schemas.js';
 
 /** Longest range a report or export covers. */
 export const MAX_REPORT_DAYS = 366;
@@ -14,10 +14,7 @@ export const reportQuerySchema = z
     to: dateOnlySchema.optional(),
     branchId: objectIdSchema.optional(),
   })
-  .refine((q) => !q.from || !q.to || q.from <= q.to, {
-    path: ['to'],
-    message: '"to" must not be before "from"',
-  })
+  .refine(isDateRange, dateRangeIssue)
   .refine((q) => !q.from || !q.to || daySpan(q.from, q.to) <= MAX_REPORT_DAYS, {
     path: ['from'],
     message: `Pick at most ${MAX_REPORT_DAYS} days`,

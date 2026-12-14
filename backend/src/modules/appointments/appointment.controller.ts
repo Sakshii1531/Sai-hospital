@@ -11,7 +11,9 @@ import type {
   ListAppointmentsQuery,
   MissedAppointmentsQuery,
   MyAppointmentsQuery,
+  MyDayQuery,
   QueueBoardQuery,
+  QuoteQuery,
   RescheduleAppointmentInput,
   UpdateAppointmentStatusInput,
 } from './appointment.validators.js';
@@ -23,17 +25,29 @@ export const appointmentController = {
   async queueBoard(req: Request, res: Response) {
     sendSuccess(res, await appointmentService.queueBoard(req.query as unknown as QueueBoardQuery));
   },
+  async myDay(req: Request, res: Response) {
+    const { date } = req.query as unknown as MyDayQuery;
+    sendSuccess(res, await appointmentService.myDay(currentUser(req), date));
+  },
   async missed(req: Request, res: Response) {
     sendSuccess(res, await appointmentService.missed(req.query as unknown as MissedAppointmentsQuery));
   },
   async followUp(req: Request, res: Response) {
     sendSuccess(res, await appointmentService.followUp(String(req.params.id)));
   },
+  async reopen(req: Request, res: Response) {
+    await appointmentService.assertCanRun(String(req.params.id), currentUser(req));
+    sendSuccess(res, await appointmentService.reopen(String(req.params.id)));
+  },
   async callIn(req: Request, res: Response) {
+    await appointmentService.assertCanRun(String(req.params.id), currentUser(req));
     sendSuccess(res, await appointmentService.callIn(String(req.params.id)));
   },
   async availability(req: Request, res: Response) {
     sendSuccess(res, await appointmentService.availability(req.query as unknown as AvailabilityQuery));
+  },
+  async quote(req: Request, res: Response) {
+    sendSuccess(res, await appointmentService.quote(req.query as unknown as QuoteQuery, currentUser(req)));
   },
   async book(req: Request, res: Response) {
     sendSuccess(res, await appointmentService.book(req.body as BookAppointmentInput, currentUser(req)), {
@@ -69,6 +83,8 @@ export const appointmentController = {
   },
   async updateStatus(req: Request, res: Response) {
     const { id } = req.params as IdParams;
-    sendSuccess(res, await appointmentService.updateStatus(id, req.body as UpdateAppointmentStatusInput));
+    const input = req.body as UpdateAppointmentStatusInput;
+    await appointmentService.assertCanRun(id, currentUser(req), input.status);
+    sendSuccess(res, await appointmentService.updateStatus(id, input));
   },
 };

@@ -11,6 +11,9 @@ import {
   InboxDeliverySchema,
   InboxMessageSchema,
   myInboxQuerySchema,
+  PushConfigSchema,
+  subscribePushSchema,
+  unsubscribePushSchema,
   UnreadCountSchema,
 } from './inbox.validators.js';
 
@@ -55,6 +58,28 @@ export function registerInboxDocs() {
     request: { params: idParamsSchema },
     responses: { 200: successResponse(Message), 404: errorResponses[404] },
   });
+  registry.registerPath({
+    method: 'get',
+    path: '/inbox/push',
+    tags,
+    summary: 'The key a browser subscribes to notifications with (null when they are not set up)',
+    security,
+    responses: { 200: successResponse(registry.register('PushConfig', PushConfigSchema)) },
+  });
+  for (const [path, summary, name, schema] of [
+    ['subscribe', 'Show notifications on this browser', 'SubscribePushRequest', subscribePushSchema],
+    ['unsubscribe', 'Stop notifications on this browser', 'UnsubscribePushRequest', unsubscribePushSchema],
+  ] as const) {
+    registry.registerPath({
+      method: 'post',
+      path: `/inbox/push/${path}`,
+      tags,
+      summary,
+      security,
+      request: { body: { content: { 'application/json': { schema: registry.register(name, schema) } } } },
+      responses: { 204: { description: 'Done' }, 400: errorResponses[400], 422: errorResponses[422] },
+    });
+  }
   registry.registerPath({
     method: 'get',
     path: '/inbox/deliveries',

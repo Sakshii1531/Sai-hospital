@@ -1,10 +1,11 @@
-import { Check, LocateFixed, MapPin } from 'lucide-react';
+import { MapPin } from 'lucide-react';
 import { useState } from 'react';
 
 import { cn } from '@/lib/cn';
 
 import { formatDistance } from '../nearest';
 import type { SelectedBranch } from '../selection';
+import { BranchOptions } from './BranchOptions';
 
 /**
  * One quiet line saying which branch is being used ("Nearest branch: Sai Branch 1 · 2.4 km away")
@@ -24,7 +25,7 @@ export function BranchBar({
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
-  const { branches, nearestId, location, distanceTo } = selection;
+  const { branches, nearestId, distanceTo } = selection;
   const branch = branches.find((b) => b.id === branchId);
   if (!branch || branches.length < 2) return null;
 
@@ -56,56 +57,8 @@ export function BranchBar({
       </div>
 
       {open && (
-        <div className="mt-2 divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white sm:max-w-md">
-          <button
-            type="button"
-            disabled={location === 'asking'}
-            onClick={() => {
-              selection.chooseNearest();
-              // Without a location yet, stay open: the browser may refuse, and then they pick below.
-              if (nearestId) done();
-              else onChange?.();
-            }}
-            className="flex min-h-11 w-full items-center gap-2.5 px-3.5 py-2 text-left font-medium text-brand-700 hover:bg-brand-50 disabled:opacity-60"
-          >
-            <LocateFixed className="size-4 shrink-0" aria-hidden="true" />
-            {location === 'asking' ? 'Finding your location…' : 'Use the branch nearest to me'}
-          </button>
-          {location === 'unavailable' && (
-            <p className="bg-amber-50 px-3.5 py-2 text-xs text-amber-900">
-              We couldn&apos;t get your location. Allow it for this site in your browser, or choose a branch
-              here.
-            </p>
-          )}
-          {branches.map((b) => {
-            const away = distanceTo(b);
-            return (
-              <button
-                key={b.id}
-                type="button"
-                aria-pressed={b.id === branch.id}
-                onClick={() => {
-                  selection.choose(b.id);
-                  done();
-                }}
-                className={cn(
-                  'flex min-h-11 w-full items-center gap-2.5 px-3.5 py-2 text-left hover:bg-slate-50',
-                  b.id === branch.id && 'bg-brand-50/60',
-                )}
-              >
-                <span className="min-w-0 flex-1">
-                  <span className="block font-medium text-slate-900">{b.name}</span>
-                  <span className="block truncate text-xs text-slate-500">
-                    {b.city}
-                    {away !== undefined && ` · ${formatDistance(away)} away`}
-                  </span>
-                </span>
-                {b.id === branch.id && (
-                  <Check className="size-4 shrink-0 text-brand-600" aria-hidden="true" />
-                )}
-              </button>
-            );
-          })}
+        <div className="mt-2 sm:max-w-md">
+          <BranchOptions selection={selection} branchId={branch.id} onPicked={done} onLocating={onChange} />
         </div>
       )}
     </div>

@@ -58,7 +58,7 @@ export function registerStaffDocs() {
     method: 'patch',
     path: '/staff/{id}',
     tags,
-    summary: 'Change name, phone, role, or enable/disable (users.manage)',
+    summary: 'Change name, phone, role, front desk branch, or enable/disable (users.manage)',
     description:
       'A new role or disabling signs the account out everywhere. The last active Super Admin stays.',
     security,

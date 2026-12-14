@@ -2,6 +2,8 @@ import {
   BadgePercent,
   Bell,
   ClipboardCheck,
+  ClipboardList,
+  ConciergeBell,
   HousePlus,
   Building2,
   CalendarDays,
@@ -55,6 +57,8 @@ export interface NavItem {
    * A list means any one of them will do.
    */
   permission?: Permission | readonly Permission[];
+  /** Admin panel: only for accounts linked to a doctor, whose own work it shows. */
+  doctorOnly?: boolean;
 }
 
 /** Whether a role with these permissions may use the item. */
@@ -64,9 +68,12 @@ export function navItemAllowed(item: Pick<NavItem, 'permission'>, permissions: r
   return needed.some((p) => permissions.includes(p));
 }
 
-/** The admin nav a role may use: items its permissions allow. */
-export const navForPermissions = (nav: NavItem[], permissions: readonly Permission[]) =>
-  nav.filter((item) => navItemAllowed(item, permissions));
+/** The admin nav an account may use: what its role's permissions allow, and a doctor's own pages. */
+export const navForPermissions = (
+  nav: NavItem[],
+  permissions: readonly Permission[],
+  { isDoctor = false } = {},
+) => nav.filter((item) => navItemAllowed(item, permissions) && (isDoctor || !item.doctorOnly));
 
 /** The nav item for a URL: the longest matching path (so /admin/doctors beats /admin). */
 export function findCurrentItem(nav: NavItem[], pathname: string) {
@@ -162,6 +169,26 @@ export const adminNav: NavItem[] = [
     icon: LayoutDashboard,
     section: 'Operations',
     keywords: 'home overview summary today kpi',
+  },
+  {
+    to: '/admin/front-desk',
+    permission: 'front_desk.use',
+    label: 'Front desk',
+    mobileLabel: 'Desk',
+    icon: ConciergeBell,
+    section: 'Operations',
+    keywords: 'reception walk in check in arrivals counter today cash',
+  },
+  {
+    to: '/admin/my-patients',
+    // Shows only the account's own patients, so either permission will do.
+    permission: ['appointments.view', 'teleconsult.conduct'],
+    doctorOnly: true,
+    label: 'My patients',
+    mobileLabel: 'Patients',
+    icon: ClipboardList,
+    section: 'Operations',
+    keywords: 'today queue waiting checked in next patient my day schedule',
   },
   {
     to: '/admin/appointments',

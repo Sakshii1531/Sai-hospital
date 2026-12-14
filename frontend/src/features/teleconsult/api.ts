@@ -6,6 +6,7 @@ import type {
   Consultation,
   JoinRoom,
   Prescription,
+  PrescriptionListItem,
   QueryOf,
   RoomState,
   Schemas,
@@ -14,7 +15,7 @@ import type {
 
 type MineParams = QueryOf<'/teleconsult/consultations/mine'>;
 type ListParams = QueryOf<'/teleconsult/consultations'>;
-type PrescriptionParams = QueryOf<'/teleconsult/prescriptions/mine'>;
+type PrescriptionParams = QueryOf<'/visits/prescriptions/mine'>;
 
 const base = '/teleconsult/consultations';
 
@@ -92,7 +93,7 @@ export const teleconsultApi = {
     http.put<Prescription>(`${base}/${id}/prescription`, body),
   downloadPrescription: (id: string) => downloadFile(`${base}/${id}/prescription.pdf`, 'prescription.pdf'),
   myPrescriptions: (params: PrescriptionParams) =>
-    http.getPage<Prescription>('/teleconsult/prescriptions/mine', { params }),
+    http.getPage<PrescriptionListItem>('/visits/prescriptions/mine', { params }),
 };
 
 export function useTeleconsultSettings() {
@@ -192,6 +193,3 @@ export function useOpenAttachment() {
   });
 }
 
-export function useDownloadPrescription() {
-  return useMutation({ mutationFn: teleconsultApi.downloadPrescription });
-}

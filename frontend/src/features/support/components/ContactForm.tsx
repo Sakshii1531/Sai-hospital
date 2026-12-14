@@ -100,12 +100,19 @@ export function ContactForm() {
       ) : (
         <>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <TextField label="Your name" autoComplete="name" error={errors.name?.message} {...register('name')} />
+            <TextField
+              label="Your name"
+              autoComplete="name"
+              maxLength={100}
+              error={errors.name?.message}
+              {...register('name')}
+            />
             <TextField
               label="Mobile number"
               type="tel"
               inputMode="tel"
               autoComplete="tel"
+              maxLength={20}
               error={errors.phone?.message}
               {...register('phone')}
             />
@@ -114,6 +121,7 @@ export function ContactForm() {
             label="Email (optional)"
             type="email"
             autoComplete="email"
+            maxLength={254}
             error={errors.email?.message}
             {...register('email')}
           />

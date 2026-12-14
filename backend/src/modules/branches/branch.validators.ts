@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { paginationQuerySchema } from '../../core/http/pagination.js';
-import { isActiveQuerySchema, phoneSchema, searchQuerySchema } from '../../core/http/schemas.js';
+import { isActiveQuerySchema, phoneSchema, searchQuerySchema, titleSchema } from '../../core/http/schemas.js';
 
 export const BranchSchema = z.object({
   id: z.string(),
@@ -10,6 +10,8 @@ export const BranchSchema = z.object({
   address: z.string(),
   city: z.string(),
   phone: z.string(),
+  /** Opening hours as patients read them, e.g. "Mon–Sat, 8 AM – 9 PM". */
+  timings: z.string().optional(),
   /** null until an admin sets the branch's location. */
   latitude: z.number().nullable(),
   longitude: z.number().nullable(),
@@ -30,15 +32,17 @@ const wholeLocation = {
 };
 
 const branchFields = z.object({
-  name: z.string().trim().min(2).max(100),
+  name: titleSchema(2, 100),
   code: z
     .string()
     .trim()
     .toUpperCase()
     .regex(/^[A-Z0-9-]{2,12}$/, '2–12 letters, digits or dashes'),
-  address: z.string().trim().min(5).max(300),
-  city: z.string().trim().min(2).max(60),
+  address: titleSchema(5, 300),
+  city: titleSchema(2, 60),
   phone: phoneSchema,
+  /** "" clears it. */
+  timings: z.string().trim().max(120).optional(),
   latitude: z.number().min(-90).max(90).nullable().optional(),
   longitude: z.number().min(-180).max(180).nullable().optional(),
   isPrimary: z.boolean().optional(),

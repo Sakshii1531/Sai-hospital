@@ -1,9 +1,11 @@
 import { useState } from 'react';
+import { z } from 'zod';
 import { Link } from 'react-router';
 
 import { DataTable, FilterSelect, Pagination, type Column } from '@/components/data';
 import { QueryState } from '@/components/feedback';
 import { Alert, Badge, Button, Modal, PageHeader, TextField, type BadgeTone } from '@/components/ui';
+import { useFieldErrors } from '@/hooks/use-field-errors';
 import { orUndefined, useListParams } from '@/hooks/use-list-params';
 import { getErrorMessage } from '@/lib/api-error';
 import { formatCurrency, formatDate } from '@/lib/format';
@@ -21,16 +23,23 @@ const PROVIDER: Record<HomeCollectionRefund['provider'], string> = {
   manual: 'By hand (cash / counter)',
 };
 
+const settleSchema = z.object({
+  reference: z.string().trim().min(2, 'Enter the UTR, transaction id or receipt no.').max(120),
+});
+
 function SettleDialog({ refund, onClose }: { refund: HomeCollectionRefund; onClose: () => void }) {
   const settle = useRefundProcessed();
   const [reference, setReference] = useState('');
+  const { errors, validate } = useFieldErrors(settleSchema, { reference });
   return (
     <Modal open onClose={onClose} title={`Mark ${refund.refundNo} as refunded`}>
       <form
         className="space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
-          settle.mutate({ id: refund.id, reference: reference.trim() }, { onSuccess: onClose });
+          const data = validate();
+          if (!data) return;
+          settle.mutate({ id: refund.id, ...data }, { onSuccess: onClose });
         }}
       >
         {settle.isError && <Alert tone="error">{getErrorMessage(settle.error)}</Alert>}
@@ -40,6 +49,8 @@ function SettleDialog({ refund, onClose }: { refund: HomeCollectionRefund; onClo
         </p>
         <TextField
           label="Reference"
+          maxLength={120}
+          error={errors.reference}
           value={reference}
           onChange={(e) => setReference(e.target.value)}
           hint="UTR, transaction id or receipt no."
@@ -48,7 +59,7 @@ function SettleDialog({ refund, onClose }: { refund: HomeCollectionRefund; onClo
           <Button variant="secondary" onClick={onClose}>
             Close
           </Button>
-          <Button type="submit" disabled={reference.trim().length < 2} isLoading={settle.isPending}>
+          <Button type="submit" isLoading={settle.isPending}>
             Mark refunded
           </Button>
         </div>

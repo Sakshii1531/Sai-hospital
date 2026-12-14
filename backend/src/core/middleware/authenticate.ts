@@ -82,6 +82,15 @@ export function patientOr(...permissions: Permission[]) {
   };
 }
 
+/** The same for staff holding any one of the permissions: the service narrows down what each may see. */
+export function patientOrAny(...permissions: Permission[]) {
+  return (req: Request, _res: Response, next: NextFunction) => {
+    if (!req.user) throw AppError.unauthorized();
+    if (req.user.role === 'patient' || permissions.some((p) => hasPermissions(req.user!, [p]))) return next();
+    throw AppError.forbidden("Your role doesn't have permission to do this");
+  };
+}
+
 /** Typed access to the principal inside handlers mounted behind `authenticate`. */
 export function currentUser(req: Request): AuthUser {
   if (!req.user) throw AppError.unauthorized();

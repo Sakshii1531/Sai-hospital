@@ -3,11 +3,14 @@ import { z } from 'zod';
 import { paginationQuerySchema } from '../../core/http/pagination.js';
 import {
   amountSchema,
+  birthDateSchema,
   dateOnlySchema,
   nameRefSchema,
   objectIdSchema,
+  personNameSchema,
   phoneSchema,
   timeSchema,
+  titleSchema,
 } from '../../core/http/schemas.js';
 import { ForMemberSchema } from '../family/index.js';
 import {
@@ -40,8 +43,8 @@ const addressFields = {
   label: text(30),
   houseNo: text(60),
   street: text(120),
-  locality: text(80),
-  city: text(60, 2),
+  locality: titleSchema(2, 80),
+  city: titleSchema(2, 60),
   state: text(60).optional(),
   pincode: pincodeSchema,
   landmark: text(120).optional(),
@@ -193,17 +196,10 @@ export type QuoteDto = z.infer<typeof QuoteSchema>;
 // ─── Bookings ─────────────────────────────────────────────────────────────────
 
 const patientDetailsSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(2, 'Enter the full name')
-    .max(100)
-    .regex(/^\p{L}[\p{L}\p{M} .'-]*$/u, "Use letters and spaces only (. ' - allowed)"),
+  name: personNameSchema,
   phone: phoneSchema,
   gender: z.enum(['male', 'female', 'other']),
-  dateOfBirth: dateOnlySchema
-    .refine((v) => v >= '1900-01-01', 'Enter a real date of birth')
-    .refine((v) => v <= new Date().toISOString().slice(0, 10), 'Date of birth cannot be in the future'),
+  dateOfBirth: birthDateSchema,
 });
 
 export const createBookingSchema = z
@@ -473,10 +469,11 @@ export const refundProcessedSchema = z.object({ reference: z.string().trim().min
 const workingHoursSchema = z
   .object({ day: z.number().int().min(0).max(6), start: timeSchema, end: timeSchema })
   .refine((h) => h.start < h.end, { path: ['end'], message: 'End after the start' });
+const uniqueDates = (days: Array<{ date: string }>) => new Set(days.map((d) => d.date)).size === days.length;
 const leaveSchema = z.object({ date: dateOnlySchema, reason: z.string().trim().max(120).optional() });
 
 const technicianFields = {
-  name: z.string().trim().min(2).max(100),
+  name: personNameSchema,
   phone: phoneSchema,
   employeeCode: z
     .string()
@@ -485,7 +482,10 @@ const technicianFields = {
     .regex(/^[A-Z0-9-]{2,20}$/, '2–20 letters, digits or dashes'),
   branchId: objectIdSchema,
   schedule: z.array(workingHoursSchema).max(21),
-  leaves: z.array(leaveSchema).max(366),
+  leaves: z
+    .array(leaveSchema)
+    .max(366)
+    .refine(uniqueDates, 'Each leave day can be listed once'),
 };
 
 export const createTechnicianSchema = z.object({
@@ -545,8 +545,8 @@ const templateSchema = z.object({
 
 const areaSchema = z.object({
   pincode: pincodeSchema,
-  area: z.string().trim().min(2).max(80),
-  city: z.string().trim().min(2).max(60),
+  area: titleSchema(2, 80),
+  city: titleSchema(2, 60),
   branchId: objectIdSchema,
   extraCharge: amountSchema.max(5000),
   isActive: z.boolean(),
@@ -566,7 +566,10 @@ const settingsFields = {
   workingDays: z
     .array(z.number().int().min(0).max(6))
     .refine((d) => new Set(d).size === d.length, 'Each day once'),
-  holidays: z.array(z.object({ date: dateOnlySchema, reason: z.string().trim().max(120) })).max(366),
+  holidays: z
+    .array(z.object({ date: dateOnlySchema, reason: z.string().trim().max(120) }))
+    .max(366)
+    .refine(uniqueDates, 'Each holiday can be listed once'),
   maxDaysAhead: z.number().int().min(1).max(90),
   minLeadMinutes: z
     .number()
@@ -610,7 +613,8 @@ export const HomeCollectionSettingsSchema = z.object({
   slots: z.array(z.object({ start: z.string(), end: z.string() })),
   slotCapacity: z.number().int(),
   workingDays: z.array(z.number().int()),
-  holidays: z.array(z.object({ date: z.string(), reason: z.string() })),
+  holidays: z
+    .array(z.object({ date: z.string(), reason: z.string() })),
   maxDaysAhead: z.number().int(),
   minLeadMinutes: z.number().int(),
   paymentHoldMinutes: z.number().int(),

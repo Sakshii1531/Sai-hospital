@@ -1,15 +1,15 @@
 import { FileText, Paperclip, Trash2, Upload } from 'lucide-react';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 
 import { Alert, Button } from '@/components/ui';
 import { getErrorMessage } from '@/lib/api-error';
+import { REPORT_ACCEPT, reportFileProblem } from '@/lib/files';
 import type { Consultation } from '@/types/api';
 
 import { useOpenAttachment, useRemoveAttachment, useUploadAttachment } from '../api';
 import { formatBytes } from '../status';
 
 export const MAX_ATTACHMENTS = 5;
-const ACCEPT = 'application/pdf,image/jpeg,image/png';
 
 /** Previous prescriptions and reports: the patient adds and removes them; the doctor opens them. */
 export function AttachmentsPanel({ consultation: c, editable }: { consultation: Consultation; editable: boolean }) {
@@ -18,6 +18,7 @@ export function AttachmentsPanel({ consultation: c, editable }: { consultation: 
   const remove = useRemoveAttachment();
   const open = useOpenAttachment();
   const full = c.attachments.length >= MAX_ATTACHMENTS;
+  const [fileProblem, setFileProblem] = useState<string>();
   const error = upload.error ?? remove.error ?? open.error;
 
   return (
@@ -62,13 +63,16 @@ export function AttachmentsPanel({ consultation: c, editable }: { consultation: 
           <input
             ref={input}
             type="file"
-            accept={ACCEPT}
+            accept={REPORT_ACCEPT}
             className="sr-only"
             aria-label="Upload a document"
             onChange={(e) => {
               const file = e.target.files?.[0];
               e.target.value = '';
-              if (file) upload.mutate({ id: c.id, file });
+              if (!file) return;
+              const problem = reportFileProblem(file);
+              setFileProblem(problem);
+              if (!problem) upload.mutate({ id: c.id, file });
             }}
           />
           <Button variant="secondary" size="sm" disabled={full} isLoading={upload.isPending} onClick={() => input.current?.click()}>
@@ -80,6 +84,7 @@ export function AttachmentsPanel({ consultation: c, editable }: { consultation: 
           </p>
         </div>
       )}
+      {fileProblem && <Alert tone="error">{fileProblem}</Alert>}
       {error && <Alert tone="error">{getErrorMessage(error)}</Alert>}
     </div>
   );

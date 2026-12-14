@@ -1,7 +1,7 @@
 import { MessagesSquare } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router';
 
-import { useMissedAppointments } from '@/features/appointments';
+import { useMissedAppointments, useMyDay } from '@/features/appointments';
 import { usePermissions } from '@/features/auth';
 import { useNewMessageAlert, useSupportUnread } from '@/features/support';
 import { useConsultations, useMyDoctor } from '@/features/teleconsult';
@@ -11,14 +11,16 @@ import { adminNav, navForPermissions } from './navigation';
 import { PanelLayout } from './PanelLayout';
 
 const SUPPORT_PATH = '/admin/support';
+const MY_PATIENTS_PATH = '/admin/my-patients';
 const APPOINTMENTS_PATH = '/admin/appointments';
 const CONSULTATIONS_PATH = '/admin/consultations';
 
 export function AdminLayout() {
   const navigate = useNavigate();
   const onSupport = useLocation().pathname.startsWith(SUPPORT_PATH);
-  const { role, permissions, can } = usePermissions();
-  const nav = navForPermissions(adminNav, permissions);
+  const { role, permissions, can, canAny } = usePermissions();
+  const myDay = useMyDay(undefined, { enabled: canAny('appointments.view', 'teleconsult.conduct') }).data;
+  const nav = navForPermissions(adminNav, permissions, { isDoctor: Boolean(myDay?.doctor) });
   const canSupport = can('support.manage');
   const unread = useSupportUnread(canSupport).data;
   const waiting = unread?.conversations;
@@ -50,6 +52,18 @@ export function AdminLayout() {
     onClick: () => navigate(APPOINTMENTS_PATH),
   });
 
+  // A doctor's account: their patients who checked in and are waiting. A badge on My patients, and
+  // a system notification each time another one checks in.
+  const arrived = myDay?.board?.summary.arrived;
+  useNewMessageAlert({
+    key: 'my-patients',
+    count: arrived,
+    title: 'Patient checked in',
+    body:
+      arrived === 1 ? '1 patient is waiting for you.' : `${arrived ?? 0} patients are waiting for you.`,
+    onClick: () => navigate(MY_PATIENTS_PATH),
+  });
+
   // A doctor's account: patients of theirs in the video waiting room. A badge on Video
   // consultations, and a system notification each time another one comes in.
   const myDoctor = useMyDoctor({ enabled: can('teleconsult.conduct') }).data?.doctor;
@@ -75,7 +89,7 @@ export function AdminLayout() {
       subtitle="Admin console"
       nav={nav}
       userCaption={role?.name}
-      badges={{ [SUPPORT_PATH]: count, [APPOINTMENTS_PATH]: missed ?? 0, [CONSULTATIONS_PATH]: inWaitingRoom ?? 0 }}
+      badges={{ [MY_PATIENTS_PATH]: arrived ?? 0, [SUPPORT_PATH]: count, [APPOINTMENTS_PATH]: missed ?? 0, [CONSULTATIONS_PATH]: inWaitingRoom ?? 0 }}
       headerActions={
         canSupport && (
         <Link

@@ -12,6 +12,7 @@ import { useUpdateSettings } from '../api';
 const link = z
   .string()
   .trim()
+  .max(300)
   .refine((v) => v === '' || /^https:\/\/\S+\.\S+/.test(v), 'Enter the full link, starting with https://');
 
 const schema = z.object({ instagramUrl: link, xUrl: link, facebookUrl: link, linkedinUrl: link });
@@ -74,6 +75,7 @@ export function SocialLinksCard({ settings }: { settings: SiteSettings }) {
               label={`${f.label} (optional)`}
               type="url"
               inputMode="url"
+              maxLength={300}
               placeholder={f.placeholder}
               error={errors[f.name]?.message}
               {...register(f.name)}

@@ -28,7 +28,7 @@ import { buttonStyles } from '@/components/ui';
 import { useMyAppointments } from '@/features/appointments';
 import { useAuth } from '@/features/auth';
 import { LatestBlogs } from '@/features/blogs';
-import { useBranches } from '@/features/branches';
+import { useBranches, useSelectedBranch } from '@/features/branches';
 import { useDepartments } from '@/features/departments';
 import { useDoctors } from '@/features/doctors';
 import { FaqSection } from '@/features/faqs';
@@ -459,7 +459,11 @@ function Specialities() {
 }
 
 function FeaturedDoctors() {
-  const doctors = useDoctors({ page: 1, limit: 3 });
+  const selection = useSelectedBranch();
+  const doctors = useDoctors(
+    { page: 1, limit: 3, branchId: selection.branchId || undefined },
+    { enabled: selection.ready },
+  );
   const items = doctors.data?.items ?? [];
   if (items.length === 0) return null;
   return (

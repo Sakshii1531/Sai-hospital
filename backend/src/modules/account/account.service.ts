@@ -6,6 +6,7 @@ import { appointmentService } from '../appointments/index.js';
 import { authService, hashPassword, otpService } from '../auth/index.js';
 import { familyService } from '../family/index.js';
 import { homeCollectionService, patientAddressService } from '../home-collection/index.js';
+import { pushService } from '../inbox/index.js';
 import { labOrderService } from '../lab-orders/index.js';
 import { membershipService } from '../memberships/index.js';
 import { newsletterService } from '../newsletter/index.js';
@@ -111,6 +112,7 @@ export const accountService = {
     await familyService.removeAllFor(patientId);
     await patientAddressService.removeAllFor(patientId);
 
+    await pushService.forgetUser(patientId);
     const { email } = await userService.anonymize(
       patientId,
       await hashPassword(randomBytes(32).toString('base64url')),

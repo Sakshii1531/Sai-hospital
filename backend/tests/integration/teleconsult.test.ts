@@ -313,6 +313,15 @@ describe('online video consultations', () => {
     expect(link.body.data.url).toContain('/files/');
     // ...and it shows in the doctor's own list
     const mine = await request(app).get(`${api}/consultations`).set(as(doctor.token)).expect(200);
+    // The list loads its rows in bulk: each must match the consultation opened on its own.
+    const { body: opened } = await request(app).get(`${api}/consultations/${c.id}`).set(as(doctor.token)).expect(200);
+    const listed = mine.body.data.find((x: { id: string }) => x.id === c.id);
+    expect({ ...listed, holdSecondsLeft: null }).toEqual({ ...opened.data, holdSecondsLeft: null });
+    // From the Appointments page: the consultation of one appointment
+    const byAppointment = async (id: string) =>
+      (await request(app).get(`${api}/consultations?appointmentId=${id}`).set(as(doctor.token)).expect(200)).body.data.length;
+    expect(await byAppointment(c.appointment.id)).toBe(1);
+    expect(await byAppointment(c.id)).toBe(0);
     expect(mine.body.data.map((x: Consultation) => x.id)).toEqual([c.id]);
 
     // 4. Too early to join
@@ -434,7 +443,7 @@ describe('online video consultations', () => {
     const pdf = await request(app).get(`${api}/consultations/${c.id}/prescription.pdf`).set(as(patient.token)).expect(200);
     expect(pdf.headers['content-type']).toBe('application/pdf');
     expect(pdf.body.subarray(0, 4).toString()).toBe('%PDF');
-    const history = await request(app).get(`${api}/prescriptions/mine`).set(as(patient.token)).expect(200);
+    const history = await request(app).get('/api/v1/visits/prescriptions/mine').set(as(patient.token)).expect(200);
     expect(history.body.data).toHaveLength(1);
     const past = await request(app).get(`${api}/consultations/mine?scope=past`).set(as(patient.token)).expect(200);
     expect(past.body.data.map((x: Consultation) => x.status)).toEqual(['completed']);
@@ -485,6 +494,13 @@ describe('online video consultations', () => {
     await startIn(c.id, 5);
     await request(app).post(`/api/v1/appointments/${id}/call`).set(as(admin.token)).expect(400);
     const board = await request(app).get(`/api/v1/appointments/queue?doctorId=${doctorId}`).set(as(admin.token)).expect(200);
+    // The doctor's own day: the same queue, found from their account; nobody else has one
+    const myDay = await request(app).get('/api/v1/appointments/my-day').set(as(doctor.token)).expect(200);
+    expect(myDay.body.data.doctor).toMatchObject({ id: doctorId, branch: { name: 'Main' } });
+    expect(myDay.body.data.board.entries).toEqual(board.body.data.entries);
+    const notADoctor = await request(app).get('/api/v1/appointments/my-day').set(as(admin.token)).expect(200);
+    expect(notADoctor.body.data).toEqual({ doctor: null, board: null });
+    await request(app).get('/api/v1/appointments/my-day').set(as(patient.token)).expect(403);
     expect(board.body.data.entries).toHaveLength(0);
     // Not in the patient's clinic visits either: it lives under their video consultations.
     for (const scope of ['upcoming', 'past']) {

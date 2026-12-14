@@ -124,6 +124,7 @@ function StartForm({ chat }: { chat: ReturnType<typeof useSupportChat> }) {
             <TextField
               label="Your name"
               autoComplete="name"
+              maxLength={100}
               error={errors.name?.message}
               {...register('name')}
             />
@@ -132,6 +133,7 @@ function StartForm({ chat }: { chat: ReturnType<typeof useSupportChat> }) {
               type="tel"
               inputMode="tel"
               autoComplete="tel"
+              maxLength={20}
               error={errors.phone?.message}
               {...register('phone')}
             />
@@ -140,6 +142,7 @@ function StartForm({ chat }: { chat: ReturnType<typeof useSupportChat> }) {
             label="Email (optional)"
             type="email"
             autoComplete="email"
+            maxLength={254}
             error={errors.email?.message}
             {...register('email')}
           />

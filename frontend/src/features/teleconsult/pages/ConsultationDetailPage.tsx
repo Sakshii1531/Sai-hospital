@@ -4,12 +4,13 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router';
 
 import { QueryState } from '@/components/feedback';
 import { Alert, Button, buttonStyles, Panel } from '@/components/ui';
-import { MockPayButtons, usePayOnline } from '@/features/payments';
+import { FollowUpCard } from '@/features/appointments';
+import { ItemInvoiceButton, MockPayButtons, usePayOnline } from '@/features/payments';
 import { getErrorMessage } from '@/lib/api-error';
 import { formatCurrency, formatDate, slotLength } from '@/lib/format';
 import type { Consultation } from '@/types/api';
 
-import { useConsultation, useDiscardConsultation, usePrescription, useTeleconsultSettings } from '../api';
+import { teleconsultApi, useConsultation, useDiscardConsultation, usePrescription, useTeleconsultSettings } from '../api';
 import { ActivityPanel } from '../components/ActivityPanel';
 import { AttachmentsPanel } from '../components/AttachmentsPanel';
 import { CancelConsultModal, RescheduleConsultModal } from '../components/ConsultationModals';
@@ -203,10 +204,12 @@ function Detail({ consultation: c }: { consultation: Consultation }) {
         )}
       </div>
 
+      {c.status === 'completed' && <FollowUpCard appointment={c.appointment} />}
+
       {c.hasPrescription && (
         <Panel title="Prescription">
           <div className="py-2">
-            <QueryState query={prescription}>{(p) => <PrescriptionView prescription={p} consultationId={c.id} />}</QueryState>
+            <QueryState query={prescription}>{(p) => <PrescriptionView prescription={p} bookTests onDownload={() => teleconsultApi.downloadPrescription(c.id)} />}</QueryState>
           </div>
         </Panel>
       )}
@@ -226,6 +229,11 @@ function Detail({ consultation: c }: { consultation: Consultation }) {
           <Row label="Fee">
             {formatCurrency(c.appointment.fee)}
             {c.appointment.paymentStatus === 'paid' && <span className="ml-1 text-xs text-emerald-700">· paid</span>}
+            {c.appointment.paymentStatus === 'paid' && (
+              <span className="mt-2 block">
+                <ItemInvoiceButton purpose="appointment" referenceId={c.appointment.id} />
+              </span>
+            )}
           </Row>
           {c.completedAt && (
             <Row label="Completed">{formatDate(c.completedAt, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</Row>

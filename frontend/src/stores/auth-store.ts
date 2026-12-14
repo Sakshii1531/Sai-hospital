@@ -14,6 +14,8 @@ export const NO_ACCESS: Access = { role: null, permissions: [] };
 
 interface AuthState {
   status: AuthStatus;
+  /** Still `loading` because the server can't be reached; it is being tried again. */
+  unreachable: boolean;
   /** Kept in memory only. The refresh token is an httpOnly cookie the JS never sees. */
   accessToken: string | null;
   user: User | null;
@@ -25,16 +27,21 @@ interface AuthState {
   clearSession: () => void;
   /** Moving between the website and the admin panel: that panel's session is being looked up. */
   startLoading: () => void;
+  setUnreachable: (unreachable: boolean) => void;
 }
 
 export const useAuthStore = create<AuthState>()((set) => ({
   status: 'loading',
+  unreachable: false,
   accessToken: null,
   user: null,
   access: NO_ACCESS,
   setSession: ({ accessToken, user, access }) =>
-    set({ status: 'authenticated', accessToken, user, access: access ?? NO_ACCESS }),
+    set({ status: 'authenticated', unreachable: false, accessToken, user, access: access ?? NO_ACCESS }),
   setUser: (user) => set({ user }),
-  startLoading: () => set({ status: 'loading', accessToken: null, user: null, access: NO_ACCESS }),
-  clearSession: () => set({ status: 'unauthenticated', accessToken: null, user: null, access: NO_ACCESS }),
+  startLoading: () =>
+    set({ status: 'loading', unreachable: false, accessToken: null, user: null, access: NO_ACCESS }),
+  setUnreachable: (unreachable) => set({ unreachable }),
+  clearSession: () =>
+    set({ status: 'unauthenticated', unreachable: false, accessToken: null, user: null, access: NO_ACCESS }),
 }));

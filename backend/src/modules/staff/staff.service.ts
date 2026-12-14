@@ -3,6 +3,7 @@ import { Types } from 'mongoose';
 import type { AuthUser } from '../../core/auth/jwt.js';
 import { AppError } from '../../core/errors.js';
 import { authService, hashPassword } from '../auth/index.js';
+import { branchService } from '../branches/index.js';
 import { roleService } from '../roles/index.js';
 import { userService, type UserDto } from '../users/index.js';
 import type {
@@ -36,6 +37,17 @@ async function assertSuperAdminRemains(target: UserDto) {
   }
 }
 
+/** The branch to keep on an account with this role: only the front desk has one, and must. */
+async function branchForRole(roleId: string | undefined, branchId: string | undefined) {
+  if (!(await roleService.isFrontDesk(roleId))) return undefined;
+  if (!branchId)
+    throw AppError.badRequest('Choose the branch this front desk account works at', [
+      { path: 'branchId', message: 'Choose a branch' },
+    ]);
+  await branchService.assertAssignable(branchId);
+  return branchId;
+}
+
 export const staffService = {
   list: (query: ListStaffQuery) => userService.listStaff(query),
 
@@ -46,12 +58,14 @@ export const staffService = {
   /** A new admin-panel account. Public sign-up only ever creates patients. */
   async create(input: CreateStaffInput, actor: AuthUser) {
     await roleService.assertAssignable(input.roleId, actor.permissions);
+    const branchId = await branchForRole(input.roleId, input.branchId);
     return userService.create({
       name: input.name,
       email: input.email,
       passwordHash: await hashPassword(input.password),
       role: 'admin',
       roleId: new Types.ObjectId(input.roleId),
+      ...(branchId && { branchId: new Types.ObjectId(branchId) }),
       ...(input.phone && { phone: input.phone }),
     });
   },
@@ -68,7 +82,13 @@ export const staffService = {
     if (roleChanges) await roleService.assertAssignable(input.roleId!, actor.permissions);
     if (roleChanges || input.isActive === false) await assertSuperAdminRemains(target);
 
-    const updated = await userService.updateStaff(id, input);
+    // Only when the role or branch is being changed: disabling an account must always work.
+    const placed = roleChanges || input.branchId !== undefined;
+    const branchId = placed
+      ? ((await branchForRole(input.roleId ?? target.roleId, input.branchId ?? target.branchId)) ?? null)
+      : undefined;
+
+    const updated = await userService.updateStaff(id, { ...input, branchId });
     // A disabled account or a new role: end its sessions, so it signs in again with what it has now.
     if (roleChanges || (input.isActive === false && target.isActive)) await authService.logoutAll(id);
     return updated;

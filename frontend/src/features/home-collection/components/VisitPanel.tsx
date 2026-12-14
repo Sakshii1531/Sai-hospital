@@ -1,7 +1,9 @@
 import { Car, Clock, FlaskConical, MapPin, TestTube, Utensils, XCircle } from 'lucide-react';
 import { useState } from 'react';
+import { z } from 'zod';
 
 import { Alert, Button, Modal, Panel, SelectField, TextAreaField } from '@/components/ui';
+import { useFieldErrors } from '@/hooks/use-field-errors';
 import { getErrorMessage } from '@/lib/api-error';
 import { formatCurrency } from '@/lib/format';
 
@@ -12,6 +14,27 @@ const options = <K extends string>(labels: Record<K, string>) =>
   (Object.entries(labels) as Array<[K, string]>).map(([value, label]) => ({ value, label }));
 
 type SampleCheck = { collected: boolean; labelled: boolean; reason: string };
+
+const collectSchema = z.object({
+  identity: z.literal(true, { error: "Confirm the patient's identity was checked" }),
+  prepared: z.boolean({ error: 'Say whether the preparation was followed' }),
+  checks: z.record(
+    z.string(),
+    z.object({ collected: z.boolean(), labelled: z.boolean(), reason: z.string() }).superRefine((c, ctx) => {
+      if (c.collected && !c.labelled)
+        ctx.addIssue({ code: 'custom', path: ['labelled'], message: 'Confirm the container is labelled' });
+      if (!c.collected && c.reason.trim().length < 3)
+        ctx.addIssue({ code: 'custom', path: ['reason'], message: 'Say why it was not collected' });
+    }),
+  ),
+});
+
+const failSchema = z
+  .object({ reason: z.string().min(1, 'Choose what happened'), note: z.string().trim().max(300) })
+  .refine((v) => v.reason !== 'other' || v.note.length >= 3, { path: ['note'], message: 'Say what happened' });
+
+const FieldError = ({ children }: { children?: string }) =>
+  children ? <p className="text-sm text-red-600">{children}</p> : null;
 
 /** What the technician reports from the patient's home: identity, preparation, each container, payment. */
 function CollectDialog({ b, onClose }: { b: HomeCollection; onClose: () => void }) {
@@ -28,10 +51,7 @@ function CollectDialog({ b, onClose }: { b: HomeCollection; onClose: () => void 
   const [method, setMethod] = useState<'cash' | 'upi' | 'card' | ''>(collectPayment ? 'cash' : '');
   const [note, setNote] = useState('');
   const anyCollected = Object.values(checks).some((c) => c.collected);
-  const ready =
-    identity &&
-    prepared !== null &&
-    Object.values(checks).every((c) => (c.collected ? c.labelled : c.reason.trim().length >= 3));
+  const { errors, validate } = useFieldErrors(collectSchema, { identity, prepared, checks });
 
   return (
     <Modal open onClose={onClose} title="Record sample collection" size="lg">
@@ -39,6 +59,7 @@ function CollectDialog({ b, onClose }: { b: HomeCollection; onClose: () => void 
         className="space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
+          if (!validate()) return;
           visit.mutate(
             {
               id: b.id,
@@ -73,6 +94,7 @@ function CollectDialog({ b, onClose }: { b: HomeCollection; onClose: () => void 
             <input type="checkbox" className="size-4 accent-brand-600" checked={identity} onChange={(e) => setIdentity(e.target.checked)} />
             The technician checked the patient's name and age against an ID
           </label>
+          <FieldError>{errors.identity}</FieldError>
           <SelectField
             label="ID seen (optional)"
             placeholder="Choose"
@@ -100,6 +122,7 @@ function CollectDialog({ b, onClose }: { b: HomeCollection; onClose: () => void 
               Not followed
             </label>
           </div>
+          <FieldError>{errors.prepared}</FieldError>
           {prepared === false && fasting > 0 && (
             <p className="text-xs text-red-700">
               Fasting tests can't be collected. Close this and use "Visit unsuccessful → Fasting not followed".
@@ -139,11 +162,14 @@ function CollectDialog({ b, onClose }: { b: HomeCollection; onClose: () => void 
                   <input
                     aria-label="Why not collected"
                     placeholder="Why not? (e.g. vein collapsed)"
+                    maxLength={200}
+                    aria-invalid={errors[`checks.${s.id}.reason`] ? true : undefined}
                     value={c.reason}
                     onChange={(e) => set({ reason: e.target.value })}
                     className="h-9 w-full rounded-md border border-slate-300 px-2 text-sm"
                   />
                 )}
+                <FieldError>{errors[`checks.${s.id}.labelled`] ?? errors[`checks.${s.id}.reason`]}</FieldError>
               </div>
             );
           })}
@@ -170,7 +196,7 @@ function CollectDialog({ b, onClose }: { b: HomeCollection; onClose: () => void 
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" disabled={!ready} isLoading={visit.isPending}>
+          <Button type="submit" isLoading={visit.isPending}>
             Save collection
           </Button>
         </div>
@@ -183,13 +209,14 @@ function FailDialog({ b, onClose }: { b: HomeCollection; onClose: () => void }) 
   const visit = useVisitAction();
   const [reason, setReason] = useState<FailureReason | ''>('');
   const [note, setNote] = useState('');
+  const { errors, validate } = useFieldErrors(failSchema, { reason, note });
   return (
     <Modal open onClose={onClose} title="Visit unsuccessful">
       <form
         className="space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
-          if (!reason) return;
+          if (!validate() || !reason) return;
           visit.mutate(
             { id: b.id, action: 'fail', body: { clientEventId: newEventId(), reason, ...(note.trim() && { note: note.trim() }) } },
             { onSuccess: onClose },
@@ -202,15 +229,16 @@ function FailDialog({ b, onClose }: { b: HomeCollection; onClose: () => void }) 
           placeholder="Choose"
           value={reason}
           onChange={(e) => setReason(e.target.value as FailureReason)}
+          error={errors.reason}
           options={options(FAILURE_REASON)}
         />
-        <TextAreaField label="Details" rows={2} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} />
+        <TextAreaField label={reason === 'other' ? 'Details' : 'Details (optional)'} rows={2} error={errors.note} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} />
         <p className="text-xs text-slate-500">The patient is told and can pick a new time; you can also reschedule it here.</p>
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>
             Back
           </Button>
-          <Button type="submit" variant="danger" disabled={!reason || (reason === 'other' && note.trim().length < 3)} isLoading={visit.isPending}>
+          <Button type="submit" variant="danger" isLoading={visit.isPending}>
             Save
           </Button>
         </div>

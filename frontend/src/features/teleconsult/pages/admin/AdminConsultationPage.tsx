@@ -10,6 +10,7 @@ import { formatCurrency, formatDate } from '@/lib/format';
 import type { Consultation } from '@/types/api';
 
 import {
+  teleconsultApi,
   useCompleteConsultation,
   useConfirmRefund,
   useConsultation,
@@ -25,7 +26,7 @@ import { ConsultationStatusBadge } from '../../components/ConsultationStatusBadg
 import { PrescriptionForm } from '../../components/PrescriptionForm';
 import { PrescriptionView } from '../../components/PrescriptionView';
 import { RoomScreen } from '../../components/RoomScreen';
-import { canEditPrescription, PAYMENT_STATE_LABEL, refundLabel, startsInLabel } from '../../status';
+import { canEditPrescription, PAYMENT_STATE_LABEL, PRESCRIPTION_EDIT_HOURS, refundLabel, startsInLabel } from '../../status';
 
 type ModalKind = 'cancel' | 'reschedule' | 'unavailable' | 'complete' | null;
 
@@ -267,14 +268,14 @@ function PrescriptionPanel({ consultation: c, isDoctor }: { consultation: Consul
     >
       <div className="py-2">
         {!c.hasPrescription ? (
-          <PrescriptionForm consultationId={c.id} symptoms={c.symptoms} />
+          <PrescriptionForm consultationId={c.id} symptoms={c.symptoms} branchId={c.appointment.branch.id} />
         ) : (
           <QueryState query={prescription}>
             {(p) =>
               editing ? (
-                <PrescriptionForm consultationId={c.id} saved={p} symptoms={c.symptoms} onSaved={() => setEditing(false)} />
+                <PrescriptionForm consultationId={c.id} saved={p} symptoms={c.symptoms} branchId={c.appointment.branch.id} onSaved={() => setEditing(false)} />
               ) : (
-                <PrescriptionView prescription={p} consultationId={c.id} />
+                <PrescriptionView prescription={p} onDownload={() => teleconsultApi.downloadPrescription(c.id)} />
               )
             }
           </QueryState>
@@ -330,7 +331,7 @@ function CompleteModal({
     <Modal open={open} onClose={onClose} title="Complete the consultation">
       <div className="space-y-4">
         {!c.hasPrescription && (
-          <Alert tone="info">No prescription yet. You can still add one for up to 72 hours after completing.</Alert>
+          <Alert tone="info">No prescription yet. You can still add one for up to {PRESCRIPTION_EDIT_HOURS} hours after completing.</Alert>
         )}
         <TextAreaField
           label="Private notes (not shown to the patient)"

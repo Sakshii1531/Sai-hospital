@@ -1,4 +1,4 @@
-import { CalendarClock, Clock, Gift, Hash, History, MapPin, Stethoscope } from 'lucide-react';
+import { CalendarClock, Clock, Gift, Hash, History, MapPin, Stethoscope, Ticket } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import { ItemPaymentBadge } from '@/features/payments';
@@ -8,8 +8,15 @@ import { formatCurrency, formatDate, formatTimeOfDay, slotLength } from '@/lib/f
 import { hospitalToday } from '@/lib/hospital-date';
 import type { Appointment } from '@/types/api';
 
+import { useLiveVisit } from '../queue';
 import { AppointmentStatusBadge } from './AppointmentStatusBadge';
 import { LiveQueue } from './LiveQueue';
+
+function savingLabel(a: Appointment) {
+  if (a.followUpPrice) return a.fee === 0 ? 'Free follow-up visit' : `${formatCurrency(a.discount)} follow-up discount`;
+  if (a.freeConsultation) return 'Free consultation from your membership';
+  return `${formatCurrency(a.discount)} membership saving`;
+}
 
 export function AppointmentCard({
   appointment: a,
@@ -18,6 +25,7 @@ export function AppointmentCard({
   appointment: Appointment;
   actions?: ReactNode;
 }) {
+  const live = useLiveVisit(a);
   const inactive = a.status === 'cancelled' || a.status === 'no_show';
   // Missed the day, but the hospital keeps bookings valid for a few days: they can still come.
   const today = hospitalToday();
@@ -49,7 +57,7 @@ export function AppointmentCard({
                 {a.department.name}
               </p>
             </div>
-            <AppointmentStatusBadge status={a.status} />
+            <AppointmentStatusBadge appointment={live} forPatient />
           </div>
 
           {a.forMember && <ForMemberTag member={a.forMember} />}
@@ -66,6 +74,11 @@ export function AppointmentCard({
               <dt className="sr-only">Token</dt>
               <Hash className="size-4 text-slate-400" aria-hidden="true" />
               <dd>Token {a.token}</dd>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <dt className="sr-only">Booking ID</dt>
+              <Ticket className="size-4 text-slate-400" aria-hidden="true" />
+              <dd className="tabular">{a.bookingNo}</dd>
             </div>
             <div className="flex min-w-0 items-center gap-1.5">
               <dt className="sr-only">Branch</dt>
@@ -114,9 +127,7 @@ export function AppointmentCard({
             {a.discount > 0 && (
               <span className="inline-flex items-center gap-1 text-xs text-brand-700">
                 <Gift className="size-3.5" aria-hidden="true" />
-                {a.freeConsultation
-                  ? 'Free consultation from your membership'
-                  : `${formatCurrency(a.discount)} membership saving`}
+                {savingLabel(a)}
               </span>
             )}
             {!inactive && a.fee > 0 && <ItemPaymentBadge status={a.paymentStatus} />}

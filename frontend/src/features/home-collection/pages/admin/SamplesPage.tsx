@@ -79,7 +79,7 @@ export function SamplesPage() {
         }
       />
       <div className="flex flex-wrap gap-2">
-        <SearchInput value={get('search')} onChange={(search) => set({ search })} placeholder="Sample code or booking no." />
+        <SearchInput value={get('search')} onChange={(search) => set({ search })} placeholder="Sample code or booking no." maxLength={40} />
         <FilterSelect label="All statuses" value={get('status')} onChange={(status) => set({ status })} options={SAMPLE_STATUS_OPTIONS} />
       </div>
       <QueryState query={query} isEmpty={(d) => d.items.length === 0}>

@@ -3,7 +3,7 @@ import { CalendarCheck, IndianRupee, SearchX, Stethoscope, Users, X } from 'luci
 import { FilterSelect, Pagination, SearchInput } from '@/components/data';
 import { QueryState } from '@/components/feedback';
 import { buttonStyles } from '@/components/ui';
-import { BranchBar, useSelectedBranch } from '@/features/branches';
+import { BranchBar, useBranchPicked, useSelectedBranch } from '@/features/branches';
 import { useDepartmentOptions } from '@/features/departments';
 import { useDoctors } from '@/features/doctors';
 import { orUndefined, useListParams } from '@/hooks/use-list-params';
@@ -17,6 +17,7 @@ export function FindDoctorPage() {
   const { page, get, set } = useListParams();
   const departments = useDepartmentOptions();
   const selection = useSelectedBranch();
+  useBranchPicked(() => set({ page: 1 }));
   const query = useDoctors(
     {
       page,
@@ -62,7 +63,7 @@ export function FindDoctorPage() {
           />
         </div>
       </div>
-      <BranchBar selection={selection} onChange={() => set({ page: 1 })} className="px-1" />
+      <BranchBar selection={selection} className="px-1" />
 
       <QueryState
         query={query}

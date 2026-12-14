@@ -2,6 +2,7 @@ import type { Types } from 'mongoose';
 
 import type { AuthUser } from '../../core/auth/jwt.js';
 import { AppError, isDuplicateKeyError } from '../../core/errors.js';
+import { hasPermissions } from '../../core/middleware/authenticate.js';
 import { formatHospitalDate } from '../../core/time/hospital-time.js';
 import { buildPaginationMeta } from '../../core/http/pagination.js';
 import { toRef } from '../../core/http/refs.js';
@@ -17,17 +18,15 @@ import {
 import { doctorService } from '../doctors/index.js';
 import { familyService, toForMemberDto } from '../family/index.js';
 import {
-  discountFor,
-  findBenefit,
   hasBenefit,
   membershipService,
-  type Membership,
 } from '../memberships/index.js';
 import { registerPayable } from '../payments/index.js';
 import { settingsService } from '../settings/index.js';
 import { userService } from '../users/index.js';
 import { HOLD_EXPIRED_REASON, type Appointment, type AppointmentStatus } from './appointment.model.js';
-import { nextToCall, nowServing, queueStatus } from './appointment.queue.js';
+import { isWaiting, MISSED_AFTER_MINUTES, nextToCall, nowServing, queueStatus } from './appointment.queue.js';
+import { choosePrice, findFollowUp, takePrice } from './appointment.pricing.js';
 import { appointmentRepository } from './appointment.repository.js';
 import type {
   AppointmentDto,
@@ -37,10 +36,13 @@ import type {
   ListAppointmentsQuery,
   MissedAppointmentsDto,
   MissedAppointmentsQuery,
+  MyDayDto,
   MyAppointmentsQuery,
   QueueBoardDto,
   QueueBoardQuery,
   QueueStatusDto,
+  QuoteDto,
+  QuoteQuery,
   RescheduleAppointmentInput,
   UpdateAppointmentStatusInput,
 } from './appointment.validators.js';
@@ -51,6 +53,9 @@ const VIDEO_MANAGED_ELSEWHERE = 'Video consultations are managed from the video 
 
 /** Furthest ahead a patient can book. */
 const MAX_DAYS_AHEAD = 60;
+
+/** How long after marking a visit done it can be undone. */
+const UNDO_MINUTES = 10;
 
 /** How many times a patient may move a visit themselves; after that, the front desk can. */
 export const MAX_PATIENT_RESCHEDULES = 2;
@@ -69,9 +74,6 @@ const TRANSITIONS: Record<AppointmentStatus, AppointmentStatus[]> = {
   no_show: ['booked'],
 };
 
-/** A booked visit counts as missed this long after its slot ends (the patient may just be late). */
-export const MISSED_AFTER_MINUTES = 30;
-
 /**
  * The last day a visit can still be checked in: its date plus the hospital's validity days
  * (Admin › Settings). Until then a patient who missed their slot can still come in.
@@ -87,7 +89,7 @@ function timingProblem(a: Appointment, status: AppointmentStatus, validityDays: 
   const when = `${hospitalTimeOf(a.startsAt)}, ${formatHospitalDate(a.startsAt)}`;
   const lastDay = lastCheckInDay(a, validityDays);
   if (status === 'no_show' && a.startsAt > now)
-    return `A no-show can only be marked after the appointment time (${when})`;
+    return `“Did not come” can only be marked after the appointment time (${when})`;
   if (status === 'checked_in' && a.date > today)
     return `Patients can be checked in on the appointment day (${formatHospitalDate(a.startsAt)})`;
   if (status === 'checked_in' && lastDay < today)
@@ -96,10 +98,13 @@ function timingProblem(a: Appointment, status: AppointmentStatus, validityDays: 
       : `This booking expired on ${dayLabel(lastDay)} (valid ${validityDays} day${validityDays === 1 ? '' : 's'} after the appointment): book a new appointment`;
   if (status === 'booked' && lastDay < today)
     return validityDays === 0
-      ? 'A no-show can only be undone on the appointment day'
-      : `A no-show can only be undone until ${dayLabel(lastDay)}, while the booking is valid`;
+      ? '“Did not come” can only be undone on the appointment day'
+      : `“Did not come” can only be undone until ${dayLabel(lastDay)}, while the booking is valid`;
   return undefined;
 }
+
+/** Taken from the id, so every booking has one, older ones too. */
+const bookingNo = (a: Pick<Appointment, '_id'>) => `APT-${a._id.toString().slice(-8).toUpperCase()}`;
 
 /** `validityDays` (Admin › Settings) adds checkInUntil to booked and no-show visits. */
 export function toAppointmentDto(a: Appointment, validityDays?: number): AppointmentDto {
@@ -107,6 +112,7 @@ export function toAppointmentDto(a: Appointment, validityDays?: number): Appoint
   const startsAt = a.startsAt.toISOString();
   return {
     id: a._id.toString(),
+    bookingNo: bookingNo(a),
     patient:
       'name' in patient
         ? { id: patient._id.toString(), name: patient.name, email: patient.email ?? '', ...(patient.phone && { phone: patient.phone }) }
@@ -126,6 +132,7 @@ export function toAppointmentDto(a: Appointment, validityDays?: number): Appoint
     discount: a.discount ?? 0,
     fee: a.fee,
     freeConsultation: a.usedFreeConsultation ?? false,
+    ...(a.followUpOf && a.followUpValidUntil && { followUpPrice: { validUntil: a.followUpValidUntil } }),
     priority: a.priority ?? false,
     paymentStatus: a.paymentStatus,
     status: a.status,
@@ -139,6 +146,19 @@ export function toAppointmentDto(a: Appointment, validityDays?: number): Appoint
       (a.status === 'booked' || a.status === 'no_show') && { checkInUntil: lastCheckInDay(a, validityDays) }),
     ...(a.missedSlotAt && { missedSlotAt: a.missedSlotAt.toISOString() }),
     ...(a.followedUpAt && { followedUpAt: a.followedUpAt.toISOString() }),
+    ...(a.completedAt && { completedAt: a.completedAt.toISOString() }),
+    ...(a.status === 'completed' &&
+      a.mode !== 'video' &&
+      a.completedAt && { undoUntil: new Date(a.completedAt.getTime() + UNDO_MINUTES * 60_000).toISOString() }),
+    ...(a.hasPrescription && { hasPrescription: true }),
+    ...(a.followUpDate && { followUpDate: a.followUpDate }),
+    ...(a.feedback && {
+      feedback: {
+        rating: a.feedback.rating,
+        ...(a.feedback.comment && { comment: a.feedback.comment }),
+        at: a.feedback.at.toISOString(),
+      },
+    }),
     bookedBy: a.bookedBy,
     createdAt: a.createdAt.toISOString(),
   };
@@ -186,23 +206,12 @@ function assertNotice(startsAt: Date, noticeMinutes: number, now = new Date()) {
     );
 }
 
-/**
- * Consultation price after the patient's membership: a free consultation if any are left,
- * otherwise the plan's consultation discount (percent or flat).
- */
-async function priceFor(baseFee: number, membership: Membership | null) {
-  if (!membership) return { baseFee, discount: 0, fee: baseFee, usedFreeConsultation: false };
-  if (baseFee > 0 && (await membershipService.useFreeConsultation(membership._id))) {
-    return { baseFee, discount: baseFee, fee: 0, usedFreeConsultation: true, membershipId: membership._id };
-  }
-  const discount = discountFor(baseFee, findBenefit(membership.benefits, 'consultation_discount'));
-  return {
-    baseFee,
-    discount,
-    fee: baseFee - discount,
-    usedFreeConsultation: false,
-    ...(discount > 0 && { membershipId: membership._id }),
-  };
+/** The follow-up price holds for a limited time: patients can't move the visit past it. */
+function checkFollowUpWindow(a: Appointment, date: string) {
+  if (a.followUpOf && a.followUpValidUntil && date > a.followUpValidUntil)
+    throw AppError.badRequest(
+      `The follow-up price is valid until ${dayLabel(a.followUpValidUntil)}: pick a date up to then, or contact the hospital`,
+    );
 }
 
 function checkBookingWindow(date: string) {
@@ -222,6 +231,14 @@ function checkBookingWindow(date: string) {
 export type VideoPaymentOutcome = 'confirmed' | 'revived' | 'slot_lost';
 type VideoPaidListener = (appointmentId: string, outcome: VideoPaymentOutcome) => Promise<void>;
 const videoPaidListeners: VideoPaidListener[] = [];
+
+type VisitCompletedListener = (a: Appointment) => Promise<void>;
+const visitCompletedListeners: VisitCompletedListener[] = [];
+
+/** Told when a hospital visit is marked done. The visits module listens, so appointments never imports it. */
+export function onVisitCompleted(listener: VisitCompletedListener) {
+  visitCompletedListeners.push(listener);
+}
 
 /** The video consultation module listens here, so appointments never imports it (no cycle). */
 export function onVideoPaid(listener: VideoPaidListener) {
@@ -297,6 +314,57 @@ async function confirmVideoPayment(id: string) {
   throw AppError.conflict('The booking is changing, please try again');
 }
 
+/** Books a hospital visit at the given time: price, membership benefits and token are worked out here. */
+async function createVisit({
+  patientId,
+  familyMemberId,
+  doctor,
+  date,
+  startsAt,
+  holdsSlot = true,
+  notes,
+  bookedBy,
+}: {
+  patientId: string;
+  familyMemberId?: string;
+  doctor: Awaited<ReturnType<typeof doctorService.getBookable>>;
+  date: string;
+  startsAt: Date;
+  holdsSlot?: boolean;
+  notes?: string;
+  bookedBy: 'patient' | 'admin';
+}) {
+  const forPerson = familyMemberId ? await familyService.forPerson(patientId, familyMemberId) : undefined;
+  // Membership benefits belong to the account holder: family members' visits are full price.
+  const membership = forPerson ? null : await membershipService.activeFor(patientId);
+  const followUp = await findFollowUp({ patientId, doctorId: doctor.id, familyMemberId });
+  const price = await takePrice(doctor.consultationFee, date, { membership, followUp });
+  const created = await appointmentRepository
+    .create({
+      patientId: patientId as unknown as Types.ObjectId,
+      ...(forPerson && { forPerson }),
+      doctorId: doctor.id as unknown as Types.ObjectId,
+      branchId: doctor.branch.id as unknown as Types.ObjectId,
+      departmentId: doctor.department.id as unknown as Types.ObjectId,
+      date,
+      startsAt,
+      endsAt: new Date(startsAt.getTime() + doctor.slotMinutes * 60_000),
+      token: (await appointmentRepository.lastToken(doctor.id, date)) + 1,
+      ...price,
+      priority: hasBenefit(membership?.benefits, 'priority_appointments'),
+      paymentStatus: price.fee === 0 ? 'waived' : 'unpaid',
+      holdsSlot,
+      ...(notes && { notes }),
+      bookedBy,
+    })
+    .catch(async (err: unknown) => {
+      // Lost the slot to a concurrent booking: give the free consultation back.
+      if (price.usedFreeConsultation) await membershipService.releaseFreeConsultation(price.membershipId!);
+      throw err;
+    });
+  return toAppointmentDto(created, await settingsService.appointmentValidityDays());
+}
+
 registerPayable('appointment', {
   async describe(id) {
     const a = await appointmentRepository.findById(id);
@@ -339,6 +407,7 @@ registerPayable('appointment', {
     return {
       billTo: { name: a.forPerson?.name ?? dto.patient.name, ...(dto.patient.phone && { phone: dto.patient.phone }) },
       facts: [
+        ['Booking ID', dto.bookingNo],
         [
           a.mode === 'video' ? 'Video consultation' : 'Visit',
           `${formatHospitalDate(a.startsAt)}, ${hospitalTimeOf(a.startsAt)}${a.mode === 'video' ? '' : ` · token ${a.token}`}`,
@@ -352,7 +421,16 @@ registerPayable('appointment', {
         },
       ],
       adjustments: a.discount
-        ? [{ label: a.usedFreeConsultation ? 'Free consultation (membership)' : 'Membership discount', amount: -a.discount }]
+        ? [
+            {
+              label: a.followUpOf
+                ? 'Follow-up discount'
+                : a.usedFreeConsultation
+                  ? 'Free consultation (membership)'
+                  : 'Membership discount',
+              amount: -a.discount,
+            },
+          ]
         : [],
     };
   },
@@ -363,6 +441,35 @@ export const appointmentService = {
     checkBookingWindow(date);
     const { doctor, slots } = await computeSlots(doctorId, date, new Date(), noticeMinutes);
     return { doctorId, date, slotMinutes: doctor.slotMinutes, fee: doctor.consultationFee, slots };
+  },
+
+  /** What a booking would cost, before it is made (the same rules as booking). */
+  async quote({ doctorId, date, patientId, familyMemberId }: QuoteQuery, actor: AuthUser): Promise<QuoteDto> {
+    const forId = actor.role === 'admin' ? patientId : actor.id;
+    if (!forId) throw AppError.badRequest('Choose the patient');
+    const doctor = await doctorService.getBookable(doctorId);
+    const [membership, followUp] = await Promise.all([
+      familyMemberId ? null : membershipService.activeFor(forId),
+      findFollowUp({ patientId: forId, doctorId, familyMemberId }),
+    ]);
+    const applies = followUp && date <= followUp.validUntil ? followUp : null;
+    const { reason, baseFee, discount, fee } = choosePrice(doctor.consultationFee, { membership, followUp: applies });
+    return {
+      reason,
+      baseFee,
+      discount,
+      fee,
+      ...(followUp &&
+        followUp.rule.charge !== 'full' &&
+        baseFee > 0 && {
+          followUp: {
+            visitDate: followUp.visitDate,
+            validUntil: followUp.validUntil,
+            charge: followUp.rule.charge,
+            discountPercent: followUp.rule.charge === 'free' ? 100 : followUp.rule.discountPercent,
+          },
+        }),
+    };
   },
 
   async book(input: BookAppointmentInput, actor: AuthUser) {
@@ -384,35 +491,91 @@ export const appointmentService = {
     const startsAt = new Date(slot.startsAt);
     // A video booking's run-out payment hold no longer counts: release it so the unique index lets us in.
     await appointmentRepository.releaseExpiredHolds({ doctorId: input.doctorId, startsAt });
-    const forPerson = input.familyMemberId
-      ? await familyService.forPerson(patientId, input.familyMemberId)
-      : undefined;
-    // Membership benefits belong to the account holder: family members' visits are full price.
-    const membership = forPerson ? null : await membershipService.activeFor(patientId);
-    const price = await priceFor(doctor.consultationFee, membership);
-    const created = await appointmentRepository
-      .create({
-        patientId: patientId as unknown as Types.ObjectId,
-        ...(forPerson && { forPerson }),
-        doctorId: doctor.id as unknown as Types.ObjectId,
-        branchId: doctor.branch.id as unknown as Types.ObjectId,
-        departmentId: doctor.department.id as unknown as Types.ObjectId,
-        date: input.date,
-        startsAt,
-        endsAt: new Date(startsAt.getTime() + doctor.slotMinutes * 60_000),
-        token: (await appointmentRepository.countForDoctorOnDate(doctor.id, input.date)) + 1,
-        ...price,
-        priority: hasBenefit(membership?.benefits, 'priority_appointments'),
-        paymentStatus: price.fee === 0 ? 'waived' : 'unpaid',
-        ...(input.notes && { notes: input.notes }),
-        bookedBy: isAdmin ? 'admin' : 'patient',
-      })
-      .catch(async (err: unknown) => {
-        // Lost the slot to a concurrent booking: give the free consultation back.
-        if (price.usedFreeConsultation) await membershipService.releaseFreeConsultation(price.membershipId!);
-        throw err;
-      });
-    return toAppointmentDto(created, await settingsService.appointmentValidityDays());
+    return createVisit({
+      patientId,
+      familyMemberId: input.familyMemberId,
+      doctor,
+      date: input.date,
+      startsAt,
+      notes: input.notes,
+      bookedBy: isAdmin ? 'admin' : 'patient',
+    });
+  },
+
+  /**
+   * Front desk: someone who came without a booking, for today. At a free time, or without one (the
+   * day is full) at the end of the queue, after everybody who booked.
+   */
+  async bookWalkIn({
+    patientId,
+    familyMemberId,
+    doctorId,
+    time,
+  }: {
+    patientId: string;
+    familyMemberId?: string;
+    doctorId: string;
+    time?: string;
+  }) {
+    const now = new Date();
+    const date = hospitalToday(now);
+    if (await appointmentRepository.openOn(date, { patientId, doctorId, familyMemberId }))
+      throw AppError.conflict(
+        'This patient already has a visit with this doctor today: find it in the list and check them in',
+      );
+    if (time) {
+      const { doctor, slots } = await computeSlots(doctorId, date, now);
+      const slot = slots.find((s) => s.time === time);
+      if (!slot) throw AppError.badRequest('The doctor does not consult at this time');
+      if (!slot.available) throw AppError.conflict('This slot is no longer available, please pick another');
+      const startsAt = new Date(slot.startsAt);
+      await appointmentRepository.releaseExpiredHolds({ doctorId, startsAt });
+      return createVisit({ patientId, familyMemberId, doctor, date, startsAt, bookedBy: 'admin' });
+    }
+    const doctor = await doctorService.getBookable(doctorId);
+    if (!doctor.schedule.some((w) => w.day === hospitalWeekday(date)))
+      throw AppError.badRequest('The doctor does not consult today');
+    const open = (await appointmentRepository.dayQueue(doctorId, date)).filter(
+      (a) => a.status === 'booked' || a.status === 'checked_in',
+    );
+    const end = Math.max(now.getTime(), ...open.map((a) => a.endsAt.getTime()));
+    const startsAt = new Date(Math.min(end, hospitalDateTime(date, '23:59').getTime()));
+    return createVisit({ patientId, familyMemberId, doctor, date, startsAt, holdsSlot: false, bookedBy: 'admin' });
+  },
+
+  /** Front desk: one branch's hospital visits today, with earlier ones that can still be checked in. */
+  async deskDay(branchId: string) {
+    const today = hospitalToday();
+    const validityDays = await settingsService.appointmentValidityDays();
+    const visits = await appointmentRepository.deskDay(branchId, today, addHospitalDays(today, -validityDays));
+    return visits.map((a) => toAppointmentDto(a, validityDays));
+  },
+
+  /** Front desk: checked in by mistake. Not once they were called in, or moved here from a missed day. */
+  async undoCheckIn(id: string) {
+    const updated = await appointmentRepository.undoCheckIn(id);
+    if (!updated)
+      throw AppError.badRequest('A check-in can only be undone before the patient is called in to the doctor');
+    return toAppointmentDto(updated, await settingsService.appointmentValidityDays());
+  },
+
+  /**
+   * Who may run a visit (call in, check in, mark done): whoever manages appointments, and the
+   * visit's own doctor. Cancelling touches payments, so it stays with the former.
+   */
+  async assertCanRun(id: string, actor: AuthUser, status?: AppointmentStatus) {
+    if (hasPermissions(actor, ['appointments.manage'])) return;
+    await this.assertOwnDoctor(await this.getRecord(id), actor);
+    if (status === 'cancelled') throw AppError.forbidden('Ask the hospital staff to cancel an appointment');
+  },
+
+  /** For the visit's doctor: the same person's earlier completed visits, video ones too, newest first. */
+  earlierVisits(a: Appointment) {
+    return appointmentRepository.completedBefore(a.startsAt, {
+      patientId: toAppointmentDto(a).patient.id,
+      familyMemberId: a.forPerson?.memberId.toString(),
+      exceptId: a._id.toString(),
+    });
   },
 
   async listMine(patientId: string, { page, limit, scope }: MyAppointmentsQuery) {
@@ -422,22 +585,20 @@ export const appointmentService = {
     // the day (the doctor may be running late, and the patient follows the live queue) and for
     // the hospital's validity days after it, until they are completed or closed.
     const firstOpenDay = addHospitalDays(hospitalToday(now), -validityDays);
-    const filter =
-      scope === 'upcoming'
-        ? {
-            patientId,
-            mode: { $ne: 'video' }, // video consultations have their own list (My consultations)
-            status: { $in: ['booked', 'checked_in'] },
-            $or: [{ startsAt: { $gte: now } }, { date: { $gte: firstOpenDay } }],
-          }
-        : {
-            patientId,
-            mode: { $ne: 'video' },
-            $or: [
-              { date: { $lt: firstOpenDay } },
-              { status: { $in: ['completed', 'cancelled', 'no_show'] } },
-            ],
-          };
+    const closed = { status: { $in: ['cancelled', 'no_show'] } };
+    // Never attended, and too late to: nobody marked it, but for the patient it is a missed visit.
+    const lapsed = { status: { $in: ['booked', 'checked_in'] }, date: { $lt: firstOpenDay } };
+    const byScope: Record<MyAppointmentsQuery['scope'], Record<string, unknown>> = {
+      upcoming: {
+        status: { $in: ['booked', 'checked_in'] },
+        $or: [{ startsAt: { $gte: now } }, { date: { $gte: firstOpenDay } }],
+      },
+      completed: { status: 'completed' },
+      cancelled: { $or: [closed, lapsed] },
+      past: { $or: [{ status: 'completed' }, closed, lapsed] },
+    };
+    // Video consultations have their own list (My consultations).
+    const filter = { patientId, mode: { $ne: 'video' }, ...byScope[scope] };
     const { items, total } = await appointmentRepository.list(
       filter,
       { page, limit },
@@ -449,7 +610,9 @@ export const appointmentService = {
     };
   },
 
-  async list({ page, limit, ...filter }: ListAppointmentsQuery) {
+  async list({ page, limit, mode, ...rest }: ListAppointmentsQuery) {
+    // Visits booked before video consultations existed have no mode: they are hospital visits.
+    const filter = { ...rest, mode: mode === 'in_person' ? { $ne: 'video' } : mode };
     const [{ items, total }, validityDays] = await Promise.all([
       appointmentRepository.list(filter, { page, limit }),
       settingsService.appointmentValidityDays(),
@@ -467,7 +630,16 @@ export const appointmentService = {
     if (!appointment || (actor.role !== 'admin' && ownerId !== actor.id)) {
       throw AppError.notFound('Appointment not found');
     }
+    // A doctor who may not see every appointment sees their own.
+    if (actor.role === 'admin' && !hasPermissions(actor, ['appointments.view']))
+      await this.assertOwnDoctor(appointment, actor);
     return toAppointmentDto(appointment, await settingsService.appointmentValidityDays());
+  },
+
+  /** 404 unless the account is linked to the visit's doctor. */
+  async assertOwnDoctor(a: Appointment, actor: AuthUser) {
+    if ((await doctorService.findByUserId(actor.id))?.id !== toAppointmentDto(a).doctor.id)
+      throw AppError.notFound('Appointment not found');
   },
 
   /** Patients cancel their own future bookings. */
@@ -507,6 +679,7 @@ export const appointmentService = {
           `This visit was already moved ${MAX_PATIENT_RESCHEDULES} times: please contact the hospital to change it`,
         );
       }
+      checkFollowUpWindow(appointment, date);
     }
     checkBookingWindow(date);
 
@@ -526,7 +699,7 @@ export const appointmentService = {
       token:
         date === appointment.date
           ? appointment.token
-          : (await appointmentRepository.countForDoctorOnDate(doctorId, date)) + 1,
+          : (await appointmentRepository.lastToken(doctorId, date)) + 1,
       ...(!appointment.originalStartsAt && { originalStartsAt: appointment.startsAt }),
     });
     if (!updated) throw AppError.conflict('This appointment was changed meanwhile, please try again');
@@ -547,7 +720,12 @@ export const appointmentService = {
     const problem = timingProblem(appointment, status, validityDays);
     if (problem) throw AppError.badRequest(problem);
     if (status === 'checked_in' && appointment.date < hospitalToday()) return this.checkInLate(appointment);
-    return this.applyStatus(id, status, reason);
+    const updated = await this.applyStatus(id, status, reason);
+    if (status === 'completed') {
+      const done = await this.getRecord(id);
+      for (const listener of visitCompletedListeners) await listener(done);
+    }
+    return updated;
   },
 
   /**
@@ -564,7 +742,7 @@ export const appointmentService = {
       date: today,
       startsAt: now,
       endsAt: new Date(now.getTime() + doctor.slotMinutes * 60_000),
-      token: (await appointmentRepository.countForDoctorOnDate(doctorId, today)) + 1,
+      token: (await appointmentRepository.lastToken(doctorId, today)) + 1,
     });
     if (!updated) throw AppError.conflict('This appointment was changed meanwhile, please try again');
     return toAppointmentDto(updated);
@@ -585,6 +763,20 @@ export const appointmentService = {
     return { items: items.map((a) => toAppointmentDto(a, validityDays)), total: items.length, validityDays };
   },
 
+  /** Undoes "done", pressed by mistake: the patient is back with the doctor. Only for some minutes. */
+  async reopen(id: string) {
+    const updated = await appointmentRepository.reopen(id, new Date(Date.now() - UNDO_MINUTES * 60_000));
+    if (!updated)
+      throw AppError.badRequest(`A visit can only be reopened within ${UNDO_MINUTES} minutes of marking it done`);
+    return toAppointmentDto(updated);
+  },
+
+  // For the visits module, which keeps what the doctor wrote.
+  setPrescribed: (id: string, followUpDate?: string) => appointmentRepository.setPrescribed(id, followUpDate),
+  setFeedback: (id: string, { rating, comment }: { rating: number; comment?: string }) =>
+    appointmentRepository.setFeedback(id, { rating, ...(comment && { comment }), at: new Date() }),
+  setCompletionNotified: (id: string) => appointmentRepository.setCompletionNotified(id),
+
   /** Front desk: the patient was called about their missed visit (takes it off the call list). */
   async followUp(id: string) {
     const appointment = await appointmentRepository.findById(id);
@@ -603,6 +795,7 @@ export const appointmentService = {
     }
     const updated = await appointmentRepository.updateById(id, {
       status,
+      ...(status === 'completed' && { completedAt: new Date() }),
       ...(status === 'cancelled' && {
         holdsSlot: false,
         ...(reason && { cancelReason: reason }),
@@ -631,6 +824,7 @@ export const appointmentService = {
 
   /** Admin (front desk): one doctor's queue for a day, with who's in and who's next. */
   async queueBoard({ doctorId, date = hospitalToday() }: QueueBoardQuery): Promise<QueueBoardDto> {
+    const now = new Date();
     const [doctor, day, validityDays] = await Promise.all([
       doctorService.getById(doctorId),
       appointmentRepository.dayQueue(doctorId, date),
@@ -644,12 +838,25 @@ export const appointmentService = {
       nowServingId: nowServing(day)?._id.toString() ?? null,
       nextId: nextToCall(day)?._id.toString() ?? null,
       summary: {
-        waiting: count((a) => (a.status === 'booked' || a.status === 'checked_in') && !a.calledAt),
+        waiting: count((a) => isWaiting(a, now)),
         arrived: count((a) => a.status === 'checked_in' && !a.calledAt),
         completed: count((a) => a.status === 'completed'),
         noShow: count((a) => a.status === 'no_show'),
       },
       entries: day.map((a) => toAppointmentDto(a, validityDays)),
+    };
+  },
+
+  /**
+   * A doctor's own day: the queue of the doctor the signed-in account is linked to
+   * (Doctors › Edit › "Admin panel account"). `board` is null for every other account.
+   */
+  async myDay(actor: AuthUser, date?: string): Promise<MyDayDto> {
+    const doctor = await doctorService.findByUserId(actor.id);
+    if (!doctor) return { doctor: null, board: null };
+    return {
+      doctor: { id: doctor.id, name: doctor.name, department: doctor.department, branch: doctor.branch },
+      board: await this.queueBoard({ doctorId: doctor.id, date }),
     };
   },
 
@@ -695,7 +902,12 @@ export const appointmentService = {
       ? await familyService.forPerson(input.patientId, input.familyMemberId)
       : undefined;
     const membership = forPerson ? null : await membershipService.activeFor(input.patientId);
-    const price = await priceFor(doctor.consultationFee, membership);
+    const followUp = await findFollowUp({
+      patientId: input.patientId,
+      doctorId: doctor.id,
+      familyMemberId: input.familyMemberId,
+    });
+    const price = await takePrice(doctor.consultationFee, input.date, { membership, followUp });
     const free = price.fee === 0;
     const created = await appointmentRepository
       .create({
@@ -708,7 +920,7 @@ export const appointmentService = {
         date: input.date,
         startsAt,
         endsAt: new Date(startsAt.getTime() + doctor.slotMinutes * 60_000),
-        token: (await appointmentRepository.countForDoctorOnDate(doctor.id, input.date)) + 1,
+        token: (await appointmentRepository.lastToken(doctor.id, input.date)) + 1,
         ...price,
         priority: hasBenefit(membership?.benefits, 'priority_appointments'),
         paymentStatus: free ? 'waived' : 'unpaid',
@@ -731,6 +943,11 @@ export const appointmentService = {
     const a = await appointmentRepository.findById(id);
     if (!a) throw AppError.notFound('Appointment not found');
     return a;
+  },
+
+  /** Several at once, by id, for lists (one query instead of one per row). */
+  async getRecords(ids: string[]) {
+    return new Map((await appointmentRepository.findByIds(ids)).map((a) => [a._id.toString(), a]));
   },
 
   toDto: (a: Appointment) => toAppointmentDto(a),
@@ -781,6 +998,7 @@ export const appointmentService = {
     if (appointment.mode !== 'video' || !from.includes(appointment.status))
       throw AppError.badRequest('This consultation cannot be moved now');
     checkBookingWindow(date);
+    if (countReschedule) checkFollowUpWindow(appointment, date);
     const doctorId = toAppointmentDto(appointment).doctor.id;
     const { doctor, slots } = await computeSlots(doctorId, date);
     const slot = slots.find((s) => s.time === time);
@@ -804,7 +1022,7 @@ export const appointmentService = {
           token:
             date === appointment.date
               ? appointment.token
-              : (await appointmentRepository.countForDoctorOnDate(doctorId, date)) + 1,
+              : (await appointmentRepository.lastToken(doctorId, date)) + 1,
           ...(!appointment.originalStartsAt && { originalStartsAt: appointment.startsAt }),
         },
         countReschedule,

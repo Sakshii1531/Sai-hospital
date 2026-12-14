@@ -4,17 +4,17 @@ import { useNavigate, useSearchParams } from 'react-router';
 
 import { EmptyState } from '@/components/feedback';
 import { Alert, Button, Spinner, StickyActionBar } from '@/components/ui';
-import { BranchBar, useSelectedBranch } from '@/features/branches';
+import { BranchBar, useBranchSelection, useSelectedBranch } from '@/features/branches';
 import { useDoctors } from '@/features/doctors';
 import { addTestsPath } from '@/features/combined-booking';
-import { consultationPrice, useActiveMembership } from '@/features/memberships';
 import { toApiError } from '@/lib/api-error';
 import { cn } from '@/lib/cn';
 import { formatCurrency, formatDate, formatTimeOfDay } from '@/lib/format';
-import { hospitalToday } from '@/lib/hospital-date';
 
 import { useBookAppointment } from '../api';
 import { BookingStep as Step, DoctorOptions, SpecialityStep } from './BookingParts';
+import { useBookingPrice } from '../booking-price';
+import { bookableDate } from '../booking-window';
 import { DateStrip, SlotGrid } from './SlotPicker';
 
 const STEPS = ['Speciality', 'Doctor', 'Date & time'];
@@ -78,10 +78,19 @@ export function HospitalBooking({ familyMemberId }: { familyMemberId: string }) 
     /** One or more specialities; doctors from any of them are listed. */
     departmentIds: search.get('departmentId') ? [search.get('departmentId')!] : ([] as string[]),
     doctorId: search.get('doctorId') ?? '',
-    date: hospitalToday(),
+    // A follow-up link brings the day the doctor advised.
+    date: bookableDate(search.get('date')),
     time: '',
   });
   const pick = (next: Partial<typeof picked>) => setPicked((p) => ({ ...p, ...next }));
+
+  // The patient switched branch (here or in the website's header): doctors of the old one go.
+  const branchPicks = useBranchSelection((s) => s.picks);
+  const [seenPicks, setSeenPicks] = useState(branchPicks);
+  if (seenPicks !== branchPicks) {
+    setSeenPicks(branchPicks);
+    if (picked.branchId !== selection.branchId) pick({ branchId: '', doctorId: '', time: '' });
+  }
 
   const branchId = picked.branchId || selection.branchId;
   const doctors = useDoctors(
@@ -90,13 +99,7 @@ export function HospitalBooking({ familyMemberId }: { familyMemberId: string }) 
   );
   const doctor = doctors.data?.items.find((d) => d.id === picked.doctorId);
   const book = useBookAppointment();
-  const membership = useActiveMembership();
-  // Membership benefits are the account holder's: family members' visits are full price.
-  const price =
-    doctor &&
-    (familyMemberId
-      ? { fee: doctor.consultationFee, note: undefined }
-      : consultationPrice(doctor.consultationFee, membership));
+  const price = useBookingPrice(doctor, picked.date, familyMemberId);
   const step = !picked.departmentIds.length || !branchId ? 0 : !doctor ? 1 : 2;
   const toggleSpeciality = (id: string) => {
     const removing = picked.departmentIds.includes(id);
@@ -130,7 +133,6 @@ export function HospitalBooking({ familyMemberId }: { familyMemberId: string }) 
       <BranchBar
         selection={selection}
         branchId={branchId}
-        onChange={() => pick({ branchId: '', doctorId: '', time: '' })}
         className="px-1"
       />
 
@@ -156,6 +158,7 @@ export function HospitalBooking({ familyMemberId }: { familyMemberId: string }) 
       {doctor && (
         <Step icon={CalendarCheck} title="Date & time">
           <DateStrip value={picked.date} onChange={(date) => pick({ date, time: '' })} />
+          {price?.hint && <p className="text-sm text-amber-800">{price.hint}</p>}
           <div className="pt-2">
             <SlotGrid
               doctorId={doctor.id}

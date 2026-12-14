@@ -323,6 +323,23 @@ export const labOrderService = {
     );
   },
 
+  /**
+   * For a doctor seeing this person: their orders that have reports, newest first. `familyMemberId`
+   * left out means the account holder.
+   */
+  withReports(patientId: string, familyMemberId?: string) {
+    return LabOrderModel.find({
+      patientId,
+      'forPerson.memberId': familyMemberId ?? { $exists: false },
+      status: { $ne: 'cancelled' },
+      'reports.0': { $exists: true },
+    })
+      .sort({ date: -1, createdAt: -1 })
+      .limit(50)
+      .lean<LabOrder[]>()
+      .exec();
+  },
+
   countOpen: (branchId?: string) =>
     LabOrderModel.countDocuments({
       status: { $in: ['ordered', 'sample_collected', 'processing'] },

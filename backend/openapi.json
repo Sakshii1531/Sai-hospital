@@ -116,6 +116,9 @@
               "roleId": {
                 "type": "string"
               },
+              "branchId": {
+                "type": "string"
+              },
               "isActive": {
                 "type": "boolean"
               },
@@ -205,6 +208,7 @@
                   "type": "string",
                   "enum": [
                     "dashboard.view",
+                    "front_desk.use",
                     "appointments.view",
                     "appointments.manage",
                     "teleconsult.view",
@@ -251,7 +255,8 @@
         "type": "object",
         "properties": {
           "email": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 254
           },
           "password": {
             "type": "string",
@@ -348,6 +353,9 @@
                   "roleId": {
                     "type": "string"
                   },
+                  "branchId": {
+                    "type": "string"
+                  },
                   "isActive": {
                     "type": "boolean"
                   },
@@ -437,6 +445,7 @@
                       "type": "string",
                       "enum": [
                         "dashboard.view",
+                        "front_desk.use",
                         "appointments.view",
                         "appointments.manage",
                         "teleconsult.view",
@@ -521,10 +530,12 @@
           "name": {
             "type": "string",
             "minLength": 2,
-            "maxLength": 100
+            "maxLength": 100,
+            "pattern": "^\\p{L}[\\p{L}\\p{M} .'-]*$/u"
           },
           "email": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 254
           },
           "acceptTerms": {
             "type": "boolean",
@@ -562,7 +573,8 @@
         "type": "object",
         "properties": {
           "email": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 254
           }
         },
         "required": [
@@ -614,6 +626,9 @@
             ]
           },
           "roleId": {
+            "type": "string"
+          },
+          "branchId": {
             "type": "string"
           },
           "isActive": {
@@ -680,12 +695,14 @@
           "name": {
             "type": "string",
             "minLength": 2,
-            "maxLength": 100
+            "maxLength": 100,
+            "pattern": "^\\p{L}[\\p{L}\\p{M} .'-]*$/u"
           },
           "email": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 254
               },
               {
                 "type": "string",
@@ -768,6 +785,7 @@
             "anyOf": [
               {
                 "type": "string",
+                "minLength": 5,
                 "maxLength": 300
               },
               {
@@ -782,7 +800,9 @@
             "anyOf": [
               {
                 "type": "string",
-                "maxLength": 100
+                "minLength": 2,
+                "maxLength": 100,
+                "pattern": "^\\p{L}[\\p{L}\\p{M} .'-]*$/u"
               },
               {
                 "type": "string",
@@ -812,6 +832,7 @@
         "type": "string",
         "enum": [
           "dashboard.view",
+          "front_desk.use",
           "appointments.view",
           "appointments.manage",
           "teleconsult.view",
@@ -868,6 +889,7 @@
               "type": "string",
               "enum": [
                 "dashboard.view",
+                "front_desk.use",
                 "appointments.view",
                 "appointments.manage",
                 "teleconsult.view",
@@ -918,6 +940,7 @@
               "type": "string",
               "enum": [
                 "dashboard.view",
+                "front_desk.use",
                 "appointments.view",
                 "appointments.manage",
                 "teleconsult.view",
@@ -987,6 +1010,7 @@
                     "type": "string",
                     "enum": [
                       "dashboard.view",
+                      "front_desk.use",
                       "appointments.view",
                       "appointments.manage",
                       "teleconsult.view",
@@ -1036,7 +1060,8 @@
           "name": {
             "type": "string",
             "minLength": 2,
-            "maxLength": 60
+            "maxLength": 60,
+            "pattern": "\\p{L}/u"
           },
           "description": {
             "anyOf": [
@@ -1058,6 +1083,7 @@
               "type": "string",
               "enum": [
                 "dashboard.view",
+                "front_desk.use",
                 "appointments.view",
                 "appointments.manage",
                 "teleconsult.view",
@@ -1083,7 +1109,7 @@
                 "settings.manage"
               ]
             },
-            "maxItems": 24
+            "maxItems": 25
           }
         },
         "required": [
@@ -1097,7 +1123,8 @@
           "name": {
             "type": "string",
             "minLength": 2,
-            "maxLength": 60
+            "maxLength": 60,
+            "pattern": "\\p{L}/u"
           },
           "description": {
             "anyOf": [
@@ -1119,6 +1146,7 @@
               "type": "string",
               "enum": [
                 "dashboard.view",
+                "front_desk.use",
                 "appointments.view",
                 "appointments.manage",
                 "teleconsult.view",
@@ -1144,7 +1172,7 @@
                 "settings.manage"
               ]
             },
-            "maxItems": 24
+            "maxItems": 25
           }
         }
       },
@@ -1154,10 +1182,12 @@
           "name": {
             "type": "string",
             "minLength": 2,
-            "maxLength": 100
+            "maxLength": 100,
+            "pattern": "\\p{L}/u"
           },
           "email": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 254
           },
           "password": {
             "type": "string",
@@ -1165,6 +1195,10 @@
             "maxLength": 72
           },
           "roleId": {
+            "type": "string",
+            "pattern": "^[a-f\\d]{24}$/i"
+          },
+          "branchId": {
             "type": "string",
             "pattern": "^[a-f\\d]{24}$/i"
           },
@@ -1186,9 +1220,14 @@
           "name": {
             "type": "string",
             "minLength": 2,
-            "maxLength": 100
+            "maxLength": 100,
+            "pattern": "\\p{L}/u"
           },
           "roleId": {
+            "type": "string",
+            "pattern": "^[a-f\\d]{24}$/i"
+          },
+          "branchId": {
             "type": "string",
             "pattern": "^[a-f\\d]{24}$/i"
           },
@@ -1233,6 +1272,9 @@
             "type": "string"
           },
           "phone": {
+            "type": "string"
+          },
+          "timings": {
             "type": "string"
           },
           "latitude": {
@@ -1281,7 +1323,8 @@
           "name": {
             "type": "string",
             "minLength": 2,
-            "maxLength": 100
+            "maxLength": 100,
+            "pattern": "\\p{L}/u"
           },
           "code": {
             "type": "string",
@@ -1290,16 +1333,22 @@
           "address": {
             "type": "string",
             "minLength": 5,
-            "maxLength": 300
+            "maxLength": 300,
+            "pattern": "\\p{L}/u"
           },
           "city": {
             "type": "string",
             "minLength": 2,
-            "maxLength": 60
+            "maxLength": 60,
+            "pattern": "\\p{L}/u"
           },
           "phone": {
             "type": "string",
             "pattern": "^\\+?[\\d\\s-]{7,20}$"
+          },
+          "timings": {
+            "type": "string",
+            "maxLength": 120
           },
           "latitude": {
             "type": [
@@ -1335,7 +1384,8 @@
           "name": {
             "type": "string",
             "minLength": 2,
-            "maxLength": 100
+            "maxLength": 100,
+            "pattern": "\\p{L}/u"
           },
           "code": {
             "type": "string",
@@ -1344,16 +1394,22 @@
           "address": {
             "type": "string",
             "minLength": 5,
-            "maxLength": 300
+            "maxLength": 300,
+            "pattern": "\\p{L}/u"
           },
           "city": {
             "type": "string",
             "minLength": 2,
-            "maxLength": 60
+            "maxLength": 60,
+            "pattern": "\\p{L}/u"
           },
           "phone": {
             "type": "string",
             "pattern": "^\\+?[\\d\\s-]{7,20}$"
+          },
+          "timings": {
+            "type": "string",
+            "maxLength": 120
           },
           "latitude": {
             "type": [
@@ -1415,7 +1471,8 @@
           "name": {
             "type": "string",
             "minLength": 2,
-            "maxLength": 80
+            "maxLength": 80,
+            "pattern": "\\p{L}/u"
           },
           "description": {
             "type": "string",
@@ -1432,7 +1489,8 @@
           "name": {
             "type": "string",
             "minLength": 2,
-            "maxLength": 80
+            "maxLength": 80,
+            "pattern": "\\p{L}/u"
           },
           "description": {
             "type": "string",
@@ -1569,10 +1627,12 @@
           "name": {
             "type": "string",
             "minLength": 2,
-            "maxLength": 100
+            "maxLength": 100,
+            "pattern": "\\p{L}/u"
           },
           "email": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 254
           },
           "phone": {
             "type": "string",
@@ -1589,7 +1649,8 @@
           "qualification": {
             "type": "string",
             "minLength": 2,
-            "maxLength": 150
+            "maxLength": 150,
+            "pattern": "\\p{L}/u"
           },
           "specialization": {
             "type": "string",
@@ -1670,10 +1731,12 @@
           "name": {
             "type": "string",
             "minLength": 2,
-            "maxLength": 100
+            "maxLength": 100,
+            "pattern": "\\p{L}/u"
           },
           "email": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 254
           },
           "phone": {
             "type": "string",
@@ -1690,7 +1753,8 @@
           "qualification": {
             "type": "string",
             "minLength": 2,
-            "maxLength": 150
+            "maxLength": 150,
+            "pattern": "\\p{L}/u"
           },
           "specialization": {
             "type": "string",
@@ -1841,7 +1905,8 @@
           "name": {
             "type": "string",
             "minLength": 2,
-            "maxLength": 150
+            "maxLength": 150,
+            "pattern": "\\p{L}/u"
           },
           "code": {
             "type": "string",
@@ -1850,7 +1915,8 @@
           "category": {
             "type": "string",
             "minLength": 2,
-            "maxLength": 60
+            "maxLength": 60,
+            "pattern": "\\p{L}/u"
           },
           "description": {
             "type": "string",
@@ -1906,7 +1972,8 @@
           "name": {
             "type": "string",
             "minLength": 2,
-            "maxLength": 150
+            "maxLength": 150,
+            "pattern": "\\p{L}/u"
           },
           "code": {
             "type": "string",
@@ -1915,7 +1982,8 @@
           "category": {
             "type": "string",
             "minLength": 2,
-            "maxLength": 60
+            "maxLength": 60,
+            "pattern": "\\p{L}/u"
           },
           "description": {
             "type": "string",
@@ -2036,7 +2104,8 @@
           "name": {
             "type": "string",
             "minLength": 2,
-            "maxLength": 60
+            "maxLength": 60,
+            "pattern": "\\p{L}/u"
           },
           "price": {
             "type": "integer",
@@ -2100,7 +2169,8 @@
           "name": {
             "type": "string",
             "minLength": 2,
-            "maxLength": 60
+            "maxLength": 60,
+            "pattern": "\\p{L}/u"
           },
           "price": {
             "type": "integer",
@@ -2340,6 +2410,9 @@
           "id": {
             "type": "string"
           },
+          "bookingNo": {
+            "type": "string"
+          },
           "patient": {
             "type": "object",
             "properties": {
@@ -2471,6 +2544,17 @@
           "freeConsultation": {
             "type": "boolean"
           },
+          "followUpPrice": {
+            "type": "object",
+            "properties": {
+              "validUntil": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "validUntil"
+            ]
+          },
           "priority": {
             "type": "boolean"
           },
@@ -2521,6 +2605,36 @@
           "followedUpAt": {
             "type": "string"
           },
+          "completedAt": {
+            "type": "string"
+          },
+          "undoUntil": {
+            "type": "string"
+          },
+          "hasPrescription": {
+            "type": "boolean"
+          },
+          "followUpDate": {
+            "type": "string"
+          },
+          "feedback": {
+            "type": "object",
+            "properties": {
+              "rating": {
+                "type": "integer"
+              },
+              "comment": {
+                "type": "string"
+              },
+              "at": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "rating",
+              "at"
+            ]
+          },
           "bookedBy": {
             "type": "string",
             "enum": [
@@ -2534,6 +2648,7 @@
         },
         "required": [
           "id",
+          "bookingNo",
           "patient",
           "doctor",
           "branch",
@@ -2719,6 +2834,18 @@
               "null"
             ]
           },
+          "startedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "slotMinutes": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "updatedAt": {
             "type": "string"
           }
@@ -2732,6 +2859,8 @@
           "nowServingToken",
           "ahead",
           "expectedAt",
+          "startedAt",
+          "slotMinutes",
           "updatedAt"
         ]
       },
@@ -2802,6 +2931,9 @@
                 "id": {
                   "type": "string"
                 },
+                "bookingNo": {
+                  "type": "string"
+                },
                 "patient": {
                   "type": "object",
                   "properties": {
@@ -2933,6 +3065,17 @@
                 "freeConsultation": {
                   "type": "boolean"
                 },
+                "followUpPrice": {
+                  "type": "object",
+                  "properties": {
+                    "validUntil": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "validUntil"
+                  ]
+                },
                 "priority": {
                   "type": "boolean"
                 },
@@ -2983,6 +3126,36 @@
                 "followedUpAt": {
                   "type": "string"
                 },
+                "completedAt": {
+                  "type": "string"
+                },
+                "undoUntil": {
+                  "type": "string"
+                },
+                "hasPrescription": {
+                  "type": "boolean"
+                },
+                "followUpDate": {
+                  "type": "string"
+                },
+                "feedback": {
+                  "type": "object",
+                  "properties": {
+                    "rating": {
+                      "type": "integer"
+                    },
+                    "comment": {
+                      "type": "string"
+                    },
+                    "at": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "rating",
+                    "at"
+                  ]
+                },
                 "bookedBy": {
                   "type": "string",
                   "enum": [
@@ -2996,6 +3169,7 @@
               },
               "required": [
                 "id",
+                "bookingNo",
                 "patient",
                 "doctor",
                 "branch",
@@ -3031,6 +3205,409 @@
           "entries"
         ]
       },
+      "MyDay": {
+        "type": "object",
+        "properties": {
+          "doctor": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "department": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ]
+              },
+              "branch": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "department",
+              "branch"
+            ]
+          },
+          "board": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "doctor": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ]
+              },
+              "date": {
+                "type": "string"
+              },
+              "slotMinutes": {
+                "type": "integer"
+              },
+              "nowServingId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "nextId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "summary": {
+                "type": "object",
+                "properties": {
+                  "waiting": {
+                    "type": "integer"
+                  },
+                  "arrived": {
+                    "type": "integer"
+                  },
+                  "completed": {
+                    "type": "integer"
+                  },
+                  "noShow": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "waiting",
+                  "arrived",
+                  "completed",
+                  "noShow"
+                ]
+              },
+              "entries": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "bookingNo": {
+                      "type": "string"
+                    },
+                    "patient": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "email": {
+                          "type": "string"
+                        },
+                        "phone": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "email"
+                      ]
+                    },
+                    "forMember": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "relation": {
+                          "type": "string",
+                          "enum": [
+                            "spouse",
+                            "child",
+                            "parent",
+                            "sibling",
+                            "grandparent",
+                            "other"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "relation"
+                      ]
+                    },
+                    "doctor": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ]
+                    },
+                    "branch": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ]
+                    },
+                    "department": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ]
+                    },
+                    "mode": {
+                      "type": "string",
+                      "enum": [
+                        "in_person",
+                        "video"
+                      ]
+                    },
+                    "holdExpiresAt": {
+                      "type": "string"
+                    },
+                    "date": {
+                      "type": "string"
+                    },
+                    "time": {
+                      "type": "string"
+                    },
+                    "startsAt": {
+                      "type": "string"
+                    },
+                    "endsAt": {
+                      "type": "string"
+                    },
+                    "token": {
+                      "type": "integer"
+                    },
+                    "baseFee": {
+                      "type": "integer"
+                    },
+                    "discount": {
+                      "type": "integer"
+                    },
+                    "fee": {
+                      "type": "integer"
+                    },
+                    "freeConsultation": {
+                      "type": "boolean"
+                    },
+                    "followUpPrice": {
+                      "type": "object",
+                      "properties": {
+                        "validUntil": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "validUntil"
+                      ]
+                    },
+                    "priority": {
+                      "type": "boolean"
+                    },
+                    "paymentStatus": {
+                      "type": "string",
+                      "enum": [
+                        "unpaid",
+                        "paid",
+                        "waived",
+                        "refunded"
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "pending_payment",
+                        "booked",
+                        "checked_in",
+                        "completed",
+                        "cancelled",
+                        "no_show"
+                      ]
+                    },
+                    "notes": {
+                      "type": "string"
+                    },
+                    "cancelReason": {
+                      "type": "string"
+                    },
+                    "rescheduleCount": {
+                      "type": "integer"
+                    },
+                    "canReschedule": {
+                      "type": "boolean"
+                    },
+                    "originalStartsAt": {
+                      "type": "string"
+                    },
+                    "calledAt": {
+                      "type": "string"
+                    },
+                    "checkInUntil": {
+                      "type": "string"
+                    },
+                    "missedSlotAt": {
+                      "type": "string"
+                    },
+                    "followedUpAt": {
+                      "type": "string"
+                    },
+                    "completedAt": {
+                      "type": "string"
+                    },
+                    "undoUntil": {
+                      "type": "string"
+                    },
+                    "hasPrescription": {
+                      "type": "boolean"
+                    },
+                    "followUpDate": {
+                      "type": "string"
+                    },
+                    "feedback": {
+                      "type": "object",
+                      "properties": {
+                        "rating": {
+                          "type": "integer"
+                        },
+                        "comment": {
+                          "type": "string"
+                        },
+                        "at": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "rating",
+                        "at"
+                      ]
+                    },
+                    "bookedBy": {
+                      "type": "string",
+                      "enum": [
+                        "patient",
+                        "admin"
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "bookingNo",
+                    "patient",
+                    "doctor",
+                    "branch",
+                    "department",
+                    "mode",
+                    "date",
+                    "time",
+                    "startsAt",
+                    "endsAt",
+                    "token",
+                    "baseFee",
+                    "discount",
+                    "fee",
+                    "freeConsultation",
+                    "priority",
+                    "paymentStatus",
+                    "status",
+                    "rescheduleCount",
+                    "canReschedule",
+                    "bookedBy",
+                    "createdAt"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "doctor",
+              "date",
+              "slotMinutes",
+              "nowServingId",
+              "nextId",
+              "summary",
+              "entries"
+            ]
+          }
+        },
+        "required": [
+          "doctor",
+          "board"
+        ]
+      },
       "MissedAppointments": {
         "type": "object",
         "properties": {
@@ -3040,6 +3617,9 @@
               "type": "object",
               "properties": {
                 "id": {
+                  "type": "string"
+                },
+                "bookingNo": {
                   "type": "string"
                 },
                 "patient": {
@@ -3173,6 +3753,17 @@
                 "freeConsultation": {
                   "type": "boolean"
                 },
+                "followUpPrice": {
+                  "type": "object",
+                  "properties": {
+                    "validUntil": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "validUntil"
+                  ]
+                },
                 "priority": {
                   "type": "boolean"
                 },
@@ -3223,6 +3814,36 @@
                 "followedUpAt": {
                   "type": "string"
                 },
+                "completedAt": {
+                  "type": "string"
+                },
+                "undoUntil": {
+                  "type": "string"
+                },
+                "hasPrescription": {
+                  "type": "boolean"
+                },
+                "followUpDate": {
+                  "type": "string"
+                },
+                "feedback": {
+                  "type": "object",
+                  "properties": {
+                    "rating": {
+                      "type": "integer"
+                    },
+                    "comment": {
+                      "type": "string"
+                    },
+                    "at": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "rating",
+                    "at"
+                  ]
+                },
                 "bookedBy": {
                   "type": "string",
                   "enum": [
@@ -3236,6 +3857,7 @@
               },
               "required": [
                 "id",
+                "bookingNo",
                 "patient",
                 "doctor",
                 "branch",
@@ -3271,6 +3893,544 @@
           "items",
           "total",
           "validityDays"
+        ]
+      },
+      "AppointmentQuote": {
+        "type": "object",
+        "properties": {
+          "baseFee": {
+            "type": "integer"
+          },
+          "discount": {
+            "type": "integer"
+          },
+          "fee": {
+            "type": "integer"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "standard",
+              "follow_up",
+              "membership_free",
+              "membership_discount"
+            ]
+          },
+          "followUp": {
+            "type": "object",
+            "properties": {
+              "visitDate": {
+                "type": "string"
+              },
+              "validUntil": {
+                "type": "string"
+              },
+              "charge": {
+                "type": "string",
+                "enum": [
+                  "discounted",
+                  "free"
+                ]
+              },
+              "discountPercent": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "visitDate",
+              "validUntil",
+              "charge",
+              "discountPercent"
+            ]
+          }
+        },
+        "required": [
+          "baseFee",
+          "discount",
+          "fee",
+          "reason"
+        ]
+      },
+      "DeskVisit": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "bookingNo": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "bookedUnder": {
+            "type": "string"
+          },
+          "doctor": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ]
+          },
+          "department": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ]
+          },
+          "date": {
+            "type": "string"
+          },
+          "time": {
+            "type": "string"
+          },
+          "startsAt": {
+            "type": "string"
+          },
+          "token": {
+            "type": "integer"
+          },
+          "priority": {
+            "type": "boolean"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "expected",
+              "waiting",
+              "with_doctor",
+              "done",
+              "missed",
+              "cancelled"
+            ]
+          },
+          "fee": {
+            "type": "integer"
+          },
+          "payment": {
+            "type": "string",
+            "enum": [
+              "unpaid",
+              "paid",
+              "nothing_to_pay",
+              "refunded"
+            ]
+          },
+          "validUntil": {
+            "type": "string"
+          },
+          "canCheckIn": {
+            "type": "boolean"
+          },
+          "canUndoCheckIn": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "bookingNo",
+          "name",
+          "doctor",
+          "department",
+          "date",
+          "time",
+          "startsAt",
+          "token",
+          "priority",
+          "state",
+          "fee",
+          "payment",
+          "canCheckIn",
+          "canUndoCheckIn"
+        ]
+      },
+      "DeskToday": {
+        "type": "object",
+        "properties": {
+          "branch": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ]
+          },
+          "date": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "object",
+            "properties": {
+              "total": {
+                "type": "integer"
+              },
+              "expected": {
+                "type": "integer"
+              },
+              "waiting": {
+                "type": "integer"
+              },
+              "withDoctor": {
+                "type": "integer"
+              },
+              "done": {
+                "type": "integer"
+              },
+              "unpaid": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "total",
+              "expected",
+              "waiting",
+              "withDoctor",
+              "done",
+              "unpaid"
+            ]
+          },
+          "visits": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "bookingNo": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "phone": {
+                  "type": "string"
+                },
+                "bookedUnder": {
+                  "type": "string"
+                },
+                "doctor": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ]
+                },
+                "department": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ]
+                },
+                "date": {
+                  "type": "string"
+                },
+                "time": {
+                  "type": "string"
+                },
+                "startsAt": {
+                  "type": "string"
+                },
+                "token": {
+                  "type": "integer"
+                },
+                "priority": {
+                  "type": "boolean"
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "expected",
+                    "waiting",
+                    "with_doctor",
+                    "done",
+                    "missed",
+                    "cancelled"
+                  ]
+                },
+                "fee": {
+                  "type": "integer"
+                },
+                "payment": {
+                  "type": "string",
+                  "enum": [
+                    "unpaid",
+                    "paid",
+                    "nothing_to_pay",
+                    "refunded"
+                  ]
+                },
+                "validUntil": {
+                  "type": "string"
+                },
+                "canCheckIn": {
+                  "type": "boolean"
+                },
+                "canUndoCheckIn": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "bookingNo",
+                "name",
+                "doctor",
+                "department",
+                "date",
+                "time",
+                "startsAt",
+                "token",
+                "priority",
+                "state",
+                "fee",
+                "payment",
+                "canCheckIn",
+                "canUndoCheckIn"
+              ]
+            }
+          }
+        },
+        "required": [
+          "branch",
+          "date",
+          "summary",
+          "visits"
+        ]
+      },
+      "DeskDoctor": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "department": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ]
+          },
+          "fee": {
+            "type": "integer"
+          },
+          "waiting": {
+            "type": "integer"
+          },
+          "nowServing": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "freeTimes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "department",
+          "fee",
+          "waiting",
+          "nowServing",
+          "freeTimes"
+        ]
+      },
+      "DeskPatient": {
+        "type": "object",
+        "properties": {
+          "patient": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "family": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "relation": {
+                      "type": "string",
+                      "enum": [
+                        "spouse",
+                        "child",
+                        "parent",
+                        "sibling",
+                        "grandparent",
+                        "other"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "relation"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "family"
+            ]
+          }
+        },
+        "required": [
+          "patient"
+        ]
+      },
+      "WalkInRequest": {
+        "type": "object",
+        "properties": {
+          "mobile": {
+            "type": "string",
+            "maxLength": 20
+          },
+          "name": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 100,
+            "pattern": "^\\p{L}[\\p{L}\\p{M} .'-]*$/u"
+          },
+          "familyMemberId": {
+            "type": "string",
+            "pattern": "^[a-f\\d]{24}$/i"
+          },
+          "newFamilyMember": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 100,
+                "pattern": "^\\p{L}[\\p{L}\\p{M} .'-]*$/u"
+              },
+              "relation": {
+                "type": "string",
+                "enum": [
+                  "spouse",
+                  "child",
+                  "parent",
+                  "sibling",
+                  "grandparent",
+                  "other"
+                ]
+              }
+            },
+            "required": [
+              "name",
+              "relation"
+            ]
+          },
+          "doctorId": {
+            "type": "string",
+            "pattern": "^[a-f\\d]{24}$/i"
+          },
+          "time": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+          },
+          "paymentMethod": {
+            "type": "string",
+            "enum": [
+              "cash",
+              "card",
+              "upi"
+            ]
+          }
+        },
+        "required": [
+          "mobile",
+          "doctorId"
+        ]
+      },
+      "DeskPaymentRequest": {
+        "type": "object",
+        "properties": {
+          "method": {
+            "type": "string",
+            "enum": [
+              "cash",
+              "card",
+              "upi"
+            ]
+          }
+        },
+        "required": [
+          "method"
         ]
       },
       "Consultation": {
@@ -3309,6 +4469,9 @@
             "type": "object",
             "properties": {
               "id": {
+                "type": "string"
+              },
+              "bookingNo": {
                 "type": "string"
               },
               "patient": {
@@ -3442,6 +4605,17 @@
               "freeConsultation": {
                 "type": "boolean"
               },
+              "followUpPrice": {
+                "type": "object",
+                "properties": {
+                  "validUntil": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "validUntil"
+                ]
+              },
               "priority": {
                 "type": "boolean"
               },
@@ -3492,6 +4666,36 @@
               "followedUpAt": {
                 "type": "string"
               },
+              "completedAt": {
+                "type": "string"
+              },
+              "undoUntil": {
+                "type": "string"
+              },
+              "hasPrescription": {
+                "type": "boolean"
+              },
+              "followUpDate": {
+                "type": "string"
+              },
+              "feedback": {
+                "type": "object",
+                "properties": {
+                  "rating": {
+                    "type": "integer"
+                  },
+                  "comment": {
+                    "type": "string"
+                  },
+                  "at": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "rating",
+                  "at"
+                ]
+              },
               "bookedBy": {
                 "type": "string",
                 "enum": [
@@ -3505,6 +4709,7 @@
             },
             "required": [
               "id",
+              "bookingNo",
               "patient",
               "doctor",
               "branch",
@@ -3809,6 +5014,48 @@
               "name"
             ]
           },
+          "branch": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ]
+          },
+          "forMember": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "relation": {
+                "type": "string",
+                "enum": [
+                  "spouse",
+                  "child",
+                  "parent",
+                  "sibling",
+                  "grandparent",
+                  "other"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "relation"
+            ]
+          },
           "patientName": {
             "type": "string"
           },
@@ -3861,6 +5108,10 @@
             "items": {
               "type": "object",
               "properties": {
+                "testId": {
+                  "type": "string",
+                  "pattern": "^[a-f\\d]{24}$/i"
+                },
                 "name": {
                   "type": "string",
                   "minLength": 1,
@@ -3900,6 +5151,7 @@
           "consultationId",
           "appointmentId",
           "doctor",
+          "branch",
           "patientName",
           "diagnosis",
           "medicines",
@@ -4386,6 +5638,10 @@
             "items": {
               "type": "object",
               "properties": {
+                "testId": {
+                  "type": "string",
+                  "pattern": "^[a-f\\d]{24}$/i"
+                },
                 "name": {
                   "type": "string",
                   "minLength": 1,
@@ -4459,6 +5715,1089 @@
         "required": [
           "date",
           "time"
+        ]
+      },
+      "Visit": {
+        "type": "object",
+        "properties": {
+          "appointment": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "bookingNo": {
+                "type": "string"
+              },
+              "patient": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "email": {
+                    "type": "string"
+                  },
+                  "phone": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "email"
+                ]
+              },
+              "forMember": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "relation": {
+                    "type": "string",
+                    "enum": [
+                      "spouse",
+                      "child",
+                      "parent",
+                      "sibling",
+                      "grandparent",
+                      "other"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "relation"
+                ]
+              },
+              "doctor": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ]
+              },
+              "branch": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ]
+              },
+              "department": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ]
+              },
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "in_person",
+                  "video"
+                ]
+              },
+              "holdExpiresAt": {
+                "type": "string"
+              },
+              "date": {
+                "type": "string"
+              },
+              "time": {
+                "type": "string"
+              },
+              "startsAt": {
+                "type": "string"
+              },
+              "endsAt": {
+                "type": "string"
+              },
+              "token": {
+                "type": "integer"
+              },
+              "baseFee": {
+                "type": "integer"
+              },
+              "discount": {
+                "type": "integer"
+              },
+              "fee": {
+                "type": "integer"
+              },
+              "freeConsultation": {
+                "type": "boolean"
+              },
+              "followUpPrice": {
+                "type": "object",
+                "properties": {
+                  "validUntil": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "validUntil"
+                ]
+              },
+              "priority": {
+                "type": "boolean"
+              },
+              "paymentStatus": {
+                "type": "string",
+                "enum": [
+                  "unpaid",
+                  "paid",
+                  "waived",
+                  "refunded"
+                ]
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "pending_payment",
+                  "booked",
+                  "checked_in",
+                  "completed",
+                  "cancelled",
+                  "no_show"
+                ]
+              },
+              "notes": {
+                "type": "string"
+              },
+              "cancelReason": {
+                "type": "string"
+              },
+              "rescheduleCount": {
+                "type": "integer"
+              },
+              "canReschedule": {
+                "type": "boolean"
+              },
+              "originalStartsAt": {
+                "type": "string"
+              },
+              "calledAt": {
+                "type": "string"
+              },
+              "checkInUntil": {
+                "type": "string"
+              },
+              "missedSlotAt": {
+                "type": "string"
+              },
+              "followedUpAt": {
+                "type": "string"
+              },
+              "completedAt": {
+                "type": "string"
+              },
+              "undoUntil": {
+                "type": "string"
+              },
+              "hasPrescription": {
+                "type": "boolean"
+              },
+              "followUpDate": {
+                "type": "string"
+              },
+              "feedback": {
+                "type": "object",
+                "properties": {
+                  "rating": {
+                    "type": "integer"
+                  },
+                  "comment": {
+                    "type": "string"
+                  },
+                  "at": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "rating",
+                  "at"
+                ]
+              },
+              "bookedBy": {
+                "type": "string",
+                "enum": [
+                  "patient",
+                  "admin"
+                ]
+              },
+              "createdAt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "bookingNo",
+              "patient",
+              "doctor",
+              "branch",
+              "department",
+              "mode",
+              "date",
+              "time",
+              "startsAt",
+              "endsAt",
+              "token",
+              "baseFee",
+              "discount",
+              "fee",
+              "freeConsultation",
+              "priority",
+              "paymentStatus",
+              "status",
+              "rescheduleCount",
+              "canReschedule",
+              "bookedBy",
+              "createdAt"
+            ]
+          },
+          "prescription": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "appointmentId": {
+                "type": "string"
+              },
+              "doctor": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ]
+              },
+              "branch": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ]
+              },
+              "forMember": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "relation": {
+                    "type": "string",
+                    "enum": [
+                      "spouse",
+                      "child",
+                      "parent",
+                      "sibling",
+                      "grandparent",
+                      "other"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "relation"
+                ]
+              },
+              "patientName": {
+                "type": "string"
+              },
+              "diagnosis": {
+                "type": "string"
+              },
+              "complaints": {
+                "type": "string"
+              },
+              "medicines": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 150
+                    },
+                    "dosage": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    "frequency": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    "duration": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    "instructions": {
+                      "type": "string",
+                      "maxLength": 300
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "dosage",
+                    "frequency",
+                    "duration"
+                  ]
+                }
+              },
+              "tests": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "testId": {
+                      "type": "string",
+                      "pattern": "^[a-f\\d]{24}$/i"
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 150
+                    },
+                    "instructions": {
+                      "type": "string",
+                      "maxLength": 300
+                    }
+                  },
+                  "required": [
+                    "name"
+                  ]
+                }
+              },
+              "advice": {
+                "type": "string"
+              },
+              "followUpDate": {
+                "type": "string"
+              },
+              "version": {
+                "type": "integer"
+              },
+              "issuedAt": {
+                "type": "string"
+              },
+              "updatedAt": {
+                "type": "string"
+              },
+              "consultedAt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "appointmentId",
+              "doctor",
+              "branch",
+              "patientName",
+              "diagnosis",
+              "medicines",
+              "tests",
+              "version",
+              "issuedAt",
+              "updatedAt",
+              "consultedAt"
+            ]
+          },
+          "canEdit": {
+            "type": "boolean"
+          },
+          "doctorNotes": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "appointment",
+          "prescription",
+          "canEdit"
+        ]
+      },
+      "PrescriptionListItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "consultationId": {
+            "type": "string"
+          },
+          "appointmentId": {
+            "type": "string"
+          },
+          "doctor": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ]
+          },
+          "branch": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ]
+          },
+          "forMember": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "relation": {
+                "type": "string",
+                "enum": [
+                  "spouse",
+                  "child",
+                  "parent",
+                  "sibling",
+                  "grandparent",
+                  "other"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "relation"
+            ]
+          },
+          "patientName": {
+            "type": "string"
+          },
+          "diagnosis": {
+            "type": "string"
+          },
+          "complaints": {
+            "type": "string"
+          },
+          "medicines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 150
+                },
+                "dosage": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "frequency": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "duration": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "instructions": {
+                  "type": "string",
+                  "maxLength": 300
+                }
+              },
+              "required": [
+                "name",
+                "dosage",
+                "frequency",
+                "duration"
+              ]
+            }
+          },
+          "tests": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "testId": {
+                  "type": "string",
+                  "pattern": "^[a-f\\d]{24}$/i"
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 150
+                },
+                "instructions": {
+                  "type": "string",
+                  "maxLength": 300
+                }
+              },
+              "required": [
+                "name"
+              ]
+            }
+          },
+          "advice": {
+            "type": "string"
+          },
+          "followUpDate": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "issuedAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "consultedAt": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "in_person",
+              "video"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "appointmentId",
+          "doctor",
+          "branch",
+          "patientName",
+          "diagnosis",
+          "medicines",
+          "tests",
+          "version",
+          "issuedAt",
+          "updatedAt",
+          "consultedAt",
+          "mode"
+        ]
+      },
+      "VisitHistory": {
+        "type": "object",
+        "properties": {
+          "patient": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "age": {
+                "type": "integer"
+              },
+              "gender": {
+                "type": "string"
+              },
+              "bloodGroup": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name"
+            ]
+          },
+          "visits": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "mode": {
+                  "type": "string",
+                  "enum": [
+                    "in_person",
+                    "video"
+                  ]
+                },
+                "date": {
+                  "type": "string"
+                },
+                "doctor": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ]
+                },
+                "department": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ]
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "prescription": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "diagnosis": {
+                      "type": "string"
+                    },
+                    "complaints": {
+                      "type": "string"
+                    },
+                    "medicines": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 150
+                          },
+                          "dosage": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          },
+                          "frequency": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          },
+                          "duration": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          },
+                          "instructions": {
+                            "type": "string",
+                            "maxLength": 300
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "dosage",
+                          "frequency",
+                          "duration"
+                        ]
+                      }
+                    },
+                    "tests": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "testId": {
+                            "type": "string",
+                            "pattern": "^[a-f\\d]{24}$/i"
+                          },
+                          "name": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 150
+                          },
+                          "instructions": {
+                            "type": "string",
+                            "maxLength": 300
+                          }
+                        },
+                        "required": [
+                          "name"
+                        ]
+                      }
+                    },
+                    "advice": {
+                      "type": "string"
+                    },
+                    "followUpDate": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "diagnosis",
+                    "medicines",
+                    "tests"
+                  ]
+                },
+                "doctorNotes": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "mode",
+                "date",
+                "doctor",
+                "department",
+                "prescription"
+              ]
+            }
+          },
+          "reports": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "orderId": {
+                  "type": "string"
+                },
+                "date": {
+                  "type": "string"
+                },
+                "tests": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "files": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "fileName": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "fileName"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "orderId",
+                "date",
+                "tests",
+                "files"
+              ]
+            }
+          }
+        },
+        "required": [
+          "patient",
+          "visits",
+          "reports"
+        ]
+      },
+      "FinishVisitRequest": {
+        "type": "object",
+        "properties": {
+          "notes": {
+            "type": "string",
+            "maxLength": 4000
+          },
+          "prescription": {
+            "type": "object",
+            "properties": {
+              "diagnosis": {
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 1000
+              },
+              "complaints": {
+                "type": "string",
+                "maxLength": 1000
+              },
+              "medicines": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 150
+                    },
+                    "dosage": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    "frequency": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    "duration": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    "instructions": {
+                      "type": "string",
+                      "maxLength": 300
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "dosage",
+                    "frequency",
+                    "duration"
+                  ]
+                },
+                "maxItems": 30,
+                "default": []
+              },
+              "tests": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "testId": {
+                      "type": "string",
+                      "pattern": "^[a-f\\d]{24}$/i"
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 150
+                    },
+                    "instructions": {
+                      "type": "string",
+                      "maxLength": 300
+                    }
+                  },
+                  "required": [
+                    "name"
+                  ]
+                },
+                "maxItems": 30,
+                "default": []
+              },
+              "advice": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "followUpDate": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              }
+            },
+            "required": [
+              "diagnosis"
+            ]
+          }
+        }
+      },
+      "UpdateVisitRequest": {
+        "type": "object",
+        "properties": {
+          "notes": {
+            "type": "string",
+            "maxLength": 4000
+          },
+          "prescription": {
+            "type": "object",
+            "properties": {
+              "diagnosis": {
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 1000
+              },
+              "complaints": {
+                "type": "string",
+                "maxLength": 1000
+              },
+              "medicines": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 150
+                    },
+                    "dosage": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    "frequency": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    "duration": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    "instructions": {
+                      "type": "string",
+                      "maxLength": 300
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "dosage",
+                    "frequency",
+                    "duration"
+                  ]
+                },
+                "maxItems": 30,
+                "default": []
+              },
+              "tests": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "testId": {
+                      "type": "string",
+                      "pattern": "^[a-f\\d]{24}$/i"
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 150
+                    },
+                    "instructions": {
+                      "type": "string",
+                      "maxLength": 300
+                    }
+                  },
+                  "required": [
+                    "name"
+                  ]
+                },
+                "maxItems": 30,
+                "default": []
+              },
+              "advice": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "followUpDate": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              }
+            },
+            "required": [
+              "diagnosis"
+            ]
+          }
+        }
+      },
+      "VisitFeedbackRequest": {
+        "type": "object",
+        "properties": {
+          "rating": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "comment": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "rating"
         ]
       },
       "LabOrder": {
@@ -5421,6 +7760,9 @@
                 "id": {
                   "type": "string"
                 },
+                "bookingNo": {
+                  "type": "string"
+                },
                 "patient": {
                   "type": "object",
                   "properties": {
@@ -5552,6 +7894,17 @@
                 "freeConsultation": {
                   "type": "boolean"
                 },
+                "followUpPrice": {
+                  "type": "object",
+                  "properties": {
+                    "validUntil": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "validUntil"
+                  ]
+                },
                 "priority": {
                   "type": "boolean"
                 },
@@ -5602,6 +7955,36 @@
                 "followedUpAt": {
                   "type": "string"
                 },
+                "completedAt": {
+                  "type": "string"
+                },
+                "undoUntil": {
+                  "type": "string"
+                },
+                "hasPrescription": {
+                  "type": "boolean"
+                },
+                "followUpDate": {
+                  "type": "string"
+                },
+                "feedback": {
+                  "type": "object",
+                  "properties": {
+                    "rating": {
+                      "type": "integer"
+                    },
+                    "comment": {
+                      "type": "string"
+                    },
+                    "at": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "rating",
+                    "at"
+                  ]
+                },
                 "bookedBy": {
                   "type": "string",
                   "enum": [
@@ -5615,6 +7998,7 @@
               },
               "required": [
                 "id",
+                "bookingNo",
                 "patient",
                 "doctor",
                 "branch",
@@ -5712,6 +8096,20 @@
           "appointmentValidityDays": {
             "type": "integer"
           },
+          "followUpCharge": {
+            "type": "string",
+            "enum": [
+              "full",
+              "discounted",
+              "free"
+            ]
+          },
+          "followUpDiscountPercent": {
+            "type": "integer"
+          },
+          "followUpValidityDays": {
+            "type": "integer"
+          },
           "instagramUrl": {
             "type": "string"
           },
@@ -5737,7 +8135,10 @@
         "required": [
           "hospitalName",
           "chatEnabled",
-          "appointmentValidityDays"
+          "appointmentValidityDays",
+          "followUpCharge",
+          "followUpDiscountPercent",
+          "followUpValidityDays"
         ]
       },
       "UpdateSettingsRequest": {
@@ -5806,7 +8207,8 @@
             "anyOf": [
               {
                 "type": "string",
-                "pattern": "^\\+?[\\d\\s-]{3,20}$"
+                "maxLength": 20,
+                "pattern": "^\\+?(?:[\\s-]*\\d){3,15}[\\s-]*$"
               },
               {
                 "type": "string",
@@ -5819,7 +8221,8 @@
           "supportEmail": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 254
               },
               {
                 "type": "string",
@@ -5850,6 +8253,24 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 30
+          },
+          "followUpCharge": {
+            "type": "string",
+            "enum": [
+              "full",
+              "discounted",
+              "free"
+            ]
+          },
+          "followUpDiscountPercent": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 99
+          },
+          "followUpValidityDays": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 90
           },
           "instagramUrl": {
             "anyOf": [
@@ -6379,14 +8800,16 @@
           "name": {
             "type": "string",
             "minLength": 2,
-            "maxLength": 100
+            "maxLength": 100,
+            "pattern": "^\\p{L}[\\p{L}\\p{M} .'-]*$/u"
           },
           "phone": {
             "type": "string",
             "pattern": "^\\+?[\\d\\s-]{7,20}$"
           },
           "email": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 254
           },
           "message": {
             "type": "string",
@@ -7613,7 +10036,8 @@
         "type": "object",
         "properties": {
           "email": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 254
           }
         },
         "required": [
@@ -9118,13 +11542,15 @@
           },
           "locality": {
             "type": "string",
-            "minLength": 1,
-            "maxLength": 80
+            "minLength": 2,
+            "maxLength": 80,
+            "pattern": "\\p{L}/u"
           },
           "city": {
             "type": "string",
             "minLength": 2,
-            "maxLength": 60
+            "maxLength": 60,
+            "pattern": "\\p{L}/u"
           },
           "state": {
             "type": "string",
@@ -9173,13 +11599,15 @@
           },
           "locality": {
             "type": "string",
-            "minLength": 1,
-            "maxLength": 80
+            "minLength": 2,
+            "maxLength": 80,
+            "pattern": "\\p{L}/u"
           },
           "city": {
             "type": "string",
             "minLength": 2,
-            "maxLength": 60
+            "maxLength": 60,
+            "pattern": "\\p{L}/u"
           },
           "state": {
             "type": "string",
@@ -9485,13 +11913,15 @@
               },
               "locality": {
                 "type": "string",
-                "minLength": 1,
-                "maxLength": 80
+                "minLength": 2,
+                "maxLength": 80,
+                "pattern": "\\p{L}/u"
               },
               "city": {
                 "type": "string",
                 "minLength": 2,
-                "maxLength": 60
+                "maxLength": 60,
+                "pattern": "\\p{L}/u"
               },
               "state": {
                 "type": "string",
@@ -10096,12 +12526,14 @@
                 "area": {
                   "type": "string",
                   "minLength": 2,
-                  "maxLength": 80
+                  "maxLength": 80,
+                  "pattern": "\\p{L}/u"
                 },
                 "city": {
                   "type": "string",
                   "minLength": 2,
-                  "maxLength": 60
+                  "maxLength": 60,
+                  "pattern": "\\p{L}/u"
                 },
                 "branchId": {
                   "type": "string",
@@ -10315,7 +12747,8 @@
           "name": {
             "type": "string",
             "minLength": 2,
-            "maxLength": 100
+            "maxLength": 100,
+            "pattern": "^\\p{L}[\\p{L}\\p{M} .'-]*$/u"
           },
           "phone": {
             "type": "string",
@@ -10491,7 +12924,8 @@
           "name": {
             "type": "string",
             "minLength": 2,
-            "maxLength": 100
+            "maxLength": 100,
+            "pattern": "^\\p{L}[\\p{L}\\p{M} .'-]*$/u"
           },
           "phone": {
             "type": "string",
@@ -10923,6 +13357,7 @@
                   "type": "string",
                   "enum": [
                     "in_app",
+                    "push",
                     "email",
                     "sms",
                     "whatsapp"
@@ -10999,6 +13434,7 @@
                   "type": "string",
                   "enum": [
                     "in_app",
+                    "push",
                     "email",
                     "sms",
                     "whatsapp"
@@ -11074,6 +13510,64 @@
         },
         "required": [
           "unread"
+        ]
+      },
+      "PushConfig": {
+        "type": "object",
+        "properties": {
+          "publicKey": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "publicKey"
+        ]
+      },
+      "SubscribePushRequest": {
+        "type": "object",
+        "properties": {
+          "endpoint": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "keys": {
+            "type": "object",
+            "properties": {
+              "p256dh": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "auth": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              }
+            },
+            "required": [
+              "p256dh",
+              "auth"
+            ]
+          }
+        },
+        "required": [
+          "endpoint",
+          "keys"
+        ]
+      },
+      "UnsubscribePushRequest": {
+        "type": "object",
+        "properties": {
+          "endpoint": {
+            "type": "string",
+            "maxLength": 1000
+          }
+        },
+        "required": [
+          "endpoint"
         ]
       }
     },
@@ -12622,6 +15116,9 @@
                           "roleId": {
                             "type": "string"
                           },
+                          "branchId": {
+                            "type": "string"
+                          },
                           "isActive": {
                             "type": "boolean"
                           },
@@ -12766,6 +15263,9 @@
                           ]
                         },
                         "roleId": {
+                          "type": "string"
+                        },
+                        "branchId": {
                           "type": "string"
                         },
                         "isActive": {
@@ -12931,6 +15431,9 @@
                         "roleId": {
                           "type": "string"
                         },
+                        "branchId": {
+                          "type": "string"
+                        },
                         "isActive": {
                           "type": "boolean"
                         },
@@ -13024,7 +15527,7 @@
         "tags": [
           "Staff"
         ],
-        "summary": "Change name, phone, role, or enable/disable (users.manage)",
+        "summary": "Change name, phone, role, front desk branch, or enable/disable (users.manage)",
         "description": "A new role or disabling signs the account out everywhere. The last active Super Admin stays.",
         "security": [
           {
@@ -13090,6 +15593,9 @@
                           ]
                         },
                         "roleId": {
+                          "type": "string"
+                        },
+                        "branchId": {
                           "type": "string"
                         },
                         "isActive": {
@@ -14578,6 +17084,14 @@
             "required": false,
             "name": "homeCollection",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "ids",
+            "in": "query"
           }
         ],
         "responses": {
@@ -15708,6 +18222,57 @@
         }
       }
     },
+    "/appointments/my-day": {
+      "get": {
+        "tags": [
+          "Appointments"
+        ],
+        "summary": "The signed-in doctor's own queue for a day (null for accounts not linked to a doctor)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "required": false,
+            "name": "date",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/MyDay"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/appointments/missed": {
       "get": {
         "tags": [
@@ -15901,12 +18466,73 @@
         }
       }
     },
+    "/appointments/{id}/reopen": {
+      "post": {
+        "tags": [
+          "Appointments"
+        ],
+        "summary": "Undo marking a hospital visit done, within 10 minutes (admin; its doctor)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Appointment"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/appointments/{id}/call": {
       "post": {
         "tags": [
           "Appointments"
         ],
-        "summary": "Call a patient in to the doctor, checking them in if needed; today only (admin)",
+        "summary": "Call a patient in to the doctor, checking them in if needed; today only (admin; its doctor)",
         "security": [
           {
             "bearerAuth": []
@@ -16042,6 +18668,104 @@
                     },
                     "data": {
                       "$ref": "#/components/schemas/Availability"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/appointments/quote": {
+      "get": {
+        "tags": [
+          "Appointments"
+        ],
+        "summary": "What a booking would cost, with the follow-up price or membership benefit it gets (admins pass patientId)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": true,
+            "name": "doctorId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "required": true,
+            "name": "date",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": false,
+            "name": "patientId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": false,
+            "name": "familyMemberId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/AppointmentQuote"
                     }
                   },
                   "required": [
@@ -16348,6 +19072,8 @@
               "type": "string",
               "enum": [
                 "upcoming",
+                "completed",
+                "cancelled",
                 "past"
               ],
               "default": "upcoming"
@@ -16711,6 +19437,848 @@
         }
       }
     },
+    "/front-desk/today": {
+      "get": {
+        "tags": [
+          "Front desk"
+        ],
+        "summary": "Today's hospital visits, or a search by name, phone or booking ID. No clinical details (front_desk.use, own branch)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": false,
+            "name": "branchId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "required": false,
+            "name": "search",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/DeskToday"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/front-desk/doctors": {
+      "get": {
+        "tags": [
+          "Front desk"
+        ],
+        "summary": "Doctors seeing patients today, with their queue and free times (front_desk.use, own branch)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": false,
+            "name": "branchId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/DeskDoctor"
+                      }
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/front-desk/patient": {
+      "get": {
+        "tags": [
+          "Front desk"
+        ],
+        "summary": "The patient with exactly this mobile number (front_desk.use, own branch)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": false,
+            "name": "branchId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 20
+            },
+            "required": true,
+            "name": "mobile",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/DeskPatient"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/front-desk/quote": {
+      "get": {
+        "tags": [
+          "Front desk"
+        ],
+        "summary": "What a walk-in would pay today (front_desk.use, own branch)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": false,
+            "name": "branchId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": true,
+            "name": "doctorId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": false,
+            "name": "patientId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": false,
+            "name": "familyMemberId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "baseFee": {
+                          "type": "integer"
+                        },
+                        "fee": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "baseFee",
+                        "fee"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/front-desk/walk-ins": {
+      "post": {
+        "tags": [
+          "Front desk"
+        ],
+        "summary": "Book a walk-in for today and check them in, paid or not (front_desk.use, own branch)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": false,
+            "name": "branchId",
+            "in": "query"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WalkInRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/DeskVisit"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/front-desk/visits/{id}/check-in": {
+      "post": {
+        "tags": [
+          "Front desk"
+        ],
+        "summary": "Check a patient in: they join their doctor's live queue (front_desk.use, own branch)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": false,
+            "name": "branchId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/DeskVisit"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/front-desk/visits/{id}/undo-check-in": {
+      "post": {
+        "tags": [
+          "Front desk"
+        ],
+        "summary": "Undo a check-in, until the patient is called in (front_desk.use, own branch)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": false,
+            "name": "branchId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/DeskVisit"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/front-desk/visits/{id}/payment": {
+      "post": {
+        "tags": [
+          "Front desk"
+        ],
+        "summary": "Record the fee as paid at the counter (front_desk.use, own branch)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": false,
+            "name": "branchId",
+            "in": "query"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeskPaymentRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/DeskVisit"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/front-desk/visits/{id}/invoice.pdf": {
+      "get": {
+        "tags": [
+          "Front desk"
+        ],
+        "summary": "The PDF invoice of a paid visit (front_desk.use, own branch)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": false,
+            "name": "branchId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "PDF file"
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/teleconsult/settings": {
       "get": {
         "tags": [
@@ -16981,116 +20549,6 @@
         }
       }
     },
-    "/teleconsult/prescriptions/mine": {
-      "get": {
-        "tags": [
-          "Video consultations"
-        ],
-        "summary": "The patient's prescriptions, newest first (medical history)",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "default": 1
-            },
-            "required": false,
-            "name": "page",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 100,
-              "default": 20
-            },
-            "required": false,
-            "name": "limit",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
-                    },
-                    "data": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/Prescription"
-                      }
-                    },
-                    "meta": {
-                      "$ref": "#/components/schemas/PaginationMeta"
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "data",
-                    "meta"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad request",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Not allowed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/teleconsult/consultations": {
       "post": {
         "tags": [
@@ -17242,6 +20700,15 @@
           {
             "schema": {
               "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": false,
+            "name": "appointmentId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
               "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
             },
             "required": false,
@@ -17375,6 +20842,8 @@
               "type": "string",
               "enum": [
                 "upcoming",
+                "completed",
+                "cancelled",
                 "past"
               ],
               "default": "upcoming"
@@ -19336,6 +22805,634 @@
         }
       }
     },
+    "/visits/prescriptions/mine": {
+      "get": {
+        "tags": [
+          "Visits"
+        ],
+        "summary": "The patient's prescriptions from hospital visits and video consultations, newest first",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            },
+            "required": false,
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PrescriptionListItem"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PaginationMeta"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/visits/{id}": {
+      "get": {
+        "tags": [
+          "Visits"
+        ],
+        "summary": "A hospital visit by appointment id, with its prescription (patient: own; its doctor; staff). Private notes: its doctor only",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Visit"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Visits"
+        ],
+        "summary": "Write or amend the prescription and private notes, during the visit or up to 24 hours after (its doctor)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateVisitRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Visit"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/visits/{id}/history": {
+      "get": {
+        "tags": [
+          "Visits"
+        ],
+        "summary": "The patient's medical history: earlier visits, prescriptions and lab reports (the visit's doctor only)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/VisitHistory"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/visits/{id}/history/reports/{orderId}/{reportId}/link": {
+      "get": {
+        "tags": [
+          "Visits"
+        ],
+        "summary": "A short-lived link to a lab report of that history (the visit's doctor only)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": true,
+            "name": "orderId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": true,
+            "name": "reportId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "url": {
+                          "type": "string"
+                        },
+                        "expiresAt": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "url",
+                        "expiresAt"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/visits/{id}/finish": {
+      "post": {
+        "tags": [
+          "Visits"
+        ],
+        "summary": "Complete the visit, with an optional prescription and private notes; the patient is told (its doctor)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FinishVisitRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Visit"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/visits/{id}/prescription.pdf": {
+      "get": {
+        "tags": [
+          "Visits"
+        ],
+        "summary": "The prescription as a PDF",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The prescription as a PDF file",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/visits/{id}/feedback": {
+      "post": {
+        "tags": [
+          "Visits"
+        ],
+        "summary": "Rate a completed visit, once, within 30 days (patient)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VisitFeedbackRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Visit"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/diagnostics/orders": {
       "post": {
         "tags": [
@@ -20410,6 +24507,68 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/payments/invoice.pdf": {
+      "get": {
+        "tags": [
+          "Payments"
+        ],
+        "summary": "PDF invoice of a paid visit, order or membership (patient: own only; admin: any)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "appointment",
+                "membership",
+                "lab_order",
+                "home_collection",
+                "combined"
+              ]
+            },
+            "required": true,
+            "name": "purpose",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": true,
+            "name": "referenceId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The invoice as a PDF file",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
                 }
               }
             }
@@ -30844,6 +35003,140 @@
           },
           "404": {
             "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/inbox/push": {
+      "get": {
+        "tags": [
+          "Inbox"
+        ],
+        "summary": "The key a browser subscribes to notifications with (null when they are not set up)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/PushConfig"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/inbox/push/subscribe": {
+      "post": {
+        "tags": [
+          "Inbox"
+        ],
+        "summary": "Show notifications on this browser",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubscribePushRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/inbox/push/unsubscribe": {
+      "post": {
+        "tags": [
+          "Inbox"
+        ],
+        "summary": "Stop notifications on this browser",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UnsubscribePushRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed",
             "content": {
               "application/json": {
                 "schema": {

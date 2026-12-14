@@ -11,7 +11,7 @@ const LINE = '#e2e8f0';
 const BRAND = '#0f766e';
 
 /** The digital prescription as a one-or-more page A4 PDF. */
-export async function renderPrescriptionPdf(p: PrescriptionDto, a: AppointmentDto): Promise<Buffer> {
+export async function renderPrescriptionPdf(p: Omit<PrescriptionDto, 'consultationId'>, a: AppointmentDto): Promise<Buffer> {
   const hospitalName = await settingsService.hospitalName().catch(() => 'Hospital');
   const doc = new PDFDocument({ size: 'A4', margin: 48, info: { Title: 'Prescription', Author: hospitalName } });
   const chunks: Buffer[] = [];
@@ -35,7 +35,7 @@ export async function renderPrescriptionPdf(p: PrescriptionDto, a: AppointmentDt
   const consulted = new Date(p.consultedAt);
 
   doc.font('Helvetica-Bold').fontSize(18).fillColor(BRAND).text(hospitalName, left, 48);
-  doc.font('Helvetica').fontSize(10).fillColor(MUTED).text(`${a.branch.name} · Online video consultation`);
+  doc.font('Helvetica').fontSize(10).fillColor(MUTED).text(`${a.branch.name} · ${a.mode === 'video' ? 'Online video consultation' : 'Hospital visit'}`);
   rule();
 
   doc.font('Helvetica-Bold').fontSize(12).fillColor(INK).text(p.doctor.name);
@@ -43,7 +43,7 @@ export async function renderPrescriptionPdf(p: PrescriptionDto, a: AppointmentDt
   doc.moveDown(0.6);
   doc.font('Helvetica').fontSize(10).fillColor(INK);
   doc.text(`Patient: ${p.patientName}`);
-  doc.text(`Consultation: ${formatHospitalDate(consulted)}, ${hospitalTimeOf(consulted)}`);
+  doc.text(`${a.mode === 'video' ? 'Consultation' : 'Visit'}: ${formatHospitalDate(consulted)}, ${hospitalTimeOf(consulted)}`);
   doc.text(`Prescription issued: ${formatHospitalDate(new Date(p.issuedAt))}${p.version > 1 ? ` (amended, version ${p.version})` : ''}`);
   rule();
 
@@ -87,7 +87,7 @@ export async function renderPrescriptionPdf(p: PrescriptionDto, a: AppointmentDt
     .fontSize(8)
     .fillColor(MUTED)
     .text(
-      `Digitally issued by ${p.doctor.name} after an online video consultation. Prescription ID ${p.id}. In an emergency, visit the nearest hospital.`,
+      `Digitally issued by ${p.doctor.name} after ${a.mode === 'video' ? 'an online video consultation' : 'a hospital visit'}. Prescription ID ${p.id}. In an emergency, visit the nearest hospital.`,
       left,
       doc.y,
       { width },

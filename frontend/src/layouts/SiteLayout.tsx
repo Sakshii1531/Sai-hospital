@@ -7,12 +7,14 @@ import { PageLoader } from '@/components/feedback';
 import { FacebookIcon, InstagramIcon, LinkedinIcon, XIcon } from '@/components/icons/SocialIcons';
 import { Avatar, buttonStyles, Spinner } from '@/components/ui';
 import { useAuth, useLogout } from '@/features/auth';
+import { BranchMenu } from '@/features/branches';
 import { NotificationsBell } from '@/features/inbox';
 import { useDepartments } from '@/features/departments';
 import { usePublicFaqs } from '@/features/faqs';
 import { NewsletterForm } from '@/features/newsletter';
 import { useContacts, useSiteName, useSiteSettings } from '@/features/settings';
 import { ContactBar } from '@/features/support';
+import { useDismiss } from '@/hooks/use-dismiss';
 import { useIsDesktop } from '@/hooks/use-media-query';
 import { cn } from '@/lib/cn';
 import { mediaUrl } from '@/lib/media';
@@ -57,7 +59,7 @@ export function Logo({ light = false }: { light?: boolean }) {
 
 /**
  * The public hospital website, and on desktop a signed-in patient's pages too (see AccountLayout).
- * - desktop (lg and up): a premium website: contact strip, floating pill header with the full
+ * - desktop (lg and up): a premium website: strip with the branch and contacts, floating pill header with the full
  *   menu and account menu, spacious sections; Home ends with the full footer, inner pages with a
  *   slim copyright strip;
  * - phones and tablets: the mobile app (MobileShell): app bar, bottom tab bar, no website chrome.
@@ -75,7 +77,7 @@ export function SiteLayout() {
 
   return (
     <div className="theme-site flex min-h-dvh flex-col bg-brand-50/50 text-slate-900">
-      <ContactBar />
+      <ContactBar start={<BranchMenu />} />
       <SiteHeader />
       <main className="flex-1">
         <Suspense fallback={<PageLoader />}>
@@ -176,19 +178,7 @@ function AccountMenu() {
     setOpenPath(pathname);
     setOpen(false);
   }
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    document.addEventListener('mousedown', onDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
+  useDismiss(ref, open, setOpen);
 
   if (!user) return null;
   const inAccount = accountNav.some((item) => pathname.startsWith(item.to));

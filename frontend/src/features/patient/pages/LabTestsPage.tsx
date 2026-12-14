@@ -20,15 +20,13 @@ import { EmptyState, QueryState } from '@/components/feedback';
 import { Button, Modal, PageHeader, StickyActionBar } from '@/components/ui';
 import { formatTurnaround, useDiagnosticCategories, useDiagnosticTests } from '@/features/diagnostics';
 import { useAuth } from '@/features/auth';
-import { BranchBar, useSelectedBranch } from '@/features/branches';
+import { BranchBar, useBranchPicked, useSelectedBranch } from '@/features/branches';
 import { addDoctorPath } from '@/features/combined-booking';
-import { LabOrderForm } from '@/features/lab-orders';
+import { LabOrderForm, orderTestsState, readBasket, saveBasket } from '@/features/lab-orders';
 import { orUndefined, useListParams } from '@/hooks/use-list-params';
 import { cn } from '@/lib/cn';
 import { formatCurrency } from '@/lib/format';
 import type { DiagnosticTest } from '@/types/api';
-
-const BASKET_KEY = 'lab-test-basket';
 
 function CategoryTabs({
   categories,
@@ -153,6 +151,7 @@ export function LabTestsPage() {
   const { page, get, set } = useListParams();
   const categories = useDiagnosticCategories();
   const selection = useSelectedBranch();
+  useBranchPicked(() => set({ page: 1 }));
   const query = useDiagnosticTests(
     {
       page,
@@ -168,17 +167,13 @@ export function LabTestsPage() {
   const { user } = useAuth();
   const isPatient = user?.role === 'patient';
   // Kept for the tab's session, so a visitor who signs in to order comes back to the same basket.
-  const [basket, setBasket] = useState<DiagnosticTest[]>(() => {
-    try {
-      return JSON.parse(sessionStorage.getItem(BASKET_KEY) ?? '[]') as DiagnosticTest[];
-    } catch {
-      return [];
-    }
-  });
-  useEffect(() => {
-    sessionStorage.setItem(BASKET_KEY, JSON.stringify(basket));
-  }, [basket]);
-  const [ordering, setOrdering] = useState<'choose' | 'visit' | null>(null);
+  const [basket, setBasket] = useState<DiagnosticTest[]>(readBasket);
+  useEffect(() => saveBasket(basket), [basket]);
+  // "Book these tests" on a prescription arrives with the basket filled, ready to choose how.
+  const prescribed = orderTestsState(location.state);
+  const [ordering, setOrdering] = useState<'choose' | 'visit' | null>(
+    prescribed && basket.length ? 'choose' : null,
+  );
   const atHome = basket.filter((t) => t.homeCollection);
   const notAtHome = basket.filter((t) => !t.homeCollection);
   const inBasket = (id: string) => basket.some((t) => t.id === id);
@@ -193,7 +188,7 @@ export function LabTestsPage() {
         description="Blood tests, scans and more, with prices and how to prepare."
       />
       <SearchInput value={get('search')} onChange={(search) => set({ search })} placeholder="Search tests" />
-      <BranchBar selection={selection} onChange={() => set({ page: 1 })} />
+      <BranchBar selection={selection} />
       <CategoryTabs
         categories={categories.data ?? []}
         value={get('category')}
@@ -280,6 +275,7 @@ export function LabTestsPage() {
         <LabOrderForm
           forPatient
           initialTests={basket}
+          initialFamilyMemberId={prescribed?.familyMemberId}
           onCancel={() => setOrdering(null)}
           onDone={(order) => {
             setBasket([]);

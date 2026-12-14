@@ -32,12 +32,14 @@ const STATUS_LABEL: Record<PaymentDto['status'], string> = {
 /** Only paid payments have a receipt. */
 export const hasReceipt = (p: PaymentDto) => p.status === 'paid' || p.status === 'refund_due';
 
-// The PDF's built-in fonts have no ₹ sign, so amounts print as "Rs. 1,200".
-const rupees = (amount: number) => `Rs. ${amount.toLocaleString('en-IN')}`;
+// The PDF's built-in fonts have no ₹ sign, so the column headings say "Rs." and amounts print as "1,200.00".
+const money = (amount: number) =>
+  amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 const INK = '#0f172a';
 const MUTED = '#64748b';
-const LINE = '#e2e8f0';
+const BORDER = '#94a3b8';
+const SHADE = '#eef4f4';
 const BRAND = '#0f766e';
 
 const ONES = [
@@ -91,7 +93,9 @@ export async function invoiceContext(p: PaymentDto): Promise<InvoiceContext> {
   if (p.branch) {
     const branch = await branchService.getById(p.branch.id).catch(() => null);
     if (branch) {
-      lines.push(`${branch.name}, ${branch.address}, ${branch.city}`);
+      // The city only when the address doesn't already name it.
+      const named = branch.address.toLowerCase().includes(branch.city.toLowerCase());
+      lines.push([branch.name, branch.address, ...(named ? [] : [branch.city])].join(', '));
       if (branch.phone) lines.push(`Branch phone: ${branch.phone}`);
     }
   }
@@ -122,11 +126,23 @@ export async function invoiceContext(p: PaymentDto): Promise<InvoiceContext> {
   };
 }
 
-/** A one-page A4 invoice for a paid payment (patient copy). */
+// Page geometry, in points. The PDF margin is 0 and everything is placed here, so pdfkit never
+// starts a page by itself.
+const MARGIN = 36;
+const PAD = 8;
+
+type Cell = { text: string; x: number; width: number; align?: 'left' | 'right' | 'center' };
+
+/**
+ * The patient's copy of the invoice, A4: letterhead, patient and invoice details in boxes, a ruled
+ * table of charges, totals, terms and signatory. Long bills continue on more pages, each with the
+ * frame, the table heading and "Page x of y".
+ */
 export function renderReceiptPdf(p: PaymentDto, inv: InvoiceContext): Promise<Buffer> {
   const doc = new PDFDocument({
     size: 'A4',
-    margin: 50,
+    margin: 0,
+    bufferPages: true, // page numbers are written once the number of pages is known
     info: { Title: `Invoice ${p.receiptNo}`, Author: inv.hospitalName },
   });
   const chunks: Buffer[] = [];
@@ -136,146 +152,211 @@ export function renderReceiptPdf(p: PaymentDto, inv: InvoiceContext): Promise<Bu
     doc.on('error', reject);
   });
 
-  const left = doc.page.margins.left;
-  const width = doc.page.width - left - doc.page.margins.right;
-  const right = left + width;
-  const rule = (y: number, color = LINE) => doc.moveTo(left, y).lineTo(right, y).strokeColor(color).lineWidth(1).stroke();
+  const left = MARGIN;
+  const right = doc.page.width - MARGIN;
+  const width = right - left;
+  const frameBottom = doc.page.height - MARGIN - 14; // the page number goes under the frame
+  const regular = (size: number, color = INK) => doc.font('Helvetica').fontSize(size).fillColor(color);
+  const bold = (size: number, color = INK) => doc.font('Helvetica-Bold').fontSize(size).fillColor(color);
+  const hLine = (y: number, from = left, to = right) =>
+    doc.moveTo(from, y).lineTo(to, y).strokeColor(BORDER).lineWidth(0.75).stroke();
+  const vLine = (x: number, top: number, bottom: number) =>
+    doc.moveTo(x, top).lineTo(x, bottom).strokeColor(BORDER).lineWidth(0.75).stroke();
 
-  // Header: hospital on the left, INVOICE and status on the right.
-  doc.rect(0, 0, doc.page.width, 6).fill(BRAND);
-  doc.fillColor(INK).font('Helvetica-Bold').fontSize(22).text('INVOICE', left, 40, { width, align: 'right' });
-  doc
-    .font('Helvetica-Bold')
-    .fontSize(10)
-    .fillColor(p.status === 'paid' ? '#047857' : '#b45309')
-    .text(STATUS_LABEL[p.status], left, 68, { width, align: 'right' });
-  doc.fillColor(BRAND).font('Helvetica-Bold').fontSize(18).text(inv.hospitalName, left, 40, { width: width - 150 });
-  doc.font('Helvetica').fontSize(9).fillColor(MUTED);
-  for (const line of inv.lines) doc.text(line, { width: width - 150 });
+  // --- Letterhead
+  let y = MARGIN + 16;
+  bold(19, BRAND).text(inv.hospitalName, left + PAD, y, { width: width - 2 * PAD, align: 'center' });
+  y = doc.y + 3;
+  regular(9, MUTED);
+  for (const line of inv.lines) {
+    doc.text(line, left + PAD, y, { width: width - 2 * PAD, align: 'center' });
+    y = doc.y + 1.5;
+  }
+  y += 9;
+  doc.rect(left, y, width, 23).fill(BRAND);
+  bold(11.5, '#ffffff').text('INVOICE', left, y + 7, { width, align: 'center', characterSpacing: 1.5 });
+  bold(9, '#ffffff').text(STATUS_LABEL[p.status], left, y + 8, { width: width - PAD, align: 'right' });
+  y += 23;
 
-  const headerBottom = Math.max(doc.y, 84) + 14;
-  rule(headerBottom);
-
-  // Billed to (left) and invoice details (right).
-  const colTop = headerBottom + 14;
-  const half = width / 2 - 10;
-  doc.font('Helvetica-Bold').fontSize(8).fillColor(MUTED).text('BILLED TO', left, colTop);
-  doc.moveDown(0.4);
-  doc.font('Helvetica-Bold').fontSize(11).fillColor(INK).text(inv.billTo.name, { width: half });
-  doc.font('Helvetica').fontSize(9.5).fillColor(INK);
-  if (inv.billTo.phone) doc.text(`Phone: ${inv.billTo.phone}`, { width: half });
-  if (inv.billTo.email) doc.text(`Email: ${inv.billTo.email}`, { width: half });
-  if (inv.billTo.address) doc.fillColor(MUTED).text(inv.billTo.address, { width: half });
-  const leftBottom = doc.y;
-
+  // --- Patient (left box) and invoice (right box), as label / value rows
+  const middle = left + width / 2;
   const paidAt = p.paidAt ? new Date(p.paidAt) : new Date(p.createdAt);
-  const facts: [string, string][] = [
-    ['Invoice no.', p.receiptNo],
-    ['Date', `${formatHospitalDate(paidAt)}, ${hospitalTimeOf(paidAt)}`],
-    ...inv.facts,
-    ['Payment', METHOD_LABEL[p.method]],
-    ...(p.razorpayPaymentId ? ([['Transaction id', p.razorpayPaymentId]] as [string, string][]) : []),
+  const box = (title: string, rows: [string, string][], x: number, labelWidth: number) => {
+    doc.rect(x, y, width / 2, 18).fill(SHADE);
+    bold(8.5, BRAND).text(title, x + PAD, y + 5.5);
+    let rowY = y + 25;
+    for (const [label, value] of rows) {
+      regular(9, MUTED).text(label, x + PAD, rowY, { width: labelWidth });
+      const valueX = x + PAD + labelWidth;
+      regular(9).text(':', valueX, rowY);
+      doc.text(value, valueX + 9, rowY, { width: width / 2 - labelWidth - 9 - 2 * PAD });
+      rowY = doc.y + 4;
+    }
+    return rowY + 3;
+  };
+  const detailsTop = y;
+  const detailsBottom = Math.max(
+    box(
+      'PATIENT DETAILS',
+      [
+        ['Name', inv.billTo.name],
+        ...(inv.billTo.phone ? ([['Phone', inv.billTo.phone]] as [string, string][]) : []),
+        ...(inv.billTo.email ? ([['Email', inv.billTo.email]] as [string, string][]) : []),
+        ...(inv.billTo.address ? ([['Address', inv.billTo.address]] as [string, string][]) : []),
+      ],
+      left,
+      48,
+    ),
+    box(
+      'INVOICE DETAILS',
+      [
+        ['Invoice no.', p.receiptNo],
+        ['Invoice date', `${formatHospitalDate(paidAt)}, ${hospitalTimeOf(paidAt)}`],
+        ...inv.facts,
+      ],
+      middle,
+      76,
+    ),
+  );
+  vLine(middle, detailsTop, detailsBottom);
+  hLine(detailsTop + 18);
+  y = detailsBottom;
+
+  // --- Charges
+  const qtyX = right - 222;
+  const rateX = right - 180;
+  const amountX = right - 92;
+  const itemX = left + 38;
+  const columnLines = [itemX, qtyX, rateX, amountX];
+  const itemWidth = qtyX - itemX - 2 * PAD;
+  const cells = (no: string, qty: string, rate: string, amount: string): Cell[] => [
+    { text: no, x: left, width: itemX - left, align: 'center' },
+    { text: qty, x: qtyX, width: rateX - qtyX, align: 'center' },
+    { text: rate, x: rateX, width: amountX - rateX - PAD, align: 'right' },
+    { text: amount, x: amountX, width: right - amountX - PAD, align: 'right' },
   ];
-  const factsLeft = left + width / 2 + 10;
-  const factLabel = 85;
-  let y = colTop;
-  for (const [label, value] of facts) {
-    doc.font('Helvetica').fontSize(9).fillColor(MUTED).text(label, factsLeft, y, { width: factLabel });
-    doc
-      .font('Helvetica')
-      .fillColor(INK)
-      .text(value, factsLeft + factLabel, y, { width: right - factsLeft - factLabel });
-    y = doc.y + 4;
+  const write = (row: Cell[], top: number) => {
+    for (const c of row) doc.text(c.text, c.x, top, { width: c.width, align: c.align });
+  };
+  const tableHead = () => {
+    doc.rect(left, y, width, 21).fill(SHADE);
+    bold(8.5);
+    doc.text('PARTICULARS', itemX + PAD, y + 7);
+    write(cells('S.NO.', 'QTY', 'RATE (Rs.)', 'AMOUNT (Rs.)'), y + 7);
+    hLine(y);
+    hLine(y + 21);
+    for (const x of columnLines) vLine(x, y, y + 21);
+    y += 21;
+  };
+  const nextPage = () => {
+    doc.addPage();
+    y = MARGIN;
+  };
+
+  tableHead();
+  let serial = 0;
+  for (const item of inv.items) {
+    bold(9.5);
+    let height = doc.heightOfString(item.description, { width: itemWidth });
+    if (item.detail) height += regular(8.5).heightOfString(item.detail, { width: itemWidth }) + 1.5;
+    height += 13;
+    if (y + height > frameBottom) {
+      nextPage();
+      tableHead();
+    }
+    bold(9.5).text(item.description, itemX + PAD, y + 7, { width: itemWidth });
+    if (item.detail) regular(8.5, MUTED).text(item.detail, itemX + PAD, doc.y + 1.5, { width: itemWidth });
+    regular(9.5);
+    // A discount line of a combined bill takes money off: it isn't a numbered item with a rate.
+    if (item.amount < 0) write(cells('', '', '', money(item.amount)), y + 7);
+    else write(cells(String(++serial), '1', money(item.amount), money(item.amount)), y + 7);
+    for (const x of columnLines) vLine(x, y, y + height);
+    y += height;
+    hLine(y);
   }
 
-  // Items
-  const tableTop = Math.max(leftBottom, y) + 22;
-  const amountWidth = 90;
-  doc.rect(left, tableTop, width, 22).fill('#f1f5f9');
-  doc.font('Helvetica-Bold').fontSize(8.5).fillColor(MUTED);
-  doc.text('#', left + 10, tableTop + 7);
-  doc.text('DESCRIPTION', left + 34, tableTop + 7);
-  doc.text('AMOUNT', right - amountWidth - 10, tableTop + 7, { width: amountWidth, align: 'right' });
+  // --- Totals (right), amount in words and payment (left). Kept together with what follows.
+  const sums: [string, string, boolean?][] = [
+    ...(inv.adjustments.length > 0
+      ? ([
+          ['Subtotal', money(inv.items.reduce((sum, i) => sum + i.amount, 0))],
+          ...inv.adjustments.map((a) => [a.label, money(a.amount)]),
+        ] as [string, string][])
+      : []),
+    ['Total amount', money(p.amount), true],
+    ['Amount paid', money(p.amount)],
+    ['Balance due', money(0)],
+  ];
+  const closing = 22 * sums.length + 190;
+  if (y + closing > frameBottom) nextPage();
 
-  y = tableTop + 30;
-  inv.items.forEach((item, i) => {
-    if (y > doc.page.height - 220) {
-      doc.addPage();
-      y = doc.page.margins.top;
-    }
-    doc.font('Helvetica').fontSize(10).fillColor(MUTED).text(String(i + 1), left + 10, y);
-    doc
-      .font('Helvetica-Bold')
-      .fillColor(INK)
-      .text(item.description, left + 34, y, { width: width - amountWidth - 60 });
-    if (item.detail) doc.font('Helvetica').fontSize(8.5).fillColor(MUTED).text(item.detail, { width: width - amountWidth - 60 });
-    const bottom = doc.y;
-    doc
-      .font('Helvetica')
-      .fontSize(10)
-      .fillColor(INK)
-      .text(rupees(item.amount), right - amountWidth - 10, y, { width: amountWidth, align: 'right' });
-    y = Math.max(bottom, y + 12) + 8;
-    rule(y);
-    y += 8;
+  const totalsTop = y;
+  const totalsX = qtyX;
+  sums.forEach(([label, value, strong], n) => {
+    if (strong) doc.rect(totalsX, y, right - totalsX, 22).fill(SHADE);
+    const font = strong ? bold : regular;
+    font(strong ? 10.5 : 9.5).text(label, totalsX + PAD, y + 7, { width: amountX - totalsX - PAD, lineBreak: false, ellipsis: true });
+    font(strong ? 10.5 : 9.5).text(value, amountX, y + 7, { width: right - amountX - PAD, align: 'right' });
+    y += 22;
+    if (n < sums.length - 1) hLine(y, totalsX);
   });
 
-  // Totals, right-aligned under the amount column.
-  const sumLeft = right - 250;
-  const sumRow = (label: string, value: string, bold = false) => {
-    doc
-      .font(bold ? 'Helvetica-Bold' : 'Helvetica')
-      .fontSize(bold ? 11.5 : 10)
-      .fillColor(bold ? INK : MUTED)
-      .text(label, sumLeft, y, { width: 150 });
-    doc.fillColor(INK).text(value, right - amountWidth - 10, y, { width: amountWidth, align: 'right' });
-    y = doc.y + 6;
-  };
-  y += 2;
-  if (inv.adjustments.length > 0) {
-    sumRow('Subtotal', rupees(inv.items.reduce((sum, i) => sum + i.amount, 0)));
-    for (const a of inv.adjustments) sumRow(a.label, a.amount < 0 ? `- ${rupees(-a.amount)}` : rupees(a.amount));
-    doc.moveTo(sumLeft, y).lineTo(right, y).strokeColor(LINE).stroke();
-    y += 8;
-  }
-  sumRow('Total', rupees(p.amount), true);
-  sumRow('Amount paid', rupees(p.amount));
-  sumRow('Balance due', rupees(0));
-
-  doc
-    .font('Helvetica')
-    .fontSize(9)
-    .fillColor(MUTED)
-    .text(`Amount in words: Rupees ${amountInWords(p.amount)} Only`, left, y + 10, { width });
+  const noteWidth = totalsX - left - 2 * PAD;
+  regular(8.5, MUTED).text('Amount in words', left + PAD, totalsTop + 8, { width: noteWidth });
+  bold(9.5).text(`Rupees ${amountInWords(p.amount)} Only`, left + PAD, doc.y + 2, { width: noteWidth });
+  regular(8.5, MUTED).text('Payment', left + PAD, doc.y + 8, { width: noteWidth });
+  regular(9.5).text(METHOD_LABEL[p.method], left + PAD, doc.y + 2, { width: noteWidth });
+  regular(8.5, MUTED);
+  for (const line of [
+    p.razorpayPaymentId && `Transaction id: ${p.razorpayPaymentId}`,
+    p.recordedBy && `Received by: ${p.recordedBy.name}`,
+    p.note && `Reference: ${p.note.slice(0, 120)}`,
+  ])
+    if (line) doc.text(line, left + PAD, doc.y + 2.5, { width: noteWidth });
+  const totalsBottom = Math.max(y, doc.y + 8);
+  vLine(totalsX, totalsTop, totalsBottom);
+  hLine(totalsBottom);
+  y = totalsBottom;
 
   if (p.status === 'refund_due') {
-    doc.moveDown(1);
-    doc
-      .fontSize(9)
-      .fillColor('#b45309')
-      .text('This item had already been paid. This payment will be refunded to the original method.', left);
-  }
-  if (p.note) {
-    doc.moveDown(1);
-    doc.fontSize(9).fillColor(MUTED).text(`Note: ${p.note}`, left);
+    regular(9, '#b45309').text(
+      'This item had already been paid. This payment will be refunded to the original method.',
+      left + PAD,
+      y + 8,
+      { width: width - 2 * PAD },
+    );
+    y = doc.y + 8;
+    hLine(y);
   }
 
-  // Footer
-  const footerY = doc.page.height - doc.page.margins.bottom - 28;
-  rule(footerY - 8);
-  doc
-    .fontSize(8)
-    .fillColor(MUTED)
-    .text('Thank you for choosing us. All amounts are in Indian rupees (INR).', left, footerY, {
-      width,
-      align: 'center',
-      lineBreak: false,
-    })
-    .text('This is a computer-generated invoice and does not need a signature.', left, footerY + 12, {
-      width,
-      align: 'center',
-      lineBreak: false,
-    });
+  // --- Terms and signatory, at the foot of the last page
+  const footTop = frameBottom - 84;
+  hLine(footTop);
+  vLine(middle, footTop, frameBottom);
+  bold(8.5).text('Terms', left + PAD, footTop + 8);
+  regular(8, MUTED);
+  [
+    'All amounts are in Indian rupees (INR).',
+    'Please keep this invoice and show it at the hospital when asked.',
+    'This is a computer-generated invoice, valid without a signature.',
+  ].forEach((term, n) =>
+    doc.text(`${n + 1}.  ${term}`, left + PAD, doc.y + 3, { width: width / 2 - 2 * PAD }),
+  );
+  bold(9).text(`For ${inv.hospitalName}`, middle + PAD, footTop + 8, { width: width / 2 - 2 * PAD, align: 'right' });
+  regular(8.5, MUTED).text('Authorised signatory', middle + PAD, frameBottom - 17, {
+    width: width / 2 - 2 * PAD,
+    align: 'right',
+  });
+
+  // --- Frame and page number on every page
+  const { count } = doc.bufferedPageRange();
+  for (let i = 0; i < count; i++) {
+    doc.switchToPage(i);
+    doc.rect(left, MARGIN, width, frameBottom - MARGIN).strokeColor(BORDER).lineWidth(1).stroke();
+    regular(8, MUTED)
+      .text(p.receiptNo, left, frameBottom + 5, { width, align: 'left' })
+      .text(`Page ${i + 1} of ${count}`, left, frameBottom + 5, { width, align: 'right' });
+  }
 
   doc.end();
   return done;

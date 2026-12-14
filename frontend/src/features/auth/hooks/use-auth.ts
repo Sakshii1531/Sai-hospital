@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 
 import { refreshSession } from '@/lib/api-client';
+import { stopPush } from '@/lib/push';
 import { listenForSessionChanges, shareSession, shareSignOut } from '@/lib/session-sync';
 import { useAuthStore, type Session } from '@/stores/auth-store';
 import type { Permission } from '@/types/api';
@@ -52,7 +53,11 @@ export function useLogout() {
   const queryClient = useQueryClient();
   const clearSession = useAuthStore((s) => s.clearSession);
   return useMutation({
-    mutationFn: authApi.logout,
+    mutationFn: async () => {
+      // While still signed in: nothing of this account may pop up on the device afterwards.
+      await stopPush();
+      await authApi.logout();
+    },
     // Log out locally even if the request fails.
     onSettled: () => {
       clearSession();

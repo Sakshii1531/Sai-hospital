@@ -21,7 +21,6 @@ import {
   joinRoomSchema,
   listConsultationsQuerySchema,
   myConsultationsQuerySchema,
-  myPrescriptionsQuerySchema,
   pollRoomSchema,
   rescheduleConsultationSchema,
   savePrescriptionSchema,
@@ -70,13 +69,6 @@ teleconsultRouter.patch(
   c.updateSettings,
 );
 teleconsultRouter.get('/me/doctor', requireAnyPermission('teleconsult.view', 'teleconsult.conduct'), c.myDoctor);
-
-teleconsultRouter.get(
-  '/prescriptions/mine',
-  authorize('patient'),
-  validate({ query: myPrescriptionsQuerySchema }),
-  c.myPrescriptions,
-);
 
 teleconsultRouter.post(
   '/consultations',

@@ -12,6 +12,17 @@ export const PERMISSION_GROUPS = [
     permissions: [{ key: 'dashboard.view', label: 'View the dashboard' }],
   },
   {
+    module: 'front_desk',
+    label: 'Front desk (reception)',
+    permissions: [
+      {
+        // Never combined with other permissions (see roleService): those show every branch.
+        key: 'front_desk.use',
+        label: "Work at the front desk of one branch: today's arrivals, walk-ins, check-in and counter payments",
+      },
+    ],
+  },
+  {
     module: 'appointments',
     label: 'Appointments & queue',
     permissions: [
@@ -30,7 +41,8 @@ export const PERMISSION_GROUPS = [
       },
       {
         key: 'teleconsult.conduct',
-        label: 'Run video consultations and write prescriptions (accounts linked to a doctor)',
+        label:
+          'See own patients: live queue, medical history, prescriptions and video consultations (accounts linked to a doctor)',
       },
     ],
   },

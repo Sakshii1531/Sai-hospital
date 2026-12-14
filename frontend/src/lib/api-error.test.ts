@@ -36,6 +36,12 @@ describe('toApiError', () => {
     expect(error).toMatchObject({ status: 0, code: 'NETWORK_ERROR' });
   });
 
+  it('says the server is down when only the proxy answers', () => {
+    const error = toApiError(axiosErrorWith(502, ''));
+    expect(error).toMatchObject({ status: 502, code: 'NETWORK_ERROR' });
+    expect(error.message).toMatch(/server is not responding/i);
+  });
+
   it('falls back to a generic error for anything else', () => {
     expect(toApiError(new Error('boom')).code).toBe('UNKNOWN_ERROR');
   });

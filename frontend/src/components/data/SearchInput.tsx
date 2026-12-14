@@ -7,11 +7,14 @@ export function SearchInput({
   onChange,
   placeholder = 'Search…',
   delay = 300,
+  maxLength = 100,
 }: {
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
   delay?: number;
+  /** The longest search the API takes (100 for most lists). */
+  maxLength?: number;
 }) {
   const [draft, setDraft] = useState(value);
 
@@ -28,6 +31,7 @@ export function SearchInput({
         type="search"
         aria-label={placeholder}
         placeholder={placeholder}
+        maxLength={maxLength}
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
         className="min-w-0 flex-1 bg-transparent text-sm outline-none"

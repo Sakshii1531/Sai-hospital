@@ -16,6 +16,7 @@ export function toUserDto(user: User): UserDto {
     ...(user.mobile && { mobile: user.mobile }),
     role: user.role,
     ...(user.roleId && { roleId: user.roleId.toString() }),
+    ...(user.branchId && { branchId: user.branchId.toString() }),
     isActive: user.isActive,
     ...(user.phone && { phone: user.phone }),
     ...(user.dateOfBirth && { dateOfBirth: user.dateOfBirth }),
@@ -47,6 +48,11 @@ export const userService = {
     return toUserDto(user);
   },
 
+  /** Several at once, by id, for lists. */
+  async getByIds(ids: string[]): Promise<Map<string, UserDto>> {
+    return new Map((await userRepository.findByIds(ids)).map((u) => [u._id.toString(), toUserDto(u)]));
+  },
+
   async list({ page, limit, role, search }: ListUsersQuery) {
     const { items, total } = await userRepository.list({ role, search }, { page, limit });
     return { items: items.map(toUserDto), meta: buildPaginationMeta({ page, limit }, total) };
@@ -74,6 +80,13 @@ export const userService = {
     if (!legacy) return null;
     const claimed = await userRepository.setMobile(legacy._id.toString(), mobile, legacy.phone ? undefined : displayPhone);
     return claimed ? toUserDto(claimed) : null;
+  },
+
+  /** The same patient, only looked up: nothing is claimed, as nobody proved the number is theirs. */
+  async lookupPatientByMobile(mobile: string): Promise<UserDto | null> {
+    const user =
+      (await userRepository.findByMobile(mobile)) ?? (await userRepository.findLegacyPatientByPhone(mobile));
+    return user?.role === 'patient' ? toUserDto(user) : null;
   },
 
   /** Own profile: "" clears a field, an omitted field is left as it is. */
@@ -209,13 +222,20 @@ export const userService = {
     return { items: items.map(toUserDto), meta: buildPaginationMeta(query, total) };
   },
 
-  /** A staff account's admin fields (not their own profile fields). */
-  async updateStaff(id: string, set: { name?: string; roleId?: string; isActive?: boolean; phone?: string }) {
-    const { roleId, ...rest } = set;
+  /** A staff account's admin fields (not their own profile fields). A `branchId` of null clears it. */
+  async updateStaff(
+    id: string,
+    set: { name?: string; roleId?: string; branchId?: string | null; isActive?: boolean; phone?: string },
+  ) {
+    const { roleId, branchId, ...rest } = set;
     const user = await userRepository.update(
       id,
-      { ...rest, ...(roleId && { roleId: new Types.ObjectId(roleId) }) },
-      [],
+      {
+        ...rest,
+        ...(roleId && { roleId: new Types.ObjectId(roleId) }),
+        ...(branchId && { branchId: new Types.ObjectId(branchId) }),
+      },
+      branchId === null ? ['branchId'] : [],
     );
     if (!user) throw AppError.notFound('User not found');
     return toUserDto(user);

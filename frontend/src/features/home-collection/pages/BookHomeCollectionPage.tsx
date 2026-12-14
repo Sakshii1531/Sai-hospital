@@ -12,16 +12,19 @@ import {
 } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
+import { z } from 'zod';
 
 import { SearchInput } from '@/components/data';
-import { Alert, Button, PageHeader, SelectField, Spinner, TextAreaField, TextField } from '@/components/ui';
+import { Alert, BirthDateField, Button, PageHeader, SelectField, Spinner, TextAreaField, TextField } from '@/components/ui';
 import { useAuth } from '@/features/auth';
 import { formatTurnaround, useDiagnosticTests } from '@/features/diagnostics';
 import { ForWhomPicker, useFamily } from '@/features/family';
 import { payPath, usePaymentConfig } from '@/features/payments';
+import { useFieldErrors } from '@/hooks/use-field-errors';
 import { getErrorMessage } from '@/lib/api-error';
 import { cn } from '@/lib/cn';
 import { formatCurrency, formatDate, formatTimeOfDay } from '@/lib/format';
+import { birthDate, personName, phoneNumber, pincodeText, titleText } from '@/lib/schemas';
 import type { DiagnosticTest } from '@/types/api';
 
 import {
@@ -44,6 +47,33 @@ const GENDERS = [
   { value: 'male', label: 'Male' },
   { value: 'other', label: 'Other' },
 ];
+
+const MAX_TESTS = 30;
+
+const detailsSchema = z.object({
+  name: personName,
+  phone: phoneNumber,
+  gender: z.enum(['male', 'female', 'other'], 'Choose the gender'),
+  dateOfBirth: birthDate,
+});
+
+const addressSchema = z.object({
+  pincode: pincodeText,
+  label: z.string().trim().min(1, 'Give this address a name').max(30),
+  houseNo: z.string().trim().min(1, 'Enter the house or flat number').max(60),
+  street: z.string().trim().min(1, 'Enter the street').max(120),
+  locality: titleText(2, 80),
+  city: titleText(2, 60),
+  landmark: z.string().trim().max(120).optional(),
+});
+
+/** Why "Continue" is off, for the steps without fields of their own. */
+const STEP_HINTS: Partial<Record<number, string>> = {
+  0: `Choose 1 to ${MAX_TESTS} tests to continue`,
+  3: 'Tick the box to confirm you have read the instructions',
+  4: 'Pick a date and time to continue',
+  5: 'Choose how to pay',
+};
 
 const EMPTY_ADDRESS: AddressInput = { label: 'Home', houseNo: '', street: '', locality: '', city: '', pincode: '', landmark: '' };
 
@@ -117,14 +147,13 @@ export function BookHomeCollectionPage() {
   }, [config.data, paymentConfig.data]);
   const mode = paymentMode || paymentOptions[0]?.value || '';
 
-  const detailsValid =
-    d.name.trim().length >= 2 && /^[+\d][\d\s-]{7,}$/.test(d.phone.trim()) && d.gender !== '' && Boolean(d.dateOfBirth);
-  const newAddressValid =
-    newAddress.houseNo.trim() && newAddress.street.trim() && newAddress.locality.trim() && newAddress.city.trim() && /^\d{6}$/.test(newAddress.pincode);
+  const detailsForm = useFieldErrors(detailsSchema, d);
+  const addressForm = useFieldErrors(addressSchema, newAddress);
   const canContinue = [
-    selected.length > 0,
-    detailsValid,
-    Boolean(saved ? saved.serviceable : newAddressValid && serviceable),
+    selected.length > 0 && selected.length <= MAX_TESTS,
+    // Steps with fields: "Continue" stays on and shows what is missing.
+    true,
+    saved ? saved.serviceable : serviceable !== false,
     acknowledged && quote.isSuccess,
     Boolean(slot.date && slot.slotStart),
     Boolean(mode),
@@ -142,6 +171,12 @@ export function BookHomeCollectionPage() {
   const toggle = (t: DiagnosticTest) => {
     setPicked((p) => ({ ...p, [t.id]: t }));
     setSelected((list) => (list.includes(t.id) ? list.filter((id) => id !== t.id) : [...list, t.id]));
+  };
+
+  const next = () => {
+    if (step === 1 && !detailsForm.validate()) return;
+    if (step === 2 && !saved && (!addressForm.validate() || !serviceable)) return;
+    setStep(step + 1);
   };
 
   const submit = () => {
@@ -297,10 +332,12 @@ export function BookHomeCollectionPage() {
               noun="collection"
             />
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <TextField label="Patient name" value={d.name} onChange={(e) => setDetail({ name: e.target.value })} />
+              <TextField label="Patient name" maxLength={100} error={detailsForm.errors.name} value={d.name} onChange={(e) => setDetail({ name: e.target.value })} />
               <TextField
                 label="Phone"
                 type="tel"
+                maxLength={20}
+                error={detailsForm.errors.phone}
                 value={d.phone}
                 onChange={(e) => setDetail({ phone: e.target.value })}
                 hint="The technician calls this number"
@@ -311,12 +348,13 @@ export function BookHomeCollectionPage() {
                 value={d.gender}
                 onChange={(e) => setDetail({ gender: e.target.value as Details['gender'] })}
                 options={GENDERS}
+                error={detailsForm.errors.gender}
               />
-              <TextField
+              <BirthDateField
                 label="Date of birth"
-                type="date"
+                error={detailsForm.errors.dateOfBirth}
                 value={d.dateOfBirth}
-                onChange={(e) => setDetail({ dateOfBirth: e.target.value })}
+                onChange={(dateOfBirth) => setDetail({ dateOfBirth })}
               />
             </div>
           </>
@@ -380,11 +418,19 @@ export function BookHomeCollectionPage() {
                     maxLength={6}
                     value={newAddress.pincode}
                     onChange={(e) => setNewAddress({ ...newAddress, pincode: e.target.value.replace(/\D/g, '') })}
-                    error={area.data && !area.data.serviceable ? (area.data.message ?? 'We do not collect from this PIN code yet') : undefined}
+                    error={
+                      addressForm.errors.pincode ??
+                      (area.data && !area.data.serviceable
+                        ? (area.data.message ?? 'We do not collect from this PIN code yet')
+                        : area.isError
+                          ? getErrorMessage(area.error)
+                          : undefined)
+                    }
                     hint={area.data?.serviceable ? `We collect in ${area.data.area}, ${area.data.city}` : 'We check if we collect there'}
                   />
                   <TextField
                     label="Save as"
+                    error={addressForm.errors.label}
                     value={newAddress.label}
                     maxLength={30}
                     onChange={(e) => setNewAddress({ ...newAddress, label: e.target.value })}
@@ -392,26 +438,36 @@ export function BookHomeCollectionPage() {
                   />
                   <TextField
                     label="House / flat no."
+                    maxLength={60}
+                    error={addressForm.errors.houseNo}
                     value={newAddress.houseNo}
                     onChange={(e) => setNewAddress({ ...newAddress, houseNo: e.target.value })}
                   />
                   <TextField
                     label="Street"
+                    maxLength={120}
+                    error={addressForm.errors.street}
                     value={newAddress.street}
                     onChange={(e) => setNewAddress({ ...newAddress, street: e.target.value })}
                   />
                   <TextField
                     label="Locality / area"
+                    maxLength={80}
+                    error={addressForm.errors.locality}
                     value={newAddress.locality}
                     onChange={(e) => setNewAddress({ ...newAddress, locality: e.target.value })}
                   />
                   <TextField
                     label="City"
+                    maxLength={60}
+                    error={addressForm.errors.city}
                     value={newAddress.city}
                     onChange={(e) => setNewAddress({ ...newAddress, city: e.target.value })}
                   />
                   <TextField
                     label="Landmark (optional)"
+                    maxLength={120}
+                    error={addressForm.errors.landmark}
                     value={newAddress.landmark ?? ''}
                     onChange={(e) => setNewAddress({ ...newAddress, landmark: e.target.value })}
                   />
@@ -579,6 +635,9 @@ export function BookHomeCollectionPage() {
         )}
       </section>
 
+      {!canContinue && STEP_HINTS[step] && (
+        <p className="text-right text-sm text-slate-500">{STEP_HINTS[step]}</p>
+      )}
       <div className="flex items-center justify-between gap-2">
         {step > 0 ? (
           <Button variant="secondary" onClick={() => setStep(step - 1)}>
@@ -591,7 +650,7 @@ export function BookHomeCollectionPage() {
           </Button>
         )}
         {step < STEPS.length - 1 ? (
-          <Button disabled={!canContinue} onClick={() => setStep(step + 1)}>
+          <Button disabled={!canContinue} isLoading={step === 2 && !saved && area.isFetching} onClick={next}>
             Continue
             <ArrowRight className="size-4" aria-hidden="true" />
           </Button>

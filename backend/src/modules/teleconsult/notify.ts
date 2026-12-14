@@ -43,7 +43,7 @@ async function toPatient(c: C, event: string, title: string, body: string) {
  * The doctor: in their admin-panel inbox (and by email) when a staff account is linked;
  * otherwise by email to the doctor's address, if any. Never throws.
  */
-async function toDoctor(c: C, event: string, title: string, body: string) {
+async function toDoctor(c: C, event: string, title: string, body: string, pushBody?: string) {
   try {
     const doctor = await doctorService.contact(c.doctorId.toString());
     if (!doctor) return;
@@ -53,6 +53,7 @@ async function toDoctor(c: C, event: string, title: string, body: string) {
         event: `teleconsult.${event}`,
         title,
         body,
+        ...(pushBody && { pushBody }),
         link: doctorLink(c._id.toString()),
         refId: c._id.toString(),
         channels: { email: true },
@@ -87,6 +88,7 @@ export const teleconsultNotify = {
       'booked',
       'New video consultation',
       `${n.patientName} booked a video consultation with you for ${when(c)}. Symptoms: ${c.symptoms.slice(0, 200)}`,
+      `${n.patientName} booked a video consultation with you for ${when(c)}.`,
     );
   },
 

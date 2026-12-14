@@ -27,12 +27,12 @@ interface PwaState {
 
 const isBrowser = typeof window !== 'undefined';
 
-const isStandalone = () =>
+export const isStandalone = () =>
   isBrowser &&
   ((typeof window.matchMedia === 'function' && window.matchMedia('(display-mode: standalone)').matches) ||
     Boolean((navigator as Navigator & { standalone?: boolean }).standalone));
 
-const isIOS = () =>
+export const isIOS = () =>
   isBrowser &&
   (/iphone|ipad|ipod/i.test(navigator.userAgent) ||
     // iPadOS 13+ reports itself as a Mac with touch.

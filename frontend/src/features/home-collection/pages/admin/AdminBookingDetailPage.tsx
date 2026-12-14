@@ -1,10 +1,13 @@
 import { CalendarClock, Check, MapPin, Phone, Undo2, UserPlus, X, XCircle } from 'lucide-react';
 import { useState } from 'react';
+import { z } from 'zod';
 import { Link, useParams, useSearchParams } from 'react-router';
 
 import { QueryState } from '@/components/feedback';
 import { Alert, Button, Modal, PageHeader, Panel, Spinner, TextAreaField, TextField } from '@/components/ui';
+import { useFieldErrors } from '@/hooks/use-field-errors';
 import { getErrorMessage } from '@/lib/api-error';
+import { requiredReason, rupeesUpTo } from '@/lib/schemas';
 import { cn } from '@/lib/cn';
 import { contactLine, formatCurrency, formatDate } from '@/lib/format';
 
@@ -105,16 +108,22 @@ function AssignDialog({ booking: b, onClose }: { booking: HomeCollection; onClos
   );
 }
 
+const reasonSchema = z.object({ reason: requiredReason });
+
 function RejectDialog({ booking: b, onClose }: { booking: HomeCollection; onClose: () => void }) {
   const reject = useRejectBooking();
   const [reason, setReason] = useState('');
+  const { errors, validate } = useFieldErrors(reasonSchema, { reason });
   return (
     <Modal open onClose={onClose} title={`Reject ${b.bookingNo}?`}>
       <form
         className="space-y-4"
+        noValidate
         onSubmit={(e) => {
           e.preventDefault();
-          reject.mutate({ id: b.id, reason: reason.trim() }, { onSuccess: onClose });
+          const data = validate();
+          if (!data) return;
+          reject.mutate({ id: b.id, ...data }, { onSuccess: onClose });
         }}
       >
         {reject.isError && <Alert tone="error">{getErrorMessage(reject.error)}</Alert>}
@@ -122,6 +131,7 @@ function RejectDialog({ booking: b, onClose }: { booking: HomeCollection; onClos
           label="Reason (shown to the patient)"
           rows={3}
           maxLength={300}
+          error={errors.reason}
           value={reason}
           onChange={(e) => setReason(e.target.value)}
         />
@@ -132,7 +142,7 @@ function RejectDialog({ booking: b, onClose }: { booking: HomeCollection; onClos
           <Button variant="secondary" onClick={onClose}>
             Close
           </Button>
-          <Button type="submit" variant="danger" disabled={reason.trim().length < 3} isLoading={reject.isPending}>
+          <Button type="submit" variant="danger" isLoading={reject.isPending}>
             Reject booking
           </Button>
         </div>
@@ -146,13 +156,17 @@ function RefundDialog({ booking: b, onClose }: { booking: HomeCollection; onClos
   const max = b.paidAmount - b.refundedAmount;
   const [amount, setAmount] = useState('');
   const [reason, setReason] = useState('');
+  const { errors, validate } = useFieldErrors(reasonSchema.extend({ amount: rupeesUpTo(max) }), { amount, reason });
   return (
     <Modal open onClose={onClose} title="Refund part of the payment">
       <form
         className="space-y-4"
+        noValidate
         onSubmit={(e) => {
           e.preventDefault();
-          refund.mutate({ id: b.id, amount: Number(amount), reason: reason.trim() }, { onSuccess: onClose });
+          const data = validate();
+          if (!data) return;
+          refund.mutate({ id: b.id, ...data }, { onSuccess: onClose });
         }}
       >
         {refund.isError && <Alert tone="error">{getErrorMessage(refund.error)}</Alert>}
@@ -163,6 +177,7 @@ function RefundDialog({ booking: b, onClose }: { booking: HomeCollection; onClos
           max={max}
           value={amount}
           onChange={(e) => setAmount(e.target.value)}
+          error={errors.amount}
           hint={`Up to ${formatCurrency(max)} can still be refunded.`}
         />
         <TextField
@@ -171,16 +186,13 @@ function RefundDialog({ booking: b, onClose }: { booking: HomeCollection; onClos
           value={reason}
           onChange={(e) => setReason(e.target.value)}
           hint="e.g. a test that could not be done"
+          error={errors.reason}
         />
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>
             Close
           </Button>
-          <Button
-            type="submit"
-            disabled={!(Number(amount) > 0 && Number(amount) <= max) || reason.trim().length < 3}
-            isLoading={refund.isPending}
-          >
+          <Button type="submit" isLoading={refund.isPending}>
             Refund
           </Button>
         </div>

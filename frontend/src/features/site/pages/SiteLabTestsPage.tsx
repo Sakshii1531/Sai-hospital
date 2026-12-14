@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import { Pagination, SearchInput } from '@/components/data';
 import { QueryState } from '@/components/feedback';
 import { buttonStyles } from '@/components/ui';
+import { BranchBar, useBranchPicked, useSelectedBranch } from '@/features/branches';
 import { formatTurnaround, useDiagnosticCategories, useDiagnosticTests } from '@/features/diagnostics';
 import { orUndefined, useListParams } from '@/hooks/use-list-params';
 import { cn } from '@/lib/cn';
@@ -17,12 +18,18 @@ import { BannerChip, PageBanner } from '../components/PageBanner';
 export function SiteLabTestsPage() {
   const { page, get, set } = useListParams();
   const categories = useDiagnosticCategories();
-  const query = useDiagnosticTests({
-    page,
-    limit: 12,
-    search: orUndefined(get('search')),
-    category: orUndefined(get('category')),
-  });
+  const selection = useSelectedBranch();
+  useBranchPicked(() => set({ page: 1 }));
+  const query = useDiagnosticTests(
+    {
+      page,
+      limit: 12,
+      search: orUndefined(get('search')),
+      category: orUndefined(get('category')),
+      branchId: orUndefined(selection.branchId),
+    },
+    { enabled: selection.ready },
+  );
   const all = [
     { value: '', label: 'All tests' },
     ...(categories.data ?? []).map((c) => ({ value: c, label: c })),
@@ -80,6 +87,8 @@ export function SiteLabTestsPage() {
         </div>
       </div>
 
+      <BranchBar selection={selection} className="px-1" />
+
       <QueryState
         query={query}
         isEmpty={(d) => d.items.length === 0}
@@ -88,10 +97,10 @@ export function SiteLabTestsPage() {
             <span className="flex size-14 items-center justify-center rounded-2xl bg-brand-50 text-brand-600">
               <SearchX className="size-7" aria-hidden="true" />
             </span>
-            <p className="mt-4 text-base font-semibold text-slate-900">No tests found</p>
+            <p className="mt-4 text-base font-semibold text-slate-900">No tests found at this branch</p>
             <p className="mt-1 max-w-sm text-sm text-slate-500">
               {filtered
-                ? 'Try a different name or category.'
+                ? 'Try a different name or category, or change the branch above.'
                 : 'Tests will appear here once they are added. Please check back soon or contact us.'}
             </p>
             {filtered ? (

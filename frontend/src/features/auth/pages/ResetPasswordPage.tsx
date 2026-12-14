@@ -7,13 +7,14 @@ import { z } from 'zod';
 
 import { Alert, Button, TextField } from '@/components/ui';
 import { applyServerErrors } from '@/lib/form';
+import { newPassword } from '@/lib/schemas';
 
 import { useResetPassword } from '../hooks/use-auth';
 
 const schema = z
   .object({
-    newPassword: z.string().min(8, 'At least 8 characters').max(72),
-    confirmPassword: z.string(),
+    newPassword,
+    confirmPassword: z.string().min(1, 'Type the password again'),
   })
   .refine((v) => v.newPassword === v.confirmPassword, {
     message: 'The passwords do not match',
@@ -37,7 +38,7 @@ export function ResetPasswordPage() {
     handleSubmit,
     setError,
     formState: { errors },
-  } = useForm<Values>({ resolver: zodResolver(schema) });
+  } = useForm<Values>({ resolver: zodResolver(schema), mode: 'onTouched' });
 
   if (!token) {
     return (
@@ -111,6 +112,7 @@ export function ResetPasswordPage() {
           label="New password"
           type={show ? 'text' : 'password'}
           autoComplete="new-password"
+          maxLength={72}
           hint="At least 8 characters"
           icon={<Lock />}
           endAdornment={toggle}
@@ -122,6 +124,7 @@ export function ResetPasswordPage() {
           label="Confirm new password"
           type={show ? 'text' : 'password'}
           autoComplete="new-password"
+          maxLength={72}
           icon={<Lock />}
           className="h-11 rounded-xl lg:h-11"
           error={errors.confirmPassword?.message}

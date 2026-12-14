@@ -8,6 +8,8 @@ import {
   AppointmentActionButton,
   appointmentActions,
   PriorityBadge,
+  TokenTag,
+  VideoTag,
   useSetAppointmentStatus,
 } from '@/features/appointments';
 import { cn } from '@/lib/cn';
@@ -174,19 +176,18 @@ export function TodayAppointments({ items }: { items: AdminOverview['todayAppoin
             );
             return (
               <li key={a.id} className="flex flex-wrap items-center gap-3 py-2.5">
-                <span className="tabular inline-flex h-7 min-w-9 shrink-0 items-center justify-center rounded border border-slate-200 bg-slate-50 px-1.5 font-mono text-xs font-medium text-slate-700">
-                  #{a.token}
-                </span>
+                <TokenTag appointment={a} />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[13px] font-medium">
                     {a.patient.name}
                     <PriorityBadge priority={a.priority} />
+                    {a.mode === 'video' && <VideoTag className="ml-1.5 align-middle" />}
                   </p>
                   <p className="truncate text-xs text-slate-500">
                     {formatTimeOfDay(a.time)} · {a.doctor.name} · {a.department.name}
                   </p>
                 </div>
-                <AppointmentStatusBadge status={a.status} />
+                <AppointmentStatusBadge appointment={a} />
                 {primary && (
                   <AppointmentActionButton
                     action={primary}

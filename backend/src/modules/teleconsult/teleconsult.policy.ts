@@ -57,7 +57,7 @@ export const EXPIRED_DRAFT_HOURS = 24;
 export const MISSED_RESCHEDULE_DAYS = 7;
 
 /** The doctor can amend the prescription for this long after completing the consultation. */
-export const PRESCRIPTION_EDIT_HOURS = 72;
+export const PRESCRIPTION_EDIT_HOURS = 24;
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;

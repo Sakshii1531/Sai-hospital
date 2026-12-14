@@ -2,7 +2,8 @@ import { z } from 'zod';
 
 import { paginationQuerySchema } from '../../core/http/pagination.js';
 import { dateOnlySchema, nameRefSchema, objectIdSchema, timeSchema } from '../../core/http/schemas.js';
-import { MAX_NOTICE_MINUTES, AppointmentSchema } from '../appointments/index.js';
+import { APPOINTMENT_SCOPES, AppointmentSchema, MAX_NOTICE_MINUTES } from '../appointments/index.js';
+import { ForMemberSchema } from '../family/index.js';
 import {
   CONSULTATION_STATUSES,
   PARTICIPANTS,
@@ -146,13 +147,15 @@ export const bookConsultationSchema = z.object({
 export type BookConsultationInput = z.infer<typeof bookConsultationSchema>;
 
 export const myConsultationsQuerySchema = paginationQuerySchema.extend({
-  scope: z.enum(['upcoming', 'past']).default('upcoming'),
+  scope: z.enum(APPOINTMENT_SCOPES).default('upcoming'),
 });
 export type MyConsultationsQuery = z.infer<typeof myConsultationsQuerySchema>;
 
 export const listConsultationsQuerySchema = paginationQuerySchema.extend({
   status: z.enum(CONSULTATION_STATUSES).optional(),
   doctorId: objectIdSchema.optional(),
+  /** The consultation of one appointment (from the Appointments page). */
+  appointmentId: objectIdSchema.optional(),
   /** A hospital-local date. */
   date: dateOnlySchema.optional(),
   /** Consultations whose refund failed (to retry) or must be handed back by hand. */
@@ -252,6 +255,8 @@ const medicineSchema = z.object({
   instructions: z.string().trim().max(300).optional(),
 });
 const testSchema = z.object({
+  /** The test in the hospital's catalogue, so the patient can book it. None when it isn't in there. */
+  testId: objectIdSchema.optional(),
   name: z.string().trim().min(1).max(150),
   instructions: z.string().trim().max(300).optional(),
 });
@@ -271,6 +276,10 @@ export const PrescriptionSchema = z.object({
   consultationId: z.string(),
   appointmentId: z.string(),
   doctor: nameRefSchema,
+  /** The doctor's branch: where the prescribed tests can be booked. */
+  branch: nameRefSchema,
+  /** Who it is for, when it is one of the patient's family members. */
+  forMember: ForMemberSchema.optional(),
   patientName: z.string(),
   diagnosis: z.string(),
   complaints: z.string().optional(),
@@ -285,9 +294,6 @@ export const PrescriptionSchema = z.object({
   consultedAt: z.string(),
 });
 export type PrescriptionDto = z.infer<typeof PrescriptionSchema>;
-
-export const myPrescriptionsQuerySchema = paginationQuerySchema;
-export type MyPrescriptionsQuery = z.infer<typeof myPrescriptionsQuerySchema>;
 
 /** The doctor's view of earlier consultations of the same person. */
 export const PatientHistorySchema = z.object({

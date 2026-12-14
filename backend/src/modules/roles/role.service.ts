@@ -45,6 +45,17 @@ function assertCanGrant(granted: Permission[], actorPermissions: readonly Permis
   }
 }
 
+/**
+ * The front desk works in one branch and sees no clinical details. Every other permission shows all
+ * branches, so a role with both would undo that without anyone noticing.
+ */
+function assertFrontDeskAlone(permissions: Permission[]) {
+  if (permissions.includes('front_desk.use') && permissions.length > 1)
+    throw AppError.badRequest('Front desk access cannot be combined with other permissions', [
+      { path: 'permissions', message: 'Choose front desk access alone, or other permissions without it' },
+    ]);
+}
+
 const NO_ACCESS: AccessDto = { role: null, permissions: [] };
 
 export const roleService = {
@@ -88,8 +99,15 @@ export const roleService = {
     return role;
   },
 
+  /** Whether the role is the front desk's, whose accounts each work at one branch. */
+  async isFrontDesk(roleId: string | undefined) {
+    const role = roleId ? await roleRepository.findById(roleId) : null;
+    return role !== null && !role.isSuperAdmin && permissionsOf(role).includes('front_desk.use');
+  },
+
   async create(input: CreateRoleInput, actorPermissions: readonly Permission[]) {
     const permissions = normalizePermissions(input.permissions);
+    assertFrontDeskAlone(permissions);
     assertCanGrant(permissions, actorPermissions);
     if (await roleRepository.nameTaken(input.name))
       throw AppError.conflict('A role with this name already exists');
@@ -120,6 +138,7 @@ export const roleService = {
     }
     if (input.permissions !== undefined) {
       set.permissions = normalizePermissions(input.permissions);
+      assertFrontDeskAlone(set.permissions);
       // Changing what a role grants, either way, touches only permissions the author holds.
       const before = permissionsOf(existing);
       const changed = PERMISSIONS.filter((p) => before.includes(p) !== set.permissions!.includes(p));

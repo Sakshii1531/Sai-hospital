@@ -7,6 +7,7 @@ import {
   checkoutSchema,
   counterPaymentSchema,
   createBillSchema,
+  itemInvoiceQuerySchema,
   listPaymentsQuerySchema,
   mockCompleteSchema,
   myPaymentsQuerySchema,
@@ -55,6 +56,13 @@ paymentRouter.post(
   authorize('patient'),
   validate({ params: paymentIdParamsSchema, body: mockCompleteSchema }),
   paymentController.completeMock,
+);
+// The invoice of one item, for pages that know the visit or order but not its payment.
+paymentRouter.get(
+  '/invoice.pdf',
+  patientOr('payments.view'),
+  validate({ query: itemInvoiceQuerySchema }),
+  paymentController.itemInvoice,
 );
 // The PDF receipt of a paid payment: a patient's own, or any for admins.
 paymentRouter.get(

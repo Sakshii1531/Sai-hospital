@@ -1,12 +1,25 @@
 import { Upload } from 'lucide-react';
 import { useRef, useState } from 'react';
+import { z } from 'zod';
 
 import { Alert, Button, Modal, TextAreaField } from '@/components/ui';
+import { useFieldErrors } from '@/hooks/use-field-errors';
 import { getErrorMessage } from '@/lib/api-error';
+import { REPORT_ACCEPT, reportFileProblem } from '@/lib/files';
+import { requiredReason } from '@/lib/schemas';
 
 import { useRejectReport, useReleaseReport, useUploadHcReport, type HomeCollection, type HomeReport } from '../api';
 
 const UPLOADABLE: HomeCollection['status'][] = ['at_lab', 'processing', 'recollection_required', 'partial_report', 'completed'];
+
+const rejectSchema = z.object({ note: requiredReason });
+const uploadSchema = z.object({
+  testIds: z.array(z.string()).min(1, 'Choose the tests this report covers'),
+  file: z.instanceof(File, { error: 'Choose the report file' }).superRefine((file, ctx) => {
+    const problem = reportFileProblem(file);
+    if (problem) ctx.addIssue({ code: 'custom', message: problem });
+  }),
+});
 
 /** Release a checked report to the patient, or send it back (kept for the record, never shown). */
 export function ReportReleaseButtons({ report }: { report: Pick<HomeReport, 'id' | 'fileName' | 'status'> }) {
@@ -14,6 +27,7 @@ export function ReportReleaseButtons({ report }: { report: Pick<HomeReport, 'id'
   const reject = useRejectReport();
   const [rejecting, setRejecting] = useState(false);
   const [note, setNote] = useState('');
+  const { errors, validate } = useFieldErrors(rejectSchema, { note });
   if (report.status !== 'uploaded') return null;
 
   return (
@@ -31,17 +45,19 @@ export function ReportReleaseButtons({ report }: { report: Pick<HomeReport, 'id'
             className="space-y-4"
             onSubmit={(e) => {
               e.preventDefault();
-              reject.mutate({ id: report.id, note: note.trim() }, { onSuccess: () => setRejecting(false) });
+              const data = validate();
+              if (!data) return;
+              reject.mutate({ id: report.id, note: data.note }, { onSuccess: () => setRejecting(false) });
             }}
           >
             {reject.isError && <Alert tone="error">{getErrorMessage(reject.error)}</Alert>}
-            <TextAreaField label="What's wrong?" rows={3} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} />
+            <TextAreaField label="What's wrong?" rows={3} error={errors.note} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} />
             <p className="text-xs text-slate-500">The file is kept for the record but never shown to the patient. Upload a corrected one.</p>
             <div className="flex justify-end gap-2">
               <Button variant="secondary" onClick={() => setRejecting(false)}>
                 Back
               </Button>
-              <Button type="submit" variant="danger" disabled={note.trim().length < 3} isLoading={reject.isPending}>
+              <Button type="submit" variant="danger" isLoading={reject.isPending}>
                 Remove report
               </Button>
             </div>
@@ -61,6 +77,7 @@ export function UploadReport({ booking: b }: { booking: HomeCollection }) {
   const open = b.items.filter((i) => !covered.has(i.testId));
   const [tests, setTests] = useState<string[]>([]);
   const [picked, setPicked] = useState<File | null>(null);
+  const { errors, validate } = useFieldErrors(uploadSchema, { testIds: tests, file: picked });
 
   if (!UPLOADABLE.includes(b.status)) return <p className="text-sm text-slate-500">Reports can be added once the samples are at the lab.</p>;
   if (open.length === 0) return null;
@@ -70,9 +87,10 @@ export function UploadReport({ booking: b }: { booking: HomeCollection }) {
       className="space-y-3 rounded-lg border border-dashed border-slate-300 p-3"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!picked || tests.length === 0) return;
+        const data = validate();
+        if (!data) return;
         upload.mutate(
-          { id: b.id, file: picked, testIds: tests },
+          { id: b.id, ...data },
           {
             onSuccess: () => {
               setTests([]);
@@ -97,15 +115,19 @@ export function UploadReport({ booking: b }: { booking: HomeCollection }) {
             {i.name}
           </label>
         ))}
+        {errors.testIds && <p className="text-sm text-red-600">{errors.testIds}</p>}
       </fieldset>
       <input
         ref={file}
         type="file"
-        accept="application/pdf,image/jpeg,image/png"
+        accept={REPORT_ACCEPT}
+        aria-label="Report file"
+        aria-invalid={errors.file ? true : undefined}
         onChange={(e) => setPicked(e.target.files?.[0] ?? null)}
         className="block text-sm"
       />
-      <Button type="submit" size="sm" disabled={!picked || tests.length === 0} isLoading={upload.isPending}>
+      {errors.file && <p className="text-sm text-red-600">{errors.file}</p>}
+      <Button type="submit" size="sm" isLoading={upload.isPending}>
         <Upload className="size-4" aria-hidden="true" />
         Upload report
       </Button>

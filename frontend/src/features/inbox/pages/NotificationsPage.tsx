@@ -5,6 +5,7 @@ import { useListParams } from '@/hooks/use-list-params';
 
 import { useInbox, useMarkAllRead, useUnreadCount } from '../api';
 import { MessageItem } from '../components/NotificationsBell';
+import { PushCard } from '../components/PushCard';
 import { useOpenMessage } from '../hooks';
 
 /** Everyone's notifications: bookings, technician updates, reports, refunds. */
@@ -27,6 +28,7 @@ export function NotificationsPage() {
           )
         }
       />
+      <PushCard />
       <QueryState query={query} isEmpty={(d) => d.items.length === 0}>
         {({ items, meta }) => (
           <>

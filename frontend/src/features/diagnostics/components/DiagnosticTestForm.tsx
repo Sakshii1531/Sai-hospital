@@ -7,7 +7,7 @@ import { FormActions } from '@/components/data';
 import { Alert, TextAreaField, TextField } from '@/components/ui';
 import { useBranchOptions } from '@/features/branches';
 import { applyServerErrors } from '@/lib/form';
-import { optionalText, requiredNumber } from '@/lib/schemas';
+import { optionalText, requiredNumber, titleText } from '@/lib/schemas';
 import type { DiagnosticTest } from '@/types/api';
 
 import { useCreateDiagnosticTest, useDiagnosticCategories, useUpdateDiagnosticTest } from '../api';
@@ -15,12 +15,12 @@ import { useCreateDiagnosticTest, useDiagnosticCategories, useUpdateDiagnosticTe
 const SUGGESTED_CATEGORIES = ['Pathology', 'Radiology', 'Cardiology', 'Microbiology'];
 
 const schema = z.object({
-  name: z.string().trim().min(2, 'Required').max(150),
+  name: titleText(2, 150),
   code: z
     .string()
     .trim()
     .regex(/^[A-Za-z0-9-]{2,20}$/, '2–20 letters, digits or dashes'),
-  category: z.string().trim().min(2, 'Required').max(60),
+  category: titleText(2, 60),
   description: optionalText(1000),
   sampleType: optionalText(60),
   preparation: optionalText(500),
@@ -76,13 +76,15 @@ export function DiagnosticTestForm({ test, onDone }: { test?: DiagnosticTest; on
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <TextField
           label="Test name"
+          maxLength={150}
           placeholder="Complete Blood Count"
           error={errors.name?.message}
           {...register('name')}
         />
-        <TextField label="Code" placeholder="CBC" error={errors.code?.message} {...register('code')} />
+        <TextField label="Code" placeholder="CBC" maxLength={20} error={errors.code?.message} {...register('code')} />
         <TextField
           label="Category"
+          maxLength={60}
           list={listId}
           placeholder="Pathology, Radiology…"
           hint="Pick one or type a new category"
@@ -96,6 +98,7 @@ export function DiagnosticTestForm({ test, onDone }: { test?: DiagnosticTest; on
         </datalist>
         <TextField
           label="Sample type (optional)"
+          maxLength={60}
           placeholder="Blood, Urine…"
           error={errors.sampleType?.message}
           {...register('sampleType')}
@@ -159,12 +162,14 @@ export function DiagnosticTestForm({ test, onDone }: { test?: DiagnosticTest; on
       />
       <TextAreaField
         label="Patient preparation (optional)"
+        maxLength={500}
         placeholder="e.g. 10–12 hours fasting"
         error={errors.preparation?.message}
         {...register('preparation')}
       />
       <TextAreaField
         label="Description (optional)"
+        maxLength={1000}
         error={errors.description?.message}
         {...register('description')}
       />

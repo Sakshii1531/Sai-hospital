@@ -129,7 +129,7 @@ export function LabOrdersPage() {
         }
       />
       <div className="flex flex-wrap gap-2">
-        <SearchInput value={get('search')} onChange={(search) => set({ search })} placeholder="Order no." />
+        <SearchInput value={get('search')} onChange={(search) => set({ search })} placeholder="Order no." maxLength={50} />
         <input
           type="date"
           aria-label="Visit date"

@@ -187,11 +187,23 @@ export interface PrescribedMedicine {
 }
 
 export interface RecommendedTest {
+  /** The test in the hospital's catalogue, when it is one of theirs. */
+  testId?: Types.ObjectId;
   name: string;
   instructions?: string;
 }
 
-export interface Prescription {
+/** What a doctor prescribes, whether after a video consultation or a hospital visit. */
+export interface PrescriptionContent {
+  diagnosis: string;
+  complaints?: string;
+  medicines: PrescribedMedicine[];
+  tests: RecommendedTest[];
+  advice?: string;
+  followUpDate?: string;
+}
+
+export interface Prescription extends PrescriptionContent {
   _id: Types.ObjectId;
   consultationId: Types.ObjectId;
   appointmentId: Types.ObjectId;
@@ -199,18 +211,47 @@ export interface Prescription {
   doctorId: Types.ObjectId;
   /** Who it is for: the account holder's name, or a family member's. */
   patientName: string;
-  diagnosis: string;
-  complaints?: string;
-  medicines: PrescribedMedicine[];
-  tests: RecommendedTest[];
-  advice?: string;
-  followUpDate?: string;
   /** Goes up on each amendment. */
   version: number;
   issuedAt: Date;
   createdAt: Date;
   updatedAt: Date;
 }
+
+export const prescriptionContent = {
+  diagnosis: { type: String, required: true, trim: true },
+  complaints: { type: String, trim: true },
+  medicines: {
+    type: [
+      new Schema<PrescribedMedicine>(
+        {
+          name: { type: String, required: true, trim: true },
+          dosage: { type: String, required: true, trim: true },
+          frequency: { type: String, required: true, trim: true },
+          duration: { type: String, required: true, trim: true },
+          instructions: { type: String, trim: true },
+        },
+        { _id: false },
+      ),
+    ],
+    default: [],
+  },
+  tests: {
+    type: [
+      new Schema<RecommendedTest>(
+        {
+          testId: { type: Schema.Types.ObjectId, ref: 'DiagnosticTest' },
+          name: { type: String, required: true, trim: true },
+          instructions: { type: String, trim: true },
+        },
+        { _id: false },
+      ),
+    ],
+    default: [],
+  },
+  advice: { type: String, trim: true },
+  followUpDate: { type: String },
+};
 
 const prescriptionSchema = new Schema<Prescription>(
   {
@@ -219,34 +260,7 @@ const prescriptionSchema = new Schema<Prescription>(
     patientId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     doctorId: { type: Schema.Types.ObjectId, ref: 'Doctor', required: true },
     patientName: { type: String, required: true },
-    diagnosis: { type: String, required: true, trim: true },
-    complaints: { type: String, trim: true },
-    medicines: {
-      type: [
-        new Schema<PrescribedMedicine>(
-          {
-            name: { type: String, required: true, trim: true },
-            dosage: { type: String, required: true, trim: true },
-            frequency: { type: String, required: true, trim: true },
-            duration: { type: String, required: true, trim: true },
-            instructions: { type: String, trim: true },
-          },
-          { _id: false },
-        ),
-      ],
-      default: [],
-    },
-    tests: {
-      type: [
-        new Schema<RecommendedTest>(
-          { name: { type: String, required: true, trim: true }, instructions: { type: String, trim: true } },
-          { _id: false },
-        ),
-      ],
-      default: [],
-    },
-    advice: { type: String, trim: true },
-    followUpDate: { type: String },
+    ...prescriptionContent,
     version: { type: Number, default: 1 },
     issuedAt: { type: Date, required: true },
   },

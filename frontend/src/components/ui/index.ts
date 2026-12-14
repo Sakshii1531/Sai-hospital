@@ -1,6 +1,8 @@
+export { ActionMenu, type ActionMenuItem } from './ActionMenu';
 export { Alert } from './Alert';
 export { Avatar } from './Avatar';
 export { Badge, type BadgeTone } from './Badge';
+export { BirthDateField } from './BirthDateField';
 export { BottomSheet } from './BottomSheet';
 export { Button } from './Button';
 export { buttonStyles } from './button-styles';
@@ -9,6 +11,7 @@ export { SelectField, Switch, TextAreaField } from './fields';
 export { Modal } from './Modal';
 export { PageHeader } from './PageHeader';
 export { Panel } from './Panel';
+export { SegmentedTabs } from './SegmentedTabs';
 export { Spinner } from './Spinner';
 export { Stat, StatGroup } from './Stat';
 export { StickyActionBar } from './StickyActionBar';

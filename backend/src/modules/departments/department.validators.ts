@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { paginationQuerySchema } from '../../core/http/pagination.js';
-import { isActiveQuerySchema, searchQuerySchema } from '../../core/http/schemas.js';
+import { isActiveQuerySchema, searchQuerySchema, titleSchema } from '../../core/http/schemas.js';
 
 export const DepartmentSchema = z.object({
   id: z.string(),
@@ -14,7 +14,7 @@ export const DepartmentSchema = z.object({
 export type DepartmentDto = z.infer<typeof DepartmentSchema>;
 
 export const createDepartmentSchema = z.object({
-  name: z.string().trim().min(2).max(80),
+  name: titleSchema(2, 80),
   description: z.string().trim().max(500).optional(),
 });
 export type CreateDepartmentInput = z.infer<typeof createDepartmentSchema>;

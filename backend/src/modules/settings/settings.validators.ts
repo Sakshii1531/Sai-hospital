@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { emailSchema, phoneSchema } from '../../core/http/schemas.js';
+import { FOLLOW_UP_CHARGES } from './settings.model.js';
 
 /** Everything here is public: the website shows it to visitors. */
 export const SiteSettingsSchema = z.object({
@@ -16,6 +17,11 @@ export const SiteSettingsSchema = z.object({
   chatEnabled: z.boolean(),
   /** Days after the appointment date a booking can still be checked in (0: on the day only). */
   appointmentValidityDays: z.number().int(),
+  /** What a follow-up the doctor advised costs: the full fee, a percentage off, or nothing. */
+  followUpCharge: z.enum(FOLLOW_UP_CHARGES),
+  followUpDiscountPercent: z.number().int(),
+  /** Days after the visit the follow-up must take place in to get that price. */
+  followUpValidityDays: z.number().int(),
   instagramUrl: z.string().optional(),
   xUrl: z.string().optional(),
   facebookUrl: z.string().optional(),
@@ -31,6 +37,9 @@ export type SiteSettingsDto = z.infer<typeof SiteSettingsSchema>;
 /** Longest an admin can keep a missed booking open for a late check-in. */
 export const MAX_APPOINTMENT_VALIDITY_DAYS = 30;
 
+/** Longest a follow-up price can be offered after the visit. */
+export const MAX_FOLLOW_UP_VALIDITY_DAYS = 90;
+
 /** A value sets the field, "" clears it, leaving it out keeps it. */
 const clearable = <T extends z.ZodType>(schema: T) => schema.or(z.literal('')).optional();
 
@@ -38,7 +47,8 @@ const clearable = <T extends z.ZodType>(schema: T) => schema.or(z.literal('')).o
 const emergencyNumberSchema = z
   .string()
   .trim()
-  .regex(/^\+?[\d\s-]{3,20}$/, 'Enter a phone number or short code such as 108');
+  .max(20)
+  .regex(/^\+?(?:[\s-]*\d){3,15}[\s-]*$/, 'Enter a phone number or short code such as 108');
 
 /** A full https:// link to a social profile. */
 const profileUrl = z
@@ -58,6 +68,9 @@ export const updateSettingsSchema = z
     supportHours: clearable(z.string().trim().max(120)),
     chatEnabled: z.boolean().optional(),
     appointmentValidityDays: z.number().int().min(0).max(MAX_APPOINTMENT_VALIDITY_DAYS).optional(),
+    followUpCharge: z.enum(FOLLOW_UP_CHARGES).optional(),
+    followUpDiscountPercent: z.number().int().min(1).max(99).optional(),
+    followUpValidityDays: z.number().int().min(1).max(MAX_FOLLOW_UP_VALIDITY_DAYS).optional(),
     instagramUrl: clearable(profileUrl),
     xUrl: clearable(profileUrl),
     facebookUrl: clearable(profileUrl),

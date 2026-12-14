@@ -46,7 +46,10 @@ const envSchema = z.object({
     .int()
     .positive()
     .default(15 * 60 * 1000),
+  // Requests per window: for a visitor's connection, and for each signed-in account. Screens left
+  // open (live queue, chat) refresh themselves, so accounts need far more.
   RATE_LIMIT_MAX: z.coerce.number().int().positive().default(300),
+  RATE_LIMIT_USER_MAX: z.coerce.number().int().positive().default(3000),
 
   API_DOCS_ENABLED: z.stringbool().default(true),
 
@@ -84,6 +87,17 @@ const envSchema = z.object({
   SMTP_USER: z.string().min(1).optional(),
   SMTP_PASS: z.string().min(1).optional(),
   MAIL_FROM: z.string().min(1).default('Sai Hospital <no-reply@saihospital.local>'),
+
+  // Notifications on phones and computers (Web Push): free, no provider account. Make a key pair once
+  // with `npx web-push generate-vapid-keys` and keep it: new keys switch off every device already on.
+  // Without them the app offers no phone notifications.
+  VAPID_PUBLIC_KEY: z.string().min(1).optional(),
+  VAPID_PRIVATE_KEY: z.string().min(1).optional(),
+  // How the push services can reach the sender: an https:// address or mailto:.
+  VAPID_SUBJECT: z
+    .string()
+    .regex(/^(https:\/\/|mailto:)\S+$/, 'Use an https:// address or mailto:name@example.com')
+    .default('mailto:no-reply@saihospital.local'),
 
   // Patient sign-in codes by SMS. Only `log` exists so far: no text is sent; outside production
   // the code is written to the log and returned to the app, so sign-in can be tested. A real SMS
@@ -138,6 +152,10 @@ const parsed = envSchema
   .refine((e) => Boolean(e.RAZORPAY_KEY_ID) === Boolean(e.RAZORPAY_KEY_SECRET), {
     path: ['RAZORPAY_KEY_SECRET'],
     message: 'Set both RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET, or neither',
+  })
+  .refine((e) => Boolean(e.VAPID_PUBLIC_KEY) === Boolean(e.VAPID_PRIVATE_KEY), {
+    path: ['VAPID_PRIVATE_KEY'],
+    message: 'Set both VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY, or neither',
   })
   .refine(
     (e) =>

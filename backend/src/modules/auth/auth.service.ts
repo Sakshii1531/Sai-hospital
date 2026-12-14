@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 
 import type { Panel } from '../../config/constants.js';
 import { env } from '../../config/env.js';
@@ -8,6 +8,7 @@ import { TERMS_VERSION } from '../../core/legal.js';
 import { logger } from '../../core/logger.js';
 import { sendMail } from '../../infra/mailer.js';
 import { displayMobile } from '../../core/mobile.js';
+import { pushService } from '../inbox/index.js';
 import { notificationService } from '../notifications/index.js';
 import { roleService, type AccessDto } from '../roles/index.js';
 import { settingsService } from '../settings/index.js';
@@ -79,13 +80,24 @@ function resetEmail(name: string, link: string, hospital: string) {
 
 const sessionExpired = () => AppError.unauthorized('Session expired, please log in again');
 
+/** Signs the account out on every device, where its notifications stop too. */
+async function endAllSessions(userId: string) {
+  await sessionRepository.deleteAllForUser(userId);
+  await pushService.forgetUser(userId);
+}
+
 /** Starts a new session: a fresh access token plus a refresh token tied to a stored `jti`. */
-async function issueTokens(user: UserDto, client: ClientContext): Promise<AuthResult> {
+async function issueTokens(
+  user: UserDto,
+  client: ClientContext,
+  family: string = randomUUID(),
+): Promise<AuthResult> {
   const access = await roleService.resolveAccess(user);
   const refresh = signRefreshToken(user.id);
   await sessionRepository.create({
     userId: user.id,
     jti: refresh.jti,
+    family,
     expiresAt: refresh.expiresAt,
     ...client,
   });
@@ -166,9 +178,11 @@ export const authService = {
    * Refresh token rotation:
    * 1. The JWT must be valid (signature, expiry, issuer, audience, type).
    * 2. Its session is consumed atomically; a new refresh token replaces it.
-   * 3. A valid JWT whose session is already gone was used before: either an attacker or
-   *    the real user holds a stolen copy. Revoke every session of that user. (Unless the
-   *    token predates a password change, which revoked it deliberately.)
+   * 3. The token just exchanged still works for a few seconds: a reload can cut off the answer
+   *    that carried the new cookie (REFRESH_GRACE_MS).
+   * 4. A valid JWT whose session is gone was used before that: either an attacker or the real
+   *    user holds a stolen copy. Revoke every session of that user. (Unless the token predates a
+   *    password change, which revoked it deliberately.)
    * With a `panel`, the session must belong there (checked first, so a refused one isn't used up).
    */
   async refresh(refreshToken: string | undefined, client: ClientContext, panel?: Panel) {
@@ -187,7 +201,7 @@ export const authService = {
       // Revoked on purpose by a password change (e.g. the user's other device): just refuse it.
       const changedAt = await userService.passwordChangedAt(claims.userId);
       if (changedAt && claims.issuedAt * 1000 <= changedAt.getTime()) throw sessionExpired();
-      await sessionRepository.deleteAllForUser(claims.userId);
+      await endAllSessions(claims.userId);
       logger.warn(
         { userId: claims.userId, ip: client.ip },
         'Refresh token reuse detected; all sessions revoked',
@@ -198,12 +212,12 @@ export const authService = {
     const user = await userService.getById(claims.userId).catch(() => null);
     if (!user?.isActive) throw sessionExpired();
 
-    return issueTokens(user, client);
+    return issueTokens(user, client, session.family);
   },
 
   async logout(refreshToken: string | undefined) {
     const claims = refreshToken ? verifyRefreshToken(refreshToken) : null;
-    if (claims) await sessionRepository.deleteByJti(claims.jti);
+    if (claims) await sessionRepository.endSession(claims.jti);
   },
 
   /**
@@ -222,7 +236,7 @@ export const authService = {
       ]);
     }
     await userService.setPasswordHash(userId, await hashPassword(input.newPassword));
-    await sessionRepository.deleteAllForUser(userId);
+    await endAllSessions(userId);
     return issueTokens(await userService.getById(userId), client);
   },
 
@@ -257,11 +271,11 @@ export const authService = {
     if (!user) {
       throw AppError.badRequest('This reset link is invalid or has expired. Please request a new one.');
     }
-    await sessionRepository.deleteAllForUser(user.id);
+    await endAllSessions(user.id);
   },
 
   /** Signs the user out on every device. */
   async logoutAll(userId: string) {
-    await sessionRepository.deleteAllForUser(userId);
+    await endAllSessions(userId);
   },
 };

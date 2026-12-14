@@ -17,6 +17,7 @@ import {
   useSiteSettings,
 } from '../api';
 import { AppointmentRulesCard } from '../components/AppointmentRulesCard';
+import { FollowUpRulesCard } from '../components/FollowUpRulesCard';
 import { ContactsCard } from '../components/ContactsCard';
 import { SocialLinksCard } from '../components/SocialLinksCard';
 import { WebsiteTextCard } from '../components/WebsiteTextCard';
@@ -35,6 +36,7 @@ export function SettingsPage() {
             <WebsiteTextCard settings={settings} />
             <ContactsCard settings={settings} />
             <AppointmentRulesCard settings={settings} />
+            <FollowUpRulesCard settings={settings} />
             <SocialLinksCard settings={settings} />
             <HeroImageCard url={mediaUrl(settings.heroImageUrl)} />
           </div>

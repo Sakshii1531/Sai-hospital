@@ -1,9 +1,11 @@
 import { Schema, model, type Types } from 'mongoose';
 
 /** in_app is the record itself; the others are sent through outside services when available. */
-export const CHANNELS = ['in_app', 'email', 'sms', 'whatsapp'] as const;
+export const CHANNELS = ['in_app', 'push', 'email', 'sms', 'whatsapp'] as const;
 export type Channel = (typeof CHANNELS)[number];
 export type ExternalChannel = Exclude<Channel, 'in_app'>;
+/** Those a message asks for. `push` goes to everyone who switched it on, without asking. */
+export type RequestedChannel = Exclude<ExternalChannel, 'push'>;
 
 /** sent, failed (can be retried) or skipped (channel off, no address, or no provider). */
 export const DELIVERY_STATUSES = ['pending', 'sent', 'failed', 'skipped'] as const;
@@ -17,7 +19,7 @@ export interface Delivery {
   at: Date;
 }
 
-/** One message to one user: shown in the app, and copied to email / SMS / WhatsApp. */
+/** One message to one user: shown in the app, and copied to their phone and email (SMS and WhatsApp once there is a provider). */
 export interface InboxMessage {
   _id: Types.ObjectId;
   userId: Types.ObjectId;
@@ -25,6 +27,8 @@ export interface InboxMessage {
   event: string;
   title: string;
   body: string;
+  /** Shown on the phone instead of `body`, when that has details a lock screen shouldn't. */
+  pushBody?: string;
   /** Where in the app the message leads, e.g. "/my-home-collections/<id>". */
   link?: string;
   /** The record it is about (a booking...), for lookups. */
@@ -52,6 +56,7 @@ const inboxSchema = new Schema<InboxMessage>(
     event: { type: String, required: true },
     title: { type: String, required: true, trim: true },
     body: { type: String, required: true, trim: true },
+    pushBody: { type: String, trim: true },
     link: { type: String },
     refId: { type: Schema.Types.ObjectId, index: true },
     readAt: { type: Date },

@@ -7,10 +7,11 @@ import { z } from 'zod';
 
 import { Alert, Button, TextField } from '@/components/ui';
 import { applyServerErrors } from '@/lib/form';
+import { emailAddress } from '@/lib/schemas';
 
 import { useForgotPassword } from '../hooks/use-auth';
 
-const schema = z.object({ email: z.email('Enter a valid email address') });
+const schema = z.object({ email: emailAddress });
 type Values = z.infer<typeof schema>;
 
 /** Step 1 of a password reset: ask for the email and send the link. */
@@ -23,7 +24,7 @@ export function ForgotPasswordPage() {
     handleSubmit,
     setError,
     formState: { errors },
-  } = useForm<Values>({ resolver: zodResolver(schema) });
+  } = useForm<Values>({ resolver: zodResolver(schema), mode: 'onTouched' });
 
   const onSubmit = handleSubmit(({ email }) => {
     setFormError(null);
@@ -81,6 +82,7 @@ export function ForgotPasswordPage() {
           type="email"
           autoComplete="email"
           inputMode="email"
+          maxLength={254}
           placeholder="you@example.com"
           icon={<Mail />}
           className="h-11 rounded-xl lg:h-11"

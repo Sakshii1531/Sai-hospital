@@ -1,16 +1,28 @@
 import { useState } from 'react';
+import { z } from 'zod';
 
 import { Alert, Button, Modal, TextAreaField, TextField } from '@/components/ui';
 import { DateStrip, SlotGrid } from '@/features/appointments';
+import { useFieldErrors } from '@/hooks/use-field-errors';
 import { getErrorMessage } from '@/lib/api-error';
 import { formatDate, formatTimeOfDay } from '@/lib/format';
 import { hospitalToday } from '@/lib/hospital-date';
+import { numberField, requiredReason } from '@/lib/schemas';
 import type { Consultation } from '@/types/api';
 
 import { useCancelConsultation, useDoctorUnavailable, useRescheduleConsultation, useTeleconsultSettings } from '../api';
 import { cancelRefundText } from '../status';
 
 type As = 'patient' | 'staff';
+
+const percentSchema = z.object({
+  percent: z
+    .string()
+    .min(1, 'Enter the share to refund (0 for none)')
+    .transform(Number)
+    .pipe(numberField('Enter a number').int('Whole numbers only').min(0).max(100)),
+});
+const unavailableSchema = z.object({ reason: requiredReason });
 
 /** Cancel: the patient sees what the hospital policy refunds; staff choose the share (default all). */
 export function CancelConsultModal({
@@ -26,7 +38,8 @@ export function CancelConsultModal({
 }) {
   const cancel = useCancelConsultation();
   const [reason, setReason] = useState('');
-  const [percent, setPercent] = useState(100);
+  const [percent, setPercent] = useState('100');
+  const { errors, validate } = useFieldErrors(percentSchema, { percent });
   const paid = c.appointment.paymentStatus === 'paid';
   return (
     <Modal open={open} onClose={onClose} title="Cancel video consultation">
@@ -44,7 +57,8 @@ export function CancelConsultModal({
               min={0}
               max={100}
               value={percent}
-              onChange={(e) => setPercent(Math.max(0, Math.min(100, Number(e.target.value) || 0)))}
+              onChange={(e) => setPercent(e.target.value)}
+              error={errors.percent}
               hint="Refunded to the patient's original payment method."
             />
           )
@@ -58,16 +72,18 @@ export function CancelConsultModal({
           <Button
             variant="danger"
             isLoading={cancel.isPending}
-            onClick={() =>
+            onClick={() => {
+              const data = validate();
+              if (!data) return;
               cancel.mutate(
                 {
                   id: c.id,
                   ...(reason.trim() && { reason: reason.trim() }),
-                  ...(as === 'staff' && paid && { refundPercent: percent }),
+                  ...(as === 'staff' && paid && { refundPercent: data.percent }),
                 },
                 { onSuccess: onClose },
-              )
-            }
+              );
+            }}
           >
             Cancel consultation
           </Button>
@@ -154,6 +170,7 @@ export function DoctorUnavailableModal({
 }) {
   const mark = useDoctorUnavailable();
   const [reason, setReason] = useState('');
+  const { errors, validate } = useFieldErrors(unavailableSchema, { reason });
   return (
     <Modal open={open} onClose={onClose} title="Doctor unavailable">
       <div className="space-y-4">
@@ -167,6 +184,7 @@ export function DoctorUnavailableModal({
           value={reason}
           onChange={(e) => setReason(e.target.value)}
           placeholder="Called away for an emergency"
+          error={errors.reason}
         />
         {mark.isError && <Alert tone="error">{getErrorMessage(mark.error)}</Alert>}
         <div className="flex justify-end gap-2">
@@ -175,9 +193,11 @@ export function DoctorUnavailableModal({
           </Button>
           <Button
             variant="danger"
-            disabled={reason.trim().length < 3}
             isLoading={mark.isPending}
-            onClick={() => mark.mutate({ id: c.id, reason: reason.trim() }, { onSuccess: onClose })}
+            onClick={() => {
+              const data = validate();
+              if (data) mark.mutate({ id: c.id, ...data }, { onSuccess: onClose });
+            }}
           >
             Mark unavailable
           </Button>

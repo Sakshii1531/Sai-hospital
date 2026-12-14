@@ -1,10 +1,16 @@
 import type { Request, Response } from 'express';
 
-import { sendSuccess } from '../../core/http/response.js';
+import { sendNoContent, sendSuccess } from '../../core/http/response.js';
 import type { IdParams } from '../../core/http/schemas.js';
 import { currentUser } from '../../core/middleware/authenticate.js';
 import { inboxService } from './inbox.service.js';
-import type { DeliveriesQuery, MyInboxQuery } from './inbox.validators.js';
+import type {
+  DeliveriesQuery,
+  MyInboxQuery,
+  SubscribePushInput,
+  UnsubscribePushInput,
+} from './inbox.validators.js';
+import { pushService } from './push.service.js';
 
 export const inboxController = {
   async listMine(req: Request, res: Response) {
@@ -23,6 +29,17 @@ export const inboxController = {
   },
   async markAllRead(req: Request, res: Response) {
     sendSuccess(res, await inboxService.markAllRead(currentUser(req).id));
+  },
+  pushConfig(_req: Request, res: Response) {
+    sendSuccess(res, pushService.config());
+  },
+  async subscribePush(req: Request, res: Response) {
+    await pushService.subscribe(currentUser(req), req.body as SubscribePushInput);
+    sendNoContent(res);
+  },
+  async unsubscribePush(req: Request, res: Response) {
+    await pushService.unsubscribe(currentUser(req), (req.body as UnsubscribePushInput).endpoint);
+    sendNoContent(res);
   },
   async deliveries(req: Request, res: Response) {
     const { items, meta } = await inboxService.deliveries(req.query as unknown as DeliveriesQuery);

@@ -4,12 +4,14 @@ import { useEffect, type ReactNode } from 'react';
 
 import { PwaToasts } from '@/components/pwa/PwaToasts';
 import { useRestoreSession } from '@/features/auth';
+import { usePushNotifications } from '@/features/inbox';
 import { useSiteName } from '@/features/settings';
 import { listenForContentChanges } from '@/lib/content-sync';
 import { queryClient } from '@/lib/query-client';
 
 function SessionRestorer() {
   useRestoreSession();
+  usePushNotifications();
   // Admin edits in another tab (FAQs, settings) refresh this tab's cached copy.
   useEffect(listenForContentChanges, []);
   return null;

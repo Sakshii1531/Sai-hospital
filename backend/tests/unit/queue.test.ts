@@ -17,6 +17,7 @@ const visit = (o: Partial<Appointment> = {}): Appointment =>
     startsAt: at(0),
     status: 'booked',
     priority: false,
+    endsAt: new Date((o.startsAt ?? at(0)).getTime() + 15 * 60_000),
     ...o,
   }) as Appointment;
 
@@ -34,17 +35,34 @@ describe('live queue', () => {
 
     const status = queueStatus(me, day, opts);
     expect(status).toMatchObject({ phase: 'waiting', ahead: 1, nowServingToken: served.token });
-    // 1 ahead + 1 with the doctor = 30 minutes
-    expect(status.expectedAt).toBe(at(30).toISOString());
-    // 2 ahead + 1 with the doctor = 45 minutes, later than its 30-minute slot
-    expect(queueStatus(later, day, opts).expectedAt).toBe(at(45).toISOString());
+    // 1 ahead (15) + what is left of the current consultation (called in 5 of 15 minutes ago)
+    expect(status.expectedAt).toBe(at(25).toISOString());
+    expect(status).toMatchObject({ slotMinutes: 15, startedAt: null });
+    // 2 ahead: later than its 30-minute slot
+    expect(queueStatus(later, day, opts).expectedAt).toBe(at(40).toISOString());
+    // The current one runs over: nothing more is added for them
+    const overrun = [{ ...served, calledAt: at(-40) }, waiting, me];
+    expect(queueStatus(me, overrun, opts).expectedAt).toBe(at(15).toISOString());
     // A slot later than the queue estimate wins
     expect(queueStatus(visit({ startsAt: at(120) }), day, opts).expectedAt).toBe(at(120).toISOString());
   });
 
+  it('does not count booked patients who never came as ahead once their slot is long over', () => {
+    const neverCame = visit({ startsAt: at(-120) });
+    const justLate = visit({ startsAt: at(-30) }); // ended 15 minutes ago: may still walk in
+    const arrivedLate = visit({ startsAt: at(-110), status: 'checked_in' });
+    const me = visit({ startsAt: at(-5), status: 'checked_in' });
+    expect(queueStatus(me, [neverCame, justLate, me], opts).ahead).toBe(1);
+    expect(queueStatus(me, [neverCame, arrivedLate, justLate, me], opts).ahead).toBe(2);
+  });
+
   it('reports your turn, done, closed and upcoming', () => {
     const called = visit({ status: 'checked_in', calledAt: at(-1) });
-    expect(queueStatus(called, [called], opts).phase).toBe('your_turn');
+    expect(queueStatus(called, [called], opts)).toMatchObject({
+      phase: 'your_turn',
+      startedAt: at(-1).toISOString(),
+      slotMinutes: 15,
+    });
     expect(queueStatus(visit({ status: 'completed' }), [], opts).phase).toBe('done');
     expect(queueStatus(visit({ status: 'cancelled' }), [], opts).phase).toBe('closed');
     expect(queueStatus(visit({ date: '2026-12-06' }), [], opts).phase).toBe('closed');

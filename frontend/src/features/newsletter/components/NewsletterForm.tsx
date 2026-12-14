@@ -1,15 +1,13 @@
 import { CircleCheck } from 'lucide-react';
 import { useId, useState } from 'react';
 import { Link } from 'react-router';
-import { z } from 'zod';
 
 import { Spinner } from '@/components/ui';
 import { getErrorMessage } from '@/lib/api-error';
+import { emailAddress } from '@/lib/schemas';
 import { useSiteName } from '@/features/settings';
 
 import { useSubscribe } from '../api';
-
-const emailSchema = z.email();
 
 /** The footer's newsletter sign-up: an email box, the consent note and a wide Subscribe button. */
 export function NewsletterForm() {
@@ -36,10 +34,10 @@ export function NewsletterForm() {
       noValidate
       onSubmit={(e) => {
         e.preventDefault();
-        const value = email.trim();
-        if (!emailSchema.safeParse(value).success) return setError('Enter a valid email address.');
+        const parsed = emailAddress.safeParse(email);
+        if (!parsed.success) return setError(parsed.error.issues[0]!.message);
         setError(null);
-        subscribe.mutate(value, { onError: (err) => setError(getErrorMessage(err)) });
+        subscribe.mutate(parsed.data, { onError: (err) => setError(getErrorMessage(err)) });
       }}
     >
       <label htmlFor={`${id}-email`} className="sr-only">
@@ -51,7 +49,11 @@ export function NewsletterForm() {
         autoComplete="email"
         placeholder="Email address"
         value={email}
-        onChange={(e) => setEmail(e.target.value)}
+        maxLength={254}
+        onChange={(e) => {
+          setEmail(e.target.value);
+          setError(null);
+        }}
         aria-invalid={error ? true : undefined}
         aria-describedby={`${id}-note${error ? ` ${id}-error` : ''}`}
         className="h-11 w-full rounded-xl border border-slate-200 bg-white px-4 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-100 focus:outline-none aria-invalid:border-red-400"

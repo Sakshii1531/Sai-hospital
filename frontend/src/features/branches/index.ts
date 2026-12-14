@@ -1,3 +1,5 @@
 export { useBranchOptions, useBranches } from './api';
 export { BranchBar } from './components/BranchBar';
-export { useBranchSelection, useSelectedBranch } from './selection';
+export { BranchMenu } from './components/BranchMenu';
+export { BranchPill } from './components/BranchPill';
+export { useBranchPicked, useBranchSelection, useSelectedBranch } from './selection';

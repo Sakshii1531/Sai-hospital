@@ -17,6 +17,7 @@ export const toBranchDto = (b: Branch): BranchDto => ({
   address: b.address,
   city: b.city,
   phone: b.phone,
+  ...(b.timings && { timings: b.timings }),
   latitude: b.latitude ?? null,
   longitude: b.longitude ?? null,
   isPrimary: b.isPrimary ?? false,

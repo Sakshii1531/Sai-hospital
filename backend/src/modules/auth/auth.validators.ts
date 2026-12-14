@@ -1,12 +1,12 @@
 import { z } from 'zod';
 
-import { emailSchema } from '../../core/http/schemas.js';
+import { emailSchema, personNameSchema } from '../../core/http/schemas.js';
 import { parseMobile } from '../../core/mobile.js';
 import { AccessSchema } from '../roles/index.js';
 import { UserSchema } from '../users/index.js';
 
 // bcrypt only uses the first 72 bytes
-const newPasswordSchema = z.string().min(8, 'Password must be at least 8 characters').max(72);
+const newPasswordSchema = z.string().min(8, 'Password must be at least 8 characters').max(72, 'Password is too long');
 
 /**
  * A mobile number: Indian, in any common spelling ("98765 43210", "+91-98765-43210",
@@ -37,7 +37,7 @@ export type VerifyOtpInput = z.infer<typeof verifyOtpSchema>;
 /** Patients, new number only: step 3, who they are, and agreeing to the terms. */
 export const completeSignupSchema = z.object({
   signupToken: z.string().min(20).max(200),
-  name: z.string().trim().min(2, 'Enter your full name').max(100),
+  name: personNameSchema,
   /** Optional: for receipts and updates by email. */
   email: emailSchema.optional(),
   /** The Terms of use and Privacy policy must be accepted to sign up. */

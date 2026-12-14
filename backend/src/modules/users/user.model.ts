@@ -25,6 +25,8 @@ export interface User {
   role: Role;
   /** Staff accounts: the admin role whose permissions they have. An admin without one is a Super Admin. */
   roleId?: Types.ObjectId;
+  /** Front desk staff: the one branch they work at. */
+  branchId?: Types.ObjectId;
   isActive: boolean;
   /** Optional profile details, filled in by the user. */
   phone?: string;
@@ -76,6 +78,7 @@ const userSchema = new Schema<User>(
     mobile: { type: String, trim: true },
     role: { type: String, enum: ROLES, default: DEFAULT_ROLE, required: true, index: true },
     roleId: { type: Schema.Types.ObjectId, ref: 'Role', index: { sparse: true } },
+    branchId: { type: Schema.Types.ObjectId, ref: 'Branch' },
     isActive: { type: Boolean, default: true, required: true },
     phone: { type: String, trim: true },
     dateOfBirth: { type: String },

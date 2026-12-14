@@ -1,5 +1,5 @@
 import { act, render, screen } from '@testing-library/react';
-import axios from 'axios';
+import axios, { AxiosError, type AxiosResponse } from 'axios';
 import { createMemoryRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -24,7 +24,7 @@ it('switches a tab between the patient and the staff session as it crosses panel
     const panel = (config!.headers as Record<string, 'patient' | 'admin'>)['X-Panel']!;
     return signedIn[panel]
       ? Promise.resolve({ data: { data: { accessToken: `${panel}-token`, user: user(panel) } } })
-      : Promise.reject(new Error('401'));
+      : Promise.reject(new AxiosError('401', undefined, undefined, undefined, { status: 401 } as AxiosResponse));
   });
   useAuthStore.getState().setSession({ accessToken: 'patient-token', user: user('patient') });
   const router = createMemoryRouter([

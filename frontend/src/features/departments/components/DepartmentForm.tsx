@@ -6,13 +6,13 @@ import { z } from 'zod';
 import { FormActions } from '@/components/data';
 import { Alert, TextAreaField, TextField } from '@/components/ui';
 import { applyServerErrors } from '@/lib/form';
-import { optionalText } from '@/lib/schemas';
+import { optionalText, titleText } from '@/lib/schemas';
 import type { Department, Schemas } from '@/types/api';
 
 import { useCreateDepartment, useUpdateDepartment } from '../api';
 
 const schema = z.object({
-  name: z.string().trim().min(2, 'Required').max(80),
+  name: titleText(2, 80),
   description: optionalText(500),
 }) satisfies z.ZodType<Schemas['CreateDepartmentRequest'], unknown>;
 
@@ -39,9 +39,10 @@ export function DepartmentForm({ department, onDone }: { department?: Department
   return (
     <form onSubmit={onSubmit} noValidate className="space-y-4">
       {formError && <Alert tone="error">{formError}</Alert>}
-      <TextField label="Department name" error={errors.name?.message} {...register('name')} />
+      <TextField label="Department name" maxLength={80} error={errors.name?.message} {...register('name')} />
       <TextAreaField
         label="Description (optional)"
+        maxLength={500}
         error={errors.description?.message}
         {...register('description')}
       />

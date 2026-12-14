@@ -1,9 +1,10 @@
 import cors from 'cors';
-import type { RequestHandler } from 'express';
-import { rateLimit } from 'express-rate-limit';
+import type { Request, RequestHandler } from 'express';
+import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
 import helmet from 'helmet';
 
 import { env, isTest } from '../../config/env.js';
+import { verifyAccessToken } from '../auth/jwt.js';
 import { AppError, ErrorCode } from '../errors.js';
 
 const rateLimitError = () =>
@@ -19,11 +20,25 @@ export const securityMiddleware: RequestHandler[] = [
   }),
 ];
 
+/**
+ * Who a request counts against: the signed-in account, otherwise the connection. A hospital's desks
+ * and its patients' phones share one internet connection, so counting per connection would let one
+ * busy screen lock everybody out. Renewing a session has its own count, so browsing never uses it up.
+ */
+function clientKey(req: Request) {
+  const header = req.headers.authorization;
+  const user = header?.startsWith('Bearer ') ? verifyAccessToken(header.slice(7)) : null;
+  if (user) return `user:${user.id}`;
+  const ip = ipKeyGenerator(req.ip ?? '');
+  return req.path === '/auth/refresh' ? `refresh:${ip}` : `ip:${ip}`;
+}
+
 // In-memory store: fine for a single instance. Switch to a Redis store
 // (rate-limit-redis) when running several API instances.
 export const apiRateLimiter = rateLimit({
   windowMs: env.RATE_LIMIT_WINDOW_MS,
-  limit: env.RATE_LIMIT_MAX,
+  limit: (req) => (clientKey(req).startsWith('user:') ? env.RATE_LIMIT_USER_MAX : env.RATE_LIMIT_MAX),
+  keyGenerator: clientKey,
   standardHeaders: 'draft-8',
   legacyHeaders: false,
   skip: () => isTest,

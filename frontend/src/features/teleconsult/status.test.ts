@@ -115,10 +115,10 @@ describe('statuses', () => {
     expect(isOpenConsultation('expired')).toBe(false);
   });
 
-  it('prescription editable in the call and for 72 hours after it', () => {
+  it('prescription editable in the call and for 24 hours after it', () => {
     expect(canEditPrescription({ status: 'in_progress' }, now)).toBe(true);
-    expect(canEditPrescription({ status: 'completed', completedAt: '2026-12-09T10:00:00Z' }, now)).toBe(true);
-    expect(canEditPrescription({ status: 'completed', completedAt: '2026-12-08T09:59:00Z' }, now)).toBe(false);
+    expect(canEditPrescription({ status: 'completed', completedAt: '2026-12-10T10:00:00Z' }, now)).toBe(true);
+    expect(canEditPrescription({ status: 'completed', completedAt: '2026-12-10T09:59:00Z' }, now)).toBe(false);
     expect(canEditPrescription({ status: 'scheduled' }, now)).toBe(false);
   });
 

@@ -5,23 +5,21 @@ import { z } from 'zod';
 
 import { Alert, Button, Switch, TextField } from '@/components/ui';
 import { applyServerErrors } from '@/lib/form';
+import { emailAddress, orEmpty, phoneNumber } from '@/lib/schemas';
 import type { SiteSettings } from '@/types/api';
 
 import { useUpdateSettings } from '../api';
 
-const PHONE = /^\+?[\d\s-]{7,20}$/;
 /** Emergency lines can be short codes (108, 112). */
-const EMERGENCY = /^\+?[\d\s-]{3,20}$/;
-const phone = (pattern: RegExp, message: string) =>
-  z
-    .string()
-    .trim()
-    .refine((v) => v === '' || pattern.test(v), message);
+const emergencyNumber = z
+  .string()
+  .regex(/^\+?(?:[\s-]*\d){3,15}[\s-]*$/, 'Enter a phone number or short code such as 108')
+  .max(20);
 
 const schema = z.object({
-  supportPhone: phone(PHONE, 'Enter a valid phone number'),
-  emergencyPhone: phone(EMERGENCY, 'Enter a phone number or short code such as 108'),
-  supportEmail: z.union([z.literal(''), z.email('Enter a valid email')]),
+  supportPhone: orEmpty(phoneNumber),
+  emergencyPhone: orEmpty(emergencyNumber),
+  supportEmail: orEmpty(emailAddress),
   supportHours: z.string().trim().max(120),
   chatEnabled: z.boolean(),
 });
@@ -77,6 +75,7 @@ export function ContactsCard({ settings }: { settings: SiteSettings }) {
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <TextField
             label="Support phone"
+            maxLength={20}
             type="tel"
             placeholder="+91 20 4000 1000"
             hint="Patients call this from the website"
@@ -85,6 +84,7 @@ export function ContactsCard({ settings }: { settings: SiteSettings }) {
           />
           <TextField
             label="Emergency number"
+            maxLength={20}
             type="tel"
             placeholder="108"
             hint="Shown on every emergency button"
@@ -93,12 +93,14 @@ export function ContactsCard({ settings }: { settings: SiteSettings }) {
           />
           <TextField
             label="Support email (optional)"
+            maxLength={254}
             type="email"
             error={errors.supportEmail?.message}
             {...register('supportEmail')}
           />
           <TextField
             label="Support hours (optional)"
+            maxLength={120}
             placeholder="Mon–Sat, 9 AM – 8 PM"
             error={errors.supportHours?.message}
             {...register('supportHours')}

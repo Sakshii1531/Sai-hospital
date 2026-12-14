@@ -32,7 +32,7 @@ describe('ContactForm', () => {
     renderForm();
     await userEvent.click(screen.getByRole('button', { name: /send message/i }));
     expect(await screen.findByText('Enter your name')).toBeInTheDocument();
-    expect(screen.getByText('Enter a valid phone number')).toBeInTheDocument();
+    expect(screen.getByText('Phone number is required')).toBeInTheDocument();
     expect(screen.getByText('Type your question')).toBeInTheDocument();
     expect(post).not.toHaveBeenCalled();
   });

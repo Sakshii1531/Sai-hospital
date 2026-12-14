@@ -95,12 +95,14 @@ export function DoctorForm({ doctor, onDone }: { doctor?: Doctor; onDone: () => 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <TextField
           label="Full name"
+          maxLength={100}
           placeholder="Dr. Asha Rao"
           error={errors.name?.message}
           {...register('name')}
         />
         <TextField
           label="Qualification"
+          maxLength={150}
           placeholder="MBBS, MD"
           error={errors.qualification?.message}
           {...register('qualification')}
@@ -121,6 +123,7 @@ export function DoctorForm({ doctor, onDone }: { doctor?: Doctor; onDone: () => 
         />
         <TextField
           label="Specialization (optional)"
+          maxLength={150}
           error={errors.specialization?.message}
           {...register('specialization')}
         />
@@ -148,11 +151,12 @@ export function DoctorForm({ doctor, onDone }: { doctor?: Doctor; onDone: () => 
         />
         <TextField
           label="Email (optional)"
+          maxLength={254}
           type="email"
           error={errors.email?.message}
           {...register('email')}
         />
-        <TextField label="Phone (optional)" type="tel" error={errors.phone?.message} {...register('phone')} />
+        <TextField label="Phone (optional)" type="tel" maxLength={20} error={errors.phone?.message} {...register('phone')} />
       </div>
       <ScheduleEditor control={control} register={register} errors={errors} />
       <fieldset className="space-y-3 rounded-lg border border-slate-200 p-4">
@@ -197,7 +201,7 @@ export function DoctorForm({ doctor, onDone }: { doctor?: Doctor; onDone: () => 
           )}
         />
       </fieldset>
-      <TextAreaField label="Bio (optional)" error={errors.bio?.message} {...register('bio')} />
+      <TextAreaField label="Bio (optional)" maxLength={1000} error={errors.bio?.message} {...register('bio')} />
       <FormActions
         onCancel={onDone}
         isPending={create.isPending || update.isPending || setPhoto.isPending}

@@ -240,7 +240,7 @@ export function HomeCollectionsAdminPage() {
       )}
 
       <div className="flex flex-wrap items-center gap-2">
-        <SearchInput value={get('search')} onChange={(search) => set({ search })} placeholder="Booking no., name or phone" />
+        <SearchInput value={get('search')} onChange={(search) => set({ search })} placeholder="Booking no., name or phone" maxLength={60} />
         <FilterSelect label="All statuses" value={get('status')} onChange={(status) => set({ status })} options={BOOKING_STATUS_OPTIONS} />
         <FilterSelect
           label="Any payment"

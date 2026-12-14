@@ -87,8 +87,11 @@ function UnreadDot({ count, className }: { count: number; className?: string }) 
 const unreadLabel = (count: number) =>
   count > 0 ? `, ${count} unread repl${count === 1 ? 'y' : 'ies'}` : '';
 
-/** Desktop website: the strip above the header with "Contact Us" and "Click to Call". */
-export function ContactBar() {
+/**
+ * Desktop website: the strip above the header with "Contact Us" and "Click to Call". `start` is
+ * shown at its left (the branch selector).
+ */
+export function ContactBar({ start }: { start?: ReactNode }) {
   const { supportHours } = useContacts();
   const [panel, setPanel] = useState<Panel>(null);
   const [lastPanel, setLastPanel] = useState<Exclude<Panel, null>>('chat');
@@ -117,16 +120,17 @@ export function ContactBar() {
 
   return (
     <div className="border-b border-slate-200 bg-slate-50">
-      <div className="mx-auto flex h-7 w-full max-w-7xl items-center justify-between gap-6 px-8">
-        <p className="flex items-center gap-1.5 text-xs text-slate-500">
+      <div className="mx-auto flex h-10 w-full max-w-7xl items-center justify-between gap-6 px-8">
+        <div className="flex min-w-0 items-center gap-4">
+          {start}
           {supportHours && (
-            <>
-              <Clock className="size-3.5" aria-hidden="true" />
-              Support: {supportHours}
-            </>
+            <p className="flex min-w-0 items-center gap-1.5 text-xs text-slate-500">
+              <Clock className="size-3.5 shrink-0" aria-hidden="true" />
+              <span className="truncate">Support: {supportHours}</span>
+            </p>
           )}
-        </p>
-        <div className="flex items-center gap-6">
+        </div>
+        <div className="flex shrink-0 items-center gap-6">
           {action('chat', 'Contact Us', MessageSquareText, unread)}
           {action('call', 'Click to Call', Phone)}
         </div>

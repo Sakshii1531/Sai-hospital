@@ -45,7 +45,7 @@ export interface Appointment {
   token: number;
   /** Doctor's fee at booking time. */
   baseFee: number;
-  /** Membership discount in rupees. */
+  /** Follow-up or membership discount in rupees. */
   discount: number;
   /** What the patient pays: baseFee - discount. */
   fee: number;
@@ -73,6 +73,18 @@ export interface Appointment {
   missedSlotAt?: Date;
   /** When the front desk called a patient who missed their slot (clears the "call back" list). */
   followedUpAt?: Date;
+  /** When the visit was marked done. */
+  completedAt?: Date;
+  /** When the patient was told that it is complete. */
+  completionNotifiedAt?: Date;
+  /** The visit's doctor wrote a prescription (kept by the visits module), advising this follow-up. */
+  hasPrescription?: boolean;
+  followUpDate?: string;
+  /** This booking is the follow-up of that visit, at the hospital's follow-up price until this date. */
+  followUpOf?: Types.ObjectId;
+  followUpValidUntil?: string;
+  /** The patient's rating of the visit. */
+  feedback?: { rating: number; comment?: string; at: Date };
   bookedBy: 'patient' | 'admin';
   createdAt: Date;
   updatedAt: Date;
@@ -107,6 +119,22 @@ const appointmentSchema = new Schema<Appointment>(
     calledAt: { type: Date },
     missedSlotAt: { type: Date },
     followedUpAt: { type: Date },
+    completedAt: { type: Date },
+    completionNotifiedAt: { type: Date },
+    hasPrescription: { type: Boolean },
+    followUpDate: { type: String },
+    followUpOf: { type: Schema.Types.ObjectId, ref: 'Appointment' },
+    followUpValidUntil: { type: String },
+    feedback: {
+      type: new Schema(
+        {
+          rating: { type: Number, required: true, min: 1, max: 5 },
+          comment: { type: String, trim: true },
+          at: { type: Date, required: true },
+        },
+        { _id: false },
+      ),
+    },
     bookedBy: { type: String, enum: ['patient', 'admin'], required: true },
   },
   { timestamps: true },
@@ -116,6 +144,15 @@ const appointmentSchema = new Schema<Appointment>(
 appointmentSchema.index(
   { doctorId: 1, startsAt: 1 },
   { unique: true, partialFilterExpression: { holdsSlot: true }, name: 'one_booking_per_slot' },
+);
+// One follow-up per visit at the follow-up price, even when two are booked at the same moment.
+appointmentSchema.index(
+  { followUpOf: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { followUpOf: { $exists: true }, holdsSlot: true },
+    name: 'one_follow_up_per_visit',
+  },
 );
 appointmentSchema.index({ patientId: 1, startsAt: -1 });
 appointmentSchema.index({ branchId: 1, date: 1, status: 1 });

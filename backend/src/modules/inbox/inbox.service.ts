@@ -1,11 +1,13 @@
 import type { Types } from 'mongoose';
 
+import { env } from '../../config/env.js';
 import { AppError } from '../../core/errors.js';
 import { buildPaginationMeta, toSkip } from '../../core/http/pagination.js';
 import { logger } from '../../core/logger.js';
 import { isMailConfigured, sendMail } from '../../infra/mailer.js';
 import { userService } from '../users/index.js';
-import { InboxModel, type Delivery, type ExternalChannel, type InboxMessage } from './inbox.model.js';
+import { InboxModel, type Delivery, type ExternalChannel, type InboxMessage, type RequestedChannel } from './inbox.model.js';
+import { pushService } from './push.service.js';
 import type {
   DeliveriesQuery,
   InboxDeliveryDto,
@@ -18,10 +20,12 @@ export interface NotifyInput {
   event: string;
   title: string;
   body: string;
+  /** For the phone's lock screen, when `body` says more than belongs there. */
+  pushBody?: string;
   link?: string;
   refId?: string;
   /** Outside channels to try besides the in-app message (the hospital's settings decide). */
-  channels?: Partial<Record<ExternalChannel, boolean>>;
+  channels?: Partial<Record<RequestedChannel, boolean>>;
 }
 
 type Populated = { _id: Types.ObjectId; name: string; email: string };
@@ -43,6 +47,29 @@ const toDto = (m: InboxMessage): InboxMessageDto => ({
   createdAt: m.createdAt.toISOString(),
 });
 
+/** The button in an email says what it opens. */
+const LINK_LABELS: [RegExp, string][] = [
+  [/prescription/, 'View prescription'],
+  [/^visit\.|^appointment/, 'View visit'],
+  [/^teleconsult|^consultation/, 'View consultation'],
+  [/report/, 'View report'],
+];
+const linkLabel = (event: string) => LINK_LABELS.find(([pattern]) => pattern.test(event))?.[1] ?? 'Open in the app';
+
+/** The message as an email, with a button that opens the page it is about. */
+export function messageEmail(m: Pick<InboxMessage, 'event' | 'title' | 'body' | 'link'>) {
+  const url = m.link && `${env.APP_URL.replace(/\/$/, '')}${m.link}`;
+  const label = linkLabel(m.event);
+  const button = url
+    ? `<p style="margin:24px 0"><a href="${escapeHtml(url)}" style="display:inline-block;background:#1e5059;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:600">${label}</a></p><p style="color:#64748b;font-size:13px">If the button doesn't work, open this link:<br><a href="${escapeHtml(url)}" style="color:#1e5059">${escapeHtml(url)}</a></p>`
+    : '';
+  return {
+    subject: m.title,
+    text: url ? `${m.body}\n\n${label}: ${url}` : m.body,
+    html: `<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;color:#0f172a"><h2 style="color:#1e5059">${escapeHtml(m.title)}</h2><p>${escapeHtml(m.body).replaceAll('\n', '<br>')}</p>${button}</div>`,
+  };
+}
+
 const escapeHtml = (value: string) =>
   value.replace(
     /[&<>"']/g,
@@ -50,24 +77,29 @@ const escapeHtml = (value: string) =>
   );
 
 /**
- * One outside channel. Email goes over SMTP (infra/mailer). This codebase has no SMS or WhatsApp
+ * One outside channel. Push goes to the person's devices, email over SMTP (infra/mailer). This codebase has no SMS or WhatsApp
  * provider yet: those are recorded as skipped until one is plugged in here, so the delivery log
  * shows exactly what each patient received.
  */
 async function deliver(
   channel: ExternalChannel,
   to: { email?: string; phone?: string },
-  m: Pick<InboxMessage, 'title' | 'body'>,
+  m: InboxMessage,
 ): Promise<Pick<Delivery, 'status' | 'error'>> {
+  if (channel === 'push') {
+    const { title, body, pushBody, link } = m;
+    const outcome = await pushService.send(m.userId.toString(), {
+      title,
+      body: pushBody ?? body,
+      ...(link && { link }),
+      tag: m._id.toString(),
+    });
+    return outcome === 'sent' ? { status: 'sent' } : { status: 'skipped', error: 'Notifications are off on every device' };
+  }
   if (channel === 'email') {
     if (!to.email) return { status: 'skipped', error: 'No email address' };
     if (!isMailConfigured()) return { status: 'skipped', error: 'Email is not configured (SMTP_HOST)' };
-    await sendMail({
-      to: to.email,
-      subject: m.title,
-      text: m.body,
-      html: `<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;color:#0f172a"><h2 style="color:#1e5059">${escapeHtml(m.title)}</h2><p>${escapeHtml(m.body).replaceAll('\n', '<br>')}</p></div>`,
-    });
+    await sendMail({ to: to.email, ...messageEmail(m) });
     return { status: 'sent' };
   }
   if (!to.phone) return { status: 'skipped', error: 'No phone number' };
@@ -113,12 +145,15 @@ export const inboxService = {
    */
   async notify(input: NotifyInput): Promise<void> {
     try {
-      const external = (['email', 'sms', 'whatsapp'] as const).filter((c) => input.channels?.[c]);
+      const external: ExternalChannel[] = (['email', 'sms', 'whatsapp'] as const).filter((c) => input.channels?.[c]);
+      // Whoever switched notifications on gets every message there, first of all.
+      if (await pushService.hasDevices(input.userId)) external.unshift('push');
       const created = await InboxModel.create({
         userId: input.userId,
         event: input.event,
         title: input.title,
         body: input.body,
+        ...(input.pushBody && { pushBody: input.pushBody }),
         ...(input.link && { link: input.link }),
         ...(input.refId && { refId: input.refId }),
         deliveries: [

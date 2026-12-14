@@ -45,7 +45,7 @@ async function validate(input: { code?: string; branchIds?: string[] }, exceptId
 }
 
 export const diagnosticTestService = {
-  async list({ page, limit, search, isActive, category, branchId, homeCollection }: ListDiagnosticTestsQuery) {
+  async list({ page, limit, search, isActive, category, branchId, homeCollection, ids }: ListDiagnosticTestsQuery) {
     const { items, total } = await diagnosticTestRepository.list(
       {
         ...searchFilter(search, ['name', 'code']),
@@ -53,6 +53,7 @@ export const diagnosticTestService = {
         category: category ? new RegExp(`^${escapeRegex(category)}$`, 'i') : undefined,
         branchIds: branchId,
         homeCollection,
+        ...(ids && { _id: { $in: ids } }),
       },
       { page, limit },
     );
@@ -79,6 +80,31 @@ export const diagnosticTestService = {
     const test = await diagnosticTestRepository.updateById(id, input as unknown as Partial<DiagnosticTest>);
     if (!test) throw AppError.notFound('Test not found');
     return toDiagnosticTestDto(test);
+  },
+
+  /**
+   * The catalogue test each prescribed test stands for, by its id or else by its exact name or code
+   * (any case), or undefined when the hospital doesn't have it.
+   */
+  async match(wanted: { testId?: string; name: string }[]) {
+    if (!wanted.length) return [];
+    const exactly = (text: string) => new RegExp(`^${escapeRegex(text.trim())}$`, 'i');
+    const tests = await DiagnosticTestModel.find({
+      isActive: true,
+      $or: [
+        { _id: { $in: wanted.flatMap((w) => w.testId ?? []) } },
+        ...wanted.filter((w) => !w.testId).flatMap(({ name }) => [{ name: exactly(name) }, { code: exactly(name) }]),
+      ],
+    })
+      .lean<DiagnosticTest[]>()
+      .exec();
+    return wanted.map((w) => {
+      const name = w.name.trim().toLowerCase();
+      const test = w.testId
+        ? tests.find((t) => t._id.toString() === w.testId)
+        : tests.find((t) => t.name.toLowerCase() === name || t.code.toLowerCase() === name);
+      return test && { id: test._id, name: test.name };
+    });
   },
 
   /**

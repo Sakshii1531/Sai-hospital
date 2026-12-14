@@ -20,6 +20,10 @@ export function formatTimeOfDay(time: string) {
   return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${suffix}`;
 }
 
+/** An ISO instant as a clock time in the same style: "9:30 AM" in hospital time. */
+export const clockTime = (iso: string) =>
+  formatTimeOfDay(formatDate(iso, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }));
+
 /** "15 min": how long a booked slot lasts. */
 export const slotLength = (slot: { startsAt: string; endsAt: string }) =>
   `${Math.round((Date.parse(slot.endsAt) - Date.parse(slot.startsAt)) / 60_000)} min`;

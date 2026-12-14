@@ -1,8 +1,11 @@
 import { useState } from 'react';
+import { z } from 'zod';
 
 import { Alert, Button, Modal, TextAreaField, TextField } from '@/components/ui';
+import { useFieldErrors } from '@/hooks/use-field-errors';
 import { getErrorMessage } from '@/lib/api-error';
 import { formatCurrency } from '@/lib/format';
+import { orEmpty, requiredReason, rupeesUpTo } from '@/lib/schemas';
 
 import { useCancelHomeCollection, useRescheduleHomeCollection, type HomeCollection } from '../api';
 import { SlotPicker } from './SlotPicker';
@@ -23,18 +26,29 @@ export function CancelDialog({
   const [reason, setReason] = useState('');
   const refundable = Math.max(0, b.paidAmount - b.refundedAmount);
   const [refund, setRefund] = useState(String(refundable));
+  const choosesRefund = admin && refundable > 0;
+  const { errors, validate } = useFieldErrors(
+    z.object({
+      reason: orEmpty(requiredReason),
+      refund: choosesRefund ? rupeesUpTo(refundable, 0) : z.unknown(),
+    }),
+    { reason, refund },
+  );
 
   return (
     <Modal open={open} onClose={onClose} title={`Cancel booking ${b.bookingNo}?`}>
       <form
         className="space-y-4"
+        noValidate
         onSubmit={(e) => {
           e.preventDefault();
+          const data = validate();
+          if (!data) return;
           cancel.mutate(
             {
               id: b.id,
-              ...(reason.trim() && { reason: reason.trim() }),
-              ...(admin && refundable > 0 && { refundAmount: Number(refund) || 0 }),
+              ...(data.reason && { reason: data.reason }),
+              ...(choosesRefund && { refundAmount: data.refund as number }),
             },
             { onSuccess: onClose },
           );
@@ -53,13 +67,14 @@ export function CancelDialog({
           <p className="text-sm text-slate-600">{b.technician.name} will be told the visit is off.</p>
         )}
         <TextAreaField
-          label={admin ? 'Reason (shown to the patient)' : 'Reason (optional)'}
+          label={admin ? 'Reason (optional, shown to the patient)' : 'Reason (optional)'}
           rows={2}
           maxLength={300}
           value={reason}
           onChange={(e) => setReason(e.target.value)}
+          error={errors.reason}
         />
-        {admin && refundable > 0 && (
+        {choosesRefund && (
           <TextField
             label="Refund amount (₹)"
             type="number"
@@ -67,6 +82,7 @@ export function CancelDialog({
             max={refundable}
             value={refund}
             onChange={(e) => setRefund(e.target.value)}
+            error={errors.refund}
             hint={`Paid ${formatCurrency(b.paidAmount)}; policy refund ${formatCurrency(b.cancelRefund)}.`}
           />
         )}

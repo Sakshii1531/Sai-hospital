@@ -1,15 +1,15 @@
-import { BellRing, Hourglass, Users } from 'lucide-react';
+import { BellRing, Clock, Hourglass, Users } from 'lucide-react';
 
 import { cn } from '@/lib/cn';
-import { formatDate, formatTimeOfDay } from '@/lib/format';
+import { clockTime as clock } from '@/lib/format';
 import type { Appointment, QueueStatus } from '@/types/api';
 
 import { useQueueStatus } from '../api';
 import { isLiveToday } from '../queue';
 
-/** "10:50 AM" in hospital time, from an ISO instant. */
-const clock = (iso: string) =>
-  formatTimeOfDay(formatDate(iso, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }));
+/** "until about 1:20 PM": when a consultation starting at `iso` would usually end. */
+const usualEnd = (iso: string, slotMinutes: number) =>
+  clock(new Date(Date.parse(iso) + slotMinutes * 60_000).toISOString());
 
 function useLiveQueue(a: Appointment) {
   const live = isLiveToday(a);
@@ -27,13 +27,31 @@ function PulseDot({ className }: { className?: string }) {
   );
 }
 
-function YourTurn({ a, compact }: { a: Appointment; compact?: boolean }) {
+/**
+ * A usual length and end, never a countdown: the patient shouldn't feel rushed. Once the usual
+ * end has passed only the length is left.
+ */
+function YourTurn({
+  a,
+  q,
+  compact,
+  className,
+}: {
+  a: Appointment;
+  q: QueueStatus;
+  compact?: boolean;
+  className?: string;
+}) {
+  const { startedAt, slotMinutes } = q;
+  const running =
+    startedAt && slotMinutes && Date.parse(startedAt) + slotMinutes * 60_000 > Date.parse(q.updatedAt);
   return (
     <div
       role="status"
       className={cn(
         'flex items-center gap-3 rounded-xl bg-emerald-600 text-white',
         compact ? 'px-3 py-2.5' : 'p-4',
+        className,
       )}
     >
       <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white/20">
@@ -42,6 +60,13 @@ function YourTurn({ a, compact }: { a: Appointment; compact?: boolean }) {
       <div className="min-w-0">
         <p className="font-semibold">It&apos;s your turn!</p>
         <p className="truncate text-sm text-emerald-50">Please go in to see {a.doctor.name}.</p>
+        {slotMinutes && (
+          <p className="mt-0.5 flex items-center gap-1.5 text-xs text-emerald-50">
+            <Clock className="size-3.5 shrink-0" aria-hidden="true" />
+            Usually takes about {slotMinutes} min
+            {running && `, until around ${usualEnd(startedAt, slotMinutes)}`}
+          </p>
+        )}
       </div>
     </div>
   );
@@ -73,7 +98,7 @@ const aheadText = (q: QueueStatus) =>
 export function LiveQueue({ appointment: a, className }: { appointment: Appointment; className?: string }) {
   const q = useLiveQueue(a);
   if (!q) return null;
-  if (q.phase === 'your_turn') return <YourTurn a={a} />;
+  if (q.phase === 'your_turn') return <YourTurn a={a} q={q} className={className} />;
 
   return (
     <section
@@ -100,6 +125,17 @@ export function LiveQueue({ appointment: a, className }: { appointment: Appointm
           </span>
         </p>
       )}
+      {q.expectedAt && q.slotMinutes && (
+        <p className="mt-1.5 flex items-center gap-2 text-sm text-slate-700">
+          <Clock className="size-4 shrink-0 text-brand-600" aria-hidden="true" />
+          <span>
+            Your consultation: about {q.slotMinutes} min, until around {usualEnd(q.expectedAt, q.slotMinutes)}
+          </span>
+        </p>
+      )}
+      {q.expectedAt && (
+        <p className="mt-1.5 text-xs text-slate-500">Times are estimates and can change with the queue.</p>
+      )}
       {!q.checkedIn && (
         <p className="mt-1.5 flex items-center gap-2 text-xs text-slate-500">
           <Users className="size-3.5 shrink-0" aria-hidden="true" />
@@ -120,7 +156,7 @@ export function LiveQueueLine({
 }) {
   const q = useLiveQueue(a);
   if (!q) return null;
-  if (q.phase === 'your_turn') return <YourTurn a={a} compact />;
+  if (q.phase === 'your_turn') return <YourTurn a={a} q={q} compact />;
   return (
     <p
       className={cn(

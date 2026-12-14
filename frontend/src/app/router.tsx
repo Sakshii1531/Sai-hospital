@@ -16,6 +16,7 @@ import { Moved } from './Moved';
 
 /** Old patient URLs and where those pages live now. */
 const MOVED: Record<string, string> = {
+  '/admin/my-day': '/admin/my-patients',
   '/app': '/my-account',
   '/app/login': '/login',
   '/app/register': '/register',
@@ -227,6 +228,12 @@ export const router = createBrowserRouter([
                     }),
                   },
                   {
+                    path: '/my-appointments/:id',
+                    lazy: async () => ({
+                      Component: (await import('@/features/appointments/pages/VisitPage')).VisitPage,
+                    }),
+                  },
+                  {
                     path: '/my-reports',
                     lazy: async () => ({
                       Component: (await import('@/features/lab-orders/pages/MyLabOrdersPage'))
@@ -421,6 +428,18 @@ export const router = createBrowserRouter([
                     path: '/admin/reports',
                     lazy: async () => ({
                       Component: (await import('@/features/reports/pages/ReportsPage')).ReportsPage,
+                    }),
+                  },
+                  {
+                    path: '/admin/front-desk',
+                    lazy: async () => ({
+                      Component: (await import('@/features/front-desk')).FrontDeskPage,
+                    }),
+                  },
+                  {
+                    path: '/admin/my-patients',
+                    lazy: async () => ({
+                      Component: (await import('@/features/appointments/pages/DoctorDayPage')).DoctorDayPage,
                     }),
                   },
                   {

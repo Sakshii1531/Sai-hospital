@@ -22,6 +22,7 @@ import { LiveQueueLine, useMyAppointments } from '@/features/appointments';
 import { useAuth } from '@/features/auth';
 import { BannerCarousel } from '@/features/banners';
 import { BlogCard, usePublishedBlogs } from '@/features/blogs';
+import { BranchPill, useSelectedBranch } from '@/features/branches';
 import { useDepartments } from '@/features/departments';
 import { useDoctors } from '@/features/doctors';
 import { describeBenefits, formatValidity, usePlans } from '@/features/memberships';
@@ -167,8 +168,8 @@ function NextVisit() {
 }
 
 /**
- * Home on phones and tablets: an app home screen rather than a shrunken web page. Greeting and
- * search on a brand header, the next visit, shortcuts, swipeable specialities and doctors,
+ * Home on phones and tablets: an app home screen rather than a shrunken web page. Branch, greeting
+ * and search on a brand header, the next visit, shortcuts, swipeable specialities and doctors,
  * membership and emergency. Same data as the desktop home page. (FAQs live in Profile › Help.)
  */
 export function MobileHome() {
@@ -178,7 +179,11 @@ export function MobileHome() {
   const { user } = useAuth();
   const [search, setSearch] = useState('');
   const departments = useDepartments({ page: 1, limit: 8, isActive: 'true' });
-  const doctors = useDoctors({ page: 1, limit: 8, isActive: 'true' });
+  const selection = useSelectedBranch();
+  const doctors = useDoctors(
+    { page: 1, limit: 8, isActive: 'true', branchId: selection.branchId || undefined },
+    { enabled: selection.ready },
+  );
   const plans = usePlans({ page: 1, limit: 10, isActive: 'true' });
   const blogs = usePublishedBlogs({ page: 1, limit: 5 });
   const actions = user?.role === 'patient' ? PATIENT_ACTIONS : GUEST_ACTIONS;
@@ -193,6 +198,9 @@ export function MobileHome() {
             <div className="absolute top-10 -right-20 size-44 rounded-full border border-white/15" />
           </div>
           <div className="relative mx-auto max-w-2xl px-5">
+            <div className="mb-4 empty:hidden">
+              <BranchPill selection={selection} />
+            </div>
             <p className="text-sm text-brand-100">{greeting()}</p>
             <h1 className="text-[26px] leading-tight font-bold tracking-tight">
               {user ? `Hello, ${user.name.split(' ')[0]}` : `Welcome to ${siteName}`}

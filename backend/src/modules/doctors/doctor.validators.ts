@@ -10,6 +10,7 @@ import {
   phoneSchema,
   searchQuerySchema,
   timeSchema,
+  titleSchema,
 } from '../../core/http/schemas.js';
 import { toMinutes } from '../../core/time/hospital-time.js';
 
@@ -70,12 +71,12 @@ export type DoctorDto = z.infer<typeof DoctorSchema>;
 // No .default() here: Zod applies defaults even inside .partial(), so a PATCH of
 // { isActive } would also reset unspecified fields. Defaults go on the create schema only.
 const doctorFields = z.object({
-  name: z.string().trim().min(2).max(100),
+  name: titleSchema(2, 100).regex(/^[^\d]*$/, 'A name cannot contain numbers'),
   email: emailSchema.optional(),
   phone: phoneSchema.optional(),
   branchId: objectIdSchema,
   departmentId: objectIdSchema,
-  qualification: z.string().trim().min(2).max(150),
+  qualification: titleSchema(2, 150),
   specialization: z.string().trim().max(150).optional(),
   experienceYears: z.number().int().min(0).max(70),
   consultationFee: amountSchema,

@@ -1,14 +1,13 @@
 import { Clock, Moon, Sun, Sunrise, type LucideIcon } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 
 import { Alert, Spinner } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { formatDate, formatTimeOfDay } from '@/lib/format';
-import { addDays, hospitalToday } from '@/lib/hospital-date';
+import { hospitalToday } from '@/lib/hospital-date';
 
 import { useAvailability } from '../api';
-
-/** How far ahead patients can book (the API allows up to 60 days). */
-const BOOKING_WINDOW_DAYS = 14;
+import { bookingDays } from '../booking-window';
 
 const tile = (selected: boolean) =>
   cn(
@@ -19,10 +18,16 @@ const tile = (selected: boolean) =>
   );
 
 export function DateStrip({ value, onChange }: { value: string; onChange: (date: string) => void }) {
-  const today = hospitalToday();
-  const dates = Array.from({ length: BOOKING_WINDOW_DAYS }, (_, i) => addDays(today, i));
+  // The day chosen on arrival (a follow-up may be weeks away) decides how far the strip goes.
+  const [dates] = useState(() => bookingDays(value));
+  const strip = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const chosen = strip.current?.querySelector<HTMLElement>('[aria-selected=true]');
+    if (strip.current && chosen) strip.current.scrollLeft = chosen.offsetLeft - strip.current.offsetLeft - 80;
+  }, []);
   return (
     <div
+      ref={strip}
       className="-mx-4 flex snap-x gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0"
       role="listbox"
       aria-label="Date"

@@ -1,18 +1,20 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { KeyRound, Pencil, Plus } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
 
 import { DataTable, FilterSelect, FormActions, Pagination, SearchInput, type Column } from '@/components/data';
 import { EmptyState, QueryState } from '@/components/feedback';
 import { Alert, Badge, Button, Modal, PageHeader, SelectField, Switch, TextField } from '@/components/ui';
 import { PasswordToggle, useAuth, usePermissions } from '@/features/auth';
+import { useBranchOptions } from '@/features/branches';
 import { useEditor } from '@/hooks/use-editor';
 import { orUndefined, useListParams } from '@/hooks/use-list-params';
 import { getErrorMessage } from '@/lib/api-error';
 import { formatDate } from '@/lib/format';
 import { applyServerErrors } from '@/lib/form';
+import { emailAddress, newPassword, orEmpty, phoneNumber, titleText } from '@/lib/schemas';
 import type { AdminRole, User } from '@/types/api';
 
 import { useCreateStaff, useRoles, useSetStaffPassword, useStaff, useUpdateStaff } from '../api/access.api';
@@ -27,6 +29,7 @@ export function UsersPage() {
   const roles = rolesQuery.data ?? [];
   const roleName = (u: User) =>
     u.roleId ? (roles.find((r) => r.id === u.roleId)?.name ?? 'Removed role') : 'Super Admin';
+  const branches = useBranchOptions();
   const query = useStaff({
     page,
     limit: 20,
@@ -47,7 +50,17 @@ export function UsersPage() {
         </div>
       ),
     },
-    { header: 'Role', cell: (u) => <span className="text-slate-700">{roleName(u)}</span> },
+    {
+      header: 'Role',
+      cell: (u) => (
+        <div>
+          <p className="text-slate-700">{roleName(u)}</p>
+          {u.branchId && (
+            <p className="text-slate-500">{branches.find((b) => b.value === u.branchId)?.label ?? 'Closed branch'}</p>
+          )}
+        </div>
+      ),
+    },
     { header: 'Created', cell: (u) => formatDate(u.createdAt) },
     {
       header: 'Status',
@@ -156,18 +169,19 @@ export function UsersPage() {
   );
 }
 
-const password = z.string().min(8, 'At least 8 characters').max(72);
 const base = {
-  name: z.string().trim().min(2, 'Enter their name').max(100),
-  phone: z
-    .string()
-    .trim()
-    .regex(/^(\+?[\d\s-]{7,20})?$/, 'Invalid phone number'),
+  name: titleText(2, 100),
+  phone: orEmpty(phoneNumber),
   roleId: z.string().min(1, 'Choose a role'),
+  branchId: z.string(),
 };
-const createSchema = z.object({ ...base, email: z.email('Enter a valid email').trim(), password });
+const createSchema = z.object({ ...base, email: emailAddress, password: newPassword });
 const editSchema = z.object(base);
 type StaffValues = z.infer<typeof createSchema>;
+
+/** A role whose accounts work at one branch each. */
+const isFrontDesk = (r: AdminRole | undefined) =>
+  Boolean(r && !r.isSuperAdmin && r.permissions.includes('front_desk.use'));
 
 function StaffForm({
   staff,
@@ -191,6 +205,7 @@ function StaffForm({
     register,
     handleSubmit,
     setError,
+    control,
     formState: { errors },
   } = useForm<StaffValues>({
     resolver: zodResolver(staff ? (editSchema as unknown as typeof createSchema) : createSchema),
@@ -198,13 +213,19 @@ function StaffForm({
       name: staff?.name ?? '',
       phone: staff?.phone ?? '',
       roleId: currentRoleId ?? '',
+      branchId: staff?.branchId ?? '',
       email: '',
       password: '',
     },
   });
 
-  const onSubmit = handleSubmit(({ name, phone, roleId, email, password }) => {
+  const branches = useBranchOptions();
+  const chosenRole = useWatch({ control, name: 'roleId' });
+  const atDesk = isFrontDesk(roles.find((r) => r.id === chosenRole));
+
+  const onSubmit = handleSubmit(({ name, phone, roleId, branchId, email, password }) => {
     setFormError(null);
+    if (atDesk && !branchId) return setError('branchId', { message: 'Choose the branch they work at' });
     const onError = (error: unknown) => setFormError(applyServerErrors(error, setError));
     if (staff) {
       const data = {
@@ -212,10 +233,14 @@ function StaffForm({
         ...(phone && { phone }),
         // Only send a role change: an account's own role can't be changed.
         ...(!isSelf && roleId !== currentRoleId && { roleId }),
+        ...(atDesk && branchId !== staff.branchId && { branchId }),
       };
       update.mutate({ id: staff.id, data }, { onSuccess: onDone, onError });
     } else {
-      create.mutate({ name, email, password, roleId, ...(phone && { phone }) }, { onSuccess: onDone, onError });
+      create.mutate(
+        { name, email, password, roleId, ...(atDesk && { branchId }), ...(phone && { phone }) },
+        { onSuccess: onDone, onError },
+      );
     }
   });
 
@@ -263,6 +288,18 @@ function StaffForm({
           .map((r) => ({ value: r.id, label: r.isSuperAdmin ? `${r.name} (full access)` : r.name }))}
         {...register('roleId')}
       />
+      {atDesk && (
+        <SelectField
+          label="Branch"
+          placeholder="Choose a branch"
+          hint="They see and manage only this branch's patients of the day."
+          error={errors.branchId?.message}
+          options={branches}
+          // The list may arrive after the form: the saved branch is selected once it does.
+          key={branches.length}
+          {...register('branchId')}
+        />
+      )}
       <FormActions
         onCancel={onDone}
         isPending={create.isPending || update.isPending}
@@ -286,7 +323,7 @@ function PasswordDialog({ staff, onClose }: { staff: User | null; onClose: () =>
   };
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const parsed = password.safeParse(value);
+    const parsed = newPassword.safeParse(value);
     if (!parsed.success) return setError(parsed.error.issues[0]?.message);
     setPassword.mutate({ id: staff!.id, password: value }, { onSuccess: close });
   };
@@ -307,7 +344,10 @@ function PasswordDialog({ staff, onClose }: { staff: User | null; onClose: () =>
             endAdornment={<PasswordToggle shown={shown} onToggle={() => setShown((v) => !v)} />}
             value={value}
             error={error}
-            onChange={(e) => setValue(e.target.value)}
+            onChange={(e) => {
+              setValue(e.target.value);
+              setError(undefined);
+            }}
           />
           <FormActions onCancel={close} isPending={setPassword.isPending} submitLabel="Set password" />
         </form>

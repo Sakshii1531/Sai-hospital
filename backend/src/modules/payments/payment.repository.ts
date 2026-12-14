@@ -35,6 +35,17 @@ export const paymentRepository = {
     return PaymentModel.findOne({ razorpayOrderId }).lean<Payment>().exec();
   },
 
+  /** The payment that settled an item, made for it alone or for a bill it is part of. */
+  settledFor(purpose: PaymentPurpose, referenceId: string) {
+    return PaymentModel.findOne({
+      status: { $in: ['paid', 'refund_due'] },
+      $or: [{ purpose, referenceId }, { parts: { $elemMatch: { purpose, referenceId } } }],
+    })
+      .sort({ status: 1, paidAt: -1 }) // "paid" before "refund_due"
+      .lean<Payment>()
+      .exec();
+  },
+
   /**
    * Moves an open payment to paid. Returns null if it was already settled. A failed one can still
    * be paid: Razorpay lets the patient try again on the same order after a failed attempt.

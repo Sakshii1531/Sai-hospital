@@ -197,7 +197,7 @@ export function UpcomingVisits({ items }: { items: Appointment[] }) {
                   {formatTimeOfDay(a.time)} · {a.department.name}
                 </p>
               </div>
-              <AppointmentStatusBadge status={a.status} />
+              <AppointmentStatusBadge appointment={a} forPatient />
             </li>
           ))}
         </ul>

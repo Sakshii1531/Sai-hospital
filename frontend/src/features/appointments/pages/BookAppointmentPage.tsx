@@ -22,7 +22,9 @@ export function BookAppointmentPage() {
   const [search, setSearch] = useSearchParams();
   const online = search.get('type') === 'online';
   const { state } = useLocation();
-  const [familyMemberId, setFamilyMemberId] = useState(() => draftFromState(state)?.familyMemberId ?? '');
+  const [familyMemberId, setFamilyMemberId] = useState(
+    () => draftFromState(state)?.familyMemberId ?? search.get('familyMemberId') ?? '',
+  );
   const settings = useTeleconsultSettings();
   // Switched off by the hospital: no switch, unless a link led to the online side (it explains).
   const showSwitch = online || settings.data?.enabled !== false;

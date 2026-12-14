@@ -1,12 +1,12 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
 
 import { FormActions } from '@/components/data';
-import { Alert, SelectField, TextField } from '@/components/ui';
+import { Alert, BirthDateField, SelectField, TextField } from '@/components/ui';
 import { applyServerErrors } from '@/lib/form';
-import { hospitalToday } from '@/lib/hospital-date';
+import { birthDate, orEmpty, personName, phoneNumber } from '@/lib/schemas';
 
 import { useCreateFamilyMember, useUpdateFamilyMember, type FamilyMember } from '../api';
 import { GENDER_OPTIONS, RELATION_OPTIONS } from '../labels';
@@ -14,23 +14,11 @@ import { GENDER_OPTIONS, RELATION_OPTIONS } from '../labels';
 const RELATIONS = ['spouse', 'child', 'parent', 'sibling', 'grandparent', 'other'] as const;
 
 const schema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(1, 'Name is required')
-    .min(2, 'Name must be at least 2 characters')
-    .max(100, 'Name must be at most 100 characters')
-    .regex(/^\p{L}[\p{L}\p{M} .'-]*$/u, "Use letters and spaces only (. ' - allowed)"),
+  name: personName,
   relation: z.enum(RELATIONS, 'Choose how they are related to you'),
-  dateOfBirth: z
-    .string()
-    .refine((v) => v === '' || v <= hospitalToday(), 'Date of birth cannot be in the future')
-    .refine((v) => v === '' || v >= '1900-01-01', 'Enter a real date of birth'),
+  dateOfBirth: orEmpty(birthDate),
   gender: z.enum(['', 'male', 'female', 'other']),
-  phone: z
-    .string()
-    .trim()
-    .refine((v) => v === '' || /^\+?[\d\s-]{7,20}$/.test(v), 'Enter a valid phone number'),
+  phone: orEmpty(phoneNumber),
 });
 type Values = z.infer<typeof schema>;
 
@@ -49,6 +37,7 @@ export function FamilyMemberForm({
   const [formError, setFormError] = useState<string | null>(null);
   const {
     register,
+    control,
     handleSubmit,
     setError,
     formState: { errors },
@@ -108,17 +97,17 @@ export function FamilyMemberForm({
           label="Gender (optional)"
           placeholder="—"
           options={GENDER_OPTIONS}
+          error={errors.gender?.message}
           {...register('gender')}
         />
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
-        <TextField
-          label="Date of birth (optional)"
-          type="date"
-          max={hospitalToday()}
-          min="1900-01-01"
-          error={errors.dateOfBirth?.message}
-          {...register('dateOfBirth')}
+        <Controller
+          control={control}
+          name="dateOfBirth"
+          render={({ field }) => (
+            <BirthDateField label="Date of birth (optional)" error={errors.dateOfBirth?.message} {...field} />
+          )}
         />
         <TextField
           label="Phone (optional)"

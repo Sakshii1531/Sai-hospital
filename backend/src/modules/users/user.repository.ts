@@ -13,6 +13,7 @@ export interface NewUser {
   mobile?: string;
   role?: Role;
   roleId?: Types.ObjectId;
+  branchId?: Types.ObjectId;
   phone?: string;
   termsAcceptedAt?: Date;
   termsVersion?: string;
@@ -44,6 +45,10 @@ function buildFilter({ role, staff, roleId, search }: UserListFilter) {
 export const userRepository = {
   findById(id: string) {
     return UserModel.findById(id).lean<User>().exec();
+  },
+
+  findByIds(ids: string[]) {
+    return UserModel.find({ _id: { $in: ids } }).lean<User[]>().exec();
   },
 
   findByIdWithPassword(id: string) {

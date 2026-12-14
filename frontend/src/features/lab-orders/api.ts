@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { http } from '@/lib/api-client';
+import { openInNewTab } from '@/lib/open-tab';
 import type { LabOrder, QueryOf, Schemas } from '@/types/api';
 
 const BASE = '/diagnostics/orders';
@@ -71,26 +72,10 @@ export const useSetLabOrderStatus = () => useLabOrderMutation(labOrdersApi.setSt
 export const useUploadReport = () => useLabOrderMutation(labOrdersApi.uploadReport);
 export const useRemoveReport = () => useLabOrderMutation(labOrdersApi.removeReport);
 
-/**
- * Opens a report in a new tab. The tab is opened before the (async) link request so
- * popup blockers treat it as part of the click.
- */
+/** Opens a report in a new tab. */
 export function useOpenReport() {
   return useMutation({
-    mutationFn: async (ids: { id: string; reportId: string }) => {
-      const tab = window.open('', '_blank');
-      try {
-        const { url } = await labOrdersApi.reportLink(ids);
-        if (tab) {
-          tab.opener = null;
-          tab.location.href = url;
-        } else {
-          window.location.href = url;
-        }
-      } catch (error) {
-        tab?.close();
-        throw error;
-      }
-    },
+    mutationFn: (ids: { id: string; reportId: string }) =>
+      openInNewTab(async () => (await labOrdersApi.reportLink(ids)).url),
   });
 }

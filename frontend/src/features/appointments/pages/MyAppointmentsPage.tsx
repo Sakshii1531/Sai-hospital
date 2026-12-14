@@ -1,11 +1,13 @@
-import { CalendarClock, CalendarPlus, CalendarX2, History } from 'lucide-react';
+import { CalendarCheck2, CalendarClock, CalendarPlus, CalendarX2, FileText } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router';
 
 import { Pagination } from '@/components/data';
 import { QueryState } from '@/components/feedback';
-import { Alert, Button, buttonStyles, PageHeader } from '@/components/ui';
-import { PayOnlineButton } from '@/features/payments';
+import { Alert, Button, buttonStyles, PageHeader, SegmentedTabs } from '@/components/ui';
+import { PushPrompt } from '@/features/inbox';
+import { ItemInvoiceButton, PayOnlineButton } from '@/features/payments';
+import { PrescriptionList } from '@/features/teleconsult';
 import { useListParams } from '@/hooks/use-list-params';
 import { getErrorMessage } from '@/lib/api-error';
 import { cn } from '@/lib/cn';
@@ -13,17 +15,60 @@ import { formatDate, formatTimeOfDay } from '@/lib/format';
 import type { Appointment } from '@/types/api';
 
 import { useCancelAppointment, useMyAppointments } from '../api';
+import { followUpPath, rebookPath } from '../follow-up';
 import { AppointmentCard } from '../components/AppointmentCard';
 import { RescheduleModal } from '../components/RescheduleModal';
 
 const TABS = [
   { value: 'upcoming', label: 'Upcoming', icon: CalendarPlus },
-  { value: 'past', label: 'Past', icon: History },
+  { value: 'completed', label: 'Completed', icon: CalendarCheck2 },
+  { value: 'cancelled', label: 'Cancelled & missed', icon: CalendarX2 },
+  { value: 'prescriptions', label: 'Prescriptions', icon: FileText },
 ] as const;
+type Tab = (typeof TABS)[number]['value'];
+type Scope = Exclude<Tab, 'prescriptions'>;
+
+/** Older links use "past", for what is now split in two. */
+const tabOf = (value: string): Tab =>
+  value === 'past' ? 'completed' : (TABS.find((t) => t.value === value)?.value ?? 'upcoming');
+
+const EMPTY: Record<Scope, { title: string; text: string }> = {
+  upcoming: { title: 'No upcoming appointments', text: 'Book a visit and it shows up here.' },
+  completed: {
+    title: 'No completed visits yet',
+    text: 'After a visit you find its prescription, invoice and follow-up here.',
+  },
+  cancelled: { title: 'Nothing here', text: 'Visits that were cancelled or missed are listed here.' },
+};
 
 export function MyAppointmentsPage() {
-  const { page, get, set } = useListParams();
-  const scope = get('scope') === 'past' ? 'past' : 'upcoming';
+  const { get, set } = useListParams();
+  const tab = tabOf(get('scope'));
+  return (
+    <div className="space-y-4 lg:space-y-5">
+      <PageHeader
+        title="My appointments"
+        description="Your visits, tokens, payments and prescriptions."
+        actions={
+          <Link to="/book-appointment" className={cn(buttonStyles(), 'hidden sm:inline-flex')}>
+            <CalendarPlus className="size-4" aria-hidden="true" />
+            Book new
+          </Link>
+        }
+      />
+      <SegmentedTabs
+        label="Appointments"
+        tabs={TABS}
+        value={tab}
+        onChange={(value) => set({ scope: value === 'upcoming' ? undefined : value })}
+      />
+      {tab === 'prescriptions' ? <PrescriptionList /> : <AppointmentList scope={tab} />}
+    </div>
+  );
+}
+
+function AppointmentList({ scope }: { scope: Scope }) {
+  const { page, set } = useListParams();
   const query = useMyAppointments({ page, limit: 10, scope });
   const cancel = useCancelAppointment();
   const justBooked = (useLocation().state as { booked?: boolean } | null)?.booked;
@@ -36,18 +81,7 @@ export function MyAppointmentsPage() {
   };
 
   return (
-    <div className="space-y-4 lg:space-y-5">
-      <PageHeader
-        title="My appointments"
-        description="Your visits, tokens and payments."
-
-        actions={
-          <Link to="/book-appointment" className={cn(buttonStyles(), 'hidden sm:inline-flex')}>
-            <CalendarPlus className="size-4" aria-hidden="true" />
-            Book new
-          </Link>
-        }
-      />
+    <div className="space-y-4">
       {justBooked && scope === 'upcoming' && page === 1 && (
         <Alert tone="success">Your appointment is booked. Please arrive 10 minutes early.</Alert>
       )}
@@ -59,30 +93,9 @@ export function MyAppointmentsPage() {
         </Alert>
       )}
 
-      <div
-        role="tablist"
-        aria-label="Appointments"
-        className="grid grid-cols-2 rounded-lg bg-slate-200/60 p-1 sm:inline-grid sm:w-72"
-      >
-        {TABS.map((tab) => (
-          <button
-            key={tab.value}
-            role="tab"
-            type="button"
-            aria-selected={scope === tab.value}
-            onClick={() => set({ scope: tab.value === 'upcoming' ? undefined : tab.value })}
-            className={cn(
-              'flex h-9 items-center justify-center gap-1.5 rounded-md text-sm font-medium transition-colors',
-              scope === tab.value
-                ? 'bg-white text-slate-900 shadow-sm'
-                : 'text-slate-600 hover:text-slate-900',
-            )}
-          >
-            <tab.icon className="size-4" aria-hidden="true" />
-            {tab.label}
-          </button>
-        ))}
-      </div>
+      {scope === 'upcoming' && Boolean(query.data?.items.length) && (
+        <PushPrompt text="Get told on this device when your visit is complete and your prescription is ready." />
+      )}
 
       <QueryState
         query={query}
@@ -92,9 +105,10 @@ export function MyAppointmentsPage() {
             <span className="flex size-12 items-center justify-center rounded-full bg-slate-100 text-slate-400">
               <CalendarX2 className="size-6" aria-hidden="true" />
             </span>
-            <p className="font-medium text-slate-800">
-              {scope === 'upcoming' ? 'No upcoming appointments' : 'No past appointments'}
-            </p>
+            <div>
+              <p className="font-medium text-slate-800">{EMPTY[scope].title}</p>
+              <p className="mt-0.5 text-sm text-slate-500">{EMPTY[scope].text}</p>
+            </div>
             {scope === 'upcoming' && (
               <Link to="/book-appointment" className={buttonStyles()}>
                 <CalendarPlus className="size-4" aria-hidden="true" />
@@ -112,42 +126,51 @@ export function MyAppointmentsPage() {
                   key={a.id}
                   appointment={a}
                   actions={
-                    scope === 'upcoming' &&
-                    a.status === 'booked' &&
-                    (a.paymentStatus !== 'paid' || a.canReschedule) && (
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        {a.paymentStatus === 'unpaid' ? (
-                          <PayOnlineButton
-                            size="sm"
-                            purpose="appointment"
-                            referenceId={a.id}
-                            amount={a.fee}
-                            offlineHint="Pay at the reception when you arrive."
-                          />
-                        ) : (
-                          <span />
-                        )}
-                        <div className="flex flex-wrap gap-1">
-                          {a.canReschedule && (
-                            <Button size="sm" variant="secondary" onClick={() => setMoving(a)}>
-                              <CalendarClock className="size-3.5" aria-hidden="true" />
-                              Reschedule
-                            </Button>
-                          )}
-                          {a.paymentStatus !== 'paid' && (
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              className="text-red-700 hover:bg-red-50"
-                              isLoading={cancel.isPending && cancel.variables.id === a.id}
-                              onClick={() => onCancel(a.id)}
-                            >
-                              Cancel
-                            </Button>
-                          )}
-                        </div>
+                    (a.status === 'completed' && <CompletedVisitActions appointment={a} />) ||
+                    (scope === 'cancelled' && (
+                      <div className="flex justify-end">
+                        <Link to={rebookPath(a)} className={buttonStyles({ variant: 'secondary', size: 'sm' })}>
+                          <CalendarPlus className="size-3.5" aria-hidden="true" />
+                          Book again
+                        </Link>
                       </div>
-                    )
+                    )) ||
+                    (scope === 'upcoming' &&
+                      a.status === 'booked' &&
+                      (a.paymentStatus !== 'paid' || a.canReschedule) && (
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          {a.paymentStatus === 'unpaid' ? (
+                            <PayOnlineButton
+                              size="sm"
+                              purpose="appointment"
+                              referenceId={a.id}
+                              amount={a.fee}
+                              offlineHint="Pay at the reception when you arrive."
+                            />
+                          ) : (
+                            <span />
+                          )}
+                          <div className="flex flex-wrap gap-1">
+                            {a.canReschedule && (
+                              <Button size="sm" variant="secondary" onClick={() => setMoving(a)}>
+                                <CalendarClock className="size-3.5" aria-hidden="true" />
+                                Reschedule
+                              </Button>
+                            )}
+                            {a.paymentStatus !== 'paid' && (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="text-red-700 hover:bg-red-50"
+                                isLoading={cancel.isPending && cancel.variables.id === a.id}
+                                onClick={() => onCancel(a.id)}
+                              >
+                                Cancel
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+                      ))
                   }
                 />
               ))}
@@ -163,6 +186,46 @@ export function MyAppointmentsPage() {
         onClose={() => setMoving(null)}
         onDone={(updated) => setMoved(updated)}
       />
+    </div>
+  );
+}
+
+/** A finished visit: its page (prescription, bill, rating), and the follow-up if one is advised. */
+function CompletedVisitActions({ appointment: a }: { appointment: Appointment }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <p className="text-xs text-slate-600">
+        {a.followUpDate
+          ? `Follow-up advised on ${formatDate(a.followUpDate, { weekday: 'short', day: 'numeric', month: 'short' })}`
+          : a.hasPrescription
+            ? 'Your prescription is ready.'
+            : ''}
+      </p>
+      {/* On a phone: the prescription on its own row, the rest side by side below it. */}
+      <div className="flex items-start gap-1.5 max-sm:w-full max-sm:flex-wrap">
+        {a.fee > 0 && a.paymentStatus === 'paid' && (
+          <ItemInvoiceButton purpose="appointment" referenceId={a.id} wrapperClassName="max-sm:flex-1" variant="ghost" className="max-sm:w-full" />
+        )}
+        {a.followUpDate && (
+          <Link to={followUpPath(a)} className={cn(buttonStyles({ variant: 'ghost', size: 'sm' }), 'max-sm:flex-1')}>
+            <CalendarPlus className="size-3.5" aria-hidden="true" />
+            Book follow-up
+          </Link>
+        )}
+        <Link
+          to={`/my-appointments/${a.id}`}
+          className={cn(buttonStyles({ variant: 'secondary', size: 'sm' }), 'max-sm:order-first max-sm:w-full')}
+        >
+          {a.hasPrescription ? (
+            <>
+              <FileText className="size-3.5" aria-hidden="true" />
+              View prescription
+            </>
+          ) : (
+            'View visit'
+          )}
+        </Link>
+      </div>
     </div>
   );
 }

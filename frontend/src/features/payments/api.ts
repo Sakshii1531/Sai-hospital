@@ -55,11 +55,12 @@ export function useMyPayment(id: string) {
   return useQuery({ queryKey: paymentKeys.one(id), queryFn: () => paymentsApi.mineOne(id) });
 }
 
-export function usePayments(params: QueryOf<'/payments'>) {
+export function usePayments(params: QueryOf<'/payments'>, options: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: paymentKeys.list(params),
     queryFn: () => paymentsApi.list(params),
     placeholderData: keepPreviousData,
+    ...options,
   });
 }
 

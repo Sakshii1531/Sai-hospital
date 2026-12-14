@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { paginationQuerySchema } from '../../core/http/pagination.js';
+import { isPushService } from '../../infra/push.js';
 import { CHANNELS, DELIVERY_STATUSES } from './inbox.model.js';
 
 export const InboxMessageSchema = z.object({
@@ -36,5 +37,20 @@ export const deliveriesQuerySchema = paginationQuerySchema.extend({
   status: z.enum(DELIVERY_STATUSES).optional(),
 });
 export type DeliveriesQuery = z.infer<typeof deliveriesQuerySchema>;
+
+/** The key a browser subscribes with; null while the hospital has none, so nothing is offered. */
+export const PushConfigSchema = z.object({ publicKey: z.string().nullable() });
+export type PushConfigDto = z.infer<typeof PushConfigSchema>;
+
+const endpointSchema = z.string().max(1000).refine(isPushService, 'Not a known push service');
+/** What the browser's `PushSubscription.toJSON()` gives. */
+export const subscribePushSchema = z.object({
+  endpoint: endpointSchema,
+  keys: z.object({ p256dh: z.string().min(1).max(200), auth: z.string().min(1).max(100) }),
+});
+export type SubscribePushInput = z.infer<typeof subscribePushSchema>;
+
+export const unsubscribePushSchema = z.object({ endpoint: endpointSchema });
+export type UnsubscribePushInput = z.infer<typeof unsubscribePushSchema>;
 
 export const UnreadCountSchema = z.object({ unread: z.number().int() });

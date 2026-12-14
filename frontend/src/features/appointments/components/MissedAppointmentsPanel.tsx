@@ -1,6 +1,6 @@
-import { PhoneCall, PhoneOutgoing, UserRound } from 'lucide-react';
+import { Eye, Mail, PhoneCall, PhoneOutgoing, UserRound, UserX } from 'lucide-react';
 
-import { Alert, Badge, Button, Tooltip } from '@/components/ui';
+import { ActionMenu, Alert, Badge, Button, Tooltip } from '@/components/ui';
 import { usePermissions } from '@/features/auth';
 import { getErrorMessage } from '@/lib/api-error';
 import { formatDate, formatTimeOfDay } from '@/lib/format';
@@ -17,7 +17,14 @@ const shortDay = (date: string) => formatDate(date, { weekday: 'short', day: 'nu
  * the days set in Settings). Call them, then mark them called; check them in when they arrive
  * (they join today's live queue). Shows nothing when there is nobody to call.
  */
-export function MissedAppointmentsPanel({ branchId }: { branchId?: string }) {
+export function MissedAppointmentsPanel({
+  branchId,
+  onView,
+}: {
+  branchId?: string;
+  /** Adds a "View" button that opens the appointment's details. */
+  onView?: (appointment: Appointment) => void;
+}) {
   const { can } = usePermissions();
   const canManage = can('appointments.manage');
   const missed = useMissedAppointments(branchId ? { branchId } : {});
@@ -46,46 +53,76 @@ export function MissedAppointmentsPanel({ branchId }: { branchId?: string }) {
           <Alert tone="error">{getErrorMessage(error)}</Alert>
         </div>
       )}
-      <ul className="divide-y divide-amber-100">
+      {/* One grid for the whole list (each row a subgrid), so every column lines up down the rows. */}
+      <ul className="divide-y divide-amber-100 xl:grid xl:grid-cols-[minmax(0,1fr)_auto_auto_auto] xl:gap-x-5 2xl:gap-x-8">
         {data.items.map((a) => {
           const phone = a.patient.phone;
           const busy =
             (followUp.isPending && followUp.variables.id === a.id) ||
             (setStatus.isPending && setStatus.variables.id === a.id);
           return (
-            <li key={a.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-medium text-slate-900">{whoFor(a)}</p>
-                <p className="flex flex-wrap items-center gap-x-2 text-xs text-slate-500">
-                  <span>
-                    Missed {formatTimeOfDay(a.time)}, {shortDay(a.date)} · {a.doctor.name}
-                  </span>
-                  {a.forMember && (
-                    <span className="inline-flex items-center gap-1">
-                      <UserRound className="size-3" aria-hidden="true" />
-                      booked by {a.patient.name}
-                    </span>
-                  )}
+            <li
+              key={a.id}
+              className="flex flex-wrap items-center gap-x-5 gap-y-2 px-4 py-3 xl:col-span-full xl:grid xl:grid-cols-subgrid"
+            >
+              <div className="w-full min-w-0 xl:w-auto">
+                <p className="truncate text-sm font-medium text-slate-900">{whoFor(a)}</p>
+                <p className="text-xs text-slate-500">
+                  Missed {formatTimeOfDay(a.time)}, {shortDay(a.date)} · {a.doctor.name}
                 </p>
+                {a.forMember && (
+                  <p className="flex items-center gap-1 text-xs text-slate-500">
+                    <UserRound className="size-3 shrink-0" aria-hidden="true" />
+                    <span className="truncate">booked by {a.patient.name}</span>
+                  </p>
+                )}
               </div>
-              {a.checkInUntil && (
-                <Badge tone="warning">
-                  {a.checkInUntil === today ? 'Valid until today' : `Valid until ${shortDay(a.checkInUntil)}`}
-                </Badge>
-              )}
-              <div className="flex flex-wrap justify-end gap-1">
+
+              <div className="min-w-0 text-[13px] xl:max-w-48 2xl:max-w-60">
                 {phone ? (
                   <a
-                    href={`tel:${phone.replace(/\s/g, '')}`}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium text-brand-700 hover:bg-brand-50"
+                    href={`tel:${phone.replace(/[\s-]/g, '')}`}
+                    className="flex items-center gap-2 font-medium whitespace-nowrap text-brand-700 hover:underline"
                   >
-                    <PhoneOutgoing className="size-4" aria-hidden="true" />
+                    <PhoneOutgoing className="size-4 shrink-0" aria-hidden="true" />
                     {phone}
                   </a>
+                ) : a.patient.email ? (
+                  <a
+                    href={`mailto:${a.patient.email}`}
+                    title={a.patient.email}
+                    className="flex items-center gap-2 text-slate-600 hover:underline"
+                  >
+                    <Mail className="size-4 shrink-0 text-slate-400" aria-hidden="true" />
+                    <span className="truncate">{a.patient.email}</span>
+                  </a>
                 ) : (
-                  <span className="px-2.5 text-xs text-slate-500">
-                    {a.patient.email || 'No phone on file'}
-                  </span>
+                  <span className="text-slate-500">No phone on file</span>
+                )}
+              </div>
+
+              {/* Always there, even when empty: the next column must not slide into its place. */}
+              <div className="whitespace-nowrap">
+                {a.checkInUntil && (
+                  <Badge tone="warning">
+                    {a.checkInUntil === today
+                      ? 'Valid until today'
+                      : `Valid until ${shortDay(a.checkInUntil)}`}
+                  </Badge>
+                )}
+              </div>
+
+              <div className="flex w-full items-center gap-1.5 whitespace-nowrap xl:w-auto xl:justify-end">
+                {onView && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    aria-label={`View ${whoFor(a)}'s appointment`}
+                    onClick={() => onView(a)}
+                  >
+                    <Eye className="size-4" aria-hidden="true" />
+                    View
+                  </Button>
                 )}
                 {canManage && (
                   <>
@@ -108,19 +145,20 @@ export function MissedAppointmentsPanel({ branchId }: { branchId?: string }) {
                         Check in
                       </Button>
                     </Tooltip>
-                    <Tooltip content="The patient won't come. Closes the booking.">
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        disabled={busy}
-                        onClick={() => {
-                          if (window.confirm(`Mark ${whoFor(a)} as a no-show?`))
-                            setStatus.mutate({ id: a.id, status: 'no_show' });
-                        }}
-                      >
-                        No-show
-                      </Button>
-                    </Tooltip>
+                    <ActionMenu
+                      label={`More actions for ${whoFor(a)}`}
+                      disabled={busy}
+                      items={[
+                        {
+                          label: 'Did not come',
+                          icon: UserX,
+                          onSelect: () => {
+                            if (window.confirm(`Mark ${whoFor(a)} as “Did not come”? This closes the booking.`))
+                              setStatus.mutate({ id: a.id, status: 'no_show' });
+                          },
+                        },
+                      ]}
+                    />
                   </>
                 )}
               </div>

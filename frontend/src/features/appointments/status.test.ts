@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { appointmentActions } from './status';
+import { appointmentActions, appointmentStatus } from './status';
 
 // 7 Dec 2026, 10:00 IST
 const appointment = { date: '2026-12-07', time: '10:00', startsAt: '2026-12-07T04:30:00.000Z' };
@@ -42,7 +42,7 @@ describe('appointmentActions', () => {
       new Date('2026-12-07T06:00:00Z'),
       '2026-12-07',
     );
-    expect(sameDay.map((a) => [a.label, a.blockedReason])).toEqual([['Undo no-show', undefined]]);
+    expect(sameDay.map((a) => [a.label, a.blockedReason])).toEqual([['Undo “Did not come”', undefined]]);
     const later = appointmentActions(
       { ...appointment, status: 'no_show' },
       new Date('2026-12-08T06:00:00Z'),
@@ -78,5 +78,21 @@ describe('appointmentActions', () => {
     for (const status of ['booked', 'checked_in', 'no_show'] as const)
       for (const action of appointmentActions({ ...appointment, status }))
         expect(action.hint.length).toBeGreaterThan(20);
+  });
+});
+
+describe('appointmentStatus', () => {
+  it('tells a checked-in patient who waits from one who is with the doctor', () => {
+    const label = (o: object) =>
+      appointmentStatus(
+        { status: 'checked_in', mode: 'in_person', date: '2026-12-14', ...o },
+        false,
+        '2026-12-14',
+      ).label;
+    expect(label({})).toBe('Waiting');
+    expect(label({ calledAt: '2026-12-14T07:13:00Z' })).toBe('With doctor');
+    expect(label({ status: 'completed', calledAt: '2026-12-14T07:13:00Z' })).toBe('Completed');
+    expect(label({ date: '2026-12-07' })).toBe('Not closed');
+    expect(label({ status: 'no_show', mode: 'video' })).toBe('Did not join');
   });
 });

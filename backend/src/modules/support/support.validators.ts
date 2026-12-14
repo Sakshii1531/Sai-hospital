@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { paginationQuerySchema } from '../../core/http/pagination.js';
-import { emailSchema, phoneSchema } from '../../core/http/schemas.js';
+import { emailSchema, personNameSchema, phoneSchema } from '../../core/http/schemas.js';
 import { CONVERSATION_SOURCES, CONVERSATION_STATUSES, SENDERS } from './support.model.js';
 
 export const ConversationSchema = z.object({
@@ -46,7 +46,7 @@ const messageBody = z.string().trim().min(1, 'Type a message').max(2000);
  * `contact_form` for the Contact page form, which is accepted even while live chat is off.
  */
 export const startChatSchema = z.object({
-  name: z.string().trim().min(2, 'Enter your name').max(100).optional(),
+  name: personNameSchema.optional(),
   phone: phoneSchema.optional(),
   email: emailSchema.optional(),
   message: messageBody,

@@ -30,6 +30,16 @@ describe('navForPermissions', () => {
     expect(labels).toEqual(['Appointments', 'Live queue']);
   });
 
+  it('gives the reception the front desk and nothing else', () => {
+    expect(navForPermissions(adminNav, ['front_desk.use']).map((i) => i.to)).toEqual(['/admin/front-desk']);
+  });
+
+  it('shows a doctor their own patients first, and nobody else', () => {
+    const permissions = ['appointments.view'] as const;
+    expect(navForPermissions(adminNav, permissions, { isDoctor: true })[0]?.to).toBe('/admin/my-patients');
+    expect(navForPermissions(adminNav, permissions).map((i) => i.to)).not.toContain('/admin/my-patients');
+  });
+
   it('gives a role without permissions nothing, and every admin item needs one', () => {
     expect(navForPermissions(adminNav, [])).toEqual([]);
     expect(adminNav.every((item) => item.permission)).toBe(true);

@@ -114,7 +114,8 @@ export function PaymentsPage() {
           className={dateInputClass}
           value={from}
           max={today}
-          onChange={(e) => set({ from: e.target.value })}
+          // A range can't end before it starts: move the other end along.
+          onChange={(e) => set({ from: e.target.value, ...(e.target.value > to && { to: e.target.value }) })}
         />
         <span className="text-sm text-slate-500">to</span>
         <input
@@ -124,7 +125,7 @@ export function PaymentsPage() {
           value={to}
           min={from}
           max={today}
-          onChange={(e) => set({ to: e.target.value })}
+          onChange={(e) => set({ to: e.target.value, ...(e.target.value && e.target.value < from && { from: e.target.value }) })}
         />
         <Button variant="secondary" onClick={() => set({ from: undefined, to: undefined })}>
           Today
@@ -150,7 +151,7 @@ export function PaymentsPage() {
       </StatGroup>
 
       <div className="flex flex-wrap gap-2">
-        <SearchInput value={get('search')} onChange={(search) => set({ search })} placeholder="Invoice no." />
+        <SearchInput value={get('search')} onChange={(search) => set({ search })} placeholder="Invoice no." maxLength={50} />
         <FilterSelect
           label="All branches"
           value={get('branchId')}

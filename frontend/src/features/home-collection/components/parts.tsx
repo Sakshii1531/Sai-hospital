@@ -22,9 +22,20 @@ export function BookingStatusBadge({ status, patient = false }: { status: HomeCo
   return <Badge tone={s.tone}>{(patient && s.patientLabel) || s.label}</Badge>;
 }
 
-export function HcPaymentBadge({ booking: b }: { booking: Pick<HomeCollection, 'paymentStatus' | 'paymentMode'> }) {
+export function HcPaymentBadge({
+  booking: b,
+}: {
+  booking: Pick<HomeCollection, 'paymentStatus' | 'paymentMode'> & Partial<Pick<HomeCollection, 'status'>>;
+}) {
   const s = PAYMENT_STATUS[b.paymentStatus];
-  const label = b.paymentStatus === 'unpaid' && b.paymentMode === 'cash_on_collection' ? 'Pay on collection' : s.label;
+  const label =
+    b.paymentStatus !== 'unpaid'
+      ? s.label
+      : b.status === 'moved_to_lab'
+        ? 'Pay at the lab'
+        : b.paymentMode === 'cash_on_collection'
+          ? 'Pay on collection'
+          : s.label;
   return <Badge tone={s.tone}>{label}</Badge>;
 }
 

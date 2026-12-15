@@ -1,15 +1,16 @@
-import { CalendarClock, CircleAlert, MapPin, Phone, UserRound, XCircle } from 'lucide-react';
+import { CalendarClock, CircleAlert, FlaskConical, KeyRound, MapPin, Phone, UserRound, XCircle } from 'lucide-react';
 import { useState } from 'react';
-import { Link, useLocation, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 
 import { QueryState } from '@/components/feedback';
 import { Alert, Button, PageHeader, Panel } from '@/components/ui';
 import { PayOnlineButton } from '@/features/payments';
 import { getErrorMessage } from '@/lib/api-error';
 import { formatCurrency, formatDate } from '@/lib/format';
+import { hospitalToday } from '@/lib/hospital-date';
 
 import { useHomeCollection, useHomeCollectionConfig, usePayOnCollection, type HomeCollection } from '../api';
-import { CancelDialog, RescheduleDialog } from '../components/BookingDialogs';
+import { CancelDialog, RescheduleDialog, VisitLabDialog } from '../components/BookingDialogs';
 import {
   BookingStatusBadge,
   BookingTracker,
@@ -19,10 +20,37 @@ import {
   Timeline,
 } from '../components/parts';
 import { bookingTimeline } from '../timeline';
-import { addressText, FAILURE_REASON, formatSlot } from '../status';
+import { addressText, CLOSED, FAILURE_REASON, formatSlot } from '../status';
+
+/** Failures on the hospital's side: the patient is never charged for the visit. */
+const HOSPITAL_SIDE: string[] = ['collection_unsuccessful', 'other'];
+
+/** A missed collection can move to the hospital lab until its last valid day. */
+const canVisitLab = (b: HomeCollection) =>
+  b.status === 'collection_failed' &&
+  !!b.labVisitUntil &&
+  b.labVisitUntil >= hospitalToday() &&
+  (b.paymentStatus === 'paid' || b.paymentStatus === 'unpaid');
+
+/** The code the patient reads out to the technician when the sample is taken. */
+function CollectionCode({ code }: { code: string }) {
+  return (
+    <div className="mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-brand-200 bg-brand-50 p-3">
+      <span className="flex size-10 items-center justify-center rounded-full bg-white text-brand-700">
+        <KeyRound className="size-5" aria-hidden="true" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-xs text-slate-600">Collection code: tell it to the technician only when they take your sample</p>
+        <p className="font-mono text-2xl font-semibold tracking-[0.4em] text-brand-800" aria-label={`Code ${code.split('').join(' ')}`}>
+          {code}
+        </p>
+      </div>
+    </div>
+  );
+}
 
 /** Status-specific guidance at the top of the page. */
-function Notice({ b }: { b: HomeCollection }) {
+function Notice({ b, onChoose }: { b: HomeCollection; onChoose: (next: 'reschedule' | 'lab') => void }) {
   switch (b.status) {
     case 'pending_payment':
       return (
@@ -51,7 +79,49 @@ function Notice({ b }: { b: HomeCollection }) {
       return (
         <Alert tone="error" title="The sample couldn't be collected">
           {b.failure ? FAILURE_REASON[b.failure.reason] : 'The visit was unsuccessful'}
-          {b.failure?.note && ` — ${b.failure.note}`}. Pick a new time for another visit.
+          {b.failure?.note && ` — ${b.failure.note}`}.{' '}
+          {canVisitLab(b)
+            ? `Book another home visit, or give the sample at the hospital lab by ${formatDate(b.labVisitUntil!, { day: 'numeric', month: 'short' })} at no extra test charge.`
+            : 'Pick a new time for another visit.'}
+          {b.failure && HOSPITAL_SIDE.includes(b.failure.reason) && (
+            <span className="mt-1 block">
+              This was on our side, so another home visit is free
+              {b.labVisitRefund
+                ? `, and if you visit the lab instead we refund the ${formatCurrency(b.labVisitRefund)} home-visit fee`
+                : ''}
+              .
+            </span>
+          )}
+          {(b.canReschedule || canVisitLab(b)) && (
+            <span className="mt-3 flex flex-wrap gap-2">
+              {b.canReschedule && (
+                <Button size="sm" variant="secondary" onClick={() => onChoose('reschedule')}>
+                  <CalendarClock className="size-4" aria-hidden="true" />
+                  Pick a new time
+                </Button>
+              )}
+              {canVisitLab(b) && (
+                <Button size="sm" variant="secondary" onClick={() => onChoose('lab')}>
+                  <FlaskConical className="size-4" aria-hidden="true" />
+                  Visit the hospital lab instead
+                </Button>
+              )}
+            </span>
+          )}
+        </Alert>
+      );
+    case 'moved_to_lab':
+      return (
+        <Alert tone="info" title="You're visiting the hospital lab instead">
+          This home visit is closed and your tests moved to a hospital lab booking
+          {b.labOrder && ` (${b.labOrder.orderNo})`}. Show it at reception on your visit day.
+          {b.labOrder && (
+            <span className="mt-2 block">
+              <Link to={`/my-reports?order=${b.labOrder.id}`} className="font-medium text-brand-700 underline">
+                Open the lab booking
+              </Link>
+            </span>
+          )}
         </Alert>
       );
     case 'recollection_required':
@@ -84,7 +154,8 @@ export function HomeCollectionDetailPage() {
   const config = useHomeCollectionConfig();
   const payLater = usePayOnCollection();
   const justBooked = (useLocation().state as { booked?: boolean } | null)?.booked;
-  const [dialog, setDialog] = useState<'cancel' | 'reschedule' | null>(null);
+  const navigate = useNavigate();
+  const [dialog, setDialog] = useState<'cancel' | 'reschedule' | 'lab' | null>(null);
 
   return (
     <QueryState query={query}>
@@ -104,12 +175,13 @@ export function HomeCollectionDetailPage() {
               Booking ID {b.bookingNo}. We'll let you know when a technician is assigned.
             </Alert>
           )}
-          <Notice b={b} />
+          <Notice b={b} onChoose={setDialog} />
 
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
             <div className="space-y-4 lg:col-span-2">
               <Panel title="Progress" action={<BookingStatusBadge status={b.status} patient />}>
                 <BookingTracker status={b.status} />
+                {b.collectionOtp && <CollectionCode code={b.collectionOtp} />}
                 {b.technician && (
                   <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-slate-50 p-3">
                     <div className="flex items-center gap-3">
@@ -144,7 +216,7 @@ export function HomeCollectionDetailPage() {
 
               <Panel title="Tests & payment" action={<HcPaymentBadge booking={b} />}>
                 <PriceBreakdown items={b.items} pricing={b.pricing} paid={b.paidAmount} refunded={b.refundedAmount} />
-                {b.paymentStatus === 'unpaid' && !['cancelled', 'rejected', 'expired'].includes(b.status) && (
+                {b.paymentStatus === 'unpaid' && !CLOSED.includes(b.status) && (
                   <div className="mt-3 flex flex-wrap items-center gap-3">
                     <PayOnlineButton
                       purpose="home_collection"
@@ -222,6 +294,14 @@ export function HomeCollectionDetailPage() {
             </div>
           </div>
 
+          {dialog === 'lab' && (
+            <VisitLabDialog
+              booking={b}
+              open
+              onClose={() => setDialog(null)}
+              onDone={(moved) => moved.labOrder && navigate(`/my-reports?order=${moved.labOrder.id}`)}
+            />
+          )}
           <CancelDialog booking={b} open={dialog === 'cancel'} onClose={() => setDialog(null)} />
           {dialog === 'reschedule' && (
             <RescheduleDialog

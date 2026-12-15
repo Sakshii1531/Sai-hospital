@@ -80,19 +80,32 @@ function AddDoctor({ order: o }: { order: LabOrder }) {
   };
 
   const summary = (
-    <p>
-      {o.orderNo} · {o.items.length} test{o.items.length === 1 ? '' : 's'} at {o.branch.name},{' '}
-      {formatDate(o.date, { weekday: 'short', day: 'numeric', month: 'short' })} · {formatCurrency(o.total)}
-      {forWhom}
-    </p>
+    <>
+      <p>
+        {o.items.length} lab test{o.items.length === 1 ? '' : 's'} · {o.branch.name}
+      </p>
+      <p>
+        {formatDate(o.date, { weekday: 'short', day: 'numeric', month: 'short' })} · {formatCurrency(o.total)} ·{' '}
+        {o.orderNo}
+        {forWhom}
+      </p>
+    </>
   );
 
   if (step === 'ask') {
     return (
       <div className="space-y-3">
         <AskStep
-          done={o.status === 'pending_payment' ? 'Your lab tests are held for you' : 'Lab tests ordered!'}
-          awaitingPayment={o.status === 'pending_payment'}
+          done="Lab tests ordered!"
+          held={
+            o.status === 'pending_payment' && o.holdExpiresAt
+              ? {
+                  what: 'Tests',
+                  until: o.holdExpiresAt,
+                  note: 'Complete online payment to confirm your lab tests.',
+                }
+              : undefined
+          }
           summary={summary}
           icon={Stethoscope}
           question="Would you like to book a doctor appointment too?"

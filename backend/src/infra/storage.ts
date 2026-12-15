@@ -153,6 +153,24 @@ export const storage = {
     }
   },
 
+  /** A private file's bytes (for the API to pass on to someone allowed to see it), or null if gone. */
+  async read({ key, provider }: StoredFile): Promise<Buffer | null> {
+    if (provider === 'cloudinary') {
+      const url = cloudinary.utils.private_download_url(key, '', {
+        resource_type: 'raw',
+        type: 'authenticated',
+        expires_at: Math.floor(Date.now() / 1000) + 60,
+      });
+      const res = await fetch(url);
+      return res.ok ? Buffer.from(await res.arrayBuffer()) : null;
+    }
+    try {
+      return await readFile(localPath(key));
+    } catch {
+      return null;
+    }
+  },
+
   /** A link valid for a few minutes. `apiBaseUrl` is this API's public origin + /api/v1. */
   downloadLink({ key, provider }: StoredFile, fileName: string, apiBaseUrl: string) {
     const expires = Math.floor(Date.now() / 1000) + LINK_TTL_SECONDS;

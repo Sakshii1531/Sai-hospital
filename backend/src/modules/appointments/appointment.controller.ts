@@ -26,8 +26,8 @@ export const appointmentController = {
     sendSuccess(res, await appointmentService.queueBoard(req.query as unknown as QueueBoardQuery));
   },
   async myDay(req: Request, res: Response) {
-    const { date } = req.query as unknown as MyDayQuery;
-    sendSuccess(res, await appointmentService.myDay(currentUser(req), date));
+    const { date, doctorId } = req.query as unknown as MyDayQuery;
+    sendSuccess(res, await appointmentService.myDay(currentUser(req), date, doctorId));
   },
   async missed(req: Request, res: Response) {
     sendSuccess(res, await appointmentService.missed(req.query as unknown as MissedAppointmentsQuery));

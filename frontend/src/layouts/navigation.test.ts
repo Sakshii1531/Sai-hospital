@@ -9,7 +9,14 @@ describe('filterNav', () => {
     expect(filterNav(adminNav, '  ')).toHaveLength(adminNav.length);
   });
   it('matches labels, case-insensitively', () => {
-    expect(labels('DOCT')).toEqual(['Doctors']);
+    expect(labels('DOCT')).toEqual([
+      'Doctors',
+      'Departments',
+      'My patients',
+      'Appointments',
+      'Live queue',
+      'Video consultations',
+    ]);
   });
   it('matches section names', () => {
     expect(labels('finance')).toEqual(['Payments', 'Reports']);
@@ -26,18 +33,39 @@ describe('filterNav', () => {
 
 describe('navForPermissions', () => {
   it("keeps only the sections a role's permissions allow", () => {
-    const labels = navForPermissions(adminNav, ['appointments.view', 'appointments.manage']).map((i) => i.label);
-    expect(labels).toEqual(['Appointments', 'Live queue']);
+    const labels = navForPermissions(adminNav, ['appointments.view', 'appointments.manage']).map(
+      (i) => i.label,
+    );
+    expect(labels).toEqual(["Doctors' patients", 'Appointments', 'Live queue']);
   });
 
   it('gives the reception the front desk and nothing else', () => {
     expect(navForPermissions(adminNav, ['front_desk.use']).map((i) => i.to)).toEqual(['/admin/front-desk']);
   });
 
-  it('shows a doctor their own patients first, and nobody else', () => {
+  it("shows a doctor their own patients first; staff who see every appointment pick a doctor's", () => {
     const permissions = ['appointments.view'] as const;
-    expect(navForPermissions(adminNav, permissions, { isDoctor: true })[0]?.to).toBe('/admin/my-patients');
-    expect(navForPermissions(adminNav, permissions).map((i) => i.to)).not.toContain('/admin/my-patients');
+    expect(navForPermissions(adminNav, permissions, { isDoctor: true })[0]).toMatchObject({
+      to: '/admin/my-patients',
+      label: 'My patients',
+    });
+    expect(navForPermissions(adminNav, permissions)[0]).toMatchObject({
+      to: '/admin/my-patients',
+      label: "Doctors' patients",
+    });
+    // A video-only role that isn't a doctor has no one's day to see
+    expect(navForPermissions(adminNav, ['teleconsult.conduct']).map((i) => i.to)).not.toContain(
+      '/admin/my-patients',
+    );
+  });
+
+  it('gives a Super Admin (every permission) every section', () => {
+    const every = [
+      ...new Set(
+        adminNav.flatMap((i) => (typeof i.permission === 'string' ? [i.permission] : (i.permission ?? []))),
+      ),
+    ];
+    expect(navForPermissions(adminNav, every).map((i) => i.to)).toEqual(adminNav.map((i) => i.to));
   });
 
   it('gives a role without permissions nothing, and every admin item needs one', () => {
@@ -45,17 +73,21 @@ describe('navForPermissions', () => {
     expect(adminNav.every((item) => item.permission)).toBe(true);
   });
 
-  it('lets any one of an item\'s permissions open it (video consultations: staff or the doctor)', () => {
+  it("lets any one of an item's permissions open it (video consultations: staff or the doctor)", () => {
     const doctor = navForPermissions(adminNav, ['teleconsult.conduct']).map((i) => i.to);
     const staff = navForPermissions(adminNav, ['teleconsult.view']).map((i) => i.to);
     expect(doctor).toEqual(['/admin/consultations']);
     expect(staff).toEqual(['/admin/consultations']);
-    expect(navItemAllowed({ permission: ['teleconsult.view', 'teleconsult.conduct'] }, ['payments.view'])).toBe(false);
+    expect(
+      navItemAllowed({ permission: ['teleconsult.view', 'teleconsult.conduct'] }, ['payments.view']),
+    ).toBe(false);
     expect(navItemAllowed({}, [])).toBe(true);
   });
 
   it('guards pages under an item with its permission', () => {
-    expect(findCurrentItem(adminNav, '/admin/home-collections/refunds')?.permission).toBe('home_collection.view');
+    expect(findCurrentItem(adminNav, '/admin/home-collections/refunds')?.permission).toBe(
+      'home_collection.view',
+    );
     expect(findCurrentItem(adminNav, '/admin/roles')?.permission).toBe('users.view');
   });
 });

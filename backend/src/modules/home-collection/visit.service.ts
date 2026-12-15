@@ -21,6 +21,7 @@ import type {
 } from './home-collection.validators.js';
 import { notifyPatient } from './notify.js';
 import { SampleModel, type Sample } from './sample.model.js';
+import { homeCollectionSettingsService } from './settings.service.js';
 
 export const FAILURE_LABEL: Record<FailureReason, string> = {
   patient_unavailable: 'patient not available',
@@ -121,6 +122,12 @@ export const visitService = {
     if (repeat) return repeat;
     if (b.status !== 'reached' && b.status !== 'on_the_way')
       throw AppError.badRequest('Mark the technician as on the way or reached first');
+    // The hospital asks for the code shown in the patient's app (older bookings have none).
+    if ((await homeCollectionSettingsService.get()).collectionOtp && b.collectionOtp) {
+      if (!input.otp) throw AppError.badRequest("Ask the patient for the 4-digit code shown in their app");
+      if (input.otp !== b.collectionOtp)
+        throw AppError.badRequest("That code doesn't match. Ask the patient to check the code in their app.");
+    }
 
     const pending = await SampleModel.find({ bookingId: b._id, status: 'pending_collection' }).lean<Sample[]>().exec();
     const byId = new Map(pending.map((s) => [s._id.toString(), s]));

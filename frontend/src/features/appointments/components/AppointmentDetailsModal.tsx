@@ -44,7 +44,7 @@ import {
   slotLength,
   telLink,
 } from '@/lib/format';
-import type { Appointment } from '@/types/api';
+import type { Appointment, AppointmentStatus } from '@/types/api';
 
 import { appointmentsApi, useAppointment, useUpdateVisit, useVisit } from '../api';
 import { AppointmentPayment } from './AppointmentPayment';
@@ -58,6 +58,9 @@ import { VisitEditor } from './VisitEditor';
 const day = (value: string) =>
   formatDate(value, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** When the header offers to phone the patient: before the visit, or after they missed it. */
+const CALL_WHEN: AppointmentStatus[] = ['pending_payment', 'booked', 'missed', 'no_show'];
 
 /** Front desk: everything about one appointment. Closed when `appointment` is null. */
 export function AppointmentDetailsModal({
@@ -112,10 +115,14 @@ function Details({
               <AppointmentStatusBadge appointment={a} />
             </div>
           </div>
-          {a.patient.phone && (
+          {/*
+            A phone call, while one is likely needed: before they come, or when they missed the visit.
+            Not once they are at the hospital, nor after the visit (the number stays below).
+          */}
+          {a.patient.phone && CALL_WHEN.includes(a.status) && (
             <a
               href={telLink(a.patient.phone)}
-              aria-label={`Call ${a.patient.name}`}
+              aria-label={`Phone ${a.patient.name}`}
               className={buttonStyles({ variant: 'secondary' })}
             >
               <Phone className="size-4" aria-hidden="true" />
@@ -144,12 +151,14 @@ function Details({
       {a.status === 'no_show' && <MissedNote appointment={a} />}
       {a.status === 'missed' && (
         <Note icon={UserX} tone="red">
-          Missed the {formatTimeOfDay(a.time)} slot on {day(a.date)}: not checked in in time, so the slot was let go.
+          Missed the {formatTimeOfDay(a.time)} slot on {day(a.date)}: not checked in in time, so the slot was
+          let go.
           {a.checkInUntil && (
             <>
               {' '}
-              The booking can still be used until <strong className="font-semibold">{day(a.checkInUntil)}</strong>: a
-              new time at no charge, or a walk-in into that day&apos;s queue.
+              The booking can still be used until{' '}
+              <strong className="font-semibold">{day(a.checkInUntil)}</strong>: a new time at no charge, or a
+              walk-in into that day&apos;s queue.
             </>
           )}
         </Note>
@@ -167,7 +176,8 @@ function Details({
       )}
       {a.holdExpiresAt && (
         <Note icon={Clock}>
-          Slot held for payment until <strong className="font-semibold">{formatMoment(a.holdExpiresAt)}</strong>
+          Slot held for payment until{' '}
+          <strong className="font-semibold">{formatMoment(a.holdExpiresAt)}</strong>
         </Note>
       )}
       {a.cancelReason && (
@@ -262,7 +272,8 @@ function VideoCard({ appointment: a }: { appointment: Appointment }) {
   if (!mayOpen) return null;
   const c = query.data?.items[0];
   const over = c && ['completed', 'missed', 'cancelled', 'expired', 'doctor_unavailable'].includes(c.status);
-  const joined = (at?: string) => (at ? `Joined ${formatMoment(at)}` : over ? 'Did not join' : 'Not joined yet');
+  const joined = (at?: string) =>
+    at ? `Joined ${formatMoment(at)}` : over ? 'Did not join' : 'Not joined yet';
   const refund = c && refundLabel(c.refund);
   return (
     <Card title="Video call" aside={c && <ConsultationStatusBadge consultation={c} />}>
@@ -414,11 +425,13 @@ function PaymentCard({ appointment: a }: { appointment: Appointment }) {
         </div>
         {a.discount > 0 && (
           <div className="flex justify-between gap-4 text-emerald-700">
-            <dt>{a.followUpPrice
+            <dt>
+              {a.followUpPrice
                 ? 'Follow-up discount'
                 : a.freeConsultation
                   ? 'Free consultation (membership)'
-                  : 'Membership discount'}</dt>
+                  : 'Membership discount'}
+            </dt>
             <dd className="tabular-nums">− {formatCurrency(a.discount)}</dd>
           </div>
         )}

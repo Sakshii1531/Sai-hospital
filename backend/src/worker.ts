@@ -9,6 +9,7 @@ import {
   processAppointmentJob,
   scheduleAppointmentSweep,
 } from './modules/appointments/index.js';
+import { labOrderQueue, processLabOrderJob, scheduleLabOrderSweep } from './modules/lab-orders/index.js';
 import { emailQueue, processEmailJob } from './modules/notifications/index.js';
 import {
   processTeleconsultJob,
@@ -32,9 +33,11 @@ const workers = [
   // One at a time: the sweep is quick, and its updates are conditional anyway.
   startWorker(teleconsultQueue, processTeleconsultJob, 1),
   startWorker(appointmentQueue, processAppointmentJob, 1),
+  startWorker(labOrderQueue, processLabOrderJob, 1),
 ];
 await scheduleTeleconsultSweep();
 await scheduleAppointmentSweep();
+await scheduleLabOrderSweep();
 
 logger.info({ queues: workers.map((w) => w.name) }, 'Worker started');
 

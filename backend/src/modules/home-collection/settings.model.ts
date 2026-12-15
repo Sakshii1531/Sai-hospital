@@ -73,6 +73,8 @@ export interface HomeCollectionSettings {
   paymentHoldMinutes: number;
   allowOnlinePayment: boolean;
   allowCashOnCollection: boolean;
+  /** The technician asks for the code shown in the patient's app before taking the samples. */
+  collectionOtp: boolean;
   /** Cancelled at least this many hours ahead: full refund. Later: the fee is kept. */
   freeCancellationHours: number;
   lateCancellationFeePercent: number;
@@ -123,6 +125,7 @@ const settingsSchema = new Schema<HomeCollectionSettings>(
     paymentHoldMinutes: { type: Number, min: 5 },
     allowOnlinePayment: { type: Boolean },
     allowCashOnCollection: { type: Boolean },
+    collectionOtp: { type: Boolean },
     freeCancellationHours: { type: Number, min: 0 },
     lateCancellationFeePercent: { type: Number, min: 0, max: 100 },
     rescheduleCutoffHours: { type: Number, min: 0 },

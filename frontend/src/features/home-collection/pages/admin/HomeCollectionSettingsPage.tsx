@@ -88,6 +88,7 @@ function SettingsForm({ initial }: { initial: HomeCollectionSettings }) {
         paymentHoldMinutes: s.paymentHoldMinutes,
         allowOnlinePayment: s.allowOnlinePayment,
         allowCashOnCollection: s.allowCashOnCollection,
+        collectionOtp: s.collectionOtp,
         freeCancellationHours: s.freeCancellationHours,
         lateCancellationFeePercent: s.lateCancellationFeePercent,
         rescheduleCutoffHours: s.rescheduleCutoffHours,
@@ -115,7 +116,18 @@ function SettingsForm({ initial }: { initial: HomeCollectionSettings }) {
       {notice && <Alert tone="success">{notice}</Alert>}
 
       <Panel title="Service">
-        <Switch checked={s.enabled} onChange={(enabled) => patch({ enabled })} label="Take home collection bookings" />
+        <div className="space-y-3">
+          <Switch checked={s.enabled} onChange={(enabled) => patch({ enabled })} label="Take home collection bookings" />
+          <Switch
+            checked={s.collectionOtp}
+            onChange={(collectionOtp) => patch({ collectionOtp })}
+            label="Ask for the patient's collection code when the sample is taken"
+          />
+          <p className="text-xs text-slate-500">
+            Patients see a 4-digit code in their app once a technician is assigned; the technician must enter it to record
+            the collection.
+          </p>
+        </div>
       </Panel>
 
       <Panel

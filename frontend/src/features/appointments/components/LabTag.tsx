@@ -19,7 +19,7 @@ export function LabTag({ appointment: a, className }: { appointment: Appointment
 }
 
 function Tag({ appointment: a, className }: { appointment: Appointment; className?: string }) {
-  const labs = useLabsOfMyPatients(a.date === hospitalToday() ? undefined : a.date);
+  const labs = useLabsOfMyPatients(a.date === hospitalToday() ? undefined : a.date, a.doctor.id);
   const lab = labs.data?.find((l) => l.appointmentId === a.id);
   if (!lab) return null;
   const { label, tone } = STATE[lab.state];

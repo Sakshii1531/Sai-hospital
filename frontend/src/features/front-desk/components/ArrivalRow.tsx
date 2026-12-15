@@ -136,8 +136,12 @@ export function ArrivalRow({
             }
           >
             Sample {lab.date === today ? 'today' : day(lab.date)}
+            {lab.collectionWindow === 'fasting_morning' && lab.state === 'expected' && ' · morning'}
             {lab.fastingHours && (lab.state === 'expected' || lab.state === 'waiting') && (
               <span className="text-amber-700"> · {lab.fastingHours} h fasting</span>
+            )}
+            {lab.validUntil && lab.state === 'expected' && (
+              <span className="text-amber-700"> · valid until {day(lab.validUntil)}</span>
             )}
           </Part>
         )}

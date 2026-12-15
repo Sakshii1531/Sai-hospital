@@ -491,9 +491,13 @@ export const paymentService = {
     return { items: items.map(toPaymentDto), meta: buildPaginationMeta({ page, limit }, total) };
   },
 
-  async listMine(patientId: string, { page, limit }: MyPaymentsQuery) {
+  async listMine(patientId: string, { page, limit, referenceId }: MyPaymentsQuery) {
     const { items, total } = await paymentRepository.list(
-      { patientId, status: { $in: ['paid', 'refund_due'] } },
+      {
+        patientId,
+        status: { $in: ['paid', 'refund_due'] },
+        ...(referenceId && { $or: [{ referenceId }, { 'parts.referenceId': referenceId }] }),
+      },
       { page, limit },
     );
     return { items: items.map(toPaymentDto), meta: buildPaginationMeta({ page, limit }, total) };

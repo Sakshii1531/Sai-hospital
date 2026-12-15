@@ -1,14 +1,14 @@
 import type { Types } from 'mongoose';
 
 import { toRef } from '../../core/http/refs.js';
-import { hospitalToday } from '../../core/time/hospital-time.js';
+import { addHospitalDays, hospitalToday } from '../../core/time/hospital-time.js';
 import { toForMemberDto } from '../family/index.js';
 import { toActivityDto } from './activity.service.js';
 import type { Activity } from './activity.model.js';
 import type { BookingStatus, HomeCollectionBooking } from './booking.model.js';
 import { ageOn } from './dates.js';
 import type { BookingDto, CollectionReportDto, SampleDto } from './home-collection.validators.js';
-import { patientPolicy } from './policy.js';
+import { hospitalSideFailure, patientPolicy, visitFeeOf } from './policy.js';
 import type { CollectionReport } from './report.model.js';
 import type { Sample } from './sample.model.js';
 import type { ResolvedSettings } from './settings.service.js';
@@ -66,6 +66,29 @@ export const toReportDto = (r: CollectionReport, { staff }: { staff: boolean }):
   ...(staff && r.rejectionNote && { rejectionNote: r.rejectionNote }),
 });
 
+/** While the technician is coming: when the patient may need the code. */
+const OTP_SHOWN: BookingStatus[] = ['assigned', 'on_the_way', 'reached'];
+
+/**
+ * A missed collection: the last day the patient can give the sample at the hospital lab instead
+ * (the lab validity days after the missed visit).
+ */
+export const labVisitUntil = (b: Pick<HomeCollectionBooking, 'status' | 'failure'>, validityDays: number) =>
+  b.status === 'collection_failed' && b.failure
+    ? addHospitalDays(hospitalToday(b.failure.at), validityDays)
+    : undefined;
+
+/**
+ * A paid booking whose visit failed on the hospital's side: moving it to the hospital lab gives the
+ * home-visit fee back (the tests stay paid for).
+ */
+export const labVisitRefundOf = (
+  b: Pick<HomeCollectionBooking, 'status' | 'failure' | 'pricing' | 'paidAmount' | 'refundedAmount'>,
+) =>
+  hospitalSideFailure(b) && b.paidAmount > 0
+    ? Math.min(visitFeeOf(b.pricing), Math.max(b.paidAmount - b.refundedAmount, 0))
+    : 0;
+
 /** Reports reach the patient once approved, and once the booking has been paid for. */
 export const reportsLockedFor = (b: Pick<HomeCollectionBooking, 'paymentStatus' | 'paidAmount' | 'pricing'>) =>
   b.paymentStatus === 'unpaid' && b.pricing.total > 0;
@@ -79,6 +102,8 @@ export function toBookingDto(
     reports?: CollectionReport[];
     timeline?: Activity[];
     now?: Date;
+    /** The hospital's lab validity days (Settings), for a missed collection's lab visit. */
+    labValidityDays?: number;
   },
 ): BookingDto {
   const now = ctx.now ?? new Date();
@@ -166,6 +191,14 @@ export function toBookingDto(
     ...(b.failure && {
       failure: { reason: b.failure.reason, ...(b.failure.note && { note: b.failure.note }), at: b.failure.at.toISOString() },
     }),
+    ...(ctx.view === 'patient' &&
+      ctx.settings.collectionOtp &&
+      b.collectionOtp &&
+      OTP_SHOWN.includes(b.status) && { collectionOtp: b.collectionOtp }),
+    otpRequired: ctx.settings.collectionOtp && Boolean(b.collectionOtp),
+    ...(ctx.labValidityDays !== undefined &&
+      labVisitUntil(b, ctx.labValidityDays) && { labVisitUntil: labVisitUntil(b, ctx.labValidityDays) }),
+    ...(b.labOrderId && b.labOrderNo && { labOrder: { id: b.labOrderId.toString(), orderNo: b.labOrderNo } }),
     ...(b.cancellation && {
       cancellation: { reason: b.cancellation.reason, by: b.cancellation.by, at: b.cancellation.at.toISOString() },
     }),
@@ -180,6 +213,9 @@ export function toBookingDto(
     canCancel: ctx.view === 'patient' ? policy.canCancel : false,
     canReschedule: ctx.view === 'patient' ? policy.canReschedule : false,
     cancelRefund: ctx.view === 'patient' ? policy.cancelRefund : 0,
+    ...(ctx.view === 'patient' &&
+      policy.cancelFee > 0 && { cancelFee: policy.cancelFee, cancelFeeReason: policy.cancelFeeReason! }),
+    ...(labVisitRefundOf(b) > 0 && { labVisitRefund: labVisitRefundOf(b) }),
     ...(ctx.timeline && {
       timeline: ctx.timeline.map((a) => {
         const dto = toActivityDto(a);

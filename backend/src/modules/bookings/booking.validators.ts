@@ -114,6 +114,8 @@ export const LabTicketSchema = z.object({
   phone: z.string().optional(),
   branch: nameRefSchema,
   date: z.string(),
+  /** When in the day they come: the morning fasting window, or any time in lab hours. */
+  collectionWindow: LabOrderSchema.shape.collectionWindow,
   /** expected: not here yet · waiting: checked in, sample to be taken · collected · report_ready. */
   state: z.enum(['expected', 'waiting', 'collected', 'report_ready']),
   status: LabOrderSchema.shape.status,
@@ -154,7 +156,55 @@ export const LabQueueSchema = z.object({
 });
 export type LabQueueDto = z.infer<typeof LabQueueSchema>;
 
-export const doctorLabsQuerySchema = z.object({ date: dateOnlySchema.optional() });
+/**
+ * What the sample collection counter needs about one person, and nothing more: who they are, the
+ * tests to take, fasting and preparation, and that the order is confirmed and paid. No doctor's
+ * notes, prices or other billing.
+ */
+export const SampleCardSchema = z.object({
+  orderId: z.string(),
+  orderNo: z.string(),
+  bookingNo: z.string().optional(),
+  ticketNo: z.number().int().optional(),
+  person: z.object({
+    name: z.string(),
+    /** Whole years, from the date of birth on file. */
+    age: z.number().int().optional(),
+    gender: z.enum(['male', 'female', 'other']).optional(),
+    /** For a family member of the account holder: how they are related. */
+    relation: z.string().optional(),
+    phone: z.string().optional(),
+  }),
+  /** Where they are: as in the queue (expected, waiting, collected, report_ready). */
+  state: LabTicketSchema.shape.state,
+  checkedInAt: z.string().optional(),
+  sampleCollectedAt: z.string().optional(),
+  /** The day the tests are booked for, and when in it. */
+  date: z.string(),
+  collectionWindow: LabOrderSchema.shape.collectionWindow,
+  tests: z.array(
+    z.object({
+      name: z.string(),
+      code: z.string(),
+      sampleType: z.string().optional(),
+      fastingHours: z.number().optional(),
+      preparation: z.string().optional(),
+      status: z.enum(['to_collect', 'collected', 'processing', 'report_ready', 'cancelled']),
+    }),
+  ),
+  /** The longest fasting any of the tests to take needs (0: none). */
+  fastingHours: z.number(),
+  branch: nameRefSchema,
+  orderStatus: LabOrderSchema.shape.status,
+  paymentStatus: LabOrderSchema.shape.paymentStatus,
+  /** Nothing to pay (free or fully discounted). */
+  free: z.boolean(),
+  /** Note written when ordering (not a doctor's note). */
+  notes: z.string().optional(),
+});
+export type SampleCardDto = z.infer<typeof SampleCardSchema>;
+
+export const doctorLabsQuerySchema = z.object({ date: dateOnlySchema.optional(), doctorId: objectIdSchema.optional() });
 
 /** For the doctor's own patients of the day who also have lab tests: how far those are. */
 export const DoctorLabSchema = z.object({

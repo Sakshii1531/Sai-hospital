@@ -500,6 +500,18 @@ describe('online video consultations', () => {
     expect(myDay.body.data.board.entries).toEqual(board.body.data.entries);
     const notADoctor = await request(app).get('/api/v1/appointments/my-day').set(as(admin.token)).expect(200);
     expect(notADoctor.body.data).toEqual({ doctor: null, board: null });
+    // An administrator picks any doctor's day; a doctor sees only their own
+    const picked = await request(app)
+      .get(`/api/v1/appointments/my-day?doctorId=${doctorId}`)
+      .set(as(admin.token))
+      .expect(200);
+    expect(picked.body.data).toEqual(myDay.body.data);
+    await request(app).get(`/api/v1/bookings/my-day?doctorId=${doctorId}`).set(as(admin.token)).expect(200);
+    await request(app).get(`/api/v1/appointments/my-day?doctorId=${doctorId}`).set(as(doctor.token)).expect(200);
+    const someoneElse = '0123456789abcdef01234567';
+    await request(app).get(`/api/v1/appointments/my-day?doctorId=${someoneElse}`).set(as(doctor.token)).expect(403);
+    await request(app).get(`/api/v1/bookings/my-day?doctorId=${someoneElse}`).set(as(doctor.token)).expect(403);
+    await request(app).get(`/api/v1/appointments/my-day?doctorId=${someoneElse}`).set(as(admin.token)).expect(404);
     await request(app).get('/api/v1/appointments/my-day').set(as(patient.token)).expect(403);
     expect(board.body.data.entries).toHaveLength(0);
     // Not in the patient's clinic visits either: it lives under their video consultations.

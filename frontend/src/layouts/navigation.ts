@@ -32,6 +32,7 @@ import {
   ShieldCheck,
   Stethoscope,
   User,
+  UserCog,
   Users,
   Video,
   Wallet,
@@ -58,14 +59,19 @@ export interface NavItem {
    * A list means any one of them will do.
    */
   permission?: Permission | readonly Permission[];
-  /** Admin panel: only for accounts linked to a doctor, whose own work it shows. */
+  /**
+   * Admin panel: a doctor's own work. Shown to accounts linked to a doctor, and to roles that may
+   * see every appointment (who pick a doctor there), under `othersLabel`.
+   */
   doctorOnly?: boolean;
+  othersLabel?: string;
 }
 
 /** Whether a role with these permissions may use the item. */
 export function navItemAllowed(item: Pick<NavItem, 'permission'>, permissions: readonly Permission[]) {
   if (!item.permission) return true;
-  const needed: readonly Permission[] = typeof item.permission === 'string' ? [item.permission] : item.permission;
+  const needed: readonly Permission[] =
+    typeof item.permission === 'string' ? [item.permission] : item.permission;
   return needed.some((p) => permissions.includes(p));
 }
 
@@ -74,7 +80,15 @@ export const navForPermissions = (
   nav: NavItem[],
   permissions: readonly Permission[],
   { isDoctor = false } = {},
-) => nav.filter((item) => navItemAllowed(item, permissions) && (isDoctor || !item.doctorOnly));
+) =>
+  nav.flatMap((item) => {
+    if (!navItemAllowed(item, permissions)) return [];
+    if (!item.doctorOnly || isDoctor) return [item];
+    // Not a doctor: staff who see every appointment open any doctor's day instead.
+    return permissions.includes('appointments.view')
+      ? [{ ...item, label: item.othersLabel ?? item.label }]
+      : [];
+  });
 
 /** The nav item for a URL: the longest matching path (so /admin/doctors beats /admin). */
 export function findCurrentItem(nav: NavItem[], pathname: string) {
@@ -168,7 +182,7 @@ export const adminNav: NavItem[] = [
     label: 'Dashboard',
     mobileLabel: 'Overview',
     icon: LayoutDashboard,
-    section: 'Operations',
+    section: 'Overview',
     keywords: 'home overview summary today kpi',
   },
   {
@@ -177,18 +191,36 @@ export const adminNav: NavItem[] = [
     label: 'Front desk',
     mobileLabel: 'Desk',
     icon: ConciergeBell,
-    section: 'Operations',
+    section: 'Overview',
     keywords: 'reception walk in check in arrivals counter today cash',
+  },
+
+  {
+    to: '/admin/doctors',
+    permission: 'doctors.manage',
+    label: 'Doctors',
+    icon: Stethoscope,
+    section: 'Doctors & OPD',
+    keywords: 'physicians specialists staff schedule opd photo',
+  },
+  {
+    to: '/admin/departments',
+    permission: 'doctors.manage',
+    label: 'Departments',
+    icon: Layers,
+    section: 'Doctors & OPD',
+    keywords: 'specialities specialties',
   },
   {
     to: '/admin/my-patients',
     // Shows only the account's own patients, so either permission will do.
     permission: ['appointments.view', 'teleconsult.conduct'],
     doctorOnly: true,
+    othersLabel: "Doctors' patients",
     label: 'My patients',
     mobileLabel: 'Patients',
     icon: ClipboardList,
-    section: 'Operations',
+    section: 'Doctors & OPD',
     keywords: 'today queue waiting checked in next patient my day schedule',
   },
   {
@@ -197,7 +229,7 @@ export const adminNav: NavItem[] = [
     label: 'Appointments',
     mobileLabel: 'Appts',
     icon: CalendarDays,
-    section: 'Operations',
+    section: 'Doctors & OPD',
     keywords: 'bookings opd queue visits token check in missed call back follow up',
   },
   {
@@ -205,7 +237,7 @@ export const adminNav: NavItem[] = [
     permission: 'appointments.view',
     label: 'Live queue',
     icon: MonitorPlay,
-    section: 'Operations',
+    section: 'Doctors & OPD',
     keywords: 'now serving token call next patient waiting opd',
   },
   {
@@ -214,15 +246,16 @@ export const adminNav: NavItem[] = [
     permission: ['teleconsult.view', 'teleconsult.conduct'],
     label: 'Video consultations',
     icon: Video,
-    section: 'Operations',
+    section: 'Doctors & OPD',
     keywords: 'online teleconsultation telemedicine video call waiting room prescription refund',
   },
+
   {
     to: '/admin/lab-queue',
     permission: 'lab_orders.view',
     label: 'Lab queue',
     icon: Syringe,
-    section: 'Operations',
+    section: 'Lab & Diagnostics',
     keywords: 'phlebotomy sample collection ticket waiting checked in blood',
   },
   {
@@ -231,15 +264,24 @@ export const adminNav: NavItem[] = [
     label: 'Lab orders',
     mobileLabel: 'Lab',
     icon: TestTubes,
-    section: 'Operations',
+    section: 'Lab & Diagnostics',
     keywords: 'tests reports samples diagnostics',
   },
+  {
+    to: '/admin/diagnostics',
+    permission: 'diagnostics.manage',
+    label: 'Test catalogue',
+    icon: FlaskConical,
+    section: 'Lab & Diagnostics',
+    keywords: 'lab tests prices catalog diagnostics',
+  },
+
   {
     to: '/admin/home-collections',
     permission: 'home_collection.view',
     label: 'Home collection',
     icon: HousePlus,
-    section: 'Operations',
+    section: 'Home Collection',
     keywords: 'sample collection home visit phlebotomist technician pin code slots refunds',
   },
   {
@@ -247,7 +289,7 @@ export const adminNav: NavItem[] = [
     permission: 'home_collection.view',
     label: 'Collection samples',
     icon: TestTubes,
-    section: 'Operations',
+    section: 'Home Collection',
     keywords: 'lab samples receive processing reject recollection home collection',
   },
   {
@@ -255,23 +297,32 @@ export const adminNav: NavItem[] = [
     permission: 'home_collection.view',
     label: 'Reports to release',
     icon: ClipboardCheck,
-    section: 'Operations',
+    section: 'Home Collection',
     keywords: 'release upload reports lab home collection',
   },
   {
-    to: '/admin/support',
-    permission: 'support.manage',
-    label: 'Support chat',
-    icon: MessagesSquare,
-    section: 'Operations',
-    keywords: 'messages contact us inbox enquiries help',
+    to: '/admin/home-collections/technicians',
+    permission: 'home_collection.view',
+    label: 'Technicians',
+    icon: UserCog,
+    section: 'Home Collection',
+    keywords: 'phlebotomist staff duty hours leaves home collection',
   },
+  {
+    to: '/admin/home-collections/settings',
+    permission: 'home_collection.view',
+    label: 'Settings',
+    icon: Settings,
+    section: 'Home Collection',
+    keywords: 'slots time windows capacity working days pincodes home collection',
+  },
+
   {
     to: '/admin/patients',
     permission: 'patients.view',
     label: 'Patients',
     icon: Users,
-    section: 'People',
+    section: 'Patients & Members',
     keywords: 'people users registered',
   },
   {
@@ -279,24 +330,33 @@ export const adminNav: NavItem[] = [
     permission: 'memberships.view',
     label: 'Members',
     icon: IdCard,
-    section: 'People',
+    section: 'Patients & Members',
     keywords: 'memberships subscribers check-ups',
   },
   {
-    to: '/admin/doctors',
-    permission: 'doctors.manage',
-    label: 'Doctors',
-    icon: Stethoscope,
-    section: 'People',
-    keywords: 'physicians specialists staff schedule opd photo',
+    to: '/admin/memberships',
+    permission: 'memberships.manage',
+    label: 'Membership plans',
+    icon: BadgePercent,
+    section: 'Patients & Members',
+    keywords: 'benefits discounts packages subscriptions',
   },
+  {
+    to: '/admin/support',
+    permission: 'support.manage',
+    label: 'Support chat',
+    icon: MessagesSquare,
+    section: 'Patients & Members',
+    keywords: 'messages contact us inbox enquiries help',
+  },
+
   {
     to: '/admin/payments',
     permission: 'payments.view',
     label: 'Payments',
     mobileLabel: 'Payments',
     icon: Wallet,
-    section: 'Finance',
+    section: 'Finance & Reports',
     keywords: 'revenue receipts billing collections money cash upi card razorpay',
   },
   {
@@ -304,55 +364,16 @@ export const adminNav: NavItem[] = [
     permission: 'reports.view',
     label: 'Reports',
     icon: ChartColumn,
-    section: 'Finance',
+    section: 'Finance & Reports',
     keywords: 'analytics statistics charts csv excel export download',
   },
-  {
-    to: '/admin/departments',
-    permission: 'doctors.manage',
-    label: 'Departments',
-    icon: Layers,
-    section: 'Setup',
-    keywords: 'specialities specialties',
-  },
-  {
-    to: '/admin/branches',
-    permission: 'doctors.manage',
-    label: 'Branches',
-    icon: Building2,
-    section: 'Setup',
-    keywords: 'locations clinics centres centers',
-  },
-  {
-    to: '/admin/diagnostics',
-    permission: 'diagnostics.manage',
-    label: 'Test catalogue',
-    icon: FlaskConical,
-    section: 'Setup',
-    keywords: 'lab tests prices catalog diagnostics',
-  },
-  {
-    to: '/admin/memberships',
-    permission: 'memberships.manage',
-    label: 'Membership plans',
-    icon: BadgePercent,
-    section: 'Setup',
-    keywords: 'benefits discounts packages subscriptions',
-  },
-  {
-    to: '/admin/faqs',
-    permission: 'content.manage',
-    label: 'FAQs',
-    icon: MessageCircleQuestion,
-    section: 'Setup',
-    keywords: 'questions answers website help frequently asked',
-  },
+
   {
     to: '/admin/banners',
     permission: 'content.manage',
     label: 'Home banners',
     icon: GalleryHorizontalEnd,
-    section: 'Setup',
+    section: 'Website & Content',
     keywords: 'carousel slider slides offers promotions app home mobile images',
   },
   {
@@ -360,7 +381,7 @@ export const adminNav: NavItem[] = [
     permission: 'content.manage',
     label: 'Blogs',
     icon: Newspaper,
-    section: 'Setup',
+    section: 'Website & Content',
     keywords: 'articles health insights tips posts news website writing',
   },
   {
@@ -368,7 +389,7 @@ export const adminNav: NavItem[] = [
     permission: 'content.manage',
     label: 'About us page',
     icon: Info,
-    section: 'Setup',
+    section: 'Website & Content',
     keywords: 'website history vision mission values facilities infrastructure achievements gallery photos',
   },
   {
@@ -376,23 +397,40 @@ export const adminNav: NavItem[] = [
     permission: 'content.manage',
     label: 'Patient reviews',
     icon: Star,
-    section: 'Setup',
+    section: 'Website & Content',
     keywords: 'testimonials ratings feedback website home',
+  },
+  {
+    to: '/admin/faqs',
+    permission: 'content.manage',
+    label: 'FAQs',
+    icon: MessageCircleQuestion,
+    section: 'Website & Content',
+    keywords: 'questions answers website help frequently asked',
   },
   {
     to: '/admin/newsletter',
     permission: 'content.manage',
     label: 'Newsletter',
     icon: Mail,
-    section: 'Setup',
+    section: 'Website & Content',
     keywords: 'subscribers emails mailing list sign ups',
+  },
+
+  {
+    to: '/admin/branches',
+    permission: 'doctors.manage',
+    label: 'Branches',
+    icon: Building2,
+    section: 'Administration & Setup',
+    keywords: 'locations clinics centres centers',
   },
   {
     to: '/admin/users',
     permission: 'users.view',
     label: 'Staff accounts',
     icon: ShieldCheck,
-    section: 'Administration',
+    section: 'Administration & Setup',
     keywords: 'users admins staff accounts logins receptionist technician accountant',
   },
   {
@@ -400,7 +438,7 @@ export const adminNav: NavItem[] = [
     permission: 'users.view',
     label: 'Roles & permissions',
     icon: KeyRound,
-    section: 'Administration',
+    section: 'Administration & Setup',
     keywords: 'access rbac rights privileges super admin',
   },
   {
@@ -408,8 +446,7 @@ export const adminNav: NavItem[] = [
     permission: 'settings.manage',
     label: 'Settings',
     icon: Settings,
-    section: 'Administration',
+    section: 'Administration & Setup',
     keywords: 'configuration preferences appointment validity days missed check in',
   },
 ];
-

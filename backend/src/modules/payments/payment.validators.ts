@@ -183,7 +183,10 @@ export const listPaymentsQuerySchema = paginationQuerySchema.extend({
 }).refine(isDateRange, dateRangeIssue);
 export type ListPaymentsQuery = z.infer<typeof listPaymentsQuerySchema>;
 
-export const myPaymentsQuerySchema = paginationQuerySchema;
+export const myPaymentsQuerySchema = paginationQuerySchema.extend({
+  /** Only the payments for one booking (a lab order, a visit...), including bills it was part of. */
+  referenceId: objectIdSchema.optional(),
+});
 export type MyPaymentsQuery = z.infer<typeof myPaymentsQuerySchema>;
 
 export const revenueQuerySchema = z

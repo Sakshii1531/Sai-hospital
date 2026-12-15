@@ -4,11 +4,55 @@ import { z } from 'zod';
 import { Alert, Button, Modal, TextAreaField, TextField } from '@/components/ui';
 import { useFieldErrors } from '@/hooks/use-field-errors';
 import { getErrorMessage } from '@/lib/api-error';
-import { formatCurrency } from '@/lib/format';
+import { formatCurrency, formatDate } from '@/lib/format';
+import { hospitalToday } from '@/lib/hospital-date';
 import { orEmpty, requiredReason, rupeesUpTo } from '@/lib/schemas';
 
-import { useCancelHomeCollection, useRescheduleHomeCollection, type HomeCollection } from '../api';
+import {
+  useCancelHomeCollection,
+  useRescheduleHomeCollection,
+  useVisitLabInstead,
+  type HomeCollection,
+} from '../api';
 import { SlotPicker } from './SlotPicker';
+
+const FEE_LABEL = {
+  missed_visit: 'Missed-visit fee (the home visit)',
+  late_cancellation: 'Late-cancellation fee',
+} as const;
+
+/** Exactly what cancelling keeps and gives back, before the patient confirms. Never more than one fee. */
+function CancelBreakdown({ booking: b, refundable }: { booking: HomeCollection; refundable: number }) {
+  const fee = b.cancelFee ?? 0;
+  return (
+    <div className="rounded-lg border border-slate-200 text-sm">
+      <dl className="divide-y divide-slate-100">
+        <div className="flex justify-between gap-3 px-3 py-2">
+          <dt className="text-slate-600">Paid{b.refundedAmount > 0 ? ' (after earlier refunds)' : ''}</dt>
+          <dd className="tabular-nums text-slate-900">{formatCurrency(refundable)}</dd>
+        </div>
+        {fee > 0 && b.cancelFeeReason && (
+          <div className="flex justify-between gap-3 px-3 py-2">
+            <dt className="text-slate-600">{FEE_LABEL[b.cancelFeeReason]}</dt>
+            <dd className="tabular-nums text-red-700">− {formatCurrency(fee)}</dd>
+          </div>
+        )}
+        <div className="flex justify-between gap-3 bg-slate-50 px-3 py-2 font-semibold">
+          <dt className="text-slate-900">You get back</dt>
+          <dd className="tabular-nums text-emerald-700">{formatCurrency(b.cancelRefund)}</dd>
+        </div>
+      </dl>
+      <p className="border-t border-slate-100 px-3 py-2 text-xs text-slate-500">
+        {fee === 0
+          ? 'Full refund. '
+          : b.cancelFeeReason === 'missed_visit'
+            ? 'Only the home visit is charged, as the technician came; every test is refunded. '
+            : 'Only the late-cancellation fee is kept; nothing else is charged. '}
+        Refunds reach your account in 5–7 working days.
+      </p>
+    </div>
+  );
+}
 
 /** Cancel with the refund the policy gives (patients), or a chosen refund (admin). */
 export function CancelDialog({
@@ -55,14 +99,7 @@ export function CancelDialog({
         }}
       >
         {cancel.isError && <Alert tone="error">{getErrorMessage(cancel.error)}</Alert>}
-        {!admin && b.paidAmount > 0 && (
-          <Alert tone="info">
-            {b.cancelRefund >= refundable
-              ? `You will get a full refund of ${formatCurrency(b.cancelRefund)}.`
-              : `You will get ${formatCurrency(b.cancelRefund)} back (a late cancellation fee applies).`}{' '}
-            Refunds reach your account in 5–7 working days.
-          </Alert>
-        )}
+        {!admin && refundable > 0 && <CancelBreakdown booking={b} refundable={refundable} />}
         {b.technician && !admin && (
           <p className="text-sm text-slate-600">{b.technician.name} will be told the visit is off.</p>
         )}
@@ -152,6 +189,85 @@ export function RescheduleDialog({
           </Button>
           <Button type="submit" disabled={!choice.slotStart} isLoading={reschedule.isPending}>
             Confirm new time
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+/**
+ * After a missed home collection: give the sample at the hospital lab instead, on a day up to
+ * the booking's last valid day. Paid tests cost nothing more; the home visit is closed.
+ */
+export function VisitLabDialog({
+  booking: b,
+  open,
+  onClose,
+  onDone,
+}: {
+  booking: HomeCollection;
+  open: boolean;
+  onClose: () => void;
+  onDone?: (moved: HomeCollection) => void;
+}) {
+  const visitLab = useVisitLabInstead();
+  const today = hospitalToday();
+  const lastDay = b.labVisitUntil ?? today;
+  const [date, setDate] = useState(today);
+  const inRange = date >= today && date <= lastDay;
+
+  return (
+    <Modal open={open} onClose={onClose} title="Visit the hospital lab instead">
+      <form
+        className="space-y-4"
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!inRange) return;
+          visitLab.mutate(
+            { id: b.id, date },
+            {
+              onSuccess: (moved) => {
+                onClose();
+                onDone?.(moved);
+              },
+            },
+          );
+        }}
+      >
+        {visitLab.isError && <Alert tone="error">{getErrorMessage(visitLab.error)}</Alert>}
+        <p className="text-sm text-slate-600">
+          Come to the hospital lab any time in lab hours on the day you pick, up to{' '}
+          <strong className="font-medium text-slate-900">
+            {formatDate(lastDay, { weekday: 'short', day: 'numeric', month: 'short' })}
+          </strong>
+          . Show your booking at reception and you'll join the lab queue.
+        </p>
+        <Alert tone="info">
+          {b.paymentStatus === 'paid'
+            ? 'Your tests are already paid for: there is nothing more to pay at the lab.'
+            : `Pay ${formatCurrency(b.pricing.subtotal - b.pricing.discount)} for the tests at the hospital. No home visit charge applies.`}{' '}
+          {b.labVisitRefund
+            ? `As we couldn't take your sample, the ${formatCurrency(b.labVisitRefund)} home-visit fee is refunded to you.`
+            : ''}{' '}
+          This home visit will be closed.
+        </Alert>
+        <TextField
+          label="Day of your visit"
+          type="date"
+          min={today}
+          max={lastDay}
+          value={date}
+          onChange={(e) => setDate(e.target.value)}
+          error={inRange ? undefined : 'Pick a day within the dates shown'}
+        />
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="secondary" onClick={onClose} disabled={visitLab.isPending}>
+            Not now
+          </Button>
+          <Button type="submit" isLoading={visitLab.isPending} disabled={!inRange}>
+            Book lab visit
           </Button>
         </div>
       </form>

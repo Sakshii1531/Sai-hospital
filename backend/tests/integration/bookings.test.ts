@@ -67,8 +67,11 @@ describe('a doctor visit and lab tests booked together', () => {
 
   const freeTime = async (withDoctor = doctorId, date = tomorrow) =>
     (
-      (await call(patient, 'get', `/appointments/availability?doctorId=${withDoctor}&date=${date}`).expect(200))
-        .body.data.slots as { time: string; available: boolean }[]
+      (
+        await call(patient, 'get', `/appointments/availability?doctorId=${withDoctor}&date=${date}`).expect(
+          200,
+        )
+      ).body.data.slots as { time: string; available: boolean }[]
     ).find((s) => s.available)!.time;
   const visitInput = async (withDoctor = doctorId) => ({
     doctorId: withDoctor,
@@ -83,8 +86,10 @@ describe('a doctor visit and lab tests booked together', () => {
    */
   const bookedBeforePrepay = async (parts: { visitId?: string; orderId?: string }) => {
     const unhold = { $unset: { holdExpiresAt: 1 } };
-    if (parts.visitId) await AppointmentModel.updateOne({ _id: parts.visitId }, { status: 'booked', ...unhold });
-    if (parts.orderId) await LabOrderModel.updateOne({ _id: parts.orderId }, { status: 'ordered', ...unhold });
+    if (parts.visitId)
+      await AppointmentModel.updateOne({ _id: parts.visitId }, { status: 'booked', ...unhold });
+    if (parts.orderId)
+      await LabOrderModel.updateOne({ _id: parts.orderId }, { status: 'ordered', ...unhold });
   };
 
   /**
@@ -124,9 +129,11 @@ describe('a doctor visit and lab tests booked together', () => {
     }[];
   const arrivals = async (search?: string) =>
     (
-      await call(desk, 'get', `/front-desk/today${search ? `?search=${encodeURIComponent(search)}` : ''}`).expect(
-        200,
-      )
+      await call(
+        desk,
+        'get',
+        `/front-desk/today${search ? `?search=${encodeURIComponent(search)}` : ''}`,
+      ).expect(200)
     ).body.data.arrivals;
   const atDesk = (id: string, action: string, body: object = {}) =>
     call(desk, 'post', `/front-desk/arrivals/${id}/${action}`, body);
@@ -240,7 +247,10 @@ describe('a doctor visit and lab tests booked together', () => {
   describe('booking', () => {
     it('books both at once, and joins parts booked one after the other', async () => {
       const both = (
-        await book({ appointment: await visitInput(), lab: { testIds: [cbc, sugar], date: tomorrow } }).expect(201)
+        await book({
+          appointment: await visitInput(),
+          lab: { testIds: [cbc, sugar], date: tomorrow },
+        }).expect(201)
       ).body.data;
       // Booked in the app: held until it is paid for, in one payment.
       expect(both).toMatchObject({
@@ -265,7 +275,9 @@ describe('a doctor visit and lab tests booked together', () => {
       // Tests added to a visit, and a doctor added to tests.
       const visit = (await call(patient, 'post', '/appointments', await visitInput()).expect(201)).body.data;
       expect(visit.combinedBookingId).toBeUndefined();
-      const added = await book({ appointmentId: visit.id, lab: { testIds: [sugar], date: tomorrow } }).expect(201);
+      const added = await book({ appointmentId: visit.id, lab: { testIds: [sugar], date: tomorrow } }).expect(
+        201,
+      );
       expect(added.body.data.appointment.id).toBe(visit.id);
       const orderInput = { branchId, testIds: [cbc], date: tomorrow };
       const order = (await call(patient, 'post', '/diagnostics/orders', orderInput).expect(201)).body.data;
@@ -284,12 +296,14 @@ describe('a doctor visit and lab tests booked together', () => {
       const visit = (await call(patient, 'post', '/appointments', await visitInput()).expect(201)).body.data;
       const lab1 = { testIds: [cbc], date: tomorrow };
 
-      const otherBranch = await book({ appointmentId: visit.id, lab: { testIds: [elsewhere], date: tomorrow } });
+      const otherBranch = await book({
+        appointmentId: visit.id,
+        lab: { testIds: [elsewhere], date: tomorrow },
+      });
       expect(otherBranch.status).toBe(400);
       expect(otherBranch.body.error.message).toMatch(/not available at this branch/);
-      const order = (
-        await call(patient, 'post', '/diagnostics/orders', { branchId, ...lab1 }).expect(201)
-      ).body.data;
+      const order = (await call(patient, 'post', '/diagnostics/orders', { branchId, ...lab1 }).expect(201))
+        .body.data;
       const otherDoctor = await book({ labOrderId: order.id, appointment: await visitInput(otherDoctorId) });
       expect(otherDoctor.status).toBe(400);
       expect(otherDoctor.body.error.message).toMatch(/different branches/);
@@ -309,7 +323,9 @@ describe('a doctor visit and lab tests booked together', () => {
         ],
       }).expect(400);
 
-      const child = await call(patient, 'post', '/family', { name: 'Mini Rao', relation: 'child' }).expect(201);
+      const child = await call(patient, 'post', '/family', { name: 'Mini Rao', relation: 'child' }).expect(
+        201,
+      );
       const forChild = { ...lab1, branchId, familyMemberId: child.body.data.id };
       const childOrder = (await call(patient, 'post', '/diagnostics/orders', forChild).expect(201)).body.data;
       await book({ appointmentId: visit.id, labOrderId: childOrder.id }).expect(400);
@@ -331,7 +347,11 @@ describe('a doctor visit and lab tests booked together', () => {
       const taken = await visitInput();
       await call(stranger, 'post', '/appointments', taken).expect(201);
       const order = (
-        await call(patient, 'post', '/diagnostics/orders', { branchId, testIds: [cbc], date: tomorrow }).expect(201)
+        await call(patient, 'post', '/diagnostics/orders', {
+          branchId,
+          testIds: [cbc],
+          date: tomorrow,
+        }).expect(201)
       ).body.data;
       await book({ labOrderId: order.id, appointment: taken }).expect(409);
       const alone = await call(patient, 'get', `/diagnostics/orders/${order.id}`).expect(200);
@@ -402,7 +422,10 @@ describe('a doctor visit and lab tests booked together', () => {
         details.labOrder.orderNo,
         'asha',
       ])
-        expect((await arrivals(search)).map((a: { id: string }) => a.id), search).toEqual([b.id]);
+        expect(
+          (await arrivals(search)).map((a: { id: string }) => a.id),
+          search,
+        ).toEqual([b.id]);
       expect(await arrivals('BK-ZZZZZZZZ')).toHaveLength(0);
     });
 
@@ -437,7 +460,9 @@ describe('a doctor visit and lab tests booked together', () => {
 
       // The next one gets the next number, also when they only came for the lab.
       const alone = (
-        await call(stranger, 'post', '/diagnostics/orders', { branchId, testIds: [cbc], date: today }).expect(201)
+        await call(stranger, 'post', '/diagnostics/orders', { branchId, testIds: [cbc], date: today }).expect(
+          201,
+        )
       ).body.data;
       await payInApp(app, stranger.token, 'lab_order', alone.id);
       const next = (await atDesk(alone.id, 'check-in').expect(200)).body.data;
@@ -504,7 +529,8 @@ describe('a doctor visit and lab tests booked together', () => {
         labOrder: { status: 'sample_collected', sampleCollectedAt: expect.any(String) },
       });
       const { sampleCollectedAt, items } = waitingForReport.labOrder;
-      const hours = (t: Test) => (Date.parse(t.reportExpectedAt!) - Date.parse(sampleCollectedAt)) / 3_600_000;
+      const hours = (t: Test) =>
+        (Date.parse(t.reportExpectedAt!) - Date.parse(sampleCollectedAt)) / 3_600_000;
       expect(items.map(hours)).toEqual([24, 6]);
       expect((await mine()).map((x) => x.id)).toEqual([b.id]); // still open
 
@@ -561,9 +587,93 @@ describe('a doctor visit and lab tests booked together', () => {
       const second = await bookedForToday();
       await LabOrderModel.updateOne({ _id: second.orderId }, { date: tomorrow });
       const checkedIn = (await atDesk(second.id, 'check-in').expect(200)).body.data;
-      expect(checkedIn).toMatchObject({ visit: { state: 'waiting' }, lab: { state: 'expected', early: true } });
+      expect(checkedIn).toMatchObject({
+        visit: { state: 'waiting' },
+        lab: { state: 'expected', early: true },
+      });
       const early = await atDesk(second.id, 'check-in', { parts: ['lab'] }).expect(200);
       expect(early.body.data.lab.state).toBe('waiting');
+    });
+
+    it('shows the lab one focused card per person: identity, tests, fasting and preparation, branch and payment', async () => {
+      await call(admin, 'patch', `/diagnostics/tests/${cbc}`, {
+        preparation: 'Drink water as usual.',
+      }).expect(200);
+      const child = (
+        await call(patient, 'post', '/family', {
+          name: 'Mini Rao',
+          relation: 'child',
+          dateOfBirth: '2016-01-01',
+          gender: 'female',
+        }).expect(201)
+      ).body.data;
+      const b = await bookedForToday(60, { familyMemberId: child.id }, 'paid');
+      const card = async () =>
+        (await call(lab, 'get', `/bookings/lab-queue/${b.orderId}`).expect(200)).body.data;
+
+      expect(await card()).toMatchObject({
+        orderId: b.orderId,
+        bookingNo: b.no,
+        person: { name: 'Mini Rao', gender: 'female', relation: 'child', age: expect.any(Number) },
+        state: 'expected',
+        date: today,
+        tests: [
+          {
+            name: 'Complete Blood Count',
+            sampleType: 'Blood',
+            fastingHours: 8,
+            preparation: 'Drink water as usual.',
+            status: 'to_collect',
+          },
+          { name: 'Blood Sugar', status: 'to_collect' },
+        ],
+        fastingHours: 8,
+        branch: { id: branchId, name: 'Main' },
+        orderStatus: 'ordered',
+        paymentStatus: 'paid',
+        free: false,
+      });
+      const shown = await card();
+      expect(shown.person.age).toBeGreaterThanOrEqual(9);
+      // Nothing of the doctor visit, nor prices or bills.
+      expect(Object.keys(shown).sort()).toEqual(
+        [
+          'orderId',
+          'orderNo',
+          'bookingNo',
+          'person',
+          'state',
+          'date',
+          'collectionWindow',
+          'tests',
+          'fastingHours',
+          'branch',
+          'orderStatus',
+          'paymentStatus',
+          'free',
+        ].sort(),
+      );
+      expect(JSON.stringify(shown)).not.toMatch(/Meera|Viral|price|total|subtotal|amount/i);
+
+      await atDesk(b.id, 'check-in', { parts: ['lab'] }).expect(200);
+      expect(await card()).toMatchObject({ state: 'waiting', ticketNo: 1, checkedInAt: expect.any(String) });
+      await call(patient, 'post', `/diagnostics/orders/${b.orderId}/tests/${sugar}/cancel`, {}).expect(200);
+      await labStatus(b.orderId, 'sample_collected').expect(200);
+      expect((await card()).tests.map((t: { status: string }) => t.status)).toEqual([
+        'collected',
+        'cancelled',
+      ]);
+
+      // The lab's only: not the desk, doctor or patient; and not app orders still waiting for payment.
+      for (const who of [desk, doctor, patient])
+        await call(who, 'get', `/bookings/lab-queue/${b.orderId}`).expect(403);
+      const unpaid = (
+        await call(patient, 'post', '/diagnostics/orders', { branchId, testIds: [cbc], date: today }).expect(
+          201,
+        )
+      ).body.data;
+      await call(lab, 'get', `/bookings/lab-queue/${unpaid.id}`).expect(404);
+      await call(lab, 'get', '/bookings/lab-queue/64b000000000000000000001').expect(404);
     });
 
     it('keeps each side to its own', async () => {
@@ -612,7 +722,11 @@ describe('a doctor visit and lab tests booked together', () => {
       // One part at a time works as well.
       const second = await bookedForToday();
       const one = await atDesk(second.id, 'payment', { method: 'upi', parts: ['lab'] }).expect(200);
-      expect(one.body.data).toMatchObject({ due: 500, visit: { payment: 'unpaid' }, lab: { payment: 'paid' } });
+      expect(one.body.data).toMatchObject({
+        due: 500,
+        visit: { payment: 'unpaid' },
+        lab: { payment: 'paid' },
+      });
     });
   });
 
@@ -623,7 +737,9 @@ describe('a doctor visit and lab tests booked together', () => {
       expect((await booking(b.id)).cancel.tests[cbc]).toEqual({ allowed: true, refund: 600 });
 
       const cancel = (testId: string, who = patient) =>
-        call(who, 'post', `/diagnostics/orders/${b.orderId}/tests/${testId}/cancel`, { reason: 'Done elsewhere' });
+        call(who, 'post', `/diagnostics/orders/${b.orderId}/tests/${testId}/cancel`, {
+          reason: 'Done elsewhere',
+        });
       await cancel(cbc, stranger).expect(404);
       await cancel(elsewhere).expect(404);
       const order = (await cancel(cbc).expect(200)).body.data;
@@ -637,7 +753,9 @@ describe('a doctor visit and lab tests booked together', () => {
         refunded: 600,
         refundPending: 0,
         due: 0,
-        refunds: [{ amount: 600, status: 'done', label: 'Lab test · Complete Blood Count', method: 'online' }],
+        refunds: [
+          { amount: 600, status: 'done', label: 'Lab test · Complete Blood Count', method: 'online' },
+        ],
         // Paid in one go: one invoice for both parts.
         invoices: [{ paymentId, receiptNo: expect.stringMatching(/^INV/) }],
       });
@@ -650,7 +768,11 @@ describe('a doctor visit and lab tests booked together', () => {
 
       // The doctor part and the remaining test are untouched.
       const [arrival] = await arrivals();
-      expect(arrival).toMatchObject({ visit: { state: 'expected' }, lab: { tests: 1, payment: 'paid' }, due: 0 });
+      expect(arrival).toMatchObject({
+        visit: { state: 'expected' },
+        lab: { tests: 1, payment: 'paid' },
+        due: 0,
+      });
       await atDesk(b.id, 'check-in').expect(200);
       expect((await labQueue()).tickets[0].tests).toEqual([{ name: 'Blood Sugar', code: 'FBS' }]);
 
@@ -709,7 +831,9 @@ describe('a doctor visit and lab tests booked together', () => {
       const b = await bookedForToday();
       await payOnline(b);
       await Promise.all(
-        [cbc, sugar].map((t) => call(patient, 'post', `/diagnostics/orders/${b.orderId}/tests/${t}/cancel`, {})),
+        [cbc, sugar].map((t) =>
+          call(patient, 'post', `/diagnostics/orders/${b.orderId}/tests/${t}/cancel`, {}),
+        ),
       );
       const after = await booking(b.id);
       expect(after.labOrder.status).toBe('cancelled');
@@ -729,9 +853,12 @@ describe('a doctor visit and lab tests booked together', () => {
       expect((await atDesk(b.id, 'refund').expect(200)).body.data.refundDue).toBe(0);
       await atDesk(b.id, 'refund').expect(409);
       expect((await booking(b.id)).money).toMatchObject({ refunded: 400, refundPending: 0 });
-      await call(admin, 'post', `/payments/${open[0].id}/refunds/${open[0].refunds[0].id}/complete`, {}).expect(
-        409,
-      );
+      await call(
+        admin,
+        'post',
+        `/payments/${open[0].id}/refunds/${open[0].refunds[0].id}/complete`,
+        {},
+      ).expect(409);
       expect((await call(admin, 'get', '/payments?refunds=open').expect(200)).body.data).toHaveLength(0);
       await call(lab, 'post', `/payments/${open[0].id}/refunds/${open[0].refunds[0].id}/retry`).expect(403);
     });
@@ -760,7 +887,9 @@ describe('a doctor visit and lab tests booked together', () => {
       env.RAZORPAY_KEY_SECRET = keys.secret;
       const { PaymentModel } = await import('../../src/modules/payments/payment.model.js');
       await PaymentModel.updateOne({ _id: paymentId }, { razorpayPaymentId: 'pay_real1' });
-      const refund = vi.spyOn(razorpay, 'refund').mockRejectedValueOnce(new Error('Razorpay refund failed (502)'));
+      const refund = vi
+        .spyOn(razorpay, 'refund')
+        .mockRejectedValueOnce(new Error('Razorpay refund failed (502)'));
       // The cancellation itself stands.
       await call(patient, 'post', `/appointments/${b.visitId}/cancel`, {}).expect(200);
       expect(await booking(b.id)).toMatchObject({
@@ -811,7 +940,9 @@ describe('a doctor visit and lab tests booked together', () => {
         validityDays: 365,
         benefits: [{ key: 'diagnostics_discount', type: 'percent', value: 10 }],
       });
-      await call(admin, 'post', '/memberships', { planId, patientId: patient.id, method: 'cash' }).expect(201);
+      await call(admin, 'post', '/memberships', { planId, patientId: patient.id, method: 'cash' }).expect(
+        201,
+      );
       const b = await bookedForToday();
       const before = await booking(b.id);
       expect(before.labOrder).toMatchObject({ subtotal: 1000, discount: 100, total: 900 });
@@ -859,7 +990,12 @@ describe('a doctor visit and lab tests booked together', () => {
         }).expect(201)
       ).body.data;
       // Unpaid: one test can go.
-      const less = await call(patient, 'post', `/diagnostics/orders/${order.id}/tests/${cbc}/cancel`, {}).expect(200);
+      const less = await call(
+        patient,
+        'post',
+        `/diagnostics/orders/${order.id}/tests/${cbc}/cancel`,
+        {},
+      ).expect(200);
       expect(less.body.data).toMatchObject({ total: 400, paymentStatus: 'unpaid' });
       await complete(await checkout('appointment', visit.id));
       await complete(await checkout('lab_order', order.id));
@@ -870,7 +1006,9 @@ describe('a doctor visit and lab tests booked together', () => {
 
     it('lab tests alone are an arrival of their own', async () => {
       const order = (
-        await call(patient, 'post', '/diagnostics/orders', { branchId, testIds: [cbc], date: today }).expect(201)
+        await call(patient, 'post', '/diagnostics/orders', { branchId, testIds: [cbc], date: today }).expect(
+          201,
+        )
       ).body.data;
       // Not paid yet: not expected at the desk, and not checked in there.
       expect(await arrivals(order.orderNo)).toHaveLength(0);

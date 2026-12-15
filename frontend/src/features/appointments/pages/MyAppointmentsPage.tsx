@@ -19,6 +19,7 @@ import type { Appointment } from '@/types/api';
 import { useCancelAppointment, useMyAppointments } from '../api';
 import { followUpPath, rebookPath } from '../follow-up';
 import { AppointmentCard } from '../components/AppointmentCard';
+import { PrescriptionModal } from '../components/PrescriptionModal';
 import { RescheduleModal } from '../components/RescheduleModal';
 
 const TABS = [
@@ -84,6 +85,7 @@ function AppointmentList({ scope }: { scope: Scope }) {
   const justBooked = (useLocation().state as { booked?: boolean } | null)?.booked;
   const [moving, setMoving] = useState<Appointment | null>(null);
   const [moved, setMoved] = useState<Appointment | null>(null);
+  const [prescriptionId, setPrescriptionId] = useState<string | null>(null);
 
   const onCancel = (id: string) => {
     if (window.confirm('Cancel this appointment? The slot will be released for other patients.'))
@@ -157,7 +159,12 @@ function AppointmentList({ scope }: { scope: Scope }) {
                         </Link>
                       </div>
                     )) ||
-                    (a.status === 'completed' && <CompletedVisitActions appointment={a} />) ||
+                    (a.status === 'completed' && (
+                      <CompletedVisitActions
+                        appointment={a}
+                        onViewPrescription={() => setPrescriptionId(a.id)}
+                      />
+                    )) ||
                     (scope === 'upcoming' && a.status === 'pending_payment' && (
                       <div className="flex flex-wrap items-end justify-between gap-2">
                         <AwaitingPayment
@@ -255,12 +262,19 @@ function AppointmentList({ scope }: { scope: Scope }) {
         onClose={() => setMoving(null)}
         onDone={(updated) => setMoved(updated)}
       />
+      <PrescriptionModal appointmentId={prescriptionId} onClose={() => setPrescriptionId(null)} />
     </div>
   );
 }
 
 /** A finished visit: its page (prescription, bill, rating), and the follow-up if one is advised. */
-function CompletedVisitActions({ appointment: a }: { appointment: Appointment }) {
+function CompletedVisitActions({
+  appointment: a,
+  onViewPrescription,
+}: {
+  appointment: Appointment;
+  onViewPrescription: () => void;
+}) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-2">
       <p className="text-xs text-slate-600">
@@ -281,19 +295,24 @@ function CompletedVisitActions({ appointment: a }: { appointment: Appointment })
             Book follow-up
           </Link>
         )}
-        <Link
-          to={`/my-appointments/${a.id}`}
-          className={cn(buttonStyles({ variant: 'secondary', size: 'sm' }), 'max-sm:order-first max-sm:w-full')}
-        >
-          {a.hasPrescription ? (
-            <>
-              <FileText className="size-3.5" aria-hidden="true" />
-              View prescription
-            </>
-          ) : (
-            'View visit'
-          )}
-        </Link>
+        {a.hasPrescription ? (
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={onViewPrescription}
+            className="max-sm:order-first max-sm:w-full"
+          >
+            <FileText className="size-3.5" aria-hidden="true" />
+            View prescription
+          </Button>
+        ) : (
+          <Link
+            to={`/my-appointments/${a.id}`}
+            className={cn(buttonStyles({ variant: 'secondary', size: 'sm' }), 'max-sm:order-first max-sm:w-full')}
+          >
+            View visit
+          </Link>
+        )}
       </div>
     </div>
   );

@@ -49,8 +49,15 @@ export const DeskLabSchema = z.object({
   date: z.string(),
   /** Their number in today's sample queue. */
   ticketNo: z.number().int().optional(),
-  /** expected: not here yet · waiting: checked in, sample to be given · done: sample given · cancelled. */
-  state: z.enum(['expected', 'waiting', 'done', 'cancelled']),
+  /**
+   * expected: not here yet · waiting: checked in, sample to be given · done: sample given ·
+   * expired: never came, not even within the validity days · cancelled.
+   */
+  state: z.enum(['expected', 'waiting', 'done', 'expired', 'cancelled']),
+  /** Its day has passed: the last day the patient can still come in. */
+  validUntil: z.string().optional(),
+  /** When in the day they come: the morning fasting window, or any time in lab hours. */
+  collectionWindow: z.enum(['fasting_morning', 'anytime']).optional(),
   total: z.number().int(),
   payment: z.enum(DESK_PAYMENTS),
   canCheckIn: z.boolean(),

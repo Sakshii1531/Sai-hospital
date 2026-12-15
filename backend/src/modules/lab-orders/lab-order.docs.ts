@@ -129,4 +129,20 @@ export function registerLabOrderDocs() {
     request: { params: reportParamsSchema },
     responses: { 200: successResponse(ReportLink), 403: errorResponses[403], 404: errorResponses[404] },
   });
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/{id}/reports/{reportId}/file`,
+    tags,
+    summary: 'The report file itself (PDF or image), to show in the page (patients: paid orders only)',
+    security,
+    request: { params: reportParamsSchema },
+    responses: {
+      200: {
+        description: 'The file',
+        content: { 'application/pdf': { schema: { type: 'string', format: 'binary' } } },
+      },
+      403: errorResponses[403],
+      404: errorResponses[404],
+    },
+  });
 }

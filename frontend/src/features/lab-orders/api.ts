@@ -1,8 +1,9 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { http } from '@/lib/api-client';
+import { apiClient, http } from '@/lib/api-client';
+import { downloadFile } from '@/lib/download';
 import { openInNewTab } from '@/lib/open-tab';
-import type { DoctorLab, LabOrder, LabQueue, QueryOf, Schemas } from '@/types/api';
+import type { DoctorLab, LabOrder, LabQueue, QueryOf, SampleCard, Schemas } from '@/types/api';
 
 const BASE = '/diagnostics/orders';
 
@@ -12,7 +13,9 @@ export const labOrderKeys = {
   mine: (params: QueryOf<'/diagnostics/orders/mine'>) => ['lab-orders', 'mine', params] as const,
   one: (id: string) => ['lab-orders', 'one', id] as const,
   queue: (params: QueryOf<'/bookings/lab-queue'>) => ['lab-orders', 'queue', params] as const,
-  ofMyPatients: (date?: string) => ['lab-orders', 'my-patients', date] as const,
+  ofMyPatients: (date?: string, doctorId?: string) => ['lab-orders', 'my-patients', date, doctorId] as const,
+  card: (id: string) => ['lab-orders', 'card', id] as const,
+  reportFile: (id: string, reportId: string) => ['lab-orders', 'report-file', id, reportId] as const,
 };
 
 export const labOrdersApi = {
@@ -25,7 +28,9 @@ export const labOrdersApi = {
   cancelTest: ({ id, testId }: { id: string; testId: string }) =>
     http.post<LabOrder>(`${BASE}/${id}/tests/${testId}/cancel`, {}),
   queue: (params: QueryOf<'/bookings/lab-queue'>) => http.get<LabQueue>('/bookings/lab-queue', { params }),
-  ofMyPatients: (date?: string) => http.get<DoctorLab[]>('/bookings/my-day', { params: { date } }),
+  ofMyPatients: (date?: string, doctorId?: string) =>
+    http.get<DoctorLab[]>('/bookings/my-day', { params: { date, doctorId } }),
+  card: (id: string) => http.get<SampleCard>(`/bookings/lab-queue/${id}`),
   setStatus: ({ id, ...body }: { id: string } & Schemas['UpdateLabOrderStatusRequest']) =>
     http.patch<LabOrder>(`${BASE}/${id}/status`, body),
   uploadReport: ({ id, file }: { id: string; file: File }) => {
@@ -37,7 +42,25 @@ export const labOrdersApi = {
     http.delete<LabOrder>(`${BASE}/${id}/reports/${reportId}`),
   reportLink: ({ id, reportId }: { id: string; reportId: string }) =>
     http.get<Schemas['ReportLink']>(`${BASE}/${id}/reports/${reportId}/link`),
+  reportFile: async ({ id, reportId }: { id: string; reportId: string }) =>
+    (
+      await apiClient.get<Blob>(`${BASE}/${id}/reports/${reportId}/file`, {
+        responseType: 'blob',
+        timeout: 120_000,
+      })
+    ).data,
 };
+
+/** A report's file, to show in the page (a file never changes, so it is fetched once). */
+export function useReportFile(ids: { id: string; reportId: string } | null) {
+  return useQuery({
+    queryKey: labOrderKeys.reportFile(ids?.id ?? '', ids?.reportId ?? ''),
+    queryFn: () => labOrdersApi.reportFile(ids!),
+    enabled: ids !== null,
+    staleTime: Infinity,
+    gcTime: 60_000,
+  });
+}
 
 export function useLabOrders(params: QueryOf<'/diagnostics/orders'>) {
   return useQuery({
@@ -75,6 +98,16 @@ export function useLabOrder(id: string) {
 }
 
 /** The sample collection queue of a day, refreshed every 15 seconds. */
+/** One person at the sample counter (lab staff), kept up to date while open. */
+export function useSampleCard(orderId: string | undefined) {
+  return useQuery({
+    queryKey: labOrderKeys.card(orderId ?? ''),
+    queryFn: () => labOrdersApi.card(orderId!),
+    enabled: Boolean(orderId),
+    refetchInterval: 15_000,
+  });
+}
+
 export function useLabQueue(params: QueryOf<'/bookings/lab-queue'>) {
   return useQuery({
     queryKey: labOrderKeys.queue(params),
@@ -84,11 +117,11 @@ export function useLabQueue(params: QueryOf<'/bookings/lab-queue'>) {
   });
 }
 
-/** A doctor's account: how far the lab tests booked with their visits of a day are. */
-export function useLabsOfMyPatients(date?: string) {
+/** How far the lab tests booked with a doctor's visits of a day are (the account's own doctor, or `doctorId`). */
+export function useLabsOfMyPatients(date?: string, doctorId?: string) {
   return useQuery({
-    queryKey: labOrderKeys.ofMyPatients(date),
-    queryFn: () => labOrdersApi.ofMyPatients(date),
+    queryKey: labOrderKeys.ofMyPatients(date, doctorId),
+    queryFn: () => labOrdersApi.ofMyPatients(date, doctorId),
     refetchInterval: 30_000,
   });
 }
@@ -99,6 +132,14 @@ export const useCancelLabOrder = () => useLabOrderMutation(labOrdersApi.cancel);
 export const useSetLabOrderStatus = () => useLabOrderMutation(labOrdersApi.setStatus);
 export const useUploadReport = () => useLabOrderMutation(labOrdersApi.uploadReport);
 export const useRemoveReport = () => useLabOrderMutation(labOrdersApi.removeReport);
+
+/** Saves a report file to the device, under its uploaded name. */
+export function useDownloadReport() {
+  return useMutation({
+    mutationFn: ({ id, reportId, fileName }: { id: string; reportId: string; fileName: string }) =>
+      downloadFile(`${BASE}/${id}/reports/${reportId}/file`, fileName),
+  });
+}
 
 /** Opens a report in a new tab. */
 export function useOpenReport() {

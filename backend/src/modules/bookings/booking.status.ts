@@ -4,7 +4,7 @@ import type { LabOrder } from '../lab-orders/index.js';
 export const BOOKING_STATUSES = ['upcoming', 'in_progress', 'partly_done', 'completed', 'cancelled'] as const;
 export type BookingStatus = (typeof BOOKING_STATUSES)[number];
 
-/** An order whose sample was never taken is let go this many days after its date. */
+/** Older orders without a validUntil: let go this many days after their date (the sweep expires them sooner). */
 const LAB_VALID_DAYS = 30;
 
 /** pending: still to come · active: under way · finished · dropped: cancelled or never attended. */
@@ -21,11 +21,15 @@ export function visitProgress(
   return (a.checkInUntil ?? a.date) < today ? 'dropped' : 'pending';
 }
 
-export function labProgress(o: Pick<LabOrder, 'status' | 'date' | 'ticketDate'>, today: string): Progress {
+export function labProgress(
+  o: Pick<LabOrder, 'status' | 'date' | 'ticketDate' | 'validUntil'>,
+  today: string,
+): Progress {
   if (o.status === 'report_ready') return 'finished';
-  if (o.status === 'cancelled') return 'dropped';
+  if (o.status === 'cancelled' || o.status === 'expired') return 'dropped';
   if (o.status === 'pending_payment') return 'pending'; // waiting for its online payment
   if (o.status !== 'ordered' || o.ticketDate === today) return 'active';
+  if (o.validUntil) return o.validUntil < today ? 'dropped' : 'pending';
   const daysLate = (Date.parse(today) - Date.parse(o.date)) / 86_400_000;
   return daysLate > LAB_VALID_DAYS ? 'dropped' : 'pending';
 }

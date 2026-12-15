@@ -25,6 +25,7 @@ import { Alert, Badge, Button, buttonStyles, PageHeader } from '@/components/ui'
 import {
   AppointmentCard,
   appointmentsApi,
+  PrescriptionModal,
   RescheduleModal,
   useCancelAppointment,
 } from '@/features/appointments';
@@ -35,7 +36,7 @@ import {
   OrderProgress,
   useCancelLabOrder,
   useCancelLabTest,
-  useOpenReport,
+  useDownloadReport,
 } from '@/features/lab-orders';
 import { ItemPaymentBadge, ReceiptButton, REFUND_STATUS } from '@/features/payments';
 import { getErrorMessage } from '@/lib/api-error';
@@ -69,6 +70,7 @@ export function BookingPage() {
 function Booking({ booking: b }: { booking: CombinedBooking }) {
   const { appointment: a, labOrder: o } = b;
   const [moving, setMoving] = useState(false);
+  const [prescriptionOpen, setPrescriptionOpen] = useState(false);
   const [cancelling, setCancelling] = useState<Cancelling | null>(null);
   const [news, setNews] = useState<string>();
   const status = BOOKING_STATUS[b.status];
@@ -105,7 +107,12 @@ function Booking({ booking: b }: { booking: CombinedBooking }) {
           appointment={a}
           actions={
             (a.status === 'completed' || a.canReschedule || b.cancel.appointment.allowed) && (
-              <VisitActions booking={b} onMove={() => setMoving(true)} onCancel={setCancelling} />
+              <VisitActions
+                booking={b}
+                onMove={() => setMoving(true)}
+                onViewPrescription={() => setPrescriptionOpen(true)}
+                onCancel={setCancelling}
+              />
             )
           }
         />
@@ -137,6 +144,10 @@ function Booking({ booking: b }: { booking: CombinedBooking }) {
               (o.status === 'ordered' ? ` Your lab tests stay on ${day(o.date)}.` : ''),
           )
         }
+      />
+      <PrescriptionModal
+        appointmentId={prescriptionOpen ? a.id : null}
+        onClose={() => setPrescriptionOpen(false)}
       />
       <CancelDialog
         item={cancelling}
@@ -232,10 +243,12 @@ function Section({
 function VisitActions({
   booking: { appointment: a, labOrder: o, cancel },
   onMove,
+  onViewPrescription,
   onCancel,
 }: {
   booking: CombinedBooking;
   onMove: () => void;
+  onViewPrescription: () => void;
   onCancel: (item: Cancelling) => void;
 }) {
   const cancelVisit = useCancelAppointment();
@@ -258,10 +271,10 @@ function VisitActions({
           {!download.isPending && <Download className="size-4" aria-hidden="true" />}
           Download prescription
         </Button>
-        <Link to={`/my-appointments/${a.id}`} className={buttonStyles({ size: 'sm' })}>
+        <Button size="sm" onClick={onViewPrescription}>
           <FileText className="size-4" aria-hidden="true" />
           View prescription
-        </Link>
+        </Button>
       </div>
     ) : (
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -368,7 +381,7 @@ function LabCard({
             {o.branch.name}
           </span>
         </p>
-        <OrderProgress status={o.status} />
+        <OrderProgress status={o.status} expiryRefund={o.expiryRefund} />
 
         <ul
           className="divide-y divide-slate-100 rounded-lg border border-slate-200 text-sm"
@@ -442,7 +455,7 @@ function LabCard({
 }
 
 function Reports({ order: o }: { order: LabOrder }) {
-  const open = useOpenReport();
+  const open = useDownloadReport();
   if (o.reportsLocked)
     return (
       <p className="flex items-center gap-2 text-sm text-slate-700">
@@ -460,7 +473,7 @@ function Reports({ order: o }: { order: LabOrder }) {
             size="sm"
             aria-label={`Download report ${r.fileName}`}
             isLoading={open.isPending && open.variables.reportId === r.id}
-            onClick={() => open.mutate({ id: o.id, reportId: r.id })}
+            onClick={() => open.mutate({ id: o.id, reportId: r.id, fileName: r.fileName })}
           >
             <Download className="size-4" aria-hidden="true" />
             <span className="max-w-56 truncate">

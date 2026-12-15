@@ -15,6 +15,7 @@ import { familyService, toForMemberDto } from '../family/index.js';
 import { activeItems, expectedAt, labOrderService, withoutTest, type LabOrder } from '../lab-orders/index.js';
 import { paymentService } from '../payments/index.js';
 import { settingsService } from '../settings/index.js';
+import { userService } from '../users/index.js';
 import { CombinedBookingModel, type CombinedBooking } from './booking.model.js';
 import { bookingStatus, isClosed, labProgress, visitProgress } from './booking.status.js';
 import type {
@@ -26,6 +27,7 @@ import type {
   LabQueueQuery,
   LabTicketDto,
   MyBookingsQuery,
+  SampleCardDto,
 } from './booking.validators.js';
 
 /** A booking missing one of its parts after this long was cut short while being made: let its parts go. */
@@ -135,7 +137,7 @@ async function toDto({ booking, visit, order }: LoadedBooking, validityDays: num
   const refundSum = (done: boolean) =>
     refunds.filter((r) => (r.status === 'done') === done).reduce((sum, r) => sum + r.amount, 0);
   const visitLive = a.status !== 'cancelled' && a.status !== 'no_show' && a.status !== 'expired';
-  const labLive = o.status !== 'cancelled';
+  const labLive = o.status !== 'cancelled' && o.status !== 'expired';
 
   const visitCancel = (): CancelDto => {
     if (a.status === 'cancelled') return no('Already cancelled');
@@ -149,7 +151,9 @@ async function toDto({ booking, visit, order }: LoadedBooking, validityDays: num
   const labBlocked =
     o.status === 'cancelled'
       ? no('Already cancelled')
-      : o.status !== 'ordered' && o.status !== 'pending_payment'
+      : o.status === 'expired'
+        ? no('These lab tests expired')
+        : o.status !== 'ordered' && o.status !== 'pending_payment'
         ? no('The sample is already taken')
         : null;
   const labHeld = held(labMoney);
@@ -215,6 +219,24 @@ const FOR_DOCTOR: Record<LabTicketDto['state'], DoctorLabDto['state']> = {
   report_ready: 'report_ready',
 };
 
+/** Whole years between a date of birth (YYYY-MM-DD) and a day. */
+function ageOn(dateOfBirth: string | undefined, day: string) {
+  if (!dateOfBirth || !/^\d{4}-\d{2}-\d{2}/.test(dateOfBirth)) return undefined;
+  const years = Number(day.slice(0, 4)) - Number(dateOfBirth.slice(0, 4));
+  const age = day.slice(5, 10) < dateOfBirth.slice(5, 10) ? years - 1 : years;
+  return age >= 0 && age < 150 ? age : undefined;
+}
+
+const TEST_STATUS: Record<LabOrder['status'], SampleCardDto['tests'][number]['status']> = {
+  pending_payment: 'to_collect',
+  ordered: 'to_collect',
+  sample_collected: 'collected',
+  processing: 'processing',
+  report_ready: 'report_ready',
+  cancelled: 'cancelled',
+  expired: 'cancelled', // never on the lab's list: the patient didn't come in time
+};
+
 function toTicket(order: LabOrder, date: string, group?: LoadedBooking): LabTicketDto {
   const o = labOrderService.toDto(order);
   const state = labState(order, date);
@@ -229,6 +251,7 @@ function toTicket(order: LabOrder, date: string, group?: LoadedBooking): LabTick
     ...(o.patient.phone && { phone: o.patient.phone }),
     branch: o.branch,
     date: o.date,
+    collectionWindow: o.collectionWindow,
     state,
     status: o.status,
     tests: items.map((i) => ({
@@ -406,9 +429,65 @@ export const bookingService = {
     };
   },
 
+  /**
+   * One person at the sample counter (lab staff): identity, tests with their status, fasting and
+   * preparation, branch, and whether the order is confirmed and paid. Orders still waiting for
+   * their online payment are not the lab's yet.
+   */
+  async sampleCard(orderId: string): Promise<SampleCardDto> {
+    const order = await labOrderService.getRecord(orderId).catch(() => null);
+    if (!order || order.status === 'pending_payment') throw AppError.notFound('Lab order not found');
+    const o = labOrderService.toDto(order);
+    const today = hospitalToday();
+    const [group, preparations, profile] = await Promise.all([
+      order.combinedBookingId ? this.findFor(orderId) : null,
+      diagnosticTestService.preparations(order.items.map((i) => i.testId.toString())),
+      order.forPerson
+        ? familyService.profile(order.forPerson.memberId.toString())
+        : userService.getById(o.patient.id).catch(() => null),
+    ]);
+    const state = labState(order, today);
+    const active = activeItems(order);
+    return {
+      orderId: o.id,
+      orderNo: o.orderNo,
+      ...(group && { bookingNo: group.booking.bookingNo }),
+      ...(o.ticketDate === today && o.ticketNo && { ticketNo: o.ticketNo }),
+      person: {
+        name: o.forMember?.name ?? o.patient.name,
+        ...(ageOn(profile?.dateOfBirth, today) !== undefined && { age: ageOn(profile?.dateOfBirth, today) }),
+        ...(profile?.gender && { gender: profile.gender }),
+        ...(order.forPerson && { relation: order.forPerson.relation }),
+        ...(o.patient.phone && { phone: o.patient.phone }),
+      },
+      state,
+      ...(state === 'waiting' && o.checkedInAt && { checkedInAt: o.checkedInAt }),
+      ...(o.sampleCollectedAt && { sampleCollectedAt: o.sampleCollectedAt }),
+      date: o.date,
+      collectionWindow: o.collectionWindow,
+      tests: order.items.map((i) => {
+        const preparation = preparations.get(i.testId.toString());
+        return {
+          name: i.name,
+          code: i.code,
+          ...(i.sampleType && { sampleType: i.sampleType }),
+          ...(i.fastingHours && { fastingHours: i.fastingHours }),
+          ...(preparation && { preparation }),
+          status: i.cancelledAt ? 'cancelled' : TEST_STATUS[order.status],
+        };
+      }),
+      fastingHours: Math.max(0, ...active.map((i) => i.fastingHours ?? 0)),
+      branch: o.branch,
+      orderStatus: o.status,
+      paymentStatus: o.paymentStatus,
+      free: o.total === 0,
+      ...(o.notes && { notes: o.notes }),
+    };
+  },
+
   /** For the doctor the account is linked to: how far the lab tests booked with the day's visits are. */
-  async doctorLabs(actor: AuthUser, date?: string): Promise<DoctorLabDto[]> {
-    const { board } = await appointmentService.myDay(actor, date);
+  async doctorLabs(actor: AuthUser, date?: string, doctorId?: string): Promise<DoctorLabDto[]> {
+    const { board } = await appointmentService.myDay(actor, date, doctorId);
     const ids = (board?.entries ?? []).flatMap((a) =>
       a.combinedBookingId ? [new Types.ObjectId(a.combinedBookingId)] : [],
     );

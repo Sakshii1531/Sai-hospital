@@ -1,13 +1,16 @@
+import { Eye } from 'lucide-react';
+import { useState } from 'react';
 import { Link } from 'react-router';
 
 import { DataTable, FilterSelect, Pagination, SearchInput, type Column } from '@/components/data';
 import { QueryState } from '@/components/feedback';
-import { Badge, PageHeader } from '@/components/ui';
+import { Badge, Button, PageHeader } from '@/components/ui';
 import { orUndefined, useListParams } from '@/hooks/use-list-params';
 import { formatDate } from '@/lib/format';
 
 import { useLabSamples, type LabSample, type SampleStatus } from '../../api';
 import { SampleActions } from '../../components/SampleActions';
+import { SampleDetailsDialog } from '../../components/SampleDetailsDialog';
 import { SAMPLE_STATUS, SAMPLE_STATUS_OPTIONS } from '../../status';
 
 /** Admin: every home-collected sample — receive at the lab, process, or reject and ask for a new one. */
@@ -19,6 +22,8 @@ export function SamplesPage() {
     status: orUndefined(get('status')) as SampleStatus | undefined,
     search: orUndefined(get('search')),
   });
+
+  const [viewing, setViewing] = useState<LabSample | null>(null);
 
   const columns: Column<LabSample>[] = [
     {
@@ -64,7 +69,19 @@ export function SamplesPage() {
         </div>
       ),
     },
-    { header: 'Actions', cell: (s) => <SampleActions sample={s} />, className: 'text-right' },
+    {
+      header: 'Actions',
+      className: 'text-right',
+      cell: (s) => (
+        <div className="flex items-center justify-end gap-1">
+          <Button size="sm" variant="ghost" aria-label={`View sample ${s.sampleCode}`} onClick={() => setViewing(s)}>
+            <Eye className="size-3.5" aria-hidden="true" />
+            View
+          </Button>
+          <SampleActions sample={s} />
+        </div>
+      ),
+    },
   ];
 
   return (
@@ -90,6 +107,13 @@ export function SamplesPage() {
           </>
         )}
       </QueryState>
+      {viewing && (
+        <SampleDetailsDialog
+          // The list refreshes after an action: show the sample as it is now.
+          sample={query.data?.items.find((x) => x.id === viewing.id) ?? viewing}
+          onClose={() => setViewing(null)}
+        />
+      )}
     </div>
   );
 }

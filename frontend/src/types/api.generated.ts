@@ -3426,11 +3426,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The signed-in doctor's own queue for a day (null for accounts not linked to a doctor) */
+        /**
+         * A doctor's queue for a day: the signed-in doctor's own, or `doctorId`'s
+         * @description Without `doctorId`: the account's own doctor (both null for accounts not linked to a doctor). With it: that doctor's day, for accounts with appointments.view (403 otherwise).
+         */
         get: {
             parameters: {
                 query?: {
                     date?: string;
+                    doctorId?: string;
                 };
                 header?: never;
                 path?: never;
@@ -4508,6 +4512,69 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/bookings/lab-queue/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One lab order at the sample counter: identity, tests, fasting and preparation, branch and payment (lab_orders.view)
+         * @description Only what the sample collection needs: no doctor notes, prices or other billing. Orders still waiting for their online payment are not found.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["SampleCard"];
+                        };
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/bookings/my-day": {
         parameters: {
             query?: never;
@@ -4515,11 +4582,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** How far the lab tests booked with the signed-in doctor's visits of a day are */
+        /** How far the lab tests booked with a doctor's visits of a day are (own, or `doctorId`'s) */
         get: {
             parameters: {
                 query?: {
                     date?: string;
+                    doctorId?: string;
                 };
                 header?: never;
                 path?: never;
@@ -7835,7 +7903,7 @@ export interface paths {
                     branchId?: string;
                     patientId?: string;
                     date?: string;
-                    status?: "pending_payment" | "ordered" | "sample_collected" | "processing" | "report_ready" | "cancelled";
+                    status?: "pending_payment" | "ordered" | "sample_collected" | "processing" | "report_ready" | "cancelled" | "expired";
                     paymentStatus?: "unpaid" | "paid" | "refunded";
                     search?: string;
                 };
@@ -8342,6 +8410,63 @@ export interface paths {
                             success: true;
                             data: components["schemas"]["ReportLink"];
                         };
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/diagnostics/orders/{id}/reports/{reportId}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The report file itself (PDF or image), to show in the page (patients: paid orders only) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    reportId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The file */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/pdf": string;
                     };
                 };
                 /** @description Not allowed */
@@ -9145,6 +9270,7 @@ export interface paths {
                 query?: {
                     page?: number;
                     limit?: number;
+                    referenceId?: string;
                 };
                 header?: never;
                 path?: never;
@@ -13442,7 +13568,7 @@ export interface paths {
                 query?: {
                     page?: number;
                     limit?: number;
-                    status?: "pending_payment" | "confirmed" | "approved" | "assigned" | "on_the_way" | "reached" | "collected" | "partially_collected" | "collection_failed" | "at_lab" | "processing" | "recollection_required" | "partial_report" | "completed" | "reschedule_required" | "cancelled" | "rejected" | "expired";
+                    status?: "pending_payment" | "confirmed" | "approved" | "assigned" | "on_the_way" | "reached" | "collected" | "partially_collected" | "collection_failed" | "at_lab" | "processing" | "recollection_required" | "partial_report" | "completed" | "reschedule_required" | "moved_to_lab" | "cancelled" | "rejected" | "expired";
                     paymentStatus?: "unpaid" | "paid" | "refund_pending" | "partially_refunded" | "refunded";
                     branchId?: string;
                     technicianId?: string;
@@ -13934,6 +14060,106 @@ export interface paths {
             requestBody?: {
                 content: {
                     "application/json": components["schemas"]["RescheduleHomeCollectionRequest"];
+                };
+            };
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["HomeCollectionBooking"];
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not authenticated */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Validation failed */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/home-collection/bookings/{id}/visit-lab": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A missed collection: give the sample at the hospital lab instead (within the lab validity days, no extra test charge) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["VisitLabRequest"];
                 };
             };
             responses: {
@@ -18338,7 +18564,12 @@ export interface components {
                 total: number;
                 date: string;
                 /** @enum {string} */
-                status: "pending_payment" | "ordered" | "sample_collected" | "processing" | "report_ready" | "cancelled";
+                collectionWindow: "fasting_morning" | "anytime";
+                validUntil?: string;
+                expiredAt?: string;
+                expiryRefund?: number;
+                /** @enum {string} */
+                status: "pending_payment" | "ordered" | "sample_collected" | "processing" | "report_ready" | "cancelled" | "expired";
                 holdExpiresAt?: string;
                 /** @enum {string} */
                 paymentStatus: "unpaid" | "paid" | "refunded";
@@ -18353,6 +18584,10 @@ export interface components {
                 notes?: string;
                 cancelReason?: string;
                 combinedBookingId?: string;
+                fromHomeCollection?: {
+                    id: string;
+                    bookingNo: string;
+                };
                 checkedInAt?: string;
                 ticketNo?: number;
                 ticketDate?: string;
@@ -18451,9 +18686,11 @@ export interface components {
                 };
                 date: string;
                 /** @enum {string} */
+                collectionWindow: "fasting_morning" | "anytime";
+                /** @enum {string} */
                 state: "expected" | "waiting" | "collected" | "report_ready";
                 /** @enum {string} */
-                status: "pending_payment" | "ordered" | "sample_collected" | "processing" | "report_ready" | "cancelled";
+                status: "pending_payment" | "ordered" | "sample_collected" | "processing" | "report_ready" | "cancelled" | "expired";
                 tests: {
                     name: string;
                     code: string;
@@ -18473,6 +18710,47 @@ export interface components {
                     state: "later" | "expected" | "waiting" | "with_doctor" | "done" | "not_coming";
                 };
             }[];
+        };
+        SampleCard: {
+            orderId: string;
+            orderNo: string;
+            bookingNo?: string;
+            ticketNo?: number;
+            person: {
+                name: string;
+                age?: number;
+                /** @enum {string} */
+                gender?: "male" | "female" | "other";
+                relation?: string;
+                phone?: string;
+            };
+            /** @enum {string} */
+            state: "expected" | "waiting" | "collected" | "report_ready";
+            checkedInAt?: string;
+            sampleCollectedAt?: string;
+            date: string;
+            /** @enum {string} */
+            collectionWindow: "fasting_morning" | "anytime";
+            tests: {
+                name: string;
+                code: string;
+                sampleType?: string;
+                fastingHours?: number;
+                preparation?: string;
+                /** @enum {string} */
+                status: "to_collect" | "collected" | "processing" | "report_ready" | "cancelled";
+            }[];
+            fastingHours: number;
+            branch: {
+                id: string;
+                name: string;
+            };
+            /** @enum {string} */
+            orderStatus: "pending_payment" | "ordered" | "sample_collected" | "processing" | "report_ready" | "cancelled" | "expired";
+            /** @enum {string} */
+            paymentStatus: "unpaid" | "paid" | "refunded";
+            free: boolean;
+            notes?: string;
         };
         DoctorLab: {
             appointmentId: string;
@@ -18516,7 +18794,10 @@ export interface components {
             date: string;
             ticketNo?: number;
             /** @enum {string} */
-            state: "expected" | "waiting" | "done" | "cancelled";
+            state: "expected" | "waiting" | "done" | "expired" | "cancelled";
+            validUntil?: string;
+            /** @enum {string} */
+            collectionWindow?: "fasting_morning" | "anytime";
             total: number;
             /** @enum {string} */
             payment: "unpaid" | "paid" | "nothing_to_pay" | "refunded";
@@ -18571,7 +18852,10 @@ export interface components {
                 date: string;
                 ticketNo?: number;
                 /** @enum {string} */
-                state: "expected" | "waiting" | "done" | "cancelled";
+                state: "expected" | "waiting" | "done" | "expired" | "cancelled";
+                validUntil?: string;
+                /** @enum {string} */
+                collectionWindow?: "fasting_morning" | "anytime";
                 total: number;
                 /** @enum {string} */
                 payment: "unpaid" | "paid" | "nothing_to_pay" | "refunded";
@@ -18645,7 +18929,10 @@ export interface components {
                     date: string;
                     ticketNo?: number;
                     /** @enum {string} */
-                    state: "expected" | "waiting" | "done" | "cancelled";
+                    state: "expected" | "waiting" | "done" | "expired" | "cancelled";
+                    validUntil?: string;
+                    /** @enum {string} */
+                    collectionWindow?: "fasting_morning" | "anytime";
                     total: number;
                     /** @enum {string} */
                     payment: "unpaid" | "paid" | "nothing_to_pay" | "refunded";
@@ -18743,7 +19030,10 @@ export interface components {
                 date: string;
                 ticketNo?: number;
                 /** @enum {string} */
-                state: "expected" | "waiting" | "done" | "cancelled";
+                state: "expected" | "waiting" | "done" | "expired" | "cancelled";
+                validUntil?: string;
+                /** @enum {string} */
+                collectionWindow?: "fasting_morning" | "anytime";
                 total: number;
                 /** @enum {string} */
                 payment: "unpaid" | "paid" | "nothing_to_pay" | "refunded";
@@ -19435,7 +19725,12 @@ export interface components {
             total: number;
             date: string;
             /** @enum {string} */
-            status: "pending_payment" | "ordered" | "sample_collected" | "processing" | "report_ready" | "cancelled";
+            collectionWindow: "fasting_morning" | "anytime";
+            validUntil?: string;
+            expiredAt?: string;
+            expiryRefund?: number;
+            /** @enum {string} */
+            status: "pending_payment" | "ordered" | "sample_collected" | "processing" | "report_ready" | "cancelled" | "expired";
             holdExpiresAt?: string;
             /** @enum {string} */
             paymentStatus: "unpaid" | "paid" | "refunded";
@@ -19450,6 +19745,10 @@ export interface components {
             notes?: string;
             cancelReason?: string;
             combinedBookingId?: string;
+            fromHomeCollection?: {
+                id: string;
+                bookingNo: string;
+            };
             checkedInAt?: string;
             ticketNo?: number;
             ticketDate?: string;
@@ -19467,6 +19766,8 @@ export interface components {
             branchId: string;
             testIds: string[];
             date: string;
+            /** @enum {string} */
+            collectionWindow?: "fasting_morning" | "anytime";
             notes?: string;
             patientId?: string;
             familyMemberId?: string;
@@ -19762,6 +20063,11 @@ export interface components {
             followUpCharge: "full" | "discounted" | "free";
             followUpDiscountPercent: number;
             followUpValidityDays: number;
+            labValidityDays: number;
+            labOpensAt: string;
+            labClosesAt: string;
+            fastingWindowEndsAt: string;
+            labExpiryRefundPercent: number;
             instagramUrl?: string;
             xUrl?: string;
             facebookUrl?: string;
@@ -19785,6 +20091,11 @@ export interface components {
             followUpCharge?: "full" | "discounted" | "free";
             followUpDiscountPercent?: number;
             followUpValidityDays?: number;
+            labValidityDays?: number;
+            labOpensAt?: string;
+            labClosesAt?: string;
+            fastingWindowEndsAt?: string;
+            labExpiryRefundPercent?: number;
             instagramUrl?: string | "";
             xUrl?: string | "";
             facebookUrl?: string | "";
@@ -20186,7 +20497,7 @@ export interface components {
             id: string;
             bookingNo: string;
             /** @enum {string} */
-            status: "pending_payment" | "confirmed" | "approved" | "assigned" | "on_the_way" | "reached" | "collected" | "partially_collected" | "collection_failed" | "at_lab" | "processing" | "recollection_required" | "partial_report" | "completed" | "reschedule_required" | "cancelled" | "rejected" | "expired";
+            status: "pending_payment" | "confirmed" | "approved" | "assigned" | "on_the_way" | "reached" | "collected" | "partially_collected" | "collection_failed" | "at_lab" | "processing" | "recollection_required" | "partial_report" | "completed" | "reschedule_required" | "moved_to_lab" | "cancelled" | "rejected" | "expired";
             patient: {
                 id: string;
                 name: string;
@@ -20278,6 +20589,14 @@ export interface components {
                 note?: string;
                 at: string;
             };
+            collectionOtp?: string;
+            otpRequired: boolean;
+            labVisitUntil?: string;
+            labVisitRefund?: number;
+            labOrder?: {
+                id: string;
+                orderNo: string;
+            };
             cancellation?: {
                 reason: string;
                 /** @enum {string} */
@@ -20329,6 +20648,9 @@ export interface components {
             canCancel: boolean;
             canReschedule: boolean;
             cancelRefund: number;
+            cancelFee?: number;
+            /** @enum {string} */
+            cancelFeeReason?: "missed_visit" | "late_cancellation";
             timeline?: {
                 action: string;
                 toStatus?: string;
@@ -20423,7 +20745,7 @@ export interface components {
                 id: string;
                 bookingNo: string;
                 /** @enum {string} */
-                status: "pending_payment" | "confirmed" | "approved" | "assigned" | "on_the_way" | "reached" | "collected" | "partially_collected" | "collection_failed" | "at_lab" | "processing" | "recollection_required" | "partial_report" | "completed" | "reschedule_required" | "cancelled" | "rejected" | "expired";
+                status: "pending_payment" | "confirmed" | "approved" | "assigned" | "on_the_way" | "reached" | "collected" | "partially_collected" | "collection_failed" | "at_lab" | "processing" | "recollection_required" | "partial_report" | "completed" | "reschedule_required" | "moved_to_lab" | "cancelled" | "rejected" | "expired";
                 patientName: string;
                 /** @enum {string} */
                 gender: "male" | "female" | "other";
@@ -20479,6 +20801,7 @@ export interface components {
             paymentHoldMinutes: number;
             allowOnlinePayment: boolean;
             allowCashOnCollection: boolean;
+            collectionOtp: boolean;
             freeCancellationHours: number;
             lateCancellationFeePercent: number;
             rescheduleCutoffHours: number;
@@ -20639,6 +20962,9 @@ export interface components {
             slotStart: string;
             reason?: string;
         };
+        VisitLabRequest: {
+            date: string;
+        };
         HomeCollectionReportLink: {
             url: string;
             expiresAt: string;
@@ -20660,6 +20986,7 @@ export interface components {
                 partial_report?: number;
                 completed?: number;
                 reschedule_required?: number;
+                moved_to_lab?: number;
                 cancelled?: number;
                 rejected?: number;
                 expired?: number;
@@ -20740,6 +21067,7 @@ export interface components {
                 paymentHoldMinutes: number;
                 allowOnlinePayment: boolean;
                 allowCashOnCollection: boolean;
+                collectionOtp: boolean;
                 freeCancellationHours: number;
                 lateCancellationFeePercent: number;
                 rescheduleCutoffHours: number;
@@ -20790,6 +21118,7 @@ export interface components {
             paymentHoldMinutes?: number;
             allowOnlinePayment?: boolean;
             allowCashOnCollection?: boolean;
+            collectionOtp?: boolean;
             freeCancellationHours?: number;
             lateCancellationFeePercent?: number;
             rescheduleCutoffHours?: number;
@@ -20896,6 +21225,7 @@ export interface components {
                 /** @enum {string} */
                 method: "cash" | "upi" | "card";
             };
+            otp?: string;
             note?: string;
         };
         FailVisitRequest: {

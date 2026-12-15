@@ -1,6 +1,7 @@
-import { Check, CircleX, Clock3 } from 'lucide-react';
+import { CalendarX2, Check, CircleX, Clock3 } from 'lucide-react';
 
 import { cn } from '@/lib/cn';
+import { formatCurrency } from '@/lib/format';
 import type { LabOrderStatus } from '@/types/api';
 
 import { LAB_ORDER_STATUS } from '../status';
@@ -8,12 +9,22 @@ import { LAB_ORDER_STATUS } from '../status';
 const FLOW: LabOrderStatus[] = ['ordered', 'sample_collected', 'processing', 'report_ready'];
 
 /** Where a lab order is, as a four-step tracker (or a cancelled notice). */
-export function OrderProgress({ status }: { status: LabOrderStatus }) {
+export function OrderProgress({ status, expiryRefund }: { status: LabOrderStatus; expiryRefund?: number }) {
   if (status === 'cancelled') {
     return (
       <p className="flex items-center gap-2 rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-700">
         <CircleX className="size-4" aria-hidden="true" />
         This order was cancelled
+      </p>
+    );
+  }
+  if (status === 'expired') {
+    return (
+      <p className="flex items-center gap-2 rounded-lg bg-slate-100 px-3 py-2 text-sm font-medium text-slate-700">
+        <CalendarX2 className="size-4" aria-hidden="true" />
+        Expired: the sample wasn't given within the booking's validity.
+        {expiryRefund ? ` ${formatCurrency(expiryRefund)} is refunded to you by the hospital's policy.` : ''} Please
+        book the tests again.
       </p>
     );
   }

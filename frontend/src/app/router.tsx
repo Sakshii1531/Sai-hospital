@@ -221,6 +221,36 @@ export const router = createBrowserRouter([
                     }),
                   },
                   {
+                    path: '/my-membership',
+                    lazy: async () => ({
+                      Component: (await import('@/features/patient/pages/MembershipPage')).MembershipPage,
+                    }),
+                  },
+                  {
+                    path: '/my-family',
+                    lazy: async () => ({
+                      Component: (await import('@/features/family/pages/FamilyPage')).FamilyPage,
+                    }),
+                  },
+                  {
+                    path: '/my-notifications',
+                    lazy: async () => ({
+                      Component: (await import('@/features/inbox/pages/NotificationsPage')).NotificationsPage,
+                    }),
+                  },
+                  {
+                    path: '/my-bills',
+                    lazy: async () => ({
+                      Component: (await import('@/features/payments/pages/BillingPage')).BillingPage,
+                    }),
+                  },
+                ],
+              },
+              // Service pages & booking actions: their own full-width page, without the account sidebar.
+              {
+                element: <ActionFrame />,
+                children: [
+                  {
                     path: '/my-appointments',
                     lazy: async () => ({
                       Component: (await import('@/features/appointments/pages/MyAppointmentsPage'))
@@ -248,18 +278,6 @@ export const router = createBrowserRouter([
                     }),
                   },
                   {
-                    path: '/my-membership',
-                    lazy: async () => ({
-                      Component: (await import('@/features/patient/pages/MembershipPage')).MembershipPage,
-                    }),
-                  },
-                  {
-                    path: '/my-family',
-                    lazy: async () => ({
-                      Component: (await import('@/features/family/pages/FamilyPage')).FamilyPage,
-                    }),
-                  },
-                  {
                     path: '/my-home-collections',
                     lazy: async () => ({
                       Component: (await import('@/features/home-collection/pages/MyHomeCollectionsPage'))
@@ -271,12 +289,6 @@ export const router = createBrowserRouter([
                     lazy: async () => ({
                       Component: (await import('@/features/home-collection/pages/HomeCollectionDetailPage'))
                         .HomeCollectionDetailPage,
-                    }),
-                  },
-                  {
-                    path: '/my-notifications',
-                    lazy: async () => ({
-                      Component: (await import('@/features/inbox/pages/NotificationsPage')).NotificationsPage,
                     }),
                   },
                   {
@@ -293,18 +305,6 @@ export const router = createBrowserRouter([
                         .ConsultationDetailPage,
                     }),
                   },
-                  {
-                    path: '/my-bills',
-                    lazy: async () => ({
-                      Component: (await import('@/features/payments/pages/BillingPage')).BillingPage,
-                    }),
-                  },
-                ],
-              },
-              // Actions, not account pages: their own full-width page, without the account menu.
-              {
-                element: <ActionFrame />,
-                children: [
                   {
                     path: '/book-appointment',
                     lazy: async () => ({

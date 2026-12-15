@@ -330,6 +330,19 @@ export const BookingSchema = z.object({
   failure: z
     .object({ reason: z.enum(FAILURE_REASONS), note: z.string().optional(), at: z.string() })
     .optional(),
+  /**
+   * The patient's view, while the technician is on the way: the code they tell the technician
+   * before the samples are taken (when the hospital asks for one).
+   */
+  collectionOtp: z.string().optional(),
+  /** Staff: the technician must enter the patient's code to mark the samples collected. */
+  otpRequired: z.boolean(),
+  /** collection_failed: the last day the patient can give the sample at the hospital lab instead. */
+  labVisitUntil: z.string().optional(),
+  /** Moving to the hospital lab after a hospital-side miss: the home-visit fee given back. */
+  labVisitRefund: z.number().int().optional(),
+  /** moved_to_lab: the hospital lab order that took over. */
+  labOrder: z.object({ id: z.string(), orderNo: z.string() }).optional(),
   cancellation: z
     .object({ reason: z.string(), by: z.enum(['patient', 'admin', 'system']), at: z.string() })
     .optional(),
@@ -347,6 +360,9 @@ export const BookingSchema = z.object({
   canReschedule: z.boolean(),
   /** What cancelling now would refund. */
   cancelRefund: z.number().int(),
+  /** Patient view, when cancelling keeps money: the one fee kept, and why. */
+  cancelFee: z.number().int().optional(),
+  cancelFeeReason: z.enum(['missed_visit', 'late_cancellation']).optional(),
   /** Only on single-booking responses. */
   timeline: z.array(TimelineEntrySchema).optional(),
   createdAt: z.string(),
@@ -408,6 +424,10 @@ export const rescheduleSchema = z.object({
   reason: z.string().trim().max(300).optional(),
 });
 export type RescheduleInput = z.infer<typeof rescheduleSchema>;
+
+/** A missed collection: give the sample at the hospital lab on this day instead. */
+export const visitLabSchema = z.object({ date: dateOnlySchema });
+export type VisitLabInput = z.infer<typeof visitLabSchema>;
 
 export const reasonSchema = z.object({ reason: z.string().trim().min(3, 'Give a reason').max(300) });
 export type ReasonInput = z.infer<typeof reasonSchema>;
@@ -579,6 +599,8 @@ const settingsFields = {
   paymentHoldMinutes: z.number().int().min(5).max(120),
   allowOnlinePayment: z.boolean(),
   allowCashOnCollection: z.boolean(),
+  /** The technician asks for the code shown in the patient's app before taking the samples. */
+  collectionOtp: z.boolean(),
   freeCancellationHours: z.number().min(0).max(168),
   lateCancellationFeePercent: z.number().min(0).max(100),
   rescheduleCutoffHours: z.number().min(0).max(168),
@@ -620,6 +642,7 @@ export const HomeCollectionSettingsSchema = z.object({
   paymentHoldMinutes: z.number().int(),
   allowOnlinePayment: z.boolean(),
   allowCashOnCollection: z.boolean(),
+  collectionOtp: z.boolean(),
   freeCancellationHours: z.number(),
   lateCancellationFeePercent: z.number(),
   rescheduleCutoffHours: z.number(),
@@ -697,6 +720,8 @@ export const collectSchema = z.object({
     .min(1),
   /** Cash-on-collection bookings: how the patient paid the technician. */
   payment: z.object({ method: z.enum(['cash', 'upi', 'card']) }).optional(),
+  /** The code shown in the patient's app, when the hospital asks for one. */
+  otp: z.string().trim().regex(/^\d{4}$/, 'Enter the 4-digit code').optional(),
   note: z.string().trim().max(300).optional(),
 });
 export type CollectInput = z.infer<typeof collectSchema>;

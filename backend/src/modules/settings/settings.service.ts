@@ -9,6 +9,10 @@ export type SiteImageSlot = 'heroImage' | 'faqImage';
 /** Minutes a late patient can still check in, until an admin sets another value. */
 export const DEFAULT_MISSED_GRACE_MINUTES = 15;
 
+/** Lab rules until an admin sets others. */
+export const DEFAULT_LAB_VALIDITY_DAYS = 2;
+export const DEFAULT_LAB_HOURS = { opensAt: '07:00', closesAt: '19:00', fastingEndsAt: '10:00' };
+
 /** Used until an admin saves a name in Settings. */
 export const DEFAULT_HOSPITAL_NAME = 'Sai Hospital';
 
@@ -35,6 +39,11 @@ const toDto = (s: SiteSettings | null): SiteSettingsDto => ({
   followUpCharge: s?.followUpCharge ?? 'full',
   followUpDiscountPercent: s?.followUpDiscountPercent ?? 50,
   followUpValidityDays: s?.followUpValidityDays ?? 7,
+  labValidityDays: s?.labValidityDays ?? DEFAULT_LAB_VALIDITY_DAYS,
+  labOpensAt: s?.labOpensAt ?? DEFAULT_LAB_HOURS.opensAt,
+  labClosesAt: s?.labClosesAt ?? DEFAULT_LAB_HOURS.closesAt,
+  fastingWindowEndsAt: s?.fastingWindowEndsAt ?? DEFAULT_LAB_HOURS.fastingEndsAt,
+  labExpiryRefundPercent: s?.labExpiryRefundPercent ?? 0,
   ...(s?.instagramUrl && { instagramUrl: s.instagramUrl }),
   ...(s?.xUrl && { xUrl: s.xUrl }),
   ...(s?.facebookUrl && { facebookUrl: s.facebookUrl }),
@@ -70,6 +79,18 @@ export const settingsService = {
     return { validityDays: s.appointmentValidityDays, graceMinutes: s.missedGraceMinutes };
   },
 
+  /** Hospital lab visits: how long a booking stays valid, and the lab's hours (lab orders). */
+  async labRules() {
+    const s = await this.get();
+    return {
+      validityDays: s.labValidityDays,
+      opensAt: s.labOpensAt,
+      closesAt: s.labClosesAt,
+      fastingEndsAt: s.fastingWindowEndsAt,
+      expiryRefundPercent: s.labExpiryRefundPercent,
+    };
+  },
+
   /** What a follow-up visit costs (appointments). */
   async followUpRule(): Promise<FollowUpRule> {
     const s = await this.get();
@@ -81,6 +102,15 @@ export const settingsService = {
   },
 
   async update(input: UpdateSettingsInput): Promise<SiteSettingsDto> {
+    if (input.labOpensAt || input.labClosesAt || input.fastingWindowEndsAt) {
+      const now = await this.get();
+      const opens = input.labOpensAt ?? now.labOpensAt;
+      const closes = input.labClosesAt ?? now.labClosesAt;
+      const fastingEnds = input.fastingWindowEndsAt ?? now.fastingWindowEndsAt;
+      if (!(opens < fastingEnds && fastingEnds <= closes)) {
+        throw AppError.badRequest('The lab must open before the fasting window ends, and that before it closes');
+      }
+    }
     const set: Record<string, unknown> = {};
     const unset: Record<string, 1> = {};
     for (const [key, value] of Object.entries(input)) {

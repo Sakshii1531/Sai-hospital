@@ -31,6 +31,12 @@ async function findOwn(ownerId: string, id: string) {
 }
 
 export const familyService = {
+  /** A member's age and gender details, for the staff who take their sample; null when removed. */
+  async profile(memberId: string) {
+    const m = await FamilyMemberModel.findById(memberId).lean<FamilyMember>().exec();
+    return m ? { dateOfBirth: m.dateOfBirth, gender: m.gender } : null;
+  },
+
   async listMine(ownerId: string) {
     const items = await FamilyMemberModel.find({ ownerId })
       .sort({ createdAt: 1 })

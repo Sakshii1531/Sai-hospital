@@ -53,8 +53,10 @@ const queue = (o: Partial<QueueStatus>): QueueStatus => ({
 });
 
 const answer = (q: QueueStatus) =>
-  vi.spyOn(http, 'get').mockImplementation(((url: string) =>
-    Promise.resolve(url === '/appointments/a8/queue' ? q : [])) as never);
+  vi
+    .spyOn(http, 'get')
+    .mockImplementation(((url: string) =>
+      Promise.resolve(url === '/appointments/a8/queue' ? q : [])) as never);
 
 beforeEach(() => vi.restoreAllMocks());
 
@@ -77,7 +79,9 @@ it('before the time: the estimate, and the latest time to check in', async () =>
   renderWithProviders(<AppointmentCard appointment={visit(startsAt)} />);
   expect(await screen.findByText(/expected around/)).toBeInTheDocument();
   expect(
-    screen.getByText(`Check in at the reception when you arrive, by ${clockTime(minutes(45))} at the latest.`),
+    screen.getByText(
+      `Check in at the reception when you arrive, by ${clockTime(minutes(45))} at the latest.`,
+    ),
   ).toBeInTheDocument();
   expect(screen.queryByText(/Please check in at/)).not.toBeInTheDocument();
 });
@@ -87,4 +91,26 @@ it('shows the visit as missed as soon as the queue says so, before the list relo
   renderWithProviders(<AppointmentCard appointment={visit(minutes(-30))} />);
   expect(await screen.findByText('Missed')).toBeInTheDocument();
   expect(screen.queryByText('Live queue')).not.toBeInTheDocument();
+});
+
+it('says "It\'s your turn" when called in, then that they are with the doctor', async () => {
+  const called = { ...visit(minutes(-5)), status: 'checked_in', calledAt: minutes(-1) } as Appointment;
+  answer(queue({ phase: 'your_turn', checkedIn: true, startedAt: minutes(-1), slotMinutes: 20 }));
+  const { unmount } = renderWithProviders(<AppointmentCard appointment={called} />);
+  expect(await screen.findByText("It's your turn!")).toBeInTheDocument();
+  expect(screen.getByText('Please go in to see Dr. Rohan Mehta.')).toBeInTheDocument();
+  unmount();
+
+  vi.restoreAllMocks();
+  const started = minutes(-6);
+  answer(queue({ phase: 'your_turn', checkedIn: true, startedAt: started, slotMinutes: 20 }));
+  renderWithProviders(<AppointmentCard appointment={{ ...called, calledAt: started } as Appointment} />);
+  expect(await screen.findByText("You're with Dr. Rohan Mehta")).toBeInTheDocument();
+  expect(screen.getByText('Your consultation is in progress.')).toBeInTheDocument();
+  expect(
+    screen.getByText(
+      `Usually takes about 20 min, until around ${clockTime(new Date(Date.parse(started) + 20 * 60_000).toISOString())}`,
+    ),
+  ).toBeInTheDocument();
+  expect(screen.queryByText("It's your turn!")).not.toBeInTheDocument();
 });

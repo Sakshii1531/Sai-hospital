@@ -275,8 +275,20 @@ function Cards({ arrival: d }: { arrival: DeskArrivalDetails }) {
             >
               {lab.tests > 0 ? testCount(lab.tests) : 'All tests cancelled'}
             </DetailRow>
-            <DetailRow icon={CalendarDays} label="Sample date">
+            <DetailRow
+              icon={CalendarDays}
+              label="Sample date"
+              note={
+                lab.validUntil && lab.state === 'expected'
+                  ? `Missed that day: can still come until ${dayName(lab.validUntil)}`
+                  : lab.state === 'expired'
+                    ? 'Never came within the validity days: the booking expired'
+                    : undefined
+              }
+            >
               {dayName(lab.date)}
+              {lab.collectionWindow === 'fasting_morning' && ', morning (fasting)'}
+              {lab.collectionWindow === 'anytime' && ', any time in lab hours'}
             </DetailRow>
             {lab.ticketNo !== undefined && (
               <DetailRow icon={Hash} label="Lab ticket">

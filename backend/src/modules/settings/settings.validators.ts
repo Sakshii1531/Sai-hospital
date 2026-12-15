@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { emailSchema, phoneSchema } from '../../core/http/schemas.js';
+import { emailSchema, phoneSchema, timeSchema } from '../../core/http/schemas.js';
 import { FOLLOW_UP_CHARGES } from './settings.model.js';
 
 /** Everything here is public: the website shows it to visitors. */
@@ -24,6 +24,14 @@ export const SiteSettingsSchema = z.object({
   followUpDiscountPercent: z.number().int(),
   /** Days after the visit the follow-up must take place in to get that price. */
   followUpValidityDays: z.number().int(),
+  /** Hospital lab visits: days after the chosen date the patient can still come (0: that day only). */
+  labValidityDays: z.number().int(),
+  /** Lab hours, and the end of the morning window for fasting tests ("HH:mm"). */
+  labOpensAt: z.string(),
+  labClosesAt: z.string(),
+  fastingWindowEndsAt: z.string(),
+  /** Share (%) of what was paid refunded when a paid lab booking expires unused (0: nothing). */
+  labExpiryRefundPercent: z.number().int(),
   instagramUrl: z.string().optional(),
   xUrl: z.string().optional(),
   facebookUrl: z.string().optional(),
@@ -45,6 +53,9 @@ export const MAX_MISSED_GRACE_MINUTES = 120;
 
 /** Longest a follow-up price can be offered after the visit. */
 export const MAX_FOLLOW_UP_VALIDITY_DAYS = 90;
+
+/** Longest a hospital lab booking stays valid after its date. */
+export const MAX_LAB_VALIDITY_DAYS = 30;
 
 /** A value sets the field, "" clears it, leaving it out keeps it. */
 const clearable = <T extends z.ZodType>(schema: T) => schema.or(z.literal('')).optional();
@@ -78,6 +89,11 @@ export const updateSettingsSchema = z
     followUpCharge: z.enum(FOLLOW_UP_CHARGES).optional(),
     followUpDiscountPercent: z.number().int().min(1).max(99).optional(),
     followUpValidityDays: z.number().int().min(1).max(MAX_FOLLOW_UP_VALIDITY_DAYS).optional(),
+    labValidityDays: z.number().int().min(0).max(MAX_LAB_VALIDITY_DAYS).optional(),
+    labOpensAt: timeSchema.optional(),
+    labClosesAt: timeSchema.optional(),
+    fastingWindowEndsAt: timeSchema.optional(),
+    labExpiryRefundPercent: z.number().int().min(0).max(100).optional(),
     instagramUrl: clearable(profileUrl),
     xUrl: clearable(profileUrl),
     facebookUrl: clearable(profileUrl),

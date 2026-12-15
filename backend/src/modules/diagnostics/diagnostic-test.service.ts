@@ -60,6 +60,15 @@ export const diagnosticTestService = {
     return { items: items.map(toDiagnosticTestDto), meta: buildPaginationMeta({ page, limit }, total) };
   },
 
+  /** The catalogue's current preparation instructions of these tests, by id (those that have any). */
+  async preparations(ids: string[]) {
+    const tests = await DiagnosticTestModel.find({ _id: { $in: ids }, preparation: { $nin: [null, ''] } })
+      .select('preparation')
+      .lean<Pick<DiagnosticTest, '_id' | 'preparation'>[]>()
+      .exec();
+    return new Map(tests.map((t) => [t._id.toString(), t.preparation!]));
+  },
+
   async getById(id: string, { activeOnly = false } = {}) {
     const test = await diagnosticTestRepository.findById(id);
     if (!test || (activeOnly && !test.isActive)) throw AppError.notFound('Test not found');

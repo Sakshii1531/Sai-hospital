@@ -16,6 +16,7 @@ const ticket = (o: Partial<LabTicket> & { name: string }): LabTicket => ({
   orderNo: `LAB-${o.name}`,
   branch: { id: 'm', name: 'Main' },
   date,
+  collectionWindow: 'anytime',
   state: 'waiting',
   status: 'ordered',
   tests: [{ name: 'Lipid profile', code: 'LIP', sampleType: 'Blood', fastingHours: 10 }],
@@ -96,4 +97,71 @@ it('is read only without the permission to manage lab orders', async () => {
   renderWithProviders(<LabQueuePage />);
   expect(await screen.findByText('Asha')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /Sample collected/ })).not.toBeInTheDocument();
+});
+
+it('opens a focused sample collection card: identity, tests, fasting and preparation, branch and payment', async () => {
+  const checkedInAt = new Date().toISOString();
+  vi.mocked(http.get).mockImplementation((url: string) =>
+    Promise.resolve(
+      (url === '/bookings/lab-queue'
+        ? { date, summary: { waiting: 1, expected: 1, collected: 1, reportReady: 0 }, tickets }
+        : url === '/bookings/lab-queue/Asha'
+          ? {
+              orderId: 'Asha',
+              orderNo: 'LAB-Asha',
+              bookingNo: 'BK-1',
+              ticketNo: 1,
+              person: { name: 'Asha', age: 34, gender: 'female', phone: '+91 98765 43210' },
+              state: 'waiting',
+              checkedInAt,
+              date,
+              collectionWindow: 'fasting_morning',
+              tests: [
+                {
+                  name: 'Lipid profile',
+                  code: 'LIP',
+                  sampleType: 'Blood',
+                  fastingHours: 10,
+                  preparation: 'Only water after dinner.',
+                  status: 'to_collect',
+                },
+                { name: 'Thyroid', code: 'TSH', status: 'cancelled' },
+              ],
+              fastingHours: 10,
+              branch: { id: 'm', name: 'Main' },
+              orderStatus: 'ordered',
+              paymentStatus: 'paid',
+              free: false,
+            }
+          : []) as never,
+    ),
+  );
+  renderWithProviders(<LabQueuePage />);
+  await userEvent.click(await screen.findByRole('button', { name: "View Asha's sample collection card" }));
+
+  const card = within(await screen.findByRole('dialog', { name: 'Sample collection · Token 1' }));
+  const who = within(card.getByRole('region', { name: 'Patient' }));
+  expect(await who.findByText('Asha')).toBeInTheDocument();
+  expect(who.getByText('34 yrs · Female')).toBeInTheDocument();
+  expect(who.getByText('BK-1')).toBeInTheDocument();
+  expect(who.getByText('LAB-Asha')).toBeInTheDocument();
+  expect(who.getByText(/Checked in at/)).toBeInTheDocument();
+
+  const tests = within(card.getByRole('region', { name: 'Tests (1)' }));
+  expect(within(tests.getByText('Lipid profile').closest('li')!).getByText('To collect')).toBeInTheDocument();
+  expect(within(tests.getByText('Thyroid').closest('li')!).getByText('Cancelled')).toBeInTheDocument();
+
+  const prep = within(card.getByRole('region', { name: 'Fasting & preparation' }));
+  expect(prep.getByText('Fasting required: 10 hours')).toBeInTheDocument();
+  expect(prep.getByText('Only water after dinner.')).toBeInTheDocument();
+
+  const order = within(card.getByRole('region', { name: 'Branch & order' }));
+  expect(order.getByText('Main')).toBeInTheDocument();
+  expect(order.getByText('Confirmed')).toBeInTheDocument();
+  expect(order.getByText('Paid')).toBeInTheDocument();
+
+  await userEvent.click(card.getByRole('button', { name: 'Mark sample collected from Asha' }));
+  await waitFor(() =>
+    expect(patch).toHaveBeenCalledWith('/diagnostics/orders/Asha/status', { status: 'sample_collected' }),
+  );
 });

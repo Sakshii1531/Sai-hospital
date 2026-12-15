@@ -216,10 +216,7 @@ describe('the booking page', () => {
     });
     render();
     expect(await screen.findByText(/Your lab sample is still to be given/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'View prescription' })).toHaveAttribute(
-      'href',
-      '/my-appointments/a1',
-    );
+    expect(screen.getByRole('button', { name: 'View prescription' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Download prescription' }));
     expect(downloadFile).toHaveBeenCalledWith('/visits/a1/prescription.pdf', 'prescription.pdf');
     expect(screen.queryByRole('button', { name: 'Cancel visit' })).not.toBeInTheDocument();
@@ -259,7 +256,8 @@ describe('the booking page', () => {
       }),
     });
     render();
-    expect(await screen.findByRole('button', { name: 'Download report lipid.pdf' })).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('button', { name: 'Download report lipid.pdf' }));
+    expect(downloadFile).toHaveBeenCalledWith('/diagnostics/orders/l1/reports/f1/file', 'lipid.pdf');
   });
 
   it('pays for both parts with one bill', async () => {

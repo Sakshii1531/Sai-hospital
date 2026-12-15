@@ -35,7 +35,7 @@ export function AddTestsPage() {
           <div className="mx-auto max-w-lg space-y-3">
             <Alert tone="info">This appointment is no longer open, so tests can&apos;t be added to it.</Alert>
             <Link to="/order-tests" className={cn(buttonStyles({ variant: 'secondary' }), 'w-full')}>
-              Order lab tests on their own
+              Book lab tests on their own
             </Link>
           </div>
         )
@@ -54,6 +54,10 @@ function AddTests({ appointment: a }: { appointment: Appointment }) {
   const testsTotal = tests.reduce((sum, t) => sum + t.price, 0);
   const forWhom = a.forMember ? ` for ${a.forMember.name}` : '';
   const awaitingPayment = a.status === 'pending_payment';
+  // If they miss it, the booking stays usable this many days after the visit date (Settings).
+  const validDays = a.checkInUntil
+    ? Math.round((Date.parse(a.checkInUntil) - Date.parse(a.date)) / 86_400_000)
+    : 0;
 
   const toggle = (test: DiagnosticTest) =>
     setTests((list) => (list.some((t) => t.id === test.id) ? list.filter((t) => t.id !== test.id) : [...list, test]));
@@ -70,19 +74,34 @@ function AddTests({ appointment: a }: { appointment: Appointment }) {
   };
 
   const summary = (
-    <p>
-      {a.doctor.name} · {formatDate(a.date, { weekday: 'short', day: 'numeric', month: 'short' })},{' '}
-      {formatTimeOfDay(a.time)} · {a.fee === 0 ? 'Free' : formatCurrency(a.fee)}
-      {forWhom}
-    </p>
+    <>
+      <p>
+        {a.doctor.name} · {a.branch.name}
+      </p>
+      <p>
+        {formatDate(a.date, { weekday: 'short', day: 'numeric', month: 'short' })}, {formatTimeOfDay(a.time)} ·{' '}
+        {a.fee === 0 ? 'Free' : formatCurrency(a.fee)}
+        {forWhom}
+      </p>
+    </>
   );
 
   if (step === 'ask') {
     return (
       <div className="space-y-3">
         <AskStep
-          done={awaitingPayment ? 'Your time is held for you' : 'Appointment booked!'}
-          awaitingPayment={awaitingPayment}
+          done="Appointment booked!"
+          held={
+            awaitingPayment && a.holdExpiresAt
+              ? {
+                  what: 'Slot',
+                  until: a.holdExpiresAt,
+                  note: `Complete online payment to confirm your appointment.${
+                    validDays > 0 ? ` (Valid for ${validDays} day${validDays === 1 ? '' : 's'} from visit date)` : ''
+                  }`,
+                }
+              : undefined
+          }
           summary={summary}
           icon={FlaskConical}
           question="Would you also like to book lab tests?"

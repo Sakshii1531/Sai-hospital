@@ -54,7 +54,10 @@ export function registerAppointmentDocs() {
     method: 'get',
     path: '/appointments/my-day',
     tags,
-    summary: "The signed-in doctor's own queue for a day (null for accounts not linked to a doctor)",
+    summary: "A doctor's queue for a day: the signed-in doctor's own, or `doctorId`'s",
+    description:
+      'Without `doctorId`: the account\'s own doctor (both null for accounts not linked to a doctor). ' +
+      'With it: that doctor\'s day, for accounts with appointments.view (403 otherwise).',
     security,
     request: { query: myDayQuerySchema },
     responses: { 200: successResponse(registry.register('MyDay', MyDaySchema)) },

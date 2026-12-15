@@ -84,3 +84,13 @@ it('links a test picked from the list, and unlinks it when the text is changed',
   await userEvent.type(input, 'x');
   expect(changed).toHaveBeenLastCalledWith({ name: 'Complete Blood Countx' });
 });
+
+it("lists the branch's tests as soon as the box is opened, before anything is typed", async () => {
+  renderWithProviders(<TestPicker name="" branchId="b2" onChange={vi.fn()} />);
+  await userEvent.click(screen.getByRole('combobox', { name: 'Test' }));
+  expect(await screen.findByRole('option', { name: /Complete Blood Count/ })).toBeInTheDocument();
+  expect(screen.getByText('Tests at this branch')).toBeInTheDocument();
+  expect(http.getPage).toHaveBeenCalledWith('/diagnostics/tests', {
+    params: { page: 1, limit: 100, isActive: 'true', branchId: 'b2' },
+  });
+});

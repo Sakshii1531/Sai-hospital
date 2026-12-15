@@ -449,6 +449,138 @@ describe('home sample collection', () => {
     expect(holidaySlots.body.data.closedReason).toMatch(/Festival/);
   });
 
+  /** Booked, approved, a technician assigned and at the door. */
+  const atTheDoor = async (slotStart = '08:00') => {
+    const booking = (await book(patient.token, { slotStart })).body.data;
+    await request(app).post(`/api/v1/home-collection/bookings/${booking.id}/approve`).set(as(admin.token)).expect(200);
+    await request(app)
+      .post(`/api/v1/home-collection/bookings/${booking.id}/assign`)
+      .set(as(admin.token))
+      .send({ technicianId: tech.profileId })
+      .expect(200);
+    await techPost(booking.id, 'status', { status: 'reached' });
+    return booking as { id: string; bookingNo: string; samples: Array<{ id: string }> };
+  };
+
+  it("asks for the patient's code before the samples are taken, when the hospital wants it", async () => {
+    expect((await settings({ collectionOtp: true })).body.data.settings.collectionOtp).toBe(true);
+    const booking = await atTheDoor();
+    const mine = (await request(app).get(`/api/v1/home-collection/bookings/${booking.id}`).set(as(patient.token))).body.data;
+    expect(mine.collectionOtp).toMatch(/^\d{4}$/);
+    // Staff (and the technician working from their screen) never see it, only that it is needed.
+    const staff = (await request(app).get(`/api/v1/home-collection/bookings/${booking.id}`).set(as(admin.token))).body.data;
+    expect(staff).toMatchObject({ otpRequired: true });
+    expect(staff.collectionOtp).toBeUndefined();
+
+    const collect = (otp?: string) =>
+      techPost(booking.id, 'collect', {
+        identityVerified: true,
+        preparationFollowed: true,
+        samples: booking.samples.map((s) => ({ sampleId: s.id, collected: true, labelled: true })),
+        ...(otp && { otp }),
+      });
+    expect((await collect()).body.error.message).toMatch(/4-digit code/);
+    const wrong = mine.collectionOtp === '1111' ? '2222' : '1111';
+    expect((await collect(wrong)).body.error.message).toMatch(/doesn't match/);
+    expect((await collect(mine.collectionOtp)).body.data.status).toBe('collected');
+
+    // Switched off: no code needed, and none shown.
+    await settings({ collectionOtp: false });
+    const other = await atTheDoor('09:00'); // one window per person
+    const seen = (await request(app).get(`/api/v1/home-collection/bookings/${other.id}`).set(as(patient.token))).body.data;
+    expect(seen).toMatchObject({ otpRequired: false });
+    expect(seen.collectionOtp).toBeUndefined();
+  });
+
+  it('lets a patient who missed the technician give the sample at the hospital lab instead', async () => {
+    const booking = await atTheDoor();
+    await HomeCollectionBookingModel.updateOne({ _id: booking.id }, { paymentStatus: 'paid', paidAmount: 1208 });
+    await techPost(booking.id, 'fail', { reason: 'patient_unavailable' }).expect(200);
+    const failed = (await request(app).get(`/api/v1/home-collection/bookings/${booking.id}`).set(as(patient.token))).body.data;
+    const today = hospitalToday();
+    expect(failed.labVisitUntil > today).toBe(true); // the default 2 lab validity days
+
+    const visitLab = (day: string, token = patient.token) =>
+      request(app).post(`/api/v1/home-collection/bookings/${booking.id}/visit-lab`).set(as(token)).send({ date: day });
+    expect((await visitLab(daysAhead(5))).status).toBe(400); // past the validity days
+    const moved = await visitLab(today);
+    expect(moved.status).toBe(200);
+    expect(moved.body.data).toMatchObject({ status: 'moved_to_lab', labOrder: { orderNo: expect.stringMatching(/^LAB-/) } });
+    expect((await visitLab(today)).status).toBe(400); // once
+
+    // A hospital lab order with the same tests, nothing more to pay, valid until the same day
+    const order = (
+      await request(app).get(`/api/v1/diagnostics/orders/${moved.body.data.labOrder.id}`).set(as(patient.token))
+    ).body.data;
+    expect(order).toMatchObject({
+      status: 'ordered',
+      date: today,
+      total: 0,
+      paymentStatus: 'paid',
+      collectionWindow: 'fasting_morning', // the lipid profile needs fasting
+      validUntil: failed.labVisitUntil,
+      fromHomeCollection: { id: booking.id, bookingNo: booking.bookingNo },
+      branch: { id: branchId },
+    });
+    expect(order.items.map((i: { code: string }) => i.code).sort()).toEqual(['CBC', 'LIPID']);
+    // Its money is with the home booking: the hospital cancels it, not the patient
+    await request(app).post(`/api/v1/diagnostics/orders/${order.id}/cancel`).set(as(patient.token)).send({}).expect(400);
+
+    // Not paid yet: paid for at the lab, and the home booking can't be paid any more (no paying twice)
+    const unpaid = await atTheDoor('09:00');
+    await techPost(unpaid.id, 'fail', { reason: 'patient_unavailable' }).expect(200);
+    const movedUnpaid = (
+      await request(app)
+        .post(`/api/v1/home-collection/bookings/${unpaid.id}/visit-lab`)
+        .set(as(patient.token))
+        .send({ date: today })
+        .expect(200)
+    ).body.data;
+    const labOrder = (
+      await request(app).get(`/api/v1/diagnostics/orders/${movedUnpaid.labOrder.id}`).set(as(patient.token))
+    ).body.data;
+    expect(labOrder).toMatchObject({ paymentStatus: 'unpaid', total: expect.any(Number) });
+    expect(labOrder.total).toBeGreaterThan(0);
+    const pay = await request(app)
+      .post('/api/v1/payments/checkout')
+      .set(as(patient.token))
+      .send({ purpose: 'home_collection', referenceId: unpaid.id });
+    expect(pay.status).toBe(400);
+    expect(pay.body.error.message).toMatch(/pay for them at the lab/);
+  });
+
+  it('never charges the home-visit fee for a miss on our side, and keeps only that fee for one on theirs', async () => {
+    // ₹1000 of tests + ₹150 visit charge + 5% tax = ₹1208; the visit fee with its tax is ₹158.
+    const get = async (id: string) =>
+      (await request(app).get(`/api/v1/home-collection/bookings/${id}`).set(as(patient.token))).body.data;
+    const paidFor = (id: string) =>
+      HomeCollectionBookingModel.updateOne({ _id: id }, { paymentStatus: 'paid', paidAmount: 1208 });
+
+    // The sample couldn't be drawn: moving to the lab gives the visit fee back, cancelling gives all
+    const ours = await atTheDoor();
+    await paidFor(ours.id);
+    await techPost(ours.id, 'fail', { reason: 'collection_unsuccessful' }).expect(200);
+    const failed = await get(ours.id);
+    expect(failed).toMatchObject({ labVisitRefund: 158, cancelRefund: 1208, canReschedule: true });
+    expect(failed.cancelFee).toBeUndefined();
+    await request(app)
+      .post(`/api/v1/home-collection/bookings/${ours.id}/visit-lab`)
+      .set(as(patient.token))
+      .send({ date: hospitalToday() })
+      .expect(200);
+    expect(await get(ours.id)).toMatchObject({ status: 'moved_to_lab', refundedAmount: 158 });
+
+    // Not at home: one fee (the visit), the tests come back, and the patient sees it before confirming
+    const theirs = await atTheDoor('09:00');
+    await paidFor(theirs.id);
+    await techPost(theirs.id, 'fail', { reason: 'patient_unavailable' }).expect(200);
+    const missed = await get(theirs.id);
+    expect(missed).toMatchObject({ cancelRefund: 1050, cancelFee: 158, cancelFeeReason: 'missed_visit' });
+    expect(missed.labVisitRefund).toBeUndefined();
+    await request(app).post(`/api/v1/home-collection/bookings/${theirs.id}/cancel`).set(as(patient.token)).send({}).expect(200);
+    expect(await get(theirs.id)).toMatchObject({ status: 'cancelled', refundedAmount: 1050 });
+  });
+
   it('asks for a new sample when the lab rejects one', async () => {
     const booking = (await book(patient.token)).body.data;
     const id = booking.id as string;

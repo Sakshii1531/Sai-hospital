@@ -13,6 +13,8 @@ import { addressFieldDefinitions, type AddressFields } from './address.model.js'
  *   lab rejects a sample / some not collected → recollection_required → (reschedule) → approved …
  *   payment arrives after the slot was released and it is now full → reschedule_required
  *   ends early: cancelled, rejected (by the hospital), expired (online payment never completed)
+ *   collection_failed → moved_to_lab: the patient gives the sample at the hospital lab instead
+ *   (a lab order, within the lab validity days, the tests already paid for)
  */
 export const BOOKING_STATUSES = [
   'pending_payment',
@@ -30,6 +32,7 @@ export const BOOKING_STATUSES = [
   'partial_report',
   'completed',
   'reschedule_required',
+  'moved_to_lab',
   'cancelled',
   'rejected',
   'expired',
@@ -138,6 +141,14 @@ export interface HomeCollectionBooking {
     at: Date;
   };
   failure?: { reason: FailureReason; note?: string; at: Date };
+  /**
+   * Shown to the patient only: the technician asks for it before taking the samples, when the
+   * hospital turned that on. Older bookings have none.
+   */
+  collectionOtp?: string;
+  /** moved_to_lab: the hospital lab order that took over. */
+  labOrderId?: Types.ObjectId;
+  labOrderNo?: string;
   cancellation?: { reason: string; by: 'patient' | 'admin' | 'system'; at: Date };
   /** When every report should be ready (latest turnaround after collection). */
   expectedReportAt?: Date;
@@ -242,6 +253,9 @@ const bookingSchema = new Schema<HomeCollectionBooking>(
       ),
     },
     expectedReportAt: { type: Date },
+    collectionOtp: { type: String },
+    labOrderId: { type: Schema.Types.ObjectId, ref: 'LabOrder' },
+    labOrderNo: { type: String },
     notes: { type: String, trim: true },
   },
   { timestamps: true },

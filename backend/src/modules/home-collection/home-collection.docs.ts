@@ -43,6 +43,7 @@ import {
   ReportLinkSchema,
   ReportQueueItemSchema,
   rescheduleSchema,
+  visitLabSchema,
   sampleStatusSchema,
   ServiceabilitySchema,
   serviceabilityQuerySchema,
@@ -124,6 +125,7 @@ export function registerHomeCollectionDocs() {
   path('get', '/bookings/{id}', 'One booking with its timeline (own / assigned / lab / admin)', ok(Booking), { params: id });
   path('post', '/bookings/{id}/cancel', 'Cancel (patient: per policy; admin: with refund amount)', ok(Booking), { params: id, body: cancelBookingSchema, bodyName: 'CancelHomeCollectionRequest' });
   path('post', '/bookings/{id}/reschedule', 'Move to another date and window', ok(Booking), { params: id, body: rescheduleSchema, bodyName: 'RescheduleHomeCollectionRequest' });
+  path('post', '/bookings/{id}/visit-lab', 'A missed collection: give the sample at the hospital lab instead (within the lab validity days, no extra test charge)', ok(Booking), { params: id, body: visitLabSchema, bodyName: 'VisitLabRequest' });
   path('post', '/bookings/{id}/pay-on-collection', 'Switch an unpaid online booking to pay at collection (patient)', ok(Booking), { params: id });
   path('get', '/bookings/{id}/reports/{reportId}/link', 'A 5-minute report download link', ok(r('HomeCollectionReportLink', ReportLinkSchema)), { params: bookingReportParamsSchema });
 

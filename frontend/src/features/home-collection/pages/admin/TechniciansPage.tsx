@@ -1,4 +1,4 @@
-import { Plus, Trash2 } from 'lucide-react';
+import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { z } from 'zod';
@@ -11,6 +11,7 @@ import { useFieldErrors } from '@/hooks/use-field-errors';
 import { orUndefined, useListParams } from '@/hooks/use-list-params';
 import { getErrorMessage } from '@/lib/api-error';
 import { formatDate, WEEKDAYS } from '@/lib/format';
+import { hospitalToday } from '@/lib/hospital-date';
 import { dateText, personName, phoneNumber, timeText } from '@/lib/schemas';
 
 import { useCreateTechnician, useTechnicians, useUpdateTechnician, type Technician } from '../../api';
@@ -244,12 +245,22 @@ export function TechniciansPage() {
     {
       header: 'Next leave',
       cell: (t) => {
-        const today = new Date().toISOString().slice(0, 10);
+        const today = hospitalToday();
         const next = t.leaves.filter((l) => l.date >= today).sort((a, b) => a.date.localeCompare(b.date))[0];
         return next ? formatDate(next.date, { day: 'numeric', month: 'short' }) : '—';
       },
     },
     { header: 'Status', cell: (t) => <Badge tone={t.isActive ? 'success' : 'neutral'}>{t.isActive ? 'Active' : 'Inactive'}</Badge> },
+    {
+      header: 'Actions',
+      className: 'text-right',
+      cell: (t) => (
+        <Button size="sm" variant="ghost" aria-label={`Edit ${t.name}`} onClick={() => setEditing(t)}>
+          <Pencil className="size-3.5" aria-hidden="true" />
+          Edit
+        </Button>
+      ),
+    },
   ];
 
   return (

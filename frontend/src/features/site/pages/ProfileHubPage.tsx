@@ -47,7 +47,7 @@ const ACCOUNT_ROWS: Row[] = [
   },
   { to: '/my-appointments', label: 'My appointments', icon: CalendarDays, tone: 'bg-sky-50 text-sky-700' },
   { to: '/my-reports', label: 'My reports', icon: FileText, tone: 'bg-indigo-50 text-indigo-700' },
-  { to: '/order-tests', label: 'Order lab tests', icon: FlaskConical, tone: 'bg-violet-50 text-violet-700' },
+  { to: '/order-tests', label: 'Book lab tests', icon: FlaskConical, tone: 'bg-violet-50 text-violet-700' },
   { to: '/my-bills', label: 'Bills & payments', icon: Receipt, tone: 'bg-amber-50 text-amber-700' },
   {
     to: '/my-family',

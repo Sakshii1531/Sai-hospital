@@ -16,6 +16,7 @@ import { dateText } from '@/lib/schemas';
 import type { DiagnosticTest, LabOrder } from '@/types/api';
 
 import { useCreateLabOrder } from '../api';
+import { CollectionWindowPicker, type CollectionWindow } from './CollectionWindow';
 
 /** How far ahead a visit can be booked: the same as the API. */
 const MAX_DAYS_AHEAD = 60;
@@ -61,6 +62,8 @@ export function LabOrderForm({
   const [date, setDate] = useState(today);
   const [notes, setNotes] = useState('');
   const [familyMemberId, setFamilyMemberId] = useState(initialFamilyMemberId);
+  // Until the patient chooses, it follows the tests: the fasting morning if one needs it.
+  const [windowChoice, setWindowChoice] = useState<CollectionWindow | null>(null);
   const create = useCreateLabOrder();
 
   const branchId = forPatient ? selection.branchId : branchChoice || commonBranch;
@@ -71,6 +74,8 @@ export function LabOrderForm({
   const chosen = selected.filter((t) => offeredAt(t, branchId));
   const unavailable = selected.filter((t) => !offeredAt(t, branchId));
   const subtotal = chosen.reduce((sum, t) => sum + t.price, 0);
+  const needsFasting = chosen.some((t) => (t.fastingHours ?? 0) > 0);
+  const collectionWindow = windowChoice ?? (needsFasting ? 'fasting_morning' : 'anytime');
 
   const { errors, validate } = useFieldErrors(schema, {
     // Patients order for themselves: nobody to pick.
@@ -97,6 +102,7 @@ export function LabOrderForm({
             branchId,
             testIds: chosen.map((t) => t.id),
             date,
+            collectionWindow,
             notes: notes.trim() || undefined,
             ...(!forPatient && { patientId }),
             ...(forPatient && familyMemberId && { familyMemberId }),
@@ -177,6 +183,10 @@ export function LabOrderForm({
         </fieldset>
       )}
 
+      {chosen.length > 0 && (
+        <CollectionWindowPicker value={collectionWindow} onChange={setWindowChoice} needsFasting={needsFasting} />
+      )}
+
       <TextAreaField
         label="Notes (optional)"
         rows={2}
@@ -192,7 +202,11 @@ export function LabOrderForm({
         </span>
         <span className="tabular text-lg font-semibold">{formatCurrency(subtotal)}</span>
       </div>
-      <FormActions onCancel={onCancel} isPending={create.isPending} submitLabel="Place order" />
+      <FormActions
+        onCancel={onCancel}
+        isPending={create.isPending}
+        submitLabel={forPatient ? `Book ${chosen.length === 1 ? 'test' : 'tests'}` : 'Create lab order'}
+      />
     </form>
   );
 }

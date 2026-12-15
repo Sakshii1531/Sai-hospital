@@ -119,10 +119,33 @@ it('finishes the current patient, then calls the next one in', async () => {
   await waitFor(() => expect(post).toHaveBeenCalledWith('/appointments/a4/call'));
 });
 
-it('explains what to do when the account is not linked to a doctor', async () => {
+it('explains what to do when a doctor role is not linked to a doctor', async () => {
+  useAuthStore.setState({ access: { role: null, permissions: ['teleconsult.conduct'] } });
   answer = { doctor: null, board: null };
   renderWithProviders(<DoctorDayPage />);
   expect(await screen.findByText(/isn't linked to a doctor/)).toBeInTheDocument();
+  expect(screen.queryByRole('combobox', { name: 'Choose a doctor' })).not.toBeInTheDocument();
+});
+
+it("lets an administrator open any doctor's day", async () => {
+  answer = { doctor: null, board: null };
+  vi.spyOn(http, 'getPage').mockResolvedValue({
+    items: [{ id: 'd7', name: 'Dr. Asha Rao', department: { id: 'x', name: 'Skin' } }],
+    meta: { page: 1, limit: 100, total: 1, totalPages: 1 },
+  } as never);
+  renderWithProviders(<DoctorDayPage />);
+  expect(await screen.findByText('Choose a doctor', { selector: 'p' })).toBeInTheDocument();
+
+  answer = board([visit(1)]);
+  const picker = screen.getByRole('combobox', { name: 'Choose a doctor' });
+  await screen.findByRole('option', { name: 'Dr. Asha Rao · Skin' });
+  await userEvent.selectOptions(picker, 'd7');
+  await waitFor(() =>
+    expect(http.get).toHaveBeenCalledWith('/appointments/my-day', {
+      params: { date: undefined, doctorId: 'd7' },
+    }),
+  );
+  expect(await screen.findByRole('heading', { name: "Doctor's patients" })).toBeInTheDocument();
 });
 
 it('calls priority members first and keeps an earlier patient not marked done apart', () => {

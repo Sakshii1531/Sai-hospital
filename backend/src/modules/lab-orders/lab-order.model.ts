@@ -5,6 +5,9 @@ import { forPersonSchema, type ForPerson } from '../family/index.js';
 /**
  * pending_payment: booked in the app with something to pay, waiting for the online payment
  * (until holdExpiresAt). It is ordered once paid; if the payment never comes it is cancelled.
+ * expired: the patient never came for the sample, not even within the validity days after the
+ * chosen date (validUntil). Final, like cancelled; what was paid is kept, apart from the share the
+ * admin set to refund on expiry (expiryRefund).
  */
 export const LAB_ORDER_STATUSES = [
   'pending_payment',
@@ -13,7 +16,15 @@ export const LAB_ORDER_STATUSES = [
   'processing',
   'report_ready',
   'cancelled',
+  'expired',
 ] as const;
+
+/**
+ * When in the day the patient comes to the lab: early in the morning, still fasting (tests that
+ * need it), or any time the lab is open. The hours come from the settings.
+ */
+export const COLLECTION_WINDOWS = ['fasting_morning', 'anytime'] as const;
+export type CollectionWindow = (typeof COLLECTION_WINDOWS)[number];
 export type LabOrderStatus = (typeof LAB_ORDER_STATUSES)[number];
 
 /** Why an app order was cancelled when its wait for the payment ran out (a late payment may revive it). */
@@ -59,6 +70,8 @@ export interface LabOrder {
   branchId: Types.ObjectId;
   /** Booked together with a doctor visit (see the bookings module). */
   combinedBookingId?: Types.ObjectId;
+  /** A home collection the patient missed, moved to a visit to this lab (its tests already paid there). */
+  fromHomeCollection?: { id: Types.ObjectId; bookingNo: string };
   /** subtotal, discount and total are of the tests not cancelled. */
   items: LabOrderItem[];
   subtotal: number;
@@ -67,6 +80,15 @@ export interface LabOrder {
   membershipId?: Types.ObjectId;
   /** Day the patient plans to visit for sample collection / scan (hospital date). */
   date: string;
+  /** When in that day. Missing on older orders: any time. */
+  collectionWindow?: CollectionWindow;
+  /** Last day the patient can still come for the sample (date + the lab validity days then). */
+  validUntil?: string;
+  expiredAt?: Date;
+  /** expired: what was given back for it, by the hospital's rule (0 or missing: nothing). */
+  expiryRefund?: number;
+  /** Paid and not used yet: when the patient was reminded (once each). */
+  reminders?: { missedAt?: Date; lastDayAt?: Date };
   status: LabOrderStatus;
   /** pending_payment only: when the order is let go if the payment hasn't come in. */
   holdExpiresAt?: Date;
@@ -138,6 +160,18 @@ const labOrderSchema = new Schema<LabOrder>(
     ticketDate: { type: String },
     sampleCollectedAt: { type: Date },
     reportReadyAt: { type: Date },
+    collectionWindow: { type: String, enum: COLLECTION_WINDOWS },
+    fromHomeCollection: {
+      type: new Schema({ id: { type: Schema.Types.ObjectId, required: true }, bookingNo: String }, { _id: false }),
+      default: undefined,
+    },
+    validUntil: { type: String },
+    expiredAt: { type: Date },
+    expiryRefund: { type: Number, min: 0 },
+    reminders: {
+      type: new Schema({ missedAt: Date, lastDayAt: Date }, { _id: false }),
+      default: undefined,
+    },
     bookedBy: { type: String, enum: ['patient', 'admin'], required: true },
   },
   { timestamps: true },

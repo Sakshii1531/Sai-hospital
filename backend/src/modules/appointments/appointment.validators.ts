@@ -250,7 +250,11 @@ export const MyDaySchema = z.object({
 export type MyDayDto = z.infer<typeof MyDaySchema>;
 
 /** Defaults to today (hospital time). */
-export const myDayQuerySchema = z.object({ date: dateOnlySchema.optional() });
+export const myDayQuerySchema = z.object({
+  date: dateOnlySchema.optional(),
+  /** Another doctor's day, for accounts that may see every appointment. Defaults to the account's own. */
+  doctorId: objectIdSchema.optional(),
+});
 export type MyDayQuery = z.infer<typeof myDayQuerySchema>;
 
 export const queueBoardQuerySchema = z.object({

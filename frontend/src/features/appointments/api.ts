@@ -30,7 +30,8 @@ export const appointmentKeys = {
   queue: (id: string) => [...appointmentKeys.all, 'queue', id] as const,
   board: (params: BoardParams) => [...appointmentKeys.all, 'board', params] as const,
   missed: (params: MissedParams) => [...appointmentKeys.all, 'missed', params] as const,
-  myDay: (date?: string) => [...appointmentKeys.all, 'my-day', date ?? 'today'] as const,
+  myDay: (date?: string, doctorId?: string) =>
+    [...appointmentKeys.all, 'my-day', date ?? 'today', ...(doctorId ? [doctorId] : [])] as const,
 };
 
 type QuoteParams = QueryOf<'/appointments/quote'>;
@@ -53,7 +54,8 @@ export const appointmentsApi = {
     http.post<Appointment>(`/appointments/${id}/reschedule`, body),
   queue: (id: string) => http.get<QueueStatus>(`/appointments/${id}/queue`),
   board: (params: BoardParams) => http.get<QueueBoard>('/appointments/queue', { params }),
-  myDay: (date?: string) => http.get<Schemas['MyDay']>('/appointments/my-day', { params: { date } }),
+  myDay: (date?: string, doctorId?: string) =>
+    http.get<Schemas['MyDay']>('/appointments/my-day', { params: { date, doctorId } }),
   callIn: ({ id }: { id: string }) => http.post<Appointment>(`/appointments/${id}/call`),
   missed: (params: MissedParams) => http.get<MissedAppointments>('/appointments/missed', { params }),
   followUp: ({ id }: { id: string }) => http.post<Appointment>(`/appointments/${id}/follow-up`),
@@ -129,10 +131,13 @@ export function useQueueBoard(params: Partial<BoardParams>) {
  * A doctor's account: their own patients of a day (today without `date`), refreshed every 15
  * seconds. `doctor` is null for every other account, which is then not asked about again.
  */
-export function useMyDay(date?: string, { enabled = true } = {}) {
+export function useMyDay(
+  date?: string,
+  { enabled = true, doctorId }: { enabled?: boolean; doctorId?: string } = {},
+) {
   return useQuery({
-    queryKey: appointmentKeys.myDay(date),
-    queryFn: () => appointmentsApi.myDay(date),
+    queryKey: appointmentKeys.myDay(date, doctorId),
+    queryFn: () => appointmentsApi.myDay(date, doctorId),
     enabled,
     placeholderData: keepPreviousData,
     refetchInterval: (query) => (query.state.data && !query.state.data.doctor ? false : 15_000),

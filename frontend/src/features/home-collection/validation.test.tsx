@@ -5,12 +5,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithProviders } from '@/test/render';
 
 import type { HomeCollection, HomeCollectionSettings } from './api';
-import { CancelDialog } from './components/BookingDialogs';
+import { CancelDialog, VisitLabDialog } from './components/BookingDialogs';
+import { hospitalToday } from '@/lib/hospital-date';
 import { HomeCollectionSettingsPage } from './pages/admin/HomeCollectionSettingsPage';
 import { TechniciansPage } from './pages/admin/TechniciansPage';
 
 const api = vi.hoisted(() => ({
   cancel: vi.fn(),
+  visitLab: vi.fn(),
   saveSettings: vi.fn(),
   createTechnician: vi.fn(),
   settings: {} as object,
@@ -22,6 +24,7 @@ vi.mock('./api', async (original) => {
   return {
     ...(await original<object>()),
     useCancelHomeCollection: mutation(api.cancel),
+    useVisitLabInstead: mutation(api.visitLab),
     useUpdateHcSettings: mutation(api.saveSettings),
     useCreateTechnician: mutation(api.createTechnician),
     useUpdateTechnician: mutation(vi.fn()),
@@ -58,6 +61,7 @@ const settings: HomeCollectionSettings = {
   paymentHoldMinutes: 15,
   allowOnlinePayment: true,
   allowCashOnCollection: true,
+  collectionOtp: false,
   freeCancellationHours: 4,
   lateCancellationFeePercent: 20,
   rescheduleCutoffHours: 4,
@@ -150,5 +154,46 @@ describe('home collection forms', () => {
     await userEvent.type(amount, '400');
     await userEvent.click(submit);
     expect(api.cancel.mock.calls[0]?.[0]).toEqual({ id: 'h1', refundAmount: 400 });
+  });
+
+  it('moves a missed collection to a lab visit only within the valid days', async () => {
+    const today = hospitalToday();
+    const booking = {
+      id: 'h1',
+      bookingNo: 'HC-1',
+      status: 'collection_failed',
+      paymentStatus: 'paid',
+      pricing: { total: 900 },
+      labVisitUntil: today,
+    } as HomeCollection;
+    renderWithProviders(<VisitLabDialog booking={booking} open onClose={() => {}} />);
+    expect(screen.getByText(/nothing more to pay/)).toBeInTheDocument();
+    const day = screen.getByLabelText('Day of your visit');
+    expect(day).toHaveAttribute('max', today);
+
+    fireEvent.change(day, { target: { value: '2099-01-01' } });
+    expect(screen.getByText('Pick a day within the dates shown')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Book lab visit' })).toBeDisabled();
+
+    fireEvent.change(day, { target: { value: today } });
+    await userEvent.click(screen.getByRole('button', { name: 'Book lab visit' }));
+    expect(api.visitLab.mock.calls[0]?.[0]).toEqual({ id: 'h1', date: today });
+  });
+
+  it('shows the one fee kept and the exact refund before a patient cancels a missed visit', () => {
+    const booking = {
+      id: 'h2',
+      bookingNo: 'HC-2',
+      paidAmount: 1208,
+      refundedAmount: 0,
+      cancelRefund: 1050,
+      cancelFee: 158,
+      cancelFeeReason: 'missed_visit',
+    } as HomeCollection;
+    renderWithProviders(<CancelDialog booking={booking} open onClose={() => {}} />);
+    expect(screen.getByText('Missed-visit fee (the home visit)').nextSibling).toHaveTextContent('158');
+    expect(screen.getByText('You get back').nextSibling).toHaveTextContent('1,050');
+    expect(screen.getByText(/every test is refunded/)).toBeInTheDocument();
+    expect(screen.queryByText('Late-cancellation fee')).toBeNull();
   });
 });

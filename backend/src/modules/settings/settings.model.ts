@@ -35,6 +35,17 @@ export interface SiteSettings {
   followUpCharge?: FollowUpCharge;
   followUpDiscountPercent?: number;
   followUpValidityDays?: number;
+  /**
+   * Lab tests booked for a hospital visit: days after the chosen date the patient can still come
+   * in (0: on the day only). After that the order expires.
+   */
+  labValidityDays?: number;
+  /** Lab hours ("HH:mm", hospital time), and the end of the morning window for fasting tests. */
+  labOpensAt?: string;
+  labClosesAt?: string;
+  fastingWindowEndsAt?: string;
+  /** Share (%) of what was paid that goes back when a paid lab booking expires unused (0: kept). */
+  labExpiryRefundPercent?: number;
   /** Social profiles linked from the website footer. */
   instagramUrl?: string;
   xUrl?: string;
@@ -73,6 +84,11 @@ const settingsSchema = new Schema<SiteSettings>(
     followUpCharge: { type: String, enum: FOLLOW_UP_CHARGES },
     followUpDiscountPercent: { type: Number, min: 1, max: 99 },
     followUpValidityDays: { type: Number, min: 1, max: 90 },
+    labValidityDays: { type: Number, min: 0, max: 30 },
+    labOpensAt: { type: String },
+    labClosesAt: { type: String },
+    fastingWindowEndsAt: { type: String },
+    labExpiryRefundPercent: { type: Number, min: 0, max: 100 },
     instagramUrl: { type: String, trim: true },
     xUrl: { type: String, trim: true },
     facebookUrl: { type: String, trim: true },

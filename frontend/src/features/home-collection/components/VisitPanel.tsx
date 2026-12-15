@@ -2,7 +2,7 @@ import { Car, Clock, FlaskConical, MapPin, TestTube, Utensils, XCircle } from 'l
 import { useState } from 'react';
 import { z } from 'zod';
 
-import { Alert, Button, Modal, Panel, SelectField, TextAreaField } from '@/components/ui';
+import { Alert, Button, Modal, Panel, SelectField, TextAreaField, TextField } from '@/components/ui';
 import { useFieldErrors } from '@/hooks/use-field-errors';
 import { getErrorMessage } from '@/lib/api-error';
 import { formatCurrency } from '@/lib/format';
@@ -17,6 +17,7 @@ type SampleCheck = { collected: boolean; labelled: boolean; reason: string };
 
 const collectSchema = z.object({
   identity: z.literal(true, { error: "Confirm the patient's identity was checked" }),
+  otp: z.union([z.literal(null), z.string().regex(/^\d{4}$/, 'Enter the 4-digit code from the patient\'s app')]),
   prepared: z.boolean({ error: 'Say whether the preparation was followed' }),
   checks: z.record(
     z.string(),
@@ -50,8 +51,14 @@ function CollectDialog({ b, onClose }: { b: HomeCollection; onClose: () => void 
   );
   const [method, setMethod] = useState<'cash' | 'upi' | 'card' | ''>(collectPayment ? 'cash' : '');
   const [note, setNote] = useState('');
+  const [otp, setOtp] = useState('');
   const anyCollected = Object.values(checks).some((c) => c.collected);
-  const { errors, validate } = useFieldErrors(collectSchema, { identity, prepared, checks });
+  const { errors, validate } = useFieldErrors(collectSchema, {
+    identity,
+    otp: b.otpRequired ? otp.trim() : null,
+    prepared,
+    checks,
+  });
 
   return (
     <Modal open onClose={onClose} title="Record sample collection" size="lg">
@@ -68,6 +75,7 @@ function CollectDialog({ b, onClose }: { b: HomeCollection; onClose: () => void 
                 clientEventId: newEventId(),
                 identityVerified: true,
                 ...(idProof && { idProofType: idProof }),
+                ...(b.otpRequired && { otp: otp.trim() }),
                 preparationFollowed: prepared === true,
                 samples: toCollect.map((s) => {
                   const c = checks[s.id]!;
@@ -102,6 +110,19 @@ function CollectDialog({ b, onClose }: { b: HomeCollection; onClose: () => void 
             onChange={(e) => setIdProof(e.target.value as IdProofType)}
             options={options(ID_PROOF)}
           />
+          {b.otpRequired && (
+            <TextField
+              label="Collection code from the patient's app"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={4}
+              className="max-w-40 font-mono tracking-[0.3em]"
+              hint="The patient sees a 4-digit code on their booking. It confirms the sample was taken from them."
+              value={otp}
+              onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
+              error={errors.otp}
+            />
+          )}
         </fieldset>
 
         <fieldset className="space-y-2 rounded-lg border border-slate-200 p-3">

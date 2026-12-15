@@ -1,3 +1,5 @@
+import { randomInt } from 'node:crypto';
+
 import { Types } from 'mongoose';
 
 import type { AuthUser } from '../../core/auth/jwt.js';
@@ -9,8 +11,10 @@ import { escapeRegex } from '../../infra/crud-repository.js';
 import { branchService } from '../branches/index.js';
 import { diagnosticTestService, type DiagnosticTest } from '../diagnostics/index.js';
 import { familyService } from '../family/index.js';
+import { labOrderService } from '../lab-orders/index.js';
 import { discountFor, findBenefit, membershipService } from '../memberships/index.js';
 import { paymentService, registerPayable } from '../payments/index.js';
+import { settingsService } from '../settings/index.js';
 import { activityService, toActivityDto } from './activity.service.js';
 import { addressService } from './address.service.js';
 import type { AddressFields } from './address.model.js';
@@ -37,6 +41,7 @@ import {
   transition,
 } from './booking.store.js';
 import { hospitalDateTime, hospitalToday } from './dates.js';
+import { labVisitRefundOf, labVisitUntil } from './dto.js';
 import { PATIENT_CANCELLABLE, patientPolicy, VOLUNTARY_RESCHEDULE } from './policy.js';
 import { priceBooking } from './pricing.js';
 import { refundService } from './refund.service.js';
@@ -57,6 +62,7 @@ import type {
   QuoteDto,
   QuoteInput,
   RescheduleInput,
+  VisitLabInput,
   ServiceabilityDto,
   SlotsQuery,
   SummaryDto,
@@ -232,6 +238,21 @@ async function releaseUnworkable(tech: Technician, reason: string) {
   return released;
 }
 
+/**
+ * A lab booking moved from a home visit expired unused: the hospital's expiry refund share of the
+ * money still held with this booking goes back.
+ */
+labOrderService.onHomeCollectionExpiry(async (order, percent) => {
+  const b = order.fromHomeCollection
+    ? await HomeCollectionBookingModel.findById(order.fromHomeCollection.id).lean<HomeCollectionBooking>().exec()
+    : null;
+  if (!b) return 0;
+  const amount = Math.floor((Math.max(b.paidAmount - b.refundedAmount, 0) * percent) / 100);
+  if (amount <= 0) return 0;
+  await refundService.request(b._id, amount, `Lab booking ${order.orderNo} expired unused: ${percent}% refunded`);
+  return amount;
+});
+
 registerPayable('home_collection', {
   async describe(id) {
     const b = await HomeCollectionBookingModel.findById(id).lean<HomeCollectionBooking>().exec();
@@ -241,7 +262,9 @@ registerPayable('home_collection', {
         ? 'This booking was cancelled'
         : b.status === 'expired'
           ? 'The time to pay for this booking has passed. Please book again.'
-          : b.paymentStatus !== 'unpaid'
+          : b.status === 'moved_to_lab'
+            ? 'These tests moved to a hospital lab visit: pay for them at the lab'
+            : b.paymentStatus !== 'unpaid'
             ? 'This booking is already paid'
             : undefined;
     return {
@@ -465,6 +488,8 @@ export const bookingService = {
         ...(online && { holdExpiresAt: new Date(now.getTime() + settings.paymentHoldMinutes * 60_000) }),
         paymentMode: input.paymentMode,
         paymentStatus: free ? 'paid' : 'unpaid',
+        // Used only if the hospital asks for it at collection (Settings): ready either way.
+        collectionOtp: String(randomInt(1000, 10_000)),
         ...(input.notes && { notes: input.notes }),
       });
       booking = doc.toObject();
@@ -652,6 +677,76 @@ export const bookingService = {
       visibleToPatient: true,
     });
     await notifyPatient(updated, 'booking_rescheduled');
+    return getDtoFor(id, actor);
+  },
+
+  /**
+   * A missed collection: the patient gives the sample at the branch's lab instead, on a day within
+   * the lab validity days after the missed visit. The tests are already paid for with this booking,
+   * so the lab visit costs nothing more (a booking to be paid on collection is paid at the lab).
+   */
+  async visitLab(id: string, input: VisitLabInput, actor: AuthUser) {
+    const { booking: b, view } = await loadFor(id, actor);
+    if (b.status !== 'collection_failed')
+      throw AppError.badRequest('Only a home collection that could not be done can be moved to the hospital lab');
+    if (b.paymentStatus !== 'paid' && b.paymentStatus !== 'unpaid')
+      throw AppError.badRequest('A refund is in progress for this booking: please contact the hospital');
+    const { validityDays } = await settingsService.labRules();
+    const lastDay = labVisitUntil(b, validityDays)!;
+    if (input.date < hospitalToday() || input.date > lastDay)
+      throw AppError.badRequest(`Pick a day between today and ${formatHospitalDate(hospitalDateTime(lastDay, '12:00'))}`);
+
+    const order = await labOrderService.createFromHomeCollection({
+      patientId: refId(b.patientId),
+      ...(b.forPerson && { forPerson: b.forPerson }),
+      branchId: refId(b.branchId),
+      items: b.items.map((i) => ({
+        testId: i.testId,
+        name: i.name,
+        code: i.code,
+        category: i.category,
+        price: i.price,
+        turnaroundHours: i.turnaroundHours,
+        sampleType: i.sampleType,
+        ...(i.fastingHours && { fastingHours: i.fastingHours }),
+      })),
+      discount: b.pricing.discount,
+      prepaid: b.paymentStatus === 'paid',
+      date: input.date,
+      validUntil: lastDay,
+      homeCollection: { id: b._id, bookingNo: b.bookingNo },
+      bookedBy: view === 'admin' ? 'admin' : 'patient',
+    });
+    try {
+      await transition(b._id, ['collection_failed'], {
+        $set: {
+          status: 'moved_to_lab',
+          labOrderId: order._id,
+          labOrderNo: order.orderNo,
+          holdsSlot: false,
+          holdsTechnician: false,
+        },
+        $unset: { delay: 1 },
+      });
+    } catch (err) {
+      await labOrderService.discardFromHomeCollection(order._id);
+      throw err;
+    }
+    await releaseSlot(b);
+    await cancelOpenSamples(b._id);
+    // The hospital couldn't take the sample: the home visit isn't charged.
+    const feeBack = labVisitRefundOf(b);
+    if (feeBack > 0)
+      await refundService.request(b._id, feeBack, 'Home-visit fee: the hospital could not collect the sample', actor);
+    await activityService.log({
+      bookingId: b._id,
+      action: 'moved_to_lab',
+      fromStatus: b.status,
+      toStatus: 'moved_to_lab',
+      actor,
+      note: `To be given at the hospital lab on ${formatHospitalDate(hospitalDateTime(input.date, '12:00'))} (lab order ${order.orderNo})`,
+      visibleToPatient: true,
+    });
     return getDtoFor(id, actor);
   },
 

@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { paginationQuerySchema } from '../../core/http/pagination.js';
 import { dateOnlySchema, nameRefSchema, objectIdSchema } from '../../core/http/schemas.js';
 import { ForMemberSchema } from '../family/index.js';
-import { LAB_ORDER_STATUSES, LAB_PAYMENT_STATUSES } from './lab-order.model.js';
+import { COLLECTION_WINDOWS, LAB_ORDER_STATUSES, LAB_PAYMENT_STATUSES } from './lab-order.model.js';
 
 export const LabReportSchema = z.object({
   id: z.string(),
@@ -43,6 +43,14 @@ export const LabOrderSchema = z.object({
   discount: z.number().int(),
   total: z.number().int(),
   date: z.string(),
+  /** When in the day the patient comes: the morning fasting window, or any time in lab hours. */
+  collectionWindow: z.enum(COLLECTION_WINDOWS),
+  /** Still to be collected: the last day the patient can come (the date plus the lab validity days). */
+  validUntil: z.string().optional(),
+  /** expired: when it was let go, the patient having never come. */
+  expiredAt: z.string().optional(),
+  /** expired: the amount refunded by the hospital's expiry rule. */
+  expiryRefund: z.number().int().optional(),
   status: z.enum(LAB_ORDER_STATUSES),
   /** pending_payment only: until when the order waits for its online payment. */
   holdExpiresAt: z.string().optional(),
@@ -54,6 +62,8 @@ export const LabOrderSchema = z.object({
   cancelReason: z.string().optional(),
   /** Booked together with a doctor visit: see GET /bookings/{id}. */
   combinedBookingId: z.string().optional(),
+  /** Moved here from a missed home collection, whose payment covers the tests. */
+  fromHomeCollection: z.object({ id: z.string(), bookingNo: z.string() }).optional(),
   /** Checked in at the front desk: their number in the sample queue of that day. */
   checkedInAt: z.string().optional(),
   ticketNo: z.number().int().optional(),
@@ -73,6 +83,8 @@ export const createLabOrderSchema = z.object({
     .max(30)
     .refine((ids) => new Set(ids).size === ids.length, 'Each test can be ordered once'),
   date: dateOnlySchema,
+  /** Defaults to the morning fasting window when a test needs fasting, otherwise any time. */
+  collectionWindow: z.enum(COLLECTION_WINDOWS).optional(),
   notes: z.string().trim().max(500).optional(),
   /** Admins ordering at the front desk pass the patient. */
   patientId: objectIdSchema.optional(),

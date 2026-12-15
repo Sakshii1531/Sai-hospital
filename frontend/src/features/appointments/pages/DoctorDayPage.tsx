@@ -26,7 +26,9 @@ import {
   Stat,
   StatGroup,
 } from '@/components/ui';
+import { FilterSelect } from '@/components/data';
 import { usePermissions } from '@/features/auth';
+import { useDoctorOptions } from '@/features/doctors';
 import { forMemberLabel } from '@/features/family';
 import { ConsultationStatusBadge, useConsultations } from '@/features/teleconsult';
 import { orUndefined, useListParams } from '@/hooks/use-list-params';
@@ -65,21 +67,33 @@ const HIDDEN_CALLS: Consultation['status'][] = ['awaiting_payment', 'expired', '
  */
 export function DoctorDayPage() {
   const { get, set } = useListParams();
+  const { can } = usePermissions();
+  // Staff who may see every appointment (administrators) can open any doctor's day.
+  const canPick = can('appointments.view');
   const today = hospitalToday();
   const date = get('date') || today;
+  const doctorId = canPick ? orUndefined(get('doctorId')) : undefined;
   // Today is asked for without a date: the same query the sidebar's badge uses.
-  const query = useMyDay(date === today ? undefined : date);
+  const query = useMyDay(date === today ? undefined : date, { doctorId });
   const isToday = date === today;
+  const own = useMyDay(undefined, { enabled: canPick && Boolean(doctorId) }).data?.doctor;
+  const mine = !doctorId || doctorId === own?.id;
 
   return (
     <div className="space-y-5">
       <PageHeader
-        title="My patients"
+        title={mine && (query.data?.doctor || !canPick) ? 'My patients' : "Doctor's patients"}
         description={`${isToday ? 'Today, ' : ''}${formatDate(date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}${
           query.data?.doctor ? ` · ${query.data.doctor.name} · ${query.data.doctor.branch.name}` : ''
         }`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            {canPick && (
+              <DoctorChoice
+                value={doctorId ?? query.data?.doctor?.id ?? ''}
+                onChange={(id) => set({ doctorId: id || undefined })}
+              />
+            )}
             {!isToday && (
               <Button variant="secondary" onClick={() => set({ date: undefined })}>
                 Back to today
@@ -106,14 +120,38 @@ export function DoctorDayPage() {
               dimmed={query.isPlaceholderData}
             />
           ) : (
-            <EmptyState
-              title="Your account isn't linked to a doctor yet"
-              description='Ask an administrator to link it in Doctors → Edit → "Admin panel account". Your patients then appear here.'
-            />
+            <NotADoctor canPick={canPick} />
           )
         }
       </QueryState>
     </div>
+  );
+}
+
+/** Administrators: whose day to show. Only rendered for them, so doctors never load the list. */
+function DoctorChoice({ value, onChange }: { value: string; onChange: (id: string) => void }) {
+  const doctors = useDoctorOptions();
+  return <FilterSelect label="Choose a doctor" value={value} onChange={onChange} options={doctors} />;
+}
+
+/**
+ * No doctor's day to show: an administrator picks a doctor; an account meant to be a doctor's
+ * is told how to get linked.
+ */
+function NotADoctor({ canPick }: { canPick: boolean }) {
+  if (canPick) {
+    return (
+      <EmptyState
+        title="Choose a doctor"
+        description="Pick a doctor above to see their patients for the day: who is with them, who is waiting and who was seen."
+      />
+    );
+  }
+  return (
+    <EmptyState
+      title="This account isn't linked to a doctor"
+      description='Ask an administrator to link it in Doctors → Edit → "Admin panel account". Your patients then appear here.'
+    />
   );
 }
 

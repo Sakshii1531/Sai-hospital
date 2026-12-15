@@ -474,6 +474,14 @@ describe('payments, memberships and lab orders', () => {
       .get(`/api/v1/diagnostics/orders/${id}/reports/${reportId}/link`)
       .set(as(patient.token))
       .expect(403);
+    const reportFile = (token: string) =>
+      request(app).get(`/api/v1/diagnostics/orders/${id}/reports/${reportId}/file`).set(as(token));
+    await reportFile(patient.token).expect(403);
+    // Staff see it in the page, as it was uploaded.
+    const shown = await reportFile(admin).responseType('blob').expect(200);
+    expect(shown.headers['content-type']).toBe('application/pdf');
+    expect(shown.headers['content-disposition']).toBe(`inline; filename*=UTF-8''CBC%20report.pdf`);
+    expect(Buffer.from(shown.body as Buffer).subarray(0, 4).toString()).toBe('%PDF');
 
     await request(app)
       .post('/api/v1/payments/counter')
@@ -502,8 +510,11 @@ describe('payments, memberships and lab orders', () => {
       .get(url.pathname + url.search)
       .expect(404);
 
+    await reportFile(patient.token).expect(200); // paid now
+
     // Other patients can't see the order
     const other = await tokenFor('patient', 'other@example.com');
+    await reportFile(other.token).expect(404);
     await request(app).get(`/api/v1/diagnostics/orders/${id}`).set(as(other.token)).expect(404);
   });
 

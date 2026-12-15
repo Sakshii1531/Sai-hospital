@@ -29,6 +29,7 @@ export const LAB_STATE: Record<DeskLab['state'], StateStyle> = {
   expected: { label: 'Not arrived', tone: 'neutral', icon: Clock3 },
   waiting: { label: 'At the lab', tone: 'warning', icon: TestTube },
   done: { label: 'Sample given', tone: 'success', icon: CircleCheck },
+  expired: { label: 'Expired', tone: 'neutral', icon: CalendarX2 },
   cancelled: { label: 'Cancelled', tone: 'neutral', icon: Ban },
 };
 

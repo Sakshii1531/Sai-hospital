@@ -59,7 +59,7 @@ const GUEST_ACTIONS: Action[] = [
 const PATIENT_ACTIONS: Action[] = [
   { to: '/book-appointment', label: 'Book visit', icon: CalendarPlus, tone: 'bg-brand-50 text-brand-700' },
   { to: '/my-reports', label: 'Reports', icon: FileText, tone: 'bg-sky-50 text-sky-700' },
-  { to: '/order-tests', label: 'Order tests', icon: FlaskConical, tone: 'bg-violet-50 text-violet-700' },
+  { to: '/order-tests', label: 'Book lab tests', icon: FlaskConical, tone: 'bg-violet-50 text-violet-700' },
   { to: '/my-bills', label: 'Bills', icon: Receipt, tone: 'bg-amber-50 text-amber-700' },
 ];
 

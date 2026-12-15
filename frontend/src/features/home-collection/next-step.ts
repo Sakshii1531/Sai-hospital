@@ -53,6 +53,8 @@ export function nextStep(b: Pick<HomeCollection, 'status' | 'reports'>): NextSte
     case 'recollection_required':
     case 'reschedule_required':
       return { step: null, label: 'Pick a new time', action: 'reschedule', hint: 'Call the patient and pick a new time for the visit.' };
+    case 'moved_to_lab':
+      return done('The patient gives the sample at the hospital lab instead: see Lab orders.');
     case 'cancelled':
     case 'rejected':
     case 'expired':

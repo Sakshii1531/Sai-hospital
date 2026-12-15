@@ -1,4 +1,4 @@
-import { ChevronRight, LogOut } from 'lucide-react';
+import { ChevronDown, ChevronRight, LogOut } from 'lucide-react';
 import { Suspense, useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 
@@ -61,6 +61,20 @@ export function PanelLayout({
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const shown = filterNav(nav, search);
+  const activeSection = current?.section;
+  const [openSections, setOpenSections] = useState<Record<string, boolean>>(() =>
+    activeSection ? { [activeSection]: true } : {},
+  );
+  const [prevActiveSection, setPrevActiveSection] = useState(activeSection);
+  if (activeSection !== prevActiveSection) {
+    setPrevActiveSection(activeSection);
+    if (activeSection && !openSections[activeSection]) {
+      setOpenSections((prev) => ({ ...prev, [activeSection]: true }));
+    }
+  }
+  const toggleSection = (section: string) =>
+    setOpenSections((prev) => ({ ...prev, [section]: !prev[section] }));
+  const searching = search.trim().length > 0;
   const openFirst = () => {
     if (!shown[0]) return;
     navigate(shown[0].to);
@@ -82,55 +96,90 @@ export function PanelLayout({
           {shown.length === 0 && (
             <p className="px-2 text-[13px] text-slate-500">No menu item matches “{search.trim()}”.</p>
           )}
-          {groupNav(shown).map((group, i) => (
-            <div key={group.section ?? i}>
-              {group.section && (
-                <p className="mb-1 px-2 text-[11px] font-medium tracking-wide text-slate-400 uppercase">
-                  {group.section}
-                </p>
-              )}
-              <ul className="space-y-px">
-                {group.items.map((item) => (
-                  <li key={item.to}>
-                    <NavLink
-                      to={item.to}
-                      end={item.to === rootPath}
-                      onClick={() => setSearch('')}
-                      className={({ isActive }) =>
-                        cn(
-                          'relative flex h-8 items-center gap-2.5 rounded-md px-2 text-[13px] transition-colors',
-                          isActive
-                            ? 'bg-slate-100 font-medium text-slate-900 before:absolute before:inset-y-1.5 before:-left-3 before:w-0.5 before:rounded-r before:bg-brand-600'
-                            : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900',
-                        )
-                      }
-                    >
-                      {({ isActive }) => (
-                        <>
-                          <item.icon
-                            className={cn('size-4', isActive ? 'text-brand-600' : 'text-slate-400')}
-                            aria-hidden="true"
-                          />
-                          <span className="truncate">{item.label}</span>
-                          {(badges?.[item.to] ?? 0) > 0 && (
-                            <span
-                              className="ml-auto flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red-600 px-1.5 text-[11px] font-semibold text-white"
-                              aria-label={`${badges![item.to]} waiting`}
-                            >
-                              {badges![item.to]! > 99 ? '99+' : badges![item.to]}
-                            </span>
-                          )}
-                          {item.comingSoon && (
-                            <span className="ml-auto text-[11px] text-slate-400">Soon</span>
-                          )}
-                        </>
+          {groupNav(shown).map((group, i) => {
+            const collapsible = isAdmin && Boolean(group.section);
+            const isOpen = !collapsible || searching || Boolean(group.section && openSections[group.section]);
+            const sectionBadges = group.items.reduce((sum, item) => sum + (badges?.[item.to] ?? 0), 0);
+            return (
+              <div key={group.section ?? i}>
+                {group.section &&
+                  (collapsible ? (
+                    <button
+                      type="button"
+                      aria-expanded={isOpen}
+                      onClick={() => toggleSection(group.section!)}
+                      className={cn(
+                        'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[12px] font-semibold tracking-wide transition-colors',
+                        group.section === activeSection
+                          ? 'text-slate-900'
+                          : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900',
                       )}
-                    </NavLink>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
+                    >
+                      <span className="truncate">{group.section}</span>
+                      {!isOpen && sectionBadges > 0 && (
+                        <span className="ml-auto flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red-600 px-1.5 text-[11px] font-semibold text-white">
+                          {sectionBadges > 99 ? '99+' : sectionBadges}
+                        </span>
+                      )}
+                      <ChevronDown
+                        className={cn(
+                          'size-3.5 shrink-0 text-slate-400 transition-transform',
+                          !(!isOpen && sectionBadges > 0) && 'ml-auto',
+                          !isOpen && '-rotate-90',
+                        )}
+                        aria-hidden="true"
+                      />
+                    </button>
+                  ) : (
+                    <p className="mb-1 px-2 text-[11px] font-medium tracking-wide text-slate-400 uppercase">
+                      {group.section}
+                    </p>
+                  ))}
+                {isOpen && (
+                  <ul className={cn('space-y-px', collapsible && 'mt-1 ml-2 border-l border-slate-200 pl-2')}>
+                    {group.items.map((item) => (
+                      <li key={item.to}>
+                        <NavLink
+                          to={item.to}
+                          end={item.to === rootPath}
+                          onClick={() => setSearch('')}
+                          className={({ isActive }) =>
+                            cn(
+                              'relative flex h-8 items-center gap-2.5 rounded-md px-2 text-[13px] transition-colors',
+                              isActive
+                                ? 'bg-slate-100 font-medium text-slate-900 before:absolute before:inset-y-1.5 before:-left-3 before:w-0.5 before:rounded-r before:bg-brand-600'
+                                : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900',
+                            )
+                          }
+                        >
+                          {({ isActive }) => (
+                            <>
+                              <item.icon
+                                className={cn('size-4', isActive ? 'text-brand-600' : 'text-slate-400')}
+                                aria-hidden="true"
+                              />
+                              <span className="truncate">{item.label}</span>
+                              {(badges?.[item.to] ?? 0) > 0 && (
+                                <span
+                                  className="ml-auto flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red-600 px-1.5 text-[11px] font-semibold text-white"
+                                  aria-label={`${badges![item.to]} waiting`}
+                                >
+                                  {badges![item.to]! > 99 ? '99+' : badges![item.to]}
+                                </span>
+                              )}
+                              {item.comingSoon && (
+                                <span className="ml-auto text-[11px] text-slate-400">Soon</span>
+                              )}
+                            </>
+                          )}
+                        </NavLink>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            );
+          })}
         </nav>
         {sidebarFooter && <div className="border-t border-slate-200 p-3">{sidebarFooter}</div>}
       </aside>

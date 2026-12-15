@@ -61,6 +61,14 @@ export const labOrderController = {
     const { id, reportId } = req.params as ReportParams;
     sendSuccess(res, await labOrderService.removeReport(id, reportId));
   },
+  async reportFile(req: Request, res: Response) {
+    const { id, reportId } = req.params as ReportParams;
+    const file = await labOrderService.reportFile(id, reportId, currentUser(req));
+    res.setHeader('Content-Type', file.mimeType);
+    res.setHeader('Content-Disposition', `inline; filename*=UTF-8''${encodeURIComponent(file.fileName)}`);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.send(file.buffer);
+  },
   async reportLink(req: Request, res: Response) {
     const { id, reportId } = req.params as ReportParams;
     sendSuccess(res, await labOrderService.reportLink(id, reportId, currentUser(req), apiBaseUrl(req)));

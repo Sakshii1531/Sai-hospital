@@ -30,6 +30,7 @@ import {
   rejectReportSchema,
   rejectSampleSchema,
   rescheduleSchema,
+  visitLabSchema,
   sampleStatusSchema,
   serviceabilityQuerySchema,
   slotsQuerySchema,
@@ -176,6 +177,13 @@ homeCollectionRouter.post(
   patientOr('home_collection.manage'),
   validate({ params: idParamsSchema, body: rescheduleSchema }),
   c.reschedule,
+);
+// A missed collection: the sample at the hospital lab instead, within the lab validity days.
+homeCollectionRouter.post(
+  '/bookings/:id/visit-lab',
+  patientOr('home_collection.manage'),
+  validate({ params: idParamsSchema, body: visitLabSchema }),
+  c.visitLab,
 );
 homeCollectionRouter.post('/bookings/:id/pay-on-collection', patient, params, c.payOnCollection);
 homeCollectionRouter.get(

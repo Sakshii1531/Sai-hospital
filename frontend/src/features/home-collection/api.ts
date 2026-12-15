@@ -74,6 +74,9 @@ export const hcApi = {
   reschedule: ({ id, ...body }: { id: string } & Schemas['RescheduleHomeCollectionRequest']) =>
     http.post<HomeCollection>(`${BASE}/bookings/${id}/reschedule`, body),
   payOnCollection: (id: string) => http.post<HomeCollection>(`${BASE}/bookings/${id}/pay-on-collection`),
+  /** After a missed collection: test at the hospital lab instead, on a day within the validity. */
+  visitLab: ({ id, date }: { id: string; date: string }) =>
+    http.post<HomeCollection>(`${BASE}/bookings/${id}/visit-lab`, { date }),
   reportLink: ({ id, reportId }: { id: string; reportId: string }) =>
     http.get<Schemas['HomeCollectionReportLink']>(`${BASE}/bookings/${id}/reports/${reportId}/link`),
 
@@ -228,6 +231,7 @@ export const useCreateHomeCollection = () => useHcMutation(hcApi.create);
 export const useCancelHomeCollection = () => useHcMutation(hcApi.cancel);
 export const useRescheduleHomeCollection = () => useHcMutation(hcApi.reschedule);
 export const usePayOnCollection = () => useHcMutation(hcApi.payOnCollection);
+export const useVisitLabInstead = () => useHcMutation(hcApi.visitLab);
 export const useCreateAddress = () => useHcMutation(hcApi.createAddress);
 export const useUpdateAddress = () => useHcMutation(hcApi.updateAddress);
 export const useRemoveAddress = () => useHcMutation(hcApi.removeAddress);

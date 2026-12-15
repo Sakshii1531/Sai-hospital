@@ -1,4 +1,5 @@
-import { CalendarX2 } from 'lucide-react';
+import { ArrowRight, CalendarX2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
 
 import { Spinner } from '@/components/ui';
 import { cn } from '@/lib/cn';
@@ -9,7 +10,8 @@ import { useSlots } from '../api';
 import { formatSlot } from '../status';
 
 /**
- * Pick a day, then a collection window. Only windows with a free place and a technician on duty
+ * Pick a day, then a collection window. Opens on the first day that still has a free time (today
+ * once its times are over or too soon is skipped), until the patient picks a day themselves. Only windows with a free place and a technician on duty
  * can be picked; the rest say why. (The server checks again when booking, so a place taken in
  * the meantime is caught.)
  */
@@ -32,6 +34,23 @@ export function SlotPicker({
   const dates = Array.from({ length: days + 1 }, (_, i) => addDays(today, i));
   const slots = useSlots({ date, ...(pincode ? { pincode } : { branchId }) }, Boolean(date));
   const day = slots.data;
+  const lastDate = dates[dates.length - 1]!;
+  const nextDate = date && date < lastDate ? addDays(date, 1) : undefined;
+  const full = Boolean(day && (day.closedReason || !day.slots.some((s) => s.bookable)));
+
+  // Choosing the day ourselves only until the patient taps one.
+  const [auto, setAuto] = useState(true);
+  useEffect(() => {
+    if (!auto) return;
+    if (!date) onChange({ date: today, slotStart: '' });
+    else if (slots.isSuccess && full && nextDate) onChange({ date: nextDate, slotStart: '' });
+  }, [auto, date, today, slots.isSuccess, full, nextDate, onChange]);
+  const searching =
+    auto && Boolean(pincode || branchId) && (!date || slots.isPending || (full && Boolean(nextDate)));
+  const pick = (d: string) => {
+    setAuto(false);
+    onChange({ date: d, slotStart: '' });
+  };
 
   return (
     <div className="space-y-3">
@@ -48,7 +67,7 @@ export function SlotPicker({
               type="button"
               role="radio"
               aria-checked={selected}
-              onClick={() => onChange({ date: d, slotStart: '' })}
+              onClick={() => pick(d)}
               className={cn(
                 'flex w-16 shrink-0 flex-col items-center rounded-lg border px-2 py-2 text-center transition-colors',
                 selected
@@ -56,7 +75,9 @@ export function SlotPicker({
                   : 'border-slate-200 bg-white text-slate-700 hover:border-brand-300',
               )}
             >
-              <span className="text-[11px] uppercase">{d === today ? 'Today' : formatDate(d, { weekday: 'short' })}</span>
+              <span className="text-[11px] uppercase">
+                {d === today ? 'Today' : formatDate(d, { weekday: 'short' })}
+              </span>
               <span className="text-lg leading-tight font-semibold">{formatDate(d, { day: 'numeric' })}</span>
               <span className="text-[11px]">{formatDate(d, { month: 'short' })}</span>
             </button>
@@ -64,7 +85,12 @@ export function SlotPicker({
         })}
       </div>
 
-      {!date ? (
+      {searching ? (
+        <p className="flex items-center gap-2 text-sm text-slate-500">
+          <Spinner className="size-4 text-brand-600" />
+          Finding the first day with free times…
+        </p>
+      ) : !date ? (
         <p className="text-sm text-slate-500">Pick a day to see collection times.</p>
       ) : slots.isPending ? (
         <Spinner className="size-5 text-brand-600" />
@@ -73,16 +99,22 @@ export function SlotPicker({
       ) : day?.closedReason ? (
         <p className="flex items-center gap-2 rounded-lg bg-amber-50 px-3 py-2.5 text-sm text-amber-900">
           <CalendarX2 className="size-4" aria-hidden="true" />
-          No collections on this day: {day.closedReason}
+          <span className="flex-1">No collections on this day: {day.closedReason}</span>
+          {nextDate && <NextDay onClick={() => pick(nextDate)} />}
         </p>
       ) : !day?.slots.some((s) => s.bookable) ? (
         <p className="flex items-center gap-2 rounded-lg bg-amber-50 px-3 py-2.5 text-sm text-amber-900">
           <CalendarX2 className="size-4" aria-hidden="true" />
-          No times left on this day. Please try another day.
+          <span className="flex-1">
+            {date === today
+              ? "Today's collection times are over: a technician needs some notice before a visit."
+              : 'All times on this day are taken.'}
+          </span>
+          {nextDate && <NextDay onClick={() => pick(nextDate)} />}
         </p>
       ) : null}
 
-      {day && !day.closedReason && (
+      {!searching && day && !day.closedReason && (
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Collection time">
           {day.slots.map((s) => {
             const selected = s.start === slotStart;
@@ -105,7 +137,11 @@ export function SlotPicker({
               >
                 <span className="block font-medium">{formatSlot(s)}</span>
                 <span className="block text-xs">
-                  {s.bookable ? (s.available <= 2 ? `${s.available} left` : 'Available') : (s.reason ?? 'Unavailable')}
+                  {s.bookable
+                    ? s.available <= 2
+                      ? `${s.available} left`
+                      : 'Available'
+                    : (s.reason ?? 'Unavailable')}
                 </span>
               </button>
             );
@@ -115,3 +151,14 @@ export function SlotPicker({
     </div>
   );
 }
+
+const NextDay = ({ onClick }: { onClick: () => void }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    className="inline-flex shrink-0 items-center gap-1 font-medium text-brand-700 hover:text-brand-800"
+  >
+    Next day
+    <ArrowRight className="size-4" aria-hidden="true" />
+  </button>
+);

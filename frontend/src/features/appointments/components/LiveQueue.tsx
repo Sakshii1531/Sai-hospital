@@ -1,4 +1,4 @@
-import { AlarmClock, BellRing, Clock, Hourglass, Users } from 'lucide-react';
+import { AlarmClock, BellRing, Clock, Hourglass, Stethoscope, Users } from 'lucide-react';
 
 import { cn } from '@/lib/cn';
 import { clockTime as clock } from '@/lib/format';
@@ -28,6 +28,13 @@ function PulseDot({ className }: { className?: string }) {
 }
 
 /**
+ * How long "It's your turn, please go in" is shown after the doctor calls them. After that they are
+ * taken to be in with the doctor (the app can't see them walk in), and the card says so.
+ */
+const GO_IN_MINUTES = 2;
+
+/**
+ * Called in by the doctor: first "It's your turn, please go in", then "You're with the doctor".
  * A usual length and end, never a countdown: the patient shouldn't feel rushed. Once the usual
  * end has passed only the length is left.
  */
@@ -45,23 +52,49 @@ function YourTurn({
   const { startedAt, slotMinutes } = q;
   const running =
     startedAt && slotMinutes && Date.parse(startedAt) + slotMinutes * 60_000 > Date.parse(q.updatedAt);
+  // Both times are the server's, so a wrong clock on the phone changes nothing.
+  const goIn = !startedAt || Date.parse(q.updatedAt) - Date.parse(startedAt) < GO_IN_MINUTES * 60_000;
   return (
     <div
       role="status"
       className={cn(
-        'flex items-center gap-3 rounded-xl bg-emerald-600 text-white',
+        'flex items-center gap-3 rounded-xl',
+        goIn ? 'bg-emerald-600 text-white' : 'bg-emerald-50 text-emerald-950 ring-1 ring-emerald-200',
         compact ? 'px-3 py-2.5' : 'p-4',
         className,
       )}
     >
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white/20">
-        <BellRing className="size-5 motion-safe:animate-bounce" aria-hidden="true" />
+      <span
+        className={cn(
+          'flex size-9 shrink-0 items-center justify-center rounded-full',
+          goIn ? 'bg-white/20' : 'bg-emerald-600 text-white',
+        )}
+      >
+        {goIn ? (
+          <BellRing className="size-5 motion-safe:animate-bounce" aria-hidden="true" />
+        ) : (
+          <Stethoscope className="size-5" aria-hidden="true" />
+        )}
       </span>
       <div className="min-w-0">
-        <p className="font-semibold">It&apos;s your turn!</p>
-        <p className="truncate text-sm text-emerald-50">Please go in to see {a.doctor.name}.</p>
+        {goIn ? (
+          <>
+            <p className="font-semibold">It&apos;s your turn!</p>
+            <p className="truncate text-sm text-emerald-50">Please go in to see {a.doctor.name}.</p>
+          </>
+        ) : (
+          <>
+            <p className="font-semibold">You&apos;re with {a.doctor.name}</p>
+            <p className="truncate text-sm text-emerald-800">Your consultation is in progress.</p>
+          </>
+        )}
         {slotMinutes && (
-          <p className="mt-0.5 flex items-center gap-1.5 text-xs text-emerald-50">
+          <p
+            className={cn(
+              'mt-0.5 flex items-center gap-1.5 text-xs',
+              goIn ? 'text-emerald-50' : 'text-emerald-800',
+            )}
+          >
             <Clock className="size-3.5 shrink-0" aria-hidden="true" />
             Usually takes about {slotMinutes} min
             {running && `, until around ${usualEnd(startedAt, slotMinutes)}`}
@@ -155,8 +188,8 @@ export function LiveQueue({ appointment: a, className }: { appointment: Appointm
               booking.
             </p>
             <p className="mt-0.5 text-xs text-amber-800">
-              After that it is marked missed. You can then still pick a new time, or walk in, while the booking
-              is valid.
+              After that it is marked missed. You can then still pick a new time, or walk in, while the
+              booking is valid.
             </p>
           </div>
         </div>

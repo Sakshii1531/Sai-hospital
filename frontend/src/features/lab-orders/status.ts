@@ -1,4 +1,13 @@
-import { CircleX, ClipboardList, Clock, FileCheck2, Loader, TestTube, type LucideIcon } from 'lucide-react';
+import {
+  CalendarX2,
+  CircleX,
+  ClipboardList,
+  Clock,
+  FileCheck2,
+  Loader,
+  TestTube,
+  type LucideIcon,
+} from 'lucide-react';
 
 import type { BadgeTone } from '@/components/ui';
 import type { LabOrderStatus } from '@/types/api';
@@ -12,6 +21,8 @@ export const LAB_ORDER_STATUS: Record<LabOrderStatus, { label: string; tone: Bad
     processing: { label: 'Processing', tone: 'warning', icon: Loader },
     report_ready: { label: 'Report ready', tone: 'success', icon: FileCheck2 },
     cancelled: { label: 'Cancelled', tone: 'danger', icon: CircleX },
+    // Never came for the sample, not even within the validity days.
+    expired: { label: 'Expired', tone: 'neutral', icon: CalendarX2 },
   };
 
 export const LAB_ORDER_STATUS_OPTIONS = Object.entries(LAB_ORDER_STATUS).map(([value, { label }]) => ({
@@ -19,7 +30,7 @@ export const LAB_ORDER_STATUS_OPTIONS = Object.entries(LAB_ORDER_STATUS).map(([v
   label,
 }));
 
-type NextStatus = Exclude<LabOrderStatus, 'ordered' | 'pending_payment'>;
+type NextStatus = Exclude<LabOrderStatus, 'ordered' | 'pending_payment' | 'expired'>;
 
 /** Lab staff actions per status (mirrors the API's transitions). Uploading a report also marks it ready. */
 export const NEXT_LAB_ACTIONS: Record<LabOrderStatus, Array<{ status: NextStatus; label: string }>> = {
@@ -35,4 +46,5 @@ export const NEXT_LAB_ACTIONS: Record<LabOrderStatus, Array<{ status: NextStatus
   processing: [{ status: 'cancelled', label: 'Cancel' }],
   report_ready: [],
   cancelled: [],
+  expired: [],
 };

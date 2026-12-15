@@ -60,11 +60,20 @@ bookingRouter.get(
   },
 );
 bookingRouter.get(
+  '/lab-queue/:id',
+  requirePermission('lab_orders.view'),
+  validate({ params: idParamsSchema }),
+  async (req: Request, res: Response) => {
+    sendSuccess(res, await bookingService.sampleCard(String(req.params.id)));
+  },
+);
+bookingRouter.get(
   '/my-day',
   requireAnyPermission('appointments.view', 'teleconsult.conduct'),
   validate({ query: doctorLabsQuerySchema }),
   async (req: Request, res: Response) => {
-    sendSuccess(res, await bookingService.doctorLabs(currentUser(req), req.query.date as string | undefined));
+    const { date, doctorId } = req.query as { date?: string; doctorId?: string };
+    sendSuccess(res, await bookingService.doctorLabs(currentUser(req), date, doctorId));
   },
 );
 bookingRouter.get(

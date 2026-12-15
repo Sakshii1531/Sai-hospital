@@ -32,6 +32,7 @@ import type {
   ReasonInput,
   RejectSampleInput,
   RescheduleInput,
+  VisitLabInput,
   SampleStatusInput,
   SlotsQuery,
   VisitStatusInput,
@@ -90,6 +91,9 @@ export const homeCollectionController = {
   },
   async reschedule(req: Request, res: Response) {
     sendSuccess(res, await bookingService.reschedule(id(req), req.body as RescheduleInput, currentUser(req)));
+  },
+  async visitLab(req: Request, res: Response) {
+    sendSuccess(res, await bookingService.visitLab(id(req), req.body as VisitLabInput, currentUser(req)));
   },
   async payOnCollection(req: Request, res: Response) {
     sendSuccess(res, await bookingService.payOnCollection(id(req), currentUser(req)));

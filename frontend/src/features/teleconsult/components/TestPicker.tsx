@@ -7,8 +7,9 @@ import { cn } from '@/lib/cn';
 import { formatCurrency } from '@/lib/format';
 
 /**
- * The name of a prescribed test: typing suggests the tests the hospital does at this branch. A test
- * picked from the list can be booked by the patient in the app; any other text is fine too.
+ * The name of a prescribed test: opening the box lists the tests the hospital does at this branch,
+ * and typing narrows the list. A test picked from the list can be booked by the patient in the app;
+ * any other text is fine too.
  */
 export function TestPicker({
   name,
@@ -37,12 +38,14 @@ export function TestPicker({
     return () => clearTimeout(timer);
   }, [name]);
 
-  const wanted = open && !testId && search.length >= 2;
+  // A picked test shows the whole list again, to change it; typed text narrows it.
+  const term = testId ? '' : search;
   const query = useDiagnosticTests(
-    { page: 1, limit: 8, isActive: 'true', branchId, search },
-    { enabled: wanted },
+    { page: 1, limit: 100, isActive: 'true', branchId, ...(term && { search: term }) },
+    { enabled: open },
   );
-  const options = wanted ? (query.data?.items ?? []) : [];
+  const options = open ? (query.data?.items ?? []) : [];
+  const nothingFound = open && !query.isFetching && query.isSuccess && options.length === 0;
   const pick = (test: { id: string; name: string }) => {
     onChange({ name: test.name, testId: test.id });
     setOpen(false);
@@ -64,6 +67,7 @@ export function TestPicker({
         maxLength={150}
         value={name}
         onFocus={() => setOpen(true)}
+        onClick={() => setOpen(true)}
         onChange={(e) => {
           onChange({ name: e.target.value });
           setOpen(true);
@@ -100,6 +104,9 @@ export function TestPicker({
           aria-label="Tests at this branch"
           className="absolute inset-x-0 z-20 mt-1 max-h-56 min-w-60 overflow-y-auto rounded-md border border-slate-200 bg-white py-1 shadow-lg"
         >
+          <li role="presentation" className="px-3 pt-1 pb-1.5 text-xs font-medium text-slate-500">
+            {term ? `Tests matching “${term}”` : 'Tests at this branch'}
+          </li>
           {options.map((t, i) => (
             <li
               key={t.id}
@@ -123,6 +130,13 @@ export function TestPicker({
             </li>
           ))}
         </ul>
+      )}
+      {nothingFound && (
+        <p className="absolute inset-x-0 z-20 mt-1 min-w-60 rounded-md border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-500 shadow-lg">
+          {term
+            ? `No test called “${term}” at this branch. You can still prescribe it as typed.`
+            : 'No tests are set up at this branch yet.'}
+        </p>
       )}
     </div>
   );

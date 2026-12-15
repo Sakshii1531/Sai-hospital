@@ -79,14 +79,18 @@ function toDeskLab(o: LabOrder): DeskLabDto {
     state:
       o.status === 'cancelled'
         ? 'cancelled'
-        : here
+        : o.status === 'expired'
+          ? 'expired'
+          : here
           ? 'waiting'
           : o.status === 'ordered'
             ? 'expected'
             : 'done',
     total: o.total,
     payment: o.total === 0 && o.paymentStatus === 'paid' ? 'nothing_to_pay' : o.paymentStatus,
-    canCheckIn: o.status === 'ordered' && !here,
+    ...(o.status === 'ordered' && o.validUntil && o.date < today && { validUntil: o.validUntil }),
+    ...(o.collectionWindow && { collectionWindow: o.collectionWindow }),
+    canCheckIn: o.status === 'ordered' && !here && (o.validUntil ?? today) >= today,
     early: o.date > today,
     canUndoCheckIn: here,
   };

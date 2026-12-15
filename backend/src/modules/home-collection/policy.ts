@@ -28,30 +28,54 @@ const PATIENT_SIDE_FAILURES: FailureReason[] = [
 
 type PolicyBooking = Pick<
   HomeCollectionBooking,
-  'status' | 'startsAt' | 'paidAmount' | 'refundedAmount' | 'rescheduleCount' | 'failure'
+  'status' | 'startsAt' | 'paidAmount' | 'refundedAmount' | 'rescheduleCount' | 'failure' | 'pricing'
 >;
 
+/** The visit failed for a reason on the hospital's side (sample not drawn, other): never charged to the patient. */
+export const hospitalSideFailure = (b: Pick<HomeCollectionBooking, 'status' | 'failure'>) =>
+  b.status === 'collection_failed' && !PATIENT_SIDE_FAILURES.includes(b.failure?.reason ?? 'other');
+
+/** The home-visit fee on the bill: the collection charge and the tax on it. */
+export const visitFeeOf = (p: Pick<HomeCollectionBooking['pricing'], 'collectionCharge' | 'taxPercent'>) =>
+  p.collectionCharge + Math.round((p.collectionCharge * p.taxPercent) / 100);
+
+/** Why part of the money is kept on cancelling: one fee, never two. */
+export type CancelFeeReason = 'missed_visit' | 'late_cancellation';
+
+/**
+ * What the patient may do, and what cancelling gives back. Only one fee is ever kept:
+ * - the hospital's side of the problem (new holiday, technician leave, sample not drawn): nothing;
+ * - a visit missed on the patient's side (not home, refused, not fasting): the home-visit fee, as
+ *   the technician went (the late-cancellation fee if the visit was free); the tests never done
+ *   are refunded;
+ * - otherwise the late-cancellation fee, inside the cut-off.
+ */
 export function patientPolicy(b: PolicyBooking, s: ResolvedSettings, now = new Date()) {
   const hoursBefore = (b.startsAt.getTime() - now.getTime()) / 3_600_000;
   const canCancel = PATIENT_CANCELLABLE.includes(b.status);
-  // The hospital's side of the problem: everything back.
-  const hospitalSide =
-    b.status === 'reschedule_required' ||
-    (b.status === 'collection_failed' && !PATIENT_SIDE_FAILURES.includes(b.failure?.reason ?? 'other'));
+  const hospitalSide = b.status === 'reschedule_required' || hospitalSideFailure(b);
   const patientFailed = b.status === 'collection_failed' && !hospitalSide;
+  const refundable = Math.max(b.paidAmount - b.refundedAmount, 0);
+  const late = cancellationRefund({
+    paid: b.paidAmount,
+    alreadyRefunded: b.refundedAmount,
+    hoursBefore: hospitalSide ? Infinity : patientFailed ? 0 : hoursBefore,
+    freeCancellationHours: s.freeCancellationHours,
+    lateFeePercent: s.lateCancellationFeePercent,
+  });
+  const visitFee = visitFeeOf(b.pricing);
   const cancelRefund = !canCancel
     ? 0
-    : cancellationRefund({
-        paid: b.paidAmount,
-        alreadyRefunded: b.refundedAmount,
-        hoursBefore: hospitalSide ? Infinity : patientFailed ? 0 : hoursBefore,
-        freeCancellationHours: s.freeCancellationHours,
-        lateFeePercent: s.lateCancellationFeePercent,
-      });
+    : patientFailed && visitFee > 0
+      ? Math.max(refundable - visitFee, 0)
+      : late;
+  const cancelFee = canCancel ? refundable - cancelRefund : 0;
+  const cancelFeeReason: CancelFeeReason | undefined =
+    cancelFee > 0 ? (patientFailed && visitFee > 0 ? 'missed_visit' : 'late_cancellation') : undefined;
   const canReschedule =
     NEEDS_NEW_TIME.includes(b.status) ||
     (VOLUNTARY_RESCHEDULE.includes(b.status) &&
       hoursBefore >= s.rescheduleCutoffHours &&
       b.rescheduleCount < s.maxReschedules);
-  return { canCancel, canReschedule, cancelRefund, hoursBefore };
+  return { canCancel, canReschedule, cancelRefund, cancelFee, cancelFeeReason, hoursBefore };
 }

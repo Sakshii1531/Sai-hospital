@@ -95,6 +95,12 @@ labOrderRouter.delete(
   labOrderController.removeReport,
 );
 labOrderRouter.get(
+  '/:id/reports/:reportId/file',
+  patientOr('lab_orders.view'),
+  validate({ params: reportParamsSchema }),
+  labOrderController.reportFile,
+);
+labOrderRouter.get(
   '/:id/reports/:reportId/link',
   patientOr('lab_orders.view'),
   validate({ params: reportParamsSchema }),

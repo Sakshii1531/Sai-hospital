@@ -4,6 +4,7 @@ import type { Types, UpdateQuery } from 'mongoose';
 
 import type { AuthUser } from '../../core/auth/jwt.js';
 import { AppError, isDuplicateKeyError } from '../../core/errors.js';
+import { settingsService } from '../settings/index.js';
 import { activityService } from './activity.service.js';
 import {
   HomeCollectionBookingModel,
@@ -48,13 +49,14 @@ export const STATUS_LABEL: Record<BookingStatus, string> = {
   partial_report: 'partly reported',
   completed: 'completed',
   reschedule_required: 'waiting for a new time',
+  moved_to_lab: 'moved to a hospital lab visit',
   cancelled: 'cancelled',
   rejected: 'declined',
   expired: 'expired',
 };
 
 /** Finished one way or another: nothing more happens. */
-export const CLOSED_STATUSES: BookingStatus[] = ['completed', 'cancelled', 'rejected', 'expired'];
+export const CLOSED_STATUSES: BookingStatus[] = ['completed', 'moved_to_lab', 'cancelled', 'rejected', 'expired'];
 
 /** Samples are at (or on the way to) the lab. */
 export const LAB_PHASE: BookingStatus[] = [
@@ -117,15 +119,17 @@ export async function reportsFor(bookingIds: Types.ObjectId[]) {
 
 /** One booking as a DTO, with its samples, reports and (optionally) timeline. */
 export async function bookingDto(b: HomeCollectionBooking, view: BookingView, { timeline = false } = {}) {
-  const [settings, samples, reports, activity] = await Promise.all([
+  const [settings, samples, reports, activity, lab] = await Promise.all([
     homeCollectionSettingsService.get(),
     samplesFor([b._id]),
     reportsFor([b._id]),
     timeline ? activityService.forBooking(b._id.toString(), { patientView: view === 'patient' }) : undefined,
+    settingsService.labRules(),
   ]);
   return toBookingDto(b, {
     view,
     settings,
+    labValidityDays: lab.validityDays,
     samples: samples.get(b._id.toString()) ?? [],
     reports: reports.get(b._id.toString()) ?? [],
     ...(activity && { timeline: activity }),
@@ -135,15 +139,17 @@ export async function bookingDto(b: HomeCollectionBooking, view: BookingView, { 
 /** Many bookings as DTOs, loading their samples and reports in two queries. */
 export async function bookingDtos(items: HomeCollectionBooking[], view: BookingView) {
   const ids = items.map((b) => b._id);
-  const [settings, samples, reports] = await Promise.all([
+  const [settings, samples, reports, lab] = await Promise.all([
     homeCollectionSettingsService.get(),
     samplesFor(ids),
     reportsFor(ids),
+    settingsService.labRules(),
   ]);
   return items.map((b) =>
     toBookingDto(b, {
       view,
       settings,
+      labValidityDays: lab.validityDays,
       samples: samples.get(b._id.toString()) ?? [],
       reports: reports.get(b._id.toString()) ?? [],
     }),

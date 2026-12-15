@@ -28,6 +28,7 @@ export const BOOKING_STATUS: Record<HomeCollectionStatus, Style & { patientLabel
   partial_report: { label: 'Some reports ready', tone: 'success' },
   completed: { label: 'Reports ready', tone: 'success' },
   reschedule_required: { label: 'Needs a new time', tone: 'warning' },
+  moved_to_lab: { label: 'Moved to lab visit', tone: 'info', patientLabel: 'Visiting the lab instead' },
   cancelled: { label: 'Cancelled', tone: 'neutral' },
   rejected: { label: 'Rejected', tone: 'danger' },
   expired: { label: 'Expired (unpaid)', tone: 'neutral' },
@@ -112,7 +113,7 @@ export const PATIENT_FLOW: Array<{ key: string; label: string; statuses: HomeCol
   { key: 'report', label: 'Report', statuses: ['completed'] },
 ];
 
-export const CLOSED: HomeCollectionStatus[] = ['cancelled', 'rejected', 'expired'];
+export const CLOSED: HomeCollectionStatus[] = ['moved_to_lab', 'cancelled', 'rejected', 'expired'];
 
 /** Timeline entry names → words. Unknown ones fall back to a tidied version of the name. */
 export const ACTIVITY_LABEL: Record<string, string> = {
@@ -130,6 +131,7 @@ export const ACTIVITY_LABEL: Record<string, string> = {
   collected: 'Samples collected',
   partially_collected: 'Some samples collected',
   collection_failed: 'Collection unsuccessful',
+  moved_to_lab: 'Moved to a hospital lab visit',
   at_lab: 'Samples handed to the lab',
   sample_received: 'Sample received at lab',
   sample_processing: 'Sample processing',

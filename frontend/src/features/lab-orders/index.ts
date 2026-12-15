@@ -6,6 +6,7 @@ export {
   useLabOrder,
   useLabsOfMyPatients,
   useMyLabOrders,
+  useDownloadReport,
   useOpenReport,
 } from './api';
 export { orderTestsState, readBasket, saveBasket, type OrderTestsState } from './basket';

@@ -15,6 +15,7 @@ import {
   doctorLabsQuerySchema,
   labQueueQuerySchema,
   LabQueueSchema,
+  SampleCardSchema,
   myBookingsQuerySchema,
 } from './booking.validators.js';
 
@@ -79,9 +80,24 @@ export function registerBookingDocs() {
   });
   registry.registerPath({
     method: 'get',
+    path: '/bookings/lab-queue/{id}',
+    tags,
+    summary: 'One lab order at the sample counter: identity, tests, fasting and preparation, branch and payment (lab_orders.view)',
+    description:
+      'Only what the sample collection needs: no doctor notes, prices or other billing. Orders still waiting for their online payment are not found.',
+    security,
+    request: { params: idParamsSchema },
+    responses: {
+      200: successResponse(registry.register('SampleCard', SampleCardSchema)),
+      403: errorResponses[403],
+      404: errorResponses[404],
+    },
+  });
+  registry.registerPath({
+    method: 'get',
     path: '/bookings/my-day',
     tags,
-    summary: "How far the lab tests booked with the signed-in doctor's visits of a day are",
+    summary: "How far the lab tests booked with a doctor's visits of a day are (own, or `doctorId`'s)",
     security,
     request: { query: doctorLabsQuerySchema },
     responses: {

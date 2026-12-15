@@ -186,7 +186,9 @@ export function toAppointmentDto(a: Appointment, validityDays?: number): Appoint
     ...(a.originalStartsAt && { originalStartsAt: a.originalStartsAt.toISOString() }),
     ...(a.calledAt && { calledAt: a.calledAt.toISOString() }),
     ...(validityDays !== undefined &&
-      (a.status === 'booked' || a.status === 'no_show') && { checkInUntil: lastCheckInDay(a, validityDays) }),
+      ['booked', 'pending_payment', 'no_show'].includes(a.status) && {
+        checkInUntil: lastCheckInDay(a, validityDays),
+      }),
     ...(a.status === 'missed' && a.validUntil && { checkInUntil: a.validUntil }),
     ...(a.missedAt && { missedAt: a.missedAt.toISOString() }),
     ...(a.validUntil && (a.status === 'missed' || a.status === 'booked') && { validUntil: a.validUntil }),
@@ -1032,8 +1034,16 @@ export const appointmentService = {
    * A doctor's own day: the queue of the doctor the signed-in account is linked to
    * (Doctors › Edit › "Admin panel account"). `board` is null for every other account.
    */
-  async myDay(actor: AuthUser, date?: string): Promise<MyDayDto> {
-    const doctor = await doctorService.findByUserId(actor.id);
+  /**
+   * A doctor's day: the account's own doctor's, or with `doctorId` any doctor's, for accounts that
+   * may see every appointment (a doctor without that permission sees only their own).
+   */
+  async myDay(actor: AuthUser, date?: string, doctorId?: string): Promise<MyDayDto> {
+    const own = await doctorService.findByUserId(actor.id);
+    if (doctorId && doctorId !== own?.id && !hasPermissions(actor, ['appointments.view'])) {
+      throw AppError.forbidden('You can only see your own patients');
+    }
+    const doctor = doctorId && doctorId !== own?.id ? await doctorService.getById(doctorId) : own;
     if (!doctor) return { doctor: null, board: null };
     return {
       doctor: { id: doctor.id, name: doctor.name, department: doctor.department, branch: doctor.branch },

@@ -16,6 +16,7 @@ export { SpecialitySelect } from './components/SpecialitySelect';
 export { DateStrip, SlotGrid } from './components/SlotPicker';
 export { AppointmentActionButton } from './components/AppointmentActionButton';
 export { AppointmentCard } from './components/AppointmentCard';
+export { PrescriptionModal } from './components/PrescriptionModal';
 export { RescheduleModal } from './components/RescheduleModal';
 export { AppointmentStatusBadge } from './components/AppointmentStatusBadge';
 export { LiveQueue, LiveQueueLine } from './components/LiveQueue';

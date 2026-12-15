@@ -14,8 +14,13 @@ interface ModalProps {
 /** Native <dialog>: focus trapping, Esc to close and the backdrop come for free. */
 export function Modal({ open, onClose, title, children, size = 'md' }: ModalProps) {
   const ref = useRef<HTMLDialogElement>(null);
+  // Whether the page still wants this dialog open. Closing it ourselves (because `open` turned false)
+  // also fires the dialog's `close` event, a moment later; that one must not call `onClose`, or a
+  // step that swaps one dialog for the next (choose → form) would close the next one as well.
+  const wanted = useRef(open);
 
   useEffect(() => {
+    wanted.current = open;
     const dialog = ref.current;
     if (!dialog) return;
     if (open && !dialog.open) {
@@ -30,7 +35,9 @@ export function Modal({ open, onClose, title, children, size = 'md' }: ModalProp
   return (
     <dialog
       ref={ref}
-      onClose={onClose}
+      onClose={() => {
+        if (wanted.current) onClose();
+      }}
       aria-labelledby="modal-title"
       className={cn(
         'm-auto w-[calc(100%-2rem)] rounded-lg bg-white p-0 text-slate-900 shadow-xl backdrop:bg-slate-900/40',

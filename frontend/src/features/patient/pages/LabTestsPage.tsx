@@ -233,7 +233,7 @@ export function LabTestsPage() {
               isPatient ? setOrdering('choose') : navigate('/login', { state: { from: location.pathname } })
             }
           >
-            {isPatient ? 'Order tests' : 'Sign in to order'}
+            {isPatient ? 'Book lab tests' : 'Sign in to book'}
           </Button>
         </StickyActionBar>
       )}
@@ -271,7 +271,7 @@ export function LabTestsPage() {
           </p>
         )}
       </Modal>
-      <Modal open={ordering === 'visit'} onClose={() => setOrdering(null)} title="Order lab tests" size="lg">
+      <Modal open={ordering === 'visit'} onClose={() => setOrdering(null)} title="Book lab tests" size="lg">
         <LabOrderForm
           forPatient
           initialTests={basket}

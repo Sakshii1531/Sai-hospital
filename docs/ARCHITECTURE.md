@@ -244,6 +244,23 @@ A booked time is never pushed forward for someone who isn't there, so later pati
   minute (`appointment.jobs.ts`: the queue file name is taken by the live queue), and reads run it for the visits
   they show, so the rules hold without Redis too. Video consultations keep their own rules (`no_show`).
 
+### Lab tests at the hospital: window, validity, expiry
+
+- **Collection window**: a lab order is booked for a date and a window, `fasting_morning` (lab opening to
+  `fastingWindowEndsAt`) or `anytime` (lab hours, `labOpensAt`–`labClosesAt`). Settings → "Lab tests at the
+  hospital"; the patient form recommends the fasting window when a test needs fasting.
+- **Validity**: `validUntil` = the date + `labValidityDays` (default 2), fixed when the order is created. Until then
+  reception can still check the patient in to the lab queue (separate from the doctor's queue); after it
+  `expireOverdue` (run by `settle` on reads) marks ordered orders `expired`: final, check-in and uploads refuse it.
+- **Reminders and expiry refund**: a paid booking not used yet is reminded the day after a missed date ("still
+  valid until …") and on its last valid day, once each, in lab hours (`labOrderService.sweep`, every 5 minutes in
+  the worker). On expiry, `labExpiryRefundPercent` (Settings, default 0) of what was paid goes back (`expiryRefund`;
+  for an order moved from a home visit, the home booking refunds it), and the patient is told. Each message states
+  the rule.
+- **Report ready**: the first report upload moves the order to report_ready and notifies the patient (in-app, push,
+  email) with a link to `/my-reports?order=<id>` (or the combined booking). The invoice is the order's payment
+  receipt (`GET /payments/mine?referenceId=`).
+
 ### API versioning
 
 All routes live under `/api/v1`. A breaking change gets a new router (`api/v2.ts`) that reuses the same services.
@@ -357,7 +374,19 @@ change is written to `HomeCollectionActivity` (who, from/to status, note).
 - **Statuses:** pending_payment → confirmed → approved → assigned → on_the_way → reached → collected /
   partially_collected / collection_failed → at_lab → processing → partial_report → completed, with
   reschedule_required (holidays, leave), recollection_required (lab rejection, partial collection),
-  cancelled, rejected, expired. Transitions are conditional updates (409 on a concurrent change).
+  cancelled, rejected, expired, moved_to_lab. Transitions are conditional updates (409 on a concurrent change).
+- **Collection code** (setting `collectionOtp`, off by default): each booking gets a 4-digit code, shown to the
+  patient from assigned to reached; recording the collection needs it.
+- **Missed collection → hospital lab**: from collection_failed the patient (or admin) can pick a day up to
+  `labVisitUntil` (failure day + `labValidityDays`) — `POST /home-collection/bookings/:id/visit-lab`. It creates a
+  lab order (`fromHomeCollection`, already paid if the booking was, so no extra test charge), closes the booking as
+  moved_to_lab and frees the slot. Or they reschedule another home visit as before (never charged again).
+- **One fee at most** (`policy.ts`): a miss on the hospital's side (sample not drawn, other) is never charged:
+  cancelling refunds everything, and moving to the lab refunds the home-visit fee (`labVisitRefund`). A miss on the
+  patient's side (not home, refused, not fasting) keeps only the home-visit fee on cancelling (the late-cancellation
+  fee if the visit was free); otherwise only the late-cancellation fee applies, inside the cut-off. The patient sees
+  the exact breakdown (`cancelFee`, `cancelFeeReason`, `cancelRefund`) before confirming.
+- A doctor visit plus a home collection are two separate records, so each part keeps its own status.
 - **Reports** reach the patient only after the admin releases them, and only when the booking is paid.
 - **Admin settings** (`/home-collection/settings`): PIN codes → branch, charges, tax, windows, capacity,
   working days, holidays (new holidays move bookings to reschedule_required), policies, channels, templates.

@@ -50,6 +50,7 @@ export type LabOrderStatus = LabOrder['status'];
 export type CombinedBooking = Schemas['CombinedBooking'];
 export type LabQueue = Schemas['LabQueue'];
 export type LabTicket = LabQueue['tickets'][number];
+export type SampleCard = Schemas['SampleCard'];
 export type DoctorLab = Schemas['DoctorLab'];
 export type Payment = Schemas['Payment'];
 export type PaymentMethod = Payment['method'];

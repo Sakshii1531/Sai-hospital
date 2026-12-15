@@ -1,4 +1,4 @@
-import { BellRing, Clock, Hourglass, Users } from 'lucide-react';
+import { AlarmClock, BellRing, Clock, Hourglass, Users } from 'lucide-react';
 
 import { cn } from '@/lib/cn';
 import { clockTime as clock } from '@/lib/format';
@@ -92,6 +92,12 @@ const aheadText = (q: QueueStatus) =>
   q.ahead === 0 ? "You're next" : `${q.ahead} ${q.ahead === 1 ? 'person' : 'people'} ahead`;
 
 /**
+ * Their time has come and they have not checked in. No estimate then (it would only slide along
+ * with the clock): the deadline to check in, after which the visit is marked missed.
+ */
+const isLate = (q: QueueStatus) => !q.checkedIn && q.checkInBy !== null && q.expectedAt === null;
+
+/**
  * Today's live queue for a patient's visit: who the doctor is seeing, how many are ahead and
  * when they'll likely be called. Refreshes every 30 seconds. Renders nothing on other days.
  */
@@ -136,10 +142,31 @@ export function LiveQueue({ appointment: a, className }: { appointment: Appointm
       {q.expectedAt && (
         <p className="mt-1.5 text-xs text-slate-500">Times are estimates and can change with the queue.</p>
       )}
-      {!q.checkedIn && (
+      {isLate(q) && (
+        <div
+          role="status"
+          className="mt-3 flex items-start gap-2.5 rounded-lg bg-amber-50 px-3 py-2.5 text-sm text-amber-900 ring-1 ring-amber-200"
+        >
+          <AlarmClock className="mt-0.5 size-4 shrink-0 text-amber-600" aria-hidden="true" />
+          <div>
+            <p>
+              Your time was <strong className="font-semibold">{clock(a.startsAt)}</strong>. Please check in at
+              the reception by <strong className="font-semibold">{clock(q.checkInBy!)}</strong> to keep your
+              booking.
+            </p>
+            <p className="mt-0.5 text-xs text-amber-800">
+              After that it is marked missed. You can then still pick a new time, or walk in, while the booking
+              is valid.
+            </p>
+          </div>
+        </div>
+      )}
+      {!q.checkedIn && !isLate(q) && (
         <p className="mt-1.5 flex items-center gap-2 text-xs text-slate-500">
           <Users className="size-3.5 shrink-0" aria-hidden="true" />
-          Check in at the reception when you arrive.
+          {q.checkInBy
+            ? `Check in at the reception when you arrive, by ${clock(q.checkInBy)} at the latest.`
+            : 'Check in at the reception when you arrive.'}
         </p>
       )}
     </section>
@@ -166,9 +193,15 @@ export function LiveQueueLine({
     >
       <PulseDot className="text-emerald-500" />
       <span className="truncate">
-        {q.nowServingToken !== null && `Now serving #${q.nowServingToken} · `}
-        {aheadText(q)}
-        {q.expectedAt && ` · ~${clock(q.expectedAt)}`}
+        {isLate(q) ? (
+          `Check in at the reception by ${clock(q.checkInBy!)}`
+        ) : (
+          <>
+            {q.nowServingToken !== null && `Now serving #${q.nowServingToken} · `}
+            {aheadText(q)}
+            {q.expectedAt && ` · ~${clock(q.expectedAt)}`}
+          </>
+        )}
       </span>
     </p>
   );

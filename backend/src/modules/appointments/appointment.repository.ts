@@ -38,6 +38,27 @@ export const appointmentRepository = {
     return new Set(rows.map((r) => r.startsAt.getTime()));
   },
 
+  /** Puts a booked visit (or one waiting for its payment) under a combined booking, if it isn't under one yet. */
+  async join(id: string, combinedBookingId: Types.ObjectId) {
+    const res = await AppointmentModel.updateOne(
+      {
+        _id: id,
+        status: { $in: ['booked', 'pending_payment'] },
+        mode: { $ne: 'video' },
+        combinedBookingId: { $exists: false },
+      },
+      { $set: { combinedBookingId } },
+    ).exec();
+    return res.modifiedCount > 0;
+  },
+  async leave(id: string, combinedBookingId: Types.ObjectId) {
+    await AppointmentModel.updateOne({ _id: id, combinedBookingId }, { $unset: { combinedBookingId: 1 } }).exec();
+  },
+
+  async markRefunded(id: string) {
+    await AppointmentModel.updateOne({ _id: id, paymentStatus: 'paid' }, { paymentStatus: 'refunded' }).exec();
+  },
+
   async markPaid(id: string) {
     await AppointmentModel.updateOne({ _id: id, paymentStatus: 'unpaid' }, { paymentStatus: 'paid' }).exec();
   },
@@ -49,6 +70,18 @@ export const appointmentRepository = {
   async releaseExpiredHolds(filter: { doctorId?: string; startsAt?: Date; _id?: string }, now = new Date()) {
     const res = await AppointmentModel.updateMany(
       { ...filter, status: 'pending_payment', holdExpiresAt: { $lte: now } },
+      { $set: { status: 'cancelled', holdsSlot: false, cancelReason: HOLD_EXPIRED_REASON } },
+    ).exec();
+    return res.modifiedCount;
+  },
+
+  /**
+   * Releases hospital visits booked in the app whose wait for the online payment ran out:
+   * cancelled, no longer holding the slot. Video consultations are released by their own module.
+   */
+  async releaseExpiredVisitHolds(scope: Record<string, unknown>, now = new Date()) {
+    const res = await AppointmentModel.updateMany(
+      { ...scope, status: 'pending_payment', mode: { $ne: 'video' }, holdExpiresAt: { $lte: now } },
       { $set: { status: 'cancelled', holdsSlot: false, cancelReason: HOLD_EXPIRED_REASON } },
     ).exec();
     return res.modifiedCount;
@@ -93,10 +126,11 @@ export const appointmentRepository = {
     id: string,
     fromStartsAt: Date,
     to: { date: string; startsAt: Date; endsAt: Date; token: number; originalStartsAt?: Date },
+    { clearValidity = false }: { clearValidity?: boolean } = {},
   ) {
     return AppointmentModel.findOneAndUpdate(
       { _id: id, status: 'booked', startsAt: fromStartsAt },
-      { $set: to, $inc: { rescheduleCount: 1 } },
+      { $set: to, $inc: { rescheduleCount: 1 }, ...(clearValidity && { $unset: { validUntil: 1 } }) },
       { new: true },
     )
       .populate(populate)
@@ -105,9 +139,9 @@ export const appointmentRepository = {
   },
 
   /**
-   * Late check-in: a booking whose day has passed (but is still valid) joins the queue of the
-   * day the patient arrived, in arrival order. It no longer holds a bookable slot; the slot it
-   * missed is kept in missedSlotAt. Only if it is still booked at `fromStartsAt` (no lost updates).
+   * Late check-in: a missed booking that is still valid joins the queue of the day the patient
+   * arrived, in arrival order, like a walk-in. It no longer holds a bookable slot; the slot it
+   * missed is kept in missedSlotAt. Only if it is still at `fromStartsAt` (no lost updates).
    */
   checkInLate(
     id: string,
@@ -115,7 +149,7 @@ export const appointmentRepository = {
     to: { date: string; startsAt: Date; endsAt: Date; token: number },
   ) {
     return AppointmentModel.findOneAndUpdate(
-      { _id: id, status: 'booked', startsAt: fromStartsAt },
+      { _id: id, status: { $in: ['booked', 'missed'] }, startsAt: fromStartsAt },
       { $set: { ...to, status: 'checked_in', holdsSlot: false, missedSlotAt: fromStartsAt } },
       { new: true },
     )
@@ -124,13 +158,12 @@ export const appointmentRepository = {
       .exec();
   },
 
-  /** Booked visits whose slot ended before `endedBefore`, dated `fromDate` or later, not yet called about. */
-  missed({ fromDate, endedBefore, branchId }: { fromDate: string; endedBefore: Date; branchId?: string }) {
+  /** Missed visits still valid on `today`, not yet called about. */
+  missed({ today, branchId }: { today: string; branchId?: string }) {
     return AppointmentModel.find({
-      status: 'booked',
+      status: 'missed',
       mode: { $ne: 'video' }, // video consultations are run online, not by the front desk
-      date: { $gte: fromDate },
-      endsAt: { $lt: endedBefore },
+      validUntil: { $gte: today },
       followedUpAt: { $exists: false },
       ...(branchId && { branchId }),
     })
@@ -144,9 +177,68 @@ export const appointmentRepository = {
   /** Records that the front desk called the patient about a missed booking. */
   markFollowedUp(id: string) {
     return AppointmentModel.findOneAndUpdate(
-      { _id: id, status: 'booked' },
+      { _id: id, status: { $in: ['booked', 'missed'] } },
       { $set: { followedUpAt: new Date() } },
       { new: true },
+    )
+      .populate(populate)
+      .lean<Appointment>()
+      .exec();
+  },
+
+  /** Hospital visits still booked whose time was `cutoff` or earlier: nobody checked in for them. */
+  dueToMiss(scope: Record<string, unknown>, cutoff: Date) {
+    return AppointmentModel.find(
+      { ...scope, status: 'booked', mode: { $ne: 'video' }, startsAt: { $lte: cutoff } },
+      { startsAt: 1, date: 1, validUntil: 1 },
+    )
+      .sort({ startsAt: 1 })
+      .limit(500)
+      .lean<Pick<Appointment, '_id' | 'startsAt' | 'date' | 'validUntil'>[]>()
+      .exec();
+  },
+
+  /**
+   * Missed: lets go of the slot (nothing else moves). Only if still booked at `fromStartsAt`, so a
+   * check-in or a new time at that moment wins.
+   */
+  markMissed(id: string, fromStartsAt: Date, { missedAt, validUntil }: { missedAt: Date; validUntil: string }) {
+    return AppointmentModel.findOneAndUpdate(
+      { _id: id, status: 'booked', mode: { $ne: 'video' }, startsAt: fromStartsAt },
+      { $set: { status: 'missed', holdsSlot: false, missedAt, validUntil } },
+      { returnDocument: 'after' },
+    )
+      .populate(populate)
+      .lean<Appointment>()
+      .exec();
+  },
+
+  /** Missed visits whose last valid day is before `today`: expired. Returns how many. */
+  async expireMissed(scope: Record<string, unknown>, today: string) {
+    const res = await AppointmentModel.updateMany(
+      { ...scope, status: 'missed', validUntil: { $lt: today } },
+      { $set: { status: 'expired' } },
+    ).exec();
+    return res.modifiedCount;
+  },
+
+  /**
+   * A missed visit gets a new slot: booked again, holding it. validUntil stays, so a booking
+   * can't be stretched by missing it again. Only if still missed at `fromStartsAt`.
+   */
+  rebookMissed(
+    id: string,
+    fromStartsAt: Date,
+    to: { date: string; startsAt: Date; endsAt: Date; token: number; originalStartsAt?: Date },
+    { clearValidity = false }: { clearValidity?: boolean } = {},
+  ) {
+    return AppointmentModel.findOneAndUpdate(
+      { _id: id, status: 'missed', startsAt: fromStartsAt },
+      {
+        $set: { ...to, status: 'booked', holdsSlot: true },
+        $unset: { missedAt: 1, followedUpAt: 1, ...(clearValidity && { validUntil: 1 }) },
+      },
+      { returnDocument: 'after' },
     )
       .populate(populate)
       .lean<Appointment>()
@@ -182,17 +274,37 @@ export const appointmentRepository = {
       .exec();
   },
 
-  /** One branch's hospital visits of a date, and earlier ones since `from` still waiting to be checked in. */
-  deskDay(branchId: string, date: string, from: string) {
+  /**
+   * One branch's hospital visits of a date, earlier ones that can still be checked in, and those
+   * that expired in the last week (so the reception, looking one up, is told why it can't).
+   */
+  deskDay(branchId: string, date: string, from: string, expiredSince: string) {
     return AppointmentModel.find({
       branchId,
       mode: { $ne: 'video' },
       $or: [
         { date, status: { $ne: 'pending_payment' } },
+        { date: { $lt: date }, status: 'missed', validUntil: { $gte: date } },
         { date: { $gte: from, $lt: date }, status: 'booked' },
+        { status: 'expired', validUntil: { $gte: expiredSince } },
       ],
     })
       .sort({ startsAt: 1 })
+      .populate(populate)
+      .lean<Appointment[]>()
+      .exec();
+  },
+
+  /** Booked visits of later days that belong to a combined booking, whose lab tests may come first. */
+  combinedAfter(branchId: string, date: string) {
+    return AppointmentModel.find({
+      branchId,
+      status: 'booked',
+      date: { $gt: date },
+      combinedBookingId: { $exists: true },
+    })
+      .sort({ startsAt: 1 })
+      .limit(1000)
       .populate(populate)
       .lean<Appointment[]>()
       .exec();
@@ -333,12 +445,17 @@ export const appointmentRepository = {
     await AppointmentModel.updateOne({ _id: id }, { $set: { completionNotifiedAt: new Date() } }).exec();
   },
 
-  /** A patient's visits still to happen: booked or checked in, today or later. */
+  /**
+   * A patient's visits still to happen: booked, waiting for its online payment, or checked in today
+   * or later, or missed and still valid.
+   */
   openForPatient(patientId: string, today: string) {
     return AppointmentModel.find({
       patientId,
-      status: { $in: ['booked', 'checked_in'] },
-      date: { $gte: today },
+      $or: [
+        { status: { $in: ['booked', 'pending_payment', 'checked_in'] }, date: { $gte: today } },
+        { status: 'missed', validUntil: { $gte: today } },
+      ],
     })
       .lean<Appointment[]>()
       .exec();

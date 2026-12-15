@@ -1,11 +1,11 @@
-import { Check, Clock, Home, RotateCcw, Wallet, X } from 'lucide-react';
+import { Check, Clock, Home, RotateCcw, X } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 
 import { QueryState } from '@/components/feedback';
 import { buttonStyles } from '@/components/ui';
 import { cn } from '@/lib/cn';
-import { formatCurrency, formatDate } from '@/lib/format';
+import { clockTime, formatCurrency, formatDate } from '@/lib/format';
 import type { Payment } from '@/types/api';
 
 import { useMyPayment, usePayable } from '../api';
@@ -18,7 +18,7 @@ const secondary = cn(
   'h-12 w-full rounded-xl text-[15px]',
 );
 
-/** After paying online: payment successful (with the receipt) or failed (try again / pay later). */
+/** After paying online: payment successful (with the receipt) or failed (try again). */
 export function PaymentResultPage() {
   const { paymentId = '' } = useParams();
   const payment = useMyPayment(paymentId);
@@ -30,12 +30,13 @@ export function PaymentResultPage() {
 }
 
 function Result({ payment: p }: { payment: Payment }) {
-  // A video consultation: paid online only, and it lives under Video consultations.
   const payable = usePayable({ purpose: p.purpose, referenceId: p.referenceId });
-  const onlineOnly = Boolean(payable.data?.onlineOnly);
-  const page = onlineOnly
+  // Video consultations live under Video consultations.
+  const page = payable.data?.video
     ? { ...PAYABLE_PAGES[p.purpose], listPath: '/my-consultations', listLabel: 'Video consultations' }
     : PAYABLE_PAGES[p.purpose];
+  // Waiting for this payment to be confirmed: held until `holdUntil`.
+  const holdUntil = payable.data?.payable ? payable.data.holdUntil : undefined;
 
   if (p.status === 'paid' || p.status === 'refund_due') {
     return (
@@ -92,29 +93,25 @@ function Result({ payment: p }: { payment: Payment }) {
       text={
         failed
           ? `Your payment of ${formatCurrency(p.amount)} didn't go through. No money was taken from your account.`
-          : onlineOnly
-            ? 'The payment was not finished. Try again to confirm your video consultation.'
-            : 'The payment was not finished. You can try again or pay at the hospital.'
+          : 'The payment was not finished. No money was taken from your account.'
       }
     >
       <div className="rounded-2xl bg-white p-4 text-sm shadow-sm ring-1 ring-slate-200/70">
         <p className="text-slate-500">For</p>
         <p className="font-medium text-slate-900">{p.description}</p>
+        {holdUntil && (
+          <p className="mt-2 text-amber-800">
+            Your booking is held until {clockTime(holdUntil)}. Pay by then to confirm it.
+          </p>
+        )}
       </div>
       <Link to={payPath(p.purpose, p.referenceId)} replace className={primary}>
         <RotateCcw className="size-4" aria-hidden="true" />
         Try again
       </Link>
-      {onlineOnly ? (
-        <Link to={page.listPath} className={secondary}>
-          View {page.listLabel.toLowerCase()}
-        </Link>
-      ) : (
-        <Link to={page.listPath} className={secondary}>
-          <Wallet className="size-4" aria-hidden="true" />
-          Pay at the hospital instead
-        </Link>
-      )}
+      <Link to={page.listPath} className={secondary}>
+        View {page.listLabel.toLowerCase()}
+      </Link>
     </Screen>
   );
 }

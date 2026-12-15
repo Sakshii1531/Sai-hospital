@@ -1,11 +1,13 @@
-import { CheckCircle2, type LucideIcon } from 'lucide-react';
+import { CheckCircle2, Clock3, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import { Button } from '@/components/ui';
+import { cn } from '@/lib/cn';
 
 /**
  * "Booked! Would you also like …?" The first booking is done whatever the answer: Yes opens the
- * second booking, No goes to the bill.
+ * second booking, No goes to the bill. `awaitingPayment`: booked in the app, so held until it is
+ * paid online (at the bill), not confirmed yet.
  */
 export function AskStep({
   done,
@@ -18,6 +20,7 @@ export function AskStep({
   onYes,
   onNo,
   isPending,
+  awaitingPayment,
 }: {
   done: string;
   summary: ReactNode;
@@ -29,14 +32,29 @@ export function AskStep({
   onYes: () => void;
   onNo: () => void;
   isPending?: boolean;
+  awaitingPayment?: boolean;
 }) {
+  const Done = awaitingPayment ? Clock3 : CheckCircle2;
   return (
     <div className="mx-auto max-w-lg space-y-4">
-      <div className="flex items-start gap-3 rounded-2xl bg-emerald-50 p-4 ring-1 ring-emerald-200/70">
-        <CheckCircle2 className="size-9 shrink-0 text-emerald-600" aria-hidden="true" />
-        <div className="min-w-0">
-          <h1 className="font-semibold text-emerald-900">{done}</h1>
-          <div className="text-sm text-emerald-800">{summary}</div>
+      <div
+        className={cn(
+          'flex items-start gap-3 rounded-2xl p-4 ring-1',
+          awaitingPayment ? 'bg-amber-50 ring-amber-200/70' : 'bg-emerald-50 ring-emerald-200/70',
+        )}
+      >
+        <Done
+          className={cn('size-9 shrink-0', awaitingPayment ? 'text-amber-600' : 'text-emerald-600')}
+          aria-hidden="true"
+        />
+        <div className={cn('min-w-0 text-sm', awaitingPayment ? 'text-amber-800' : 'text-emerald-800')}>
+          <h1 className={cn('text-base font-semibold', awaitingPayment ? 'text-amber-900' : 'text-emerald-900')}>
+            {done}
+          </h1>
+          <div>{summary}</div>
+          {awaitingPayment && (
+            <p className="mt-1">Not confirmed yet: it is confirmed once you pay online at the next step.</p>
+          )}
         </div>
       </div>
 

@@ -6,6 +6,7 @@ import {
   PAYMENT_PURPOSES,
   PaymentModel,
   type Payment,
+  type PaymentRefund,
   type PaymentMethod,
   type PaymentPurpose,
 } from './payment.model.js';
@@ -44,6 +45,56 @@ export const paymentRepository = {
       .sort({ status: 1, paidAt: -1 }) // "paid" before "refund_due"
       .lean<Payment>()
       .exec();
+  },
+
+  /** Every payment that was received for an item (not those already due back whole), oldest first. */
+  paidFor(purpose: PaymentPurpose, referenceId: string) {
+    return PaymentModel.find({
+      status: 'paid',
+      $or: [{ purpose, referenceId }, { parts: { $elemMatch: { purpose, referenceId } } }],
+    })
+      .sort({ paidAt: 1 })
+      .lean<Payment[]>()
+      .exec();
+  },
+
+  /** Payments with money to hand back for any of these items. */
+  withManualRefunds(referenceIds: string[]) {
+    return PaymentModel.find({
+      refunds: { $elemMatch: { status: 'manual', referenceId: { $in: referenceIds } } },
+    })
+      .lean<Payment[]>()
+      .exec();
+  },
+
+  /** Adds a refund, only if none was added since `payment` was read. False: read it again. */
+  async addRefund(payment: Payment, refund: PaymentRefund) {
+    const seen = payment.refundedAmount ?? 0;
+    const res = await PaymentModel.updateOne(
+      { _id: payment._id, status: 'paid', refundedAmount: seen || { $in: [0, null] } },
+      { $push: { refunds: refund }, $set: { refundedAmount: seen + refund.amount } },
+    ).exec();
+    return res.modifiedCount > 0;
+  },
+
+  /** Moves one refund on, only if it is still in one of `from`. */
+  async updateRefund(
+    paymentId: Types.ObjectId,
+    refundId: Types.ObjectId,
+    from: PaymentRefund['status'][],
+    update: Partial<PaymentRefund>,
+    { triedBefore }: { triedBefore?: Date } = {},
+  ) {
+    const res = await PaymentModel.updateOne(
+      {
+        _id: paymentId,
+        refunds: {
+          $elemMatch: { _id: refundId, status: { $in: from }, ...(triedBefore && { triedAt: { $lt: triedBefore } }) },
+        },
+      },
+      { $set: Object.fromEntries(Object.entries(update).map(([key, value]) => [`refunds.$.${key}`, value])) },
+    ).exec();
+    return res.modifiedCount > 0;
   },
 
   /**

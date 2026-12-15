@@ -28,6 +28,15 @@ export const LabOrderSchema = z.object({
       code: z.string(),
       category: z.string(),
       price: z.number(),
+      sampleType: z.string().optional(),
+      fastingHours: z.number().optional(),
+      /** Hours from sample to report. */
+      turnaroundHours: z.number().optional(),
+      /** When the report should be ready: once the sample is taken, until it is. */
+      reportExpectedAt: z.string().optional(),
+      /** Cancelled on its own: no longer part of the totals. */
+      cancelledAt: z.string().optional(),
+      refundAmount: z.number().int().optional(),
     }),
   ),
   subtotal: z.number().int(),
@@ -35,12 +44,22 @@ export const LabOrderSchema = z.object({
   total: z.number().int(),
   date: z.string(),
   status: z.enum(LAB_ORDER_STATUSES),
+  /** pending_payment only: until when the order waits for its online payment. */
+  holdExpiresAt: z.string().optional(),
   paymentStatus: z.enum(LAB_PAYMENT_STATUSES),
   /** Patients only see reports once the order is paid. */
   reports: z.array(LabReportSchema),
   reportsLocked: z.boolean(),
   notes: z.string().optional(),
   cancelReason: z.string().optional(),
+  /** Booked together with a doctor visit: see GET /bookings/{id}. */
+  combinedBookingId: z.string().optional(),
+  /** Checked in at the front desk: their number in the sample queue of that day. */
+  checkedInAt: z.string().optional(),
+  ticketNo: z.number().int().optional(),
+  ticketDate: z.string().optional(),
+  sampleCollectedAt: z.string().optional(),
+  reportReadyAt: z.string().optional(),
   bookedBy: z.enum(['patient', 'admin']),
   createdAt: z.string(),
 });
@@ -83,6 +102,9 @@ export type UpdateLabOrderStatusInput = z.infer<typeof updateLabOrderStatusSchem
 
 export const cancelLabOrderSchema = z.object({ reason: z.string().trim().max(300).optional() }).default({}); // the body is optional
 export type CancelLabOrderInput = z.infer<typeof cancelLabOrderSchema>;
+
+export const testParamsSchema = z.object({ id: objectIdSchema, testId: objectIdSchema });
+export type TestParams = z.infer<typeof testParamsSchema>;
 
 export const reportParamsSchema = z.object({ id: objectIdSchema, reportId: objectIdSchema });
 export type ReportParams = z.infer<typeof reportParamsSchema>;

@@ -31,8 +31,11 @@ async function plan(patientId: string) {
   ]);
   const paidVisits = visits.filter((v) => v.paymentStatus === 'paid');
   const cancelVisits = visits.filter((v) => v.paymentStatus !== 'paid');
-  const busyOrders = orders.filter((o) => o.status !== 'ordered' || o.paymentStatus === 'paid');
-  const cancelOrders = orders.filter((o) => o.status === 'ordered' && o.paymentStatus !== 'paid');
+  // Not started and not paid (incl. app orders still waiting for their payment): simply cancelled.
+  const untouched = (o: (typeof orders)[number]) =>
+    (o.status === 'ordered' || o.status === 'pending_payment') && o.paymentStatus !== 'paid';
+  const busyOrders = orders.filter((o) => !untouched(o));
+  const cancelOrders = orders.filter(untouched);
   // Home collections not yet underway and not paid can simply be called off.
   const notStarted = ['pending_payment', 'confirmed', 'approved', 'assigned', 'reschedule_required'];
   const cancelCollections = collections.filter((c) => notStarted.includes(c.status) && c.paidAmount === 0);

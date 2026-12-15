@@ -15,6 +15,7 @@ import {
   IdCard,
   Info,
   KeyRound,
+  Syringe,
   TestTubes,
   House,
   Layers,
@@ -215,6 +216,14 @@ export const adminNav: NavItem[] = [
     icon: Video,
     section: 'Operations',
     keywords: 'online teleconsultation telemedicine video call waiting room prescription refund',
+  },
+  {
+    to: '/admin/lab-queue',
+    permission: 'lab_orders.view',
+    label: 'Lab queue',
+    icon: Syringe,
+    section: 'Operations',
+    keywords: 'phlebotomy sample collection ticket waiting checked in blood',
   },
   {
     to: '/admin/lab-orders',

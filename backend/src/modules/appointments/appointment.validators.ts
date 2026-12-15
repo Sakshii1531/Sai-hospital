@@ -44,10 +44,18 @@ export const AppointmentSchema = z.object({
   /** When the front desk called the patient in to the doctor. */
   calledAt: z.string().optional(),
   /**
-   * Booked or no-show visits: the last day the patient can still be checked in (the appointment
-   * date plus the hospital's validity days). A later check-in moves the visit into that day's queue.
+   * Booked, missed or no-show visits: the last day the patient can still be checked in (the
+   * appointment date plus the hospital's validity days; for a missed visit, fixed when it was
+   * missed). A later check-in moves the visit into that day's queue.
    */
   checkInUntil: z.string().optional(),
+  /** When the visit was marked missed (not checked in within the grace minutes). */
+  missedAt: z.string().optional(),
+  /**
+   * Missed visits, and those given a new time after missing: the last day the booking can be
+   * used, for a new time (free) or a walk-in at the reception.
+   */
+  validUntil: z.string().optional(),
   /** The slot the patient missed, when they were checked in on a later day. */
   missedSlotAt: z.string().optional(),
   /** When the front desk called the patient about the missed slot. */
@@ -61,6 +69,8 @@ export const AppointmentSchema = z.object({
   followUpDate: z.string().optional(),
   /** The patient's rating of the visit. */
   feedback: z.object({ rating: z.number().int(), comment: z.string().optional(), at: z.string() }).optional(),
+  /** Booked together with lab tests: see GET /bookings/{id}. */
+  combinedBookingId: z.string().optional(),
   bookedBy: z.enum(['patient', 'admin']),
   createdAt: z.string(),
 });
@@ -133,6 +143,8 @@ export type QuoteDto = z.infer<typeof QuoteSchema>;
 export const APPOINTMENT_SCOPES = ['upcoming', 'completed', 'cancelled', 'past'] as const;
 export const myAppointmentsQuerySchema = paginationQuerySchema.extend({
   scope: z.enum(APPOINTMENT_SCOPES).default('upcoming'),
+  /** "true": leave out visits booked together with lab tests (GET /bookings/mine lists those). */
+  standalone: z.enum(['true']).optional(),
 });
 export type MyAppointmentsQuery = z.infer<typeof myAppointmentsQuerySchema>;
 
@@ -168,13 +180,16 @@ export const rescheduleAppointmentSchema = z.object({ date: dateOnlySchema, time
 export type RescheduleAppointmentInput = z.infer<typeof rescheduleAppointmentSchema>;
 
 export const updateAppointmentStatusSchema = z.object({
-  /** "booked" undoes a no-show. */
-  status: z.enum(['booked', 'checked_in', 'completed', 'cancelled', 'no_show']),
+  /**
+   * "booked" undoes a no-show. "missed" (or "no_show", its older name, for a hospital visit):
+   * the patient did not come; the slot is let go and the booking stays usable for the validity days.
+   */
+  status: z.enum(['booked', 'checked_in', 'completed', 'cancelled', 'missed', 'no_show']),
   reason: z.string().trim().max(300).optional(),
 });
 export type UpdateAppointmentStatusInput = z.infer<typeof updateAppointmentStatusSchema>;
 
-export const QUEUE_PHASES = ['upcoming', 'waiting', 'your_turn', 'done', 'closed'] as const;
+export const QUEUE_PHASES = ['upcoming', 'waiting', 'your_turn', 'done', 'missed', 'closed'] as const;
 
 /** Where a patient's visit stands in the doctor's queue today. */
 export const QueueStatusSchema = z.object({
@@ -183,15 +198,21 @@ export const QueueStatusSchema = z.object({
   date: z.string(),
   /**
    * upcoming: not today yet · waiting: in the queue · your_turn: called in to the doctor ·
-   * done: consultation completed · closed: cancelled, no-show or a past day
+   * done: consultation completed · missed: not checked in in time (can be moved, or walked in)
+   * · closed: cancelled, expired, no-show or a past day
    */
   phase: z.enum(QUEUE_PHASES),
   checkedIn: z.boolean(),
+  /**
+   * Waiting today without having checked in: the last moment to check in at the reception
+   * (appointment time + the grace minutes) before the visit is marked missed.
+   */
+  checkInBy: z.string().nullable(),
   /** Token of the patient with the doctor now, if anyone has been called in. */
   nowServingToken: z.number().int().nullable(),
   /** Patients still waiting before this one (null unless waiting today). */
   ahead: z.number().int().nullable(),
-  /** Estimated time the patient will be called (null unless waiting today). */
+  /** Estimated time the patient will be called (null unless waiting today; null once late, not checked in). */
   expectedAt: z.string().nullable(),
   /** When the patient was called in to the doctor (only during `your_turn`). */
   startedAt: z.string().nullable(),

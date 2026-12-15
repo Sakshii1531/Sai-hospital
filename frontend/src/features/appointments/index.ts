@@ -1,7 +1,9 @@
 export {
   appointmentKeys,
+  appointmentsApi,
   useAppointment,
   useBookAppointment,
+  useCancelAppointment,
   useCallIn,
   useMissedAppointments,
   useMyAppointments,
@@ -14,6 +16,7 @@ export { SpecialitySelect } from './components/SpecialitySelect';
 export { DateStrip, SlotGrid } from './components/SlotPicker';
 export { AppointmentActionButton } from './components/AppointmentActionButton';
 export { AppointmentCard } from './components/AppointmentCard';
+export { RescheduleModal } from './components/RescheduleModal';
 export { AppointmentStatusBadge } from './components/AppointmentStatusBadge';
 export { LiveQueue, LiveQueueLine } from './components/LiveQueue';
 export { FollowUpCard } from './components/FollowUpCard';
@@ -21,5 +24,12 @@ export { bookableDate } from './booking-window';
 export { useBookingPrice } from './booking-price';
 export { isLiveToday } from './queue';
 export { TokenTag, VideoTag } from './components/VideoTag';
+export {
+  Card as DetailCard,
+  Fact as DetailFact,
+  Note as DetailNote,
+  Row as DetailRow,
+  Timeline,
+} from './components/DetailParts';
 export { PriorityBadge } from './components/PriorityBadge';
 export { APPOINTMENT_STATUS, appointmentActions, appointmentStatus } from './status';

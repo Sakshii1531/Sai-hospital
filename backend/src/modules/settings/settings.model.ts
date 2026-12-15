@@ -26,6 +26,11 @@ export interface SiteSettings {
    * A late check-in moves the visit into that day's live queue.
    */
   appointmentValidityDays?: number;
+  /**
+   * Minutes after the appointment time a patient can still check in. After that the visit is
+   * marked missed and its slot let go; later patients keep their times.
+   */
+  missedGraceMinutes?: number;
   /** What a follow-up visit the doctor advised costs, and for how many days after the visit. */
   followUpCharge?: FollowUpCharge;
   followUpDiscountPercent?: number;
@@ -64,6 +69,7 @@ const settingsSchema = new Schema<SiteSettings>(
     supportHours: { type: String, trim: true, maxlength: 120 },
     chatEnabled: { type: Boolean, default: true },
     appointmentValidityDays: { type: Number, min: 0, max: 30 },
+    missedGraceMinutes: { type: Number, min: 5, max: 120 },
     followUpCharge: { type: String, enum: FOLLOW_UP_CHARGES },
     followUpDiscountPercent: { type: Number, min: 1, max: 99 },
     followUpValidityDays: { type: Number, min: 1, max: 90 },

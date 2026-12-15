@@ -17,22 +17,29 @@ export const isDue = (item: { paymentStatus: string }, amount: number) =>
  * - Two items to pay: one combined bill, paid in one go.
  * - One item to pay: that item's own payment screen.
  * - Nothing to pay (free visit, fully discounted tests): straight to `done`.
- * The step is replaced in the history, so Back never re-runs a booking.
+ * Right after a booking (with a `heading` to show) the step is replaced in the history, so Back
+ * never re-runs it.
  */
-export function useContinueToBill(done: { to: string; state?: object }, heading: string) {
+export function useContinueToBill(done: { to: string; state?: object }, heading?: string) {
   const navigate = useNavigate();
   const createBill = useCreateBill();
+  const replace = heading !== undefined;
 
-  const go = (items: BillItem[]) => {
+  /** `bookingPage`: where the two are shown together, once they are one booking. */
+  const go = (items: BillItem[], bookingPage?: string) => {
     const due = items.filter((i) => i.due);
-    const state = { booked: heading };
-    if (due.length === 0) return void navigate(done.to, { replace: true, state: done.state });
+    const state = { ...(heading && { booked: heading }), ...(bookingPage && { back: bookingPage }) };
+    if (due.length === 0)
+      return void navigate(bookingPage ?? done.to, {
+        replace,
+        state: bookingPage ? undefined : done.state,
+      });
     if (due.length === 1) {
-      return void navigate(payPath(due[0]!.purpose, due[0]!.referenceId), { replace: true, state });
+      return void navigate(payPath(due[0]!.purpose, due[0]!.referenceId), { replace, state });
     }
     createBill.mutate(
       { items: due.map(({ purpose, referenceId }) => ({ purpose, referenceId })) },
-      { onSuccess: (bill) => void navigate(payPath('combined', bill.id), { replace: true, state }) },
+      { onSuccess: (bill) => void navigate(payPath('combined', bill.id), { replace, state }) },
     );
   };
 

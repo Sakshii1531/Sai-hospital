@@ -180,8 +180,10 @@ function useAppointmentMutation<TVars, TData = Appointment>(mutationFn: (vars: T
     mutationFn,
     onSuccess: () =>
       Promise.all([
-        queryClient.invalidateQueries({ queryKey: appointmentKeys.all }),
-        queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
+        // Combined bookings show the same visits; a cancelled one can give money back.
+        ...[appointmentKeys.all, ['bookings'], ['dashboard'], ['payments', 'mine']].map((queryKey) =>
+          queryClient.invalidateQueries({ queryKey }),
+        ),
       ]),
   });
 }

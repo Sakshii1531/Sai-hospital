@@ -5,6 +5,7 @@ import { validate } from '../../core/middleware/validate.js';
 import { paymentController } from './payment.controller.js';
 import {
   checkoutSchema,
+  completeRefundSchema,
   counterPaymentSchema,
   createBillSchema,
   itemInvoiceQuerySchema,
@@ -13,6 +14,7 @@ import {
   myPaymentsQuerySchema,
   payableQuerySchema,
   paymentIdParamsSchema,
+  refundParamsSchema,
   revenueQuerySchema,
   verifyPaymentSchema,
 } from './payment.validators.js';
@@ -88,6 +90,18 @@ paymentRouter.post(
   requirePermission('payments.manage'),
   validate({ body: counterPaymentSchema }),
   paymentController.recordCounter,
+);
+paymentRouter.post(
+  '/:id/refunds/:refundId/complete',
+  requirePermission('payments.manage'),
+  validate({ params: refundParamsSchema, body: completeRefundSchema }),
+  paymentController.completeRefund,
+);
+paymentRouter.post(
+  '/:id/refunds/:refundId/retry',
+  requirePermission('payments.manage'),
+  validate({ params: refundParamsSchema }),
+  paymentController.retryRefund,
 );
 paymentRouter.get(
   '/revenue',

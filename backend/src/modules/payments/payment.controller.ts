@@ -6,6 +6,7 @@ import { billService } from './payment.bills.js';
 import { paymentService } from './payment.service.js';
 import type {
   CheckoutInput,
+  CompleteRefundInput,
   CreateBillInput,
   CounterPaymentInput,
   ItemInvoiceQuery,
@@ -13,6 +14,7 @@ import type {
   MockCompleteInput,
   MyPaymentsQuery,
   PayableQuery,
+  RefundParams,
   RevenueQuery,
   VerifyPaymentInput,
 } from './payment.validators.js';
@@ -47,6 +49,19 @@ export const paymentController = {
   },
   async itemInvoice(req: Request, res: Response) {
     sendPdf(res, await paymentService.invoiceFor(req.query as unknown as ItemInvoiceQuery, currentUser(req)));
+  },
+  async completeRefund(req: Request, res: Response) {
+    sendSuccess(
+      res,
+      await paymentService.completeRefund(
+        req.params as RefundParams,
+        req.body as CompleteRefundInput,
+        currentUser(req),
+      ),
+    );
+  },
+  async retryRefund(req: Request, res: Response) {
+    sendSuccess(res, await paymentService.retryRefund(req.params as RefundParams));
   },
   async completeMock(req: Request, res: Response) {
     sendSuccess(

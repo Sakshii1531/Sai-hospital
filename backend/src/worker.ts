@@ -4,6 +4,11 @@ import { handleShutdown } from './core/shutdown.js';
 import { connectDatabase, disconnectDatabase } from './infra/database.js';
 import { closeQueues, startWorker } from './infra/queue.js';
 import { closeRedis, isRedisConfigured } from './infra/redis.js';
+import {
+  appointmentQueue,
+  processAppointmentJob,
+  scheduleAppointmentSweep,
+} from './modules/appointments/index.js';
 import { emailQueue, processEmailJob } from './modules/notifications/index.js';
 import {
   processTeleconsultJob,
@@ -26,8 +31,10 @@ const workers = [
   startWorker(emailQueue, processEmailJob),
   // One at a time: the sweep is quick, and its updates are conditional anyway.
   startWorker(teleconsultQueue, processTeleconsultJob, 1),
+  startWorker(appointmentQueue, processAppointmentJob, 1),
 ];
 await scheduleTeleconsultSweep();
+await scheduleAppointmentSweep();
 
 logger.info({ queues: workers.map((w) => w.name) }, 'Worker started');
 

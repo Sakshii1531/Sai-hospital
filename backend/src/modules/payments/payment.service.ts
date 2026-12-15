@@ -13,7 +13,7 @@ import { escapeRegex } from '../../infra/crud-repository.js';
 import { env } from '../../config/env.js';
 import { isRazorpayConfigured, razorpay } from '../../infra/razorpay.js';
 import { userService } from '../users/index.js';
-import { invoiceDetails, loadPayable, payableHandler } from './payables.js';
+import { invoiceDetails, loadPayable, payableHandler, type InvoiceDetails } from './payables.js';
 import { billService } from './payment.bills.js';
 import {
   InvoiceCounterModel,
@@ -21,9 +21,11 @@ import {
   type Payment,
   type PaymentPart,
   type PaymentPurpose,
+  type PaymentRefund,
 } from './payment.model.js';
 import { hasReceipt, invoiceContext, receiptFileName, renderReceiptPdf } from './payment.receipt.js';
 import { paymentRepository } from './payment.repository.js';
+import { refunds, sendBack } from './refunds.js';
 import type {
   CheckoutDto,
   CheckoutInput,
@@ -36,6 +38,9 @@ import type {
   PayableQuery,
   PaymentDto,
   PaymentGateway,
+  PaymentRefundDto,
+  RefundParams,
+  CompleteRefundInput,
   RevenueDto,
   RevenueQuery,
   VerifyPaymentInput,
@@ -43,6 +48,21 @@ import type {
 
 type Ref = Types.ObjectId | { _id: Types.ObjectId; name: string; email?: string; phone?: string };
 const oid = (id: string) => id as unknown as Types.ObjectId;
+
+const toRefundDto = (r: PaymentRefund): PaymentRefundDto => ({
+  id: r._id.toString(),
+  purpose: r.purpose,
+  referenceId: r.referenceId.toString(),
+  amount: r.amount,
+  label: r.label,
+  ...(r.reason && { reason: r.reason }),
+  status: r.status,
+  ...(r.gatewayRefundId && { gatewayRefundId: r.gatewayRefundId }),
+  ...(r.status === 'failed' && r.failureReason && { failureReason: r.failureReason }),
+  ...(r.reference && { reference: r.reference }),
+  createdAt: r.createdAt.toISOString(),
+  ...(r.processedAt && { processedAt: r.processedAt.toISOString() }),
+});
 
 export function toPaymentDto(p: Payment): PaymentDto {
   const patient = p.patientId as Ref;
@@ -66,6 +86,7 @@ export function toPaymentDto(p: Payment): PaymentDto {
         amount: part.amount,
       })),
     }),
+    ...(p.refunds?.length && { refundedAmount: p.refundedAmount ?? 0, refunds: p.refunds.map(toRefundDto) }),
     method: p.method,
     status: p.status,
     ...(p.razorpayPaymentId && { razorpayPaymentId: p.razorpayPaymentId }),
@@ -146,6 +167,26 @@ async function billLines(purpose: PaymentPurpose, referenceId: string, amount: n
   return lines.reduce((sum, l) => sum + l.amount, 0) === amount ? lines : undefined;
 }
 
+/** For the reception, which isn't told what people are tested for: the tests as one line. */
+function groupTests(items: InvoiceDetails['items']) {
+  const tests = items.filter((i) => i.lab);
+  if (!tests.length) return items;
+  const first = items.indexOf(tests[0]!);
+  return items.flatMap((item, n) =>
+    n === first
+      ? [{ description: `Lab tests (${tests.length})`, amount: tests.reduce((sum, t) => sum + t.amount, 0), lab: true }]
+      : item.lab
+        ? []
+        : [item],
+  );
+}
+export const refundLabel = (r: Pick<PaymentRefundDto, 'purpose' | 'label'>) =>
+  r.purpose === 'lab_order' ? 'Lab tests' : r.label;
+const withoutTestNames = (p: PaymentDto): PaymentDto => ({
+  ...p,
+  ...(p.refunds && { refunds: p.refunds.map((r) => ({ ...r, label: refundLabel(r) })) }),
+});
+
 /** Razorpay Checkout's prefilled contact details: name, plus email and mobile when known. */
 const checkoutPrefill = (p: { name: string; email?: string; mobile?: string }) => ({
   name: p.name,
@@ -157,6 +198,14 @@ export const paymentService = {
   config() {
     const gateway = paymentGateway();
     return { onlineEnabled: gateway !== null, gateway, razorpayKeyId: razorpay.keyId };
+  },
+
+  /** App bookings with something to pay are paid online first: refused when nothing can take the money. */
+  assertOnlinePayments() {
+    if (!paymentGateway())
+      throw AppError.badRequest(
+        'Online payment is not available right now, so this can’t be booked in the app. Please call the hospital or book at the reception.',
+      );
   },
 
   /** What the payment screen shows for an item of the patient's: amount, and whether it's payable. */
@@ -192,6 +241,8 @@ export const paymentService = {
       ...(lines && { lines }),
       ...(parts && { parts }),
       ...(info.onlineOnly && { onlineOnly: true }),
+      ...(info.holdUntil && !reason && { holdUntil: info.holdUntil.toISOString() }),
+      ...(info.video && { video: true }),
     };
   },
 
@@ -207,20 +258,26 @@ export const paymentService = {
    * The PDF receipt of a paid payment. Patients get their own only; admins any.
    * Unpaid, failed and pending payments have no receipt.
    */
-  async receipt(id: string, actor: AuthUser) {
+  async receipt(id: string, actor: AuthUser, { hideTests = false } = {}) {
     const payment = await paymentRepository.findById(id);
     const dto = payment && toPaymentDto(payment);
     if (!dto || (actor.role !== 'admin' && dto.patient.id !== actor.id))
       throw AppError.notFound('Payment not found');
     if (!hasReceipt(dto)) throw AppError.badRequest('A receipt is issued only once the payment is made');
-    return { fileName: receiptFileName(dto), pdf: await renderReceiptPdf(dto, await invoiceContext(dto)) };
+    const context = await invoiceContext(dto);
+    return {
+      fileName: receiptFileName(dto),
+      pdf: hideTests
+        ? await renderReceiptPdf(withoutTestNames(dto), { ...context, items: groupTests(context.items) })
+        : await renderReceiptPdf(dto, context),
+    };
   },
 
   /** The PDF invoice of one item (a visit, a lab order...), paid on its own or within a combined bill. */
-  async invoiceFor({ purpose, referenceId }: ItemInvoiceQuery, actor: AuthUser) {
+  async invoiceFor({ purpose, referenceId }: ItemInvoiceQuery, actor: AuthUser, options?: { hideTests?: boolean }) {
     const payment = await paymentRepository.settledFor(purpose, referenceId);
     if (!payment) throw AppError.notFound('There is no invoice for this yet: it is issued once the payment is made');
-    return this.receipt(payment._id.toString(), actor);
+    return this.receipt(payment._id.toString(), actor, options);
   },
 
   /** The mock gateway's "Pay" / "Fail" buttons: settles or fails a pending mock payment. */
@@ -353,9 +410,11 @@ export const paymentService = {
         return;
       }
     }
+    let settledNow: boolean;
     try {
       // Only the call that moves it to paid gives it a number (verify and webhook both run).
-      if (await paymentRepository.settle(payment._id, { razorpayPaymentId })) await issueInvoiceNo(payment._id);
+      settledNow = (await paymentRepository.settle(payment._id, { razorpayPaymentId })) !== null;
+      if (settledNow) await issueInvoiceNo(payment._id);
     } catch (err) {
       if (!isDuplicateKeyError(err)) throw err;
       // Paid twice (e.g. at the counter while the online payment was in progress).
@@ -369,15 +428,26 @@ export const paymentService = {
     }
     // Runs on every confirmation (verify and webhook); handlers are idempotent.
     const current = await paymentRepository.findById(payment._id.toString());
-    if (current?.status === 'paid')
-      await payableHandler(payment.purpose).markPaid(payment.referenceId.toString());
+    if (current?.status !== 'paid') return;
+    await payableHandler(payment.purpose).markPaid(payment.referenceId.toString());
+    if (settledNow) await this.refundCancelledMeanwhile(payment);
+  },
+
+  /** A visit or test cancelled, or paid another way, while its payment was on the way: that money goes back. */
+  async refundCancelledMeanwhile({ purpose, referenceId, parts }: Pick<Payment, 'purpose' | 'referenceId' | 'parts'>) {
+    for (const item of parts?.length ? parts : [{ purpose, referenceId }])
+      await refunds.excess(item.purpose, item.referenceId.toString(), {
+        label: 'Paid more than was due',
+      });
   },
 
   /** Front desk: cash / card machine / UPI QR at the counter. */
   async recordCounter({ purpose, referenceId, method, note }: CounterPaymentInput, actor: AuthUser) {
     const item = await loadPayable(purpose, referenceId);
     if (item.onlineOnly)
-      throw AppError.badRequest('Video consultations are confirmed by online payment only');
+      throw AppError.badRequest(
+        'This booking is confirmed by its online payment only. For someone at the counter, book a new visit or tests.',
+      );
     let payment: Payment;
     try {
       payment = await paymentRepository.create({
@@ -401,16 +471,18 @@ export const paymentService = {
     }
     payment.receiptNo = await issueInvoiceNo(payment._id);
     await payableHandler(purpose).markPaid(referenceId);
-    return toPaymentDto(payment);
+    await this.refundCancelledMeanwhile(payment);
+    return getDto(payment._id);
   },
 
-  async list({ page, limit, from, to, search, purpose, ...filter }: ListPaymentsQuery) {
+  async list({ page, limit, from, to, search, purpose, refunds: withRefunds, ...filter }: ListPaymentsQuery) {
     const range = from || to ? instantRange(from, to) : undefined;
     const { items, total } = await paymentRepository.list(
       {
         ...filter,
         // A combined payment also counts as a payment for each kind of item it covers.
         ...(purpose && { $or: [{ purpose }, { 'parts.purpose': purpose }] }),
+        ...(withRefunds && { 'refunds.status': { $in: ['manual', 'failed', 'processing'] } }),
         ...(range && { createdAt: { $gte: range.from, $lt: range.to } }),
         ...(search && { receiptNo: new RegExp(escapeRegex(search), 'i') }),
       },
@@ -432,6 +504,12 @@ export const paymentService = {
     return paymentRepository.revenue({ ...instantRange(from, to), branchId });
   },
 
+  /** The payment that covers an item, on its own or within a combined bill, if any. */
+  async settledFor(purpose: PaymentPurpose, referenceId: string) {
+    const payment = await paymentRepository.settledFor(purpose, referenceId);
+    return payment ? getDto(payment._id) : null;
+  },
+
   /** The settled payment of an item, if any (e.g. to refund it). */
   async findPaid(purpose: PaymentPurpose, referenceId: string) {
     const payment = await paymentRepository.findOne({ purpose, referenceId, status: 'paid' });
@@ -450,14 +528,69 @@ export const paymentService = {
     notes: Record<string, string> = {},
   ): Promise<{ provider: 'razorpay' | 'mock' | 'manual'; refundId?: string }> {
     const payment = await paymentRepository.findById(paymentId);
-    if (!payment || payment.status !== 'paid') throw AppError.badRequest('Payment not found or not paid');
-    if (amount <= 0 || amount > payment.amount) throw AppError.badRequest('Invalid refund amount');
-    if (payment.method !== 'online' || !payment.razorpayPaymentId) return { provider: 'manual' };
-    if (payment.razorpayPaymentId.startsWith('mock_pay_')) {
-      return { provider: 'mock', refundId: `mock_rfnd_${randomHex()}` };
-    }
-    const refund = await razorpay.refund(payment.razorpayPaymentId, { amountPaise: amount * 100, notes });
-    return { provider: 'razorpay', refundId: refund.id };
+    if (!payment) throw AppError.badRequest('Payment not found or not paid');
+    return sendBack(payment, amount, notes);
+  },
+
+  /** For a visit or lab order: gives back what was paid above what it is worth now. See refunds.ts. */
+  refundExcess: (purpose: PaymentPurpose, referenceId: string, why: { label: string; reason?: string }) =>
+    refunds.excess(purpose, referenceId, why),
+
+  /** What was paid and given back for one item, over all its payments. */
+  async moneyFor(purpose: PaymentPurpose, referenceId: string) {
+    const payments = await paymentRepository.paidFor(purpose, referenceId);
+    const dtos = payments.map(toPaymentDto);
+    return {
+      paid: dtos.reduce(
+        (sum, p) =>
+          sum + (p.parts ? p.parts.filter((x) => x.referenceId === referenceId).reduce((n, x) => n + x.amount, 0) : p.amount),
+        0,
+      ),
+      invoices: dtos.map((p) => ({ paymentId: p.id, receiptNo: p.receiptNo })),
+      refunds: dtos.flatMap((p) =>
+        (p.refunds ?? []).filter((r) => r.referenceId === referenceId).map((r) => ({ ...r, paymentId: p.id, method: p.method })),
+      ),
+    };
+  },
+
+  /** Money to hand back at the hospital, by the visit or lab order it was paid for. */
+  async manualRefundsFor(referenceIds: string[]) {
+    const owed = new Map<string, number>();
+    if (!referenceIds.length) return owed;
+    for (const p of await paymentRepository.withManualRefunds(referenceIds))
+      for (const r of p.refunds ?? [])
+        if (r.status === 'manual') {
+          const id = r.referenceId.toString();
+          owed.set(id, (owed.get(id) ?? 0) + r.amount);
+        }
+    return owed;
+  },
+
+  /** The reception handed back all that is due for these items. */
+  async completeManualRefunds(referenceIds: string[], actor: AuthUser) {
+    let done = 0;
+    for (const p of await paymentRepository.withManualRefunds(referenceIds))
+      for (const r of p.refunds ?? [])
+        if (r.status === 'manual' && referenceIds.includes(r.referenceId.toString())) {
+          await refunds.complete(p, r._id.toString(), actor);
+          done += r.amount;
+        }
+    return done;
+  },
+
+  /** Staff: money handed back for a refund that couldn't go back online. */
+  async completeRefund({ id, refundId }: RefundParams, { reference }: CompleteRefundInput, actor: AuthUser) {
+    const payment = await paymentRepository.findById(id);
+    if (!payment) throw AppError.notFound('Payment not found');
+    await refunds.complete(payment, refundId, actor, reference);
+    return getDto(id);
+  },
+
+  async retryRefund({ id, refundId }: RefundParams) {
+    const payment = await paymentRepository.findById(id);
+    if (!payment) throw AppError.notFound('Payment not found');
+    await refunds.retry(payment, refundId);
+    return getDto(id);
   },
 
   /** Purposes with a successful payment, e.g. to show "paid" without trusting the client. */

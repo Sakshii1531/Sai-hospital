@@ -1,24 +1,25 @@
 import { FlaskConical, X } from 'lucide-react';
 import { useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, Navigate, useParams } from 'react-router';
 
 import { QueryState } from '@/components/feedback';
 import { Alert, Button, buttonStyles, PageHeader, StickyActionBar, TextField } from '@/components/ui';
 import { useAppointment } from '@/features/appointments';
-import { useCreateLabOrder } from '@/features/lab-orders';
 import { getErrorMessage } from '@/lib/api-error';
 import { cn } from '@/lib/cn';
 import { formatCurrency, formatDate, formatTimeOfDay } from '@/lib/format';
 import { addDays, hospitalToday } from '@/lib/hospital-date';
-import type { Appointment, DiagnosticTest } from '@/types/api';
+import type { Appointment, CombinedBooking, DiagnosticTest } from '@/types/api';
 
+import { useCreateBooking } from '../api';
 import { AskStep } from '../components/AskStep';
 import { TestPicker } from '../components/TestPicker';
+import { bookingPath } from '../paths';
 import { isDue, useContinueToBill, type BillItem } from '../use-continue-to-bill';
 
 /**
  * After booking a doctor: "Would you also like lab tests?" Yes: pick tests at the doctor's branch,
- * then one bill for both. No: the bill for the visit alone.
+ * which makes one booking of the two, then one bill for both. No: the bill for the visit alone.
  */
 export function AddTestsPage() {
   const { appointmentId = '' } = useParams();
@@ -26,7 +27,9 @@ export function AddTestsPage() {
   return (
     <QueryState query={appointment}>
       {(a) =>
-        a.status === 'booked' ? (
+        a.combinedBookingId ? (
+          <Navigate to={bookingPath(a.combinedBookingId)} replace />
+        ) : a.status === 'booked' || a.status === 'pending_payment' ? (
           <AddTests appointment={a} />
         ) : (
           <div className="mx-auto max-w-lg space-y-3">
@@ -45,28 +48,26 @@ function AddTests({ appointment: a }: { appointment: Appointment }) {
   const [step, setStep] = useState<'ask' | 'pick'>('ask');
   const [tests, setTests] = useState<DiagnosticTest[]>([]);
   const [date, setDate] = useState(a.date < hospitalToday() ? hospitalToday() : a.date);
-  const createOrder = useCreateLabOrder();
+  const combine = useCreateBooking();
   const bill = useContinueToBill({ to: '/my-appointments', state: { booked: true } }, 'Appointment booked!');
   const visit: BillItem = { purpose: 'appointment', referenceId: a.id, due: isDue(a, a.fee) };
   const testsTotal = tests.reduce((sum, t) => sum + t.price, 0);
   const forWhom = a.forMember ? ` for ${a.forMember.name}` : '';
+  const awaitingPayment = a.status === 'pending_payment';
 
   const toggle = (test: DiagnosticTest) =>
     setTests((list) => (list.some((t) => t.id === test.id) ? list.filter((t) => t.id !== test.id) : [...list, test]));
 
-  const orderAndBill = () =>
-    createOrder.mutate(
-      {
-        branchId: a.branch.id,
-        testIds: tests.map((t) => t.id),
-        date,
-        ...(a.forMember && { familyMemberId: a.forMember.id }),
-      },
-      {
-        onSuccess: (order) =>
-          bill.go([visit, { purpose: 'lab_order', referenceId: order.id, due: isDue(order, order.total) }]),
-      },
+  const billFor = ({ id, labOrder: o }: CombinedBooking) =>
+    bill.go([visit, { purpose: 'lab_order', referenceId: o.id, due: isDue(o, o.total) }], bookingPath(id));
+  const orderAndBill = () => {
+    // Already booked, only the bill didn't work: try that again.
+    if (combine.data) return billFor(combine.data);
+    combine.mutate(
+      { appointmentId: a.id, branchId: a.branch.id, lab: { testIds: tests.map((t) => t.id), date } },
+      { onSuccess: billFor },
     );
+  };
 
   const summary = (
     <p>
@@ -80,13 +81,14 @@ function AddTests({ appointment: a }: { appointment: Appointment }) {
     return (
       <div className="space-y-3">
         <AskStep
-          done="Appointment booked!"
+          done={awaitingPayment ? 'Your time is held for you' : 'Appointment booked!'}
+          awaitingPayment={awaitingPayment}
           summary={summary}
           icon={FlaskConical}
           question="Would you also like to book lab tests?"
           hint={`Give your sample at ${a.branch.name} on the day of your visit, and pay for both together.`}
           yesLabel="Yes, add lab tests"
-          noLabel={visit.due ? 'No, go to my bill' : 'No, I’m done'}
+          noLabel={awaitingPayment ? 'No, continue to payment' : visit.due ? 'No, go to my bill' : 'No, I’m done'}
           onYes={() => setStep('pick')}
           onNo={() => bill.go([visit])}
           isPending={bill.isPending}
@@ -96,7 +98,7 @@ function AddTests({ appointment: a }: { appointment: Appointment }) {
     );
   }
 
-  const busy = createOrder.isPending || bill.isPending;
+  const busy = combine.isPending || bill.isPending;
   return (
     <div className="space-y-4 pb-28 lg:pb-0">
       <PageHeader
@@ -148,7 +150,7 @@ function AddTests({ appointment: a }: { appointment: Appointment }) {
         </ul>
       )}
 
-      {createOrder.isError && <Alert tone="error">{getErrorMessage(createOrder.error)}</Alert>}
+      {combine.isError && <Alert tone="error">{getErrorMessage(combine.error)}</Alert>}
       {bill.error && <BillError error={bill.error} />}
 
       <StickyActionBar>

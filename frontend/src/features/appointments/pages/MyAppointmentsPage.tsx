@@ -5,13 +5,15 @@ import { Link, useLocation } from 'react-router';
 import { Pagination } from '@/components/data';
 import { QueryState } from '@/components/feedback';
 import { Alert, Button, buttonStyles, PageHeader, SegmentedTabs } from '@/components/ui';
+import { BookingCard, bookingPath, useMyBookings } from '@/features/combined-booking';
 import { PushPrompt } from '@/features/inbox';
-import { ItemInvoiceButton, PayOnlineButton } from '@/features/payments';
+import { AwaitingPayment, ItemInvoiceButton, PayOnlineButton } from '@/features/payments';
 import { PrescriptionList } from '@/features/teleconsult';
 import { useListParams } from '@/hooks/use-list-params';
 import { getErrorMessage } from '@/lib/api-error';
 import { cn } from '@/lib/cn';
 import { formatDate, formatTimeOfDay } from '@/lib/format';
+import { hospitalToday } from '@/lib/hospital-date';
 import type { Appointment } from '@/types/api';
 
 import { useCancelAppointment, useMyAppointments } from '../api';
@@ -27,6 +29,10 @@ const TABS = [
 ] as const;
 type Tab = (typeof TABS)[number]['value'];
 type Scope = Exclude<Tab, 'prescriptions'>;
+
+/** "today", or "Wed, 16 Dec". */
+const validTill = (date: string) =>
+  date === hospitalToday() ? 'today' : formatDate(date, { weekday: 'short', day: 'numeric', month: 'short' });
 
 /** Older links use "past", for what is now split in two. */
 const tabOf = (value: string): Tab =>
@@ -69,7 +75,11 @@ export function MyAppointmentsPage() {
 
 function AppointmentList({ scope }: { scope: Scope }) {
   const { page, set } = useListParams();
-  const query = useMyAppointments({ page, limit: 10, scope });
+  const upcoming = scope === 'upcoming';
+  // Bookings with lab tests have a card of their own, which stays until both parts are finished.
+  const query = useMyAppointments({ page, limit: 10, scope, ...(upcoming && { standalone: 'true' }) });
+  const combined = useMyBookings({ scope: 'open', page: 1, limit: 50 }, { enabled: upcoming });
+  const bookings = upcoming && page === 1 ? (combined.data?.items ?? []) : [];
   const cancel = useCancelAppointment();
   const justBooked = (useLocation().state as { booked?: boolean } | null)?.booked;
   const [moving, setMoving] = useState<Appointment | null>(null);
@@ -97,9 +107,20 @@ function AppointmentList({ scope }: { scope: Scope }) {
         <PushPrompt text="Get told on this device when your visit is complete and your prescription is ready." />
       )}
 
+      {upcoming && combined.isError && <Alert tone="error">{getErrorMessage(combined.error)}</Alert>}
+      {bookings.length > 0 && (
+        <ul className="grid grid-cols-1 gap-3 xl:grid-cols-2" aria-label="Doctor visits with lab tests">
+          {bookings.map((b) => (
+            <li key={b.id}>
+              <BookingCard booking={b} />
+            </li>
+          ))}
+        </ul>
+      )}
+
       <QueryState
         query={query}
-        isEmpty={(d) => d.items.length === 0}
+        isEmpty={(d) => d.items.length === 0 && bookings.length === 0}
         empty={
           <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
             <span className="flex size-12 items-center justify-center rounded-full bg-slate-100 text-slate-400">
@@ -126,7 +147,55 @@ function AppointmentList({ scope }: { scope: Scope }) {
                   key={a.id}
                   appointment={a}
                   actions={
+                    (a.combinedBookingId && a.status !== 'completed' && (
+                      <div className="flex justify-end">
+                        <Link
+                          to={bookingPath(a.combinedBookingId)}
+                          className={buttonStyles({ variant: 'secondary', size: 'sm' })}
+                        >
+                          View booking with lab tests
+                        </Link>
+                      </div>
+                    )) ||
                     (a.status === 'completed' && <CompletedVisitActions appointment={a} />) ||
+                    (scope === 'upcoming' && a.status === 'pending_payment' && (
+                      <div className="flex flex-wrap items-end justify-between gap-2">
+                        <AwaitingPayment
+                          purpose="appointment"
+                          referenceId={a.id}
+                          amount={a.fee}
+                          holdUntil={a.holdExpiresAt}
+                        />
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="text-red-700 hover:bg-red-50"
+                          isLoading={cancel.isPending && cancel.variables.id === a.id}
+                          onClick={() => onCancel(a.id)}
+                        >
+                          Cancel
+                        </Button>
+                      </div>
+                    )) ||
+                    (scope === 'upcoming' && a.status === 'missed' && a.canReschedule && (
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        {a.paymentStatus === 'unpaid' ? (
+                          <PayOnlineButton
+                            size="sm"
+                            purpose="appointment"
+                            referenceId={a.id}
+                            amount={a.fee}
+                            offlineHint="Or pay at the reception when you come."
+                          />
+                        ) : (
+                          <span className="text-xs text-slate-500">No extra charge for a new time.</span>
+                        )}
+                        <Button size="sm" onClick={() => setMoving(a)}>
+                          <CalendarClock className="size-3.5" aria-hidden="true" />
+                          Reschedule (valid till {validTill(a.validUntil ?? a.checkInUntil ?? a.date)})
+                        </Button>
+                      </div>
+                    )) ||
                     (scope === 'cancelled' && (
                       <div className="flex justify-end">
                         <Link to={rebookPath(a)} className={buttonStyles({ variant: 'secondary', size: 'sm' })}>

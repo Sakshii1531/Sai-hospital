@@ -11,6 +11,7 @@ import {
   BillSchema,
   CheckoutSchema,
   checkoutSchema,
+  completeRefundSchema,
   counterPaymentSchema,
   createBillSchema,
   listPaymentsQuerySchema,
@@ -22,6 +23,7 @@ import {
   paymentIdParamsSchema,
   PaymentConfigSchema,
   PaymentSchema,
+  refundParamsSchema,
   revenueQuerySchema,
   RevenueSchema,
   verifyPaymentSchema,
@@ -158,6 +160,24 @@ export function registerPaymentDocs() {
     request: { body: json(CounterRequest) },
     responses: { 201: successResponse(Payment), 400: errorResponses[400], 409: errorResponses[409] },
   });
+  for (const [action, summary, body] of [
+    ['complete', 'Money handed back for a refund that could not go back online (admin)', completeRefundSchema],
+    ['retry', 'Try a refund the gateway refused again (admin)', undefined],
+  ] as const)
+    registry.registerPath({
+      method: 'post',
+      path: `/payments/{id}/refunds/{refundId}/${action}`,
+      tags,
+      summary,
+      security,
+      request: { params: refundParamsSchema, ...(body && { body: json(body) }) },
+      responses: {
+        200: successResponse(Payment),
+        400: errorResponses[400],
+        404: errorResponses[404],
+        409: errorResponses[409],
+      },
+    });
   registry.registerPath({
     method: 'get',
     path: '/payments/mine',

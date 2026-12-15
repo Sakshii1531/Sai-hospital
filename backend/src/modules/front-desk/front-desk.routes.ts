@@ -6,12 +6,16 @@ import { authenticate, currentUser, requirePermission } from '../../core/middlew
 import { validate } from '../../core/middleware/validate.js';
 import { frontDeskService } from './front-desk.service.js';
 import {
+  deskInvoiceQuerySchema,
+  deskPartsSchema,
   deskPatientQuerySchema,
   deskPaymentSchema,
   deskQuerySchema,
   deskQuoteQuerySchema,
   deskTodayQuerySchema,
   walkInSchema,
+  type DeskPart,
+  type DeskPartsInput,
   type DeskPaymentInput,
   type DeskQuoteQuery,
   type WalkInInput,
@@ -27,7 +31,8 @@ frontDeskRouter.use(authenticate, requirePermission('front_desk.use'));
 const id = (req: Request) => String(req.params.id);
 const branchOf = (req: Request) =>
   frontDeskService.branchFor(currentUser(req), req.query.branchId as string | undefined);
-const onVisit = validate({ params: idParamsSchema, query: deskQuerySchema });
+const onArrival = validate({ params: idParamsSchema, query: deskQuerySchema });
+const onParts = validate({ params: idParamsSchema, query: deskQuerySchema, body: deskPartsSchema });
 
 frontDeskRouter.get(
   '/today',
@@ -62,22 +67,28 @@ frontDeskRouter.post(
   '/walk-ins',
   validate({ query: deskQuerySchema, body: walkInSchema }),
   async (req: Request, res: Response) => {
-    const visit = await frontDeskService.walkIn(
+    const arrival = await frontDeskService.walkIn(
       (await branchOf(req)).id,
       req.body as WalkInInput,
       currentUser(req),
     );
-    sendSuccess(res, visit, { status: 201 });
+    sendSuccess(res, arrival, { status: 201 });
   },
 );
-frontDeskRouter.post('/visits/:id/check-in', onVisit, async (req: Request, res: Response) => {
-  sendSuccess(res, await frontDeskService.checkIn((await branchOf(req)).id, id(req)));
+// `id`: the combined booking's, or that of the visit or lab order.
+frontDeskRouter.get('/arrivals/:id', onArrival, async (req: Request, res: Response) => {
+  sendSuccess(res, await frontDeskService.details((await branchOf(req)).id, id(req)));
 });
-frontDeskRouter.post('/visits/:id/undo-check-in', onVisit, async (req: Request, res: Response) => {
-  sendSuccess(res, await frontDeskService.undoCheckIn((await branchOf(req)).id, id(req)));
+frontDeskRouter.post('/arrivals/:id/check-in', onParts, async (req: Request, res: Response) => {
+  const { id: branchId } = await branchOf(req);
+  sendSuccess(res, await frontDeskService.checkIn(branchId, id(req), req.body as DeskPartsInput));
+});
+frontDeskRouter.post('/arrivals/:id/undo-check-in', onParts, async (req: Request, res: Response) => {
+  const { id: branchId } = await branchOf(req);
+  sendSuccess(res, await frontDeskService.undoCheckIn(branchId, id(req), req.body as DeskPartsInput));
 });
 frontDeskRouter.post(
-  '/visits/:id/payment',
+  '/arrivals/:id/payment',
   validate({ params: idParamsSchema, query: deskQuerySchema, body: deskPaymentSchema }),
   async (req: Request, res: Response) => {
     const { id: branchId } = await branchOf(req);
@@ -87,14 +98,23 @@ frontDeskRouter.post(
     );
   },
 );
-frontDeskRouter.get('/visits/:id/invoice.pdf', onVisit, async (req: Request, res: Response) => {
-  const { fileName, pdf } = await frontDeskService.invoice(
-    (await branchOf(req)).id,
-    id(req),
-    currentUser(req),
-  );
-  res.setHeader('Content-Type', 'application/pdf');
-  res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
-  res.setHeader('Cache-Control', 'private, no-store');
-  res.send(pdf);
+frontDeskRouter.post('/arrivals/:id/refund', onArrival, async (req: Request, res: Response) => {
+  const { id: branchId } = await branchOf(req);
+  sendSuccess(res, await frontDeskService.giveBack(branchId, id(req), currentUser(req)));
 });
+frontDeskRouter.get(
+  '/arrivals/:id/invoice.pdf',
+  validate({ params: idParamsSchema, query: deskInvoiceQuerySchema }),
+  async (req: Request, res: Response) => {
+    const { fileName, pdf } = await frontDeskService.invoice(
+      (await branchOf(req)).id,
+      id(req),
+      req.query.part as DeskPart | undefined,
+      currentUser(req),
+    );
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.send(pdf);
+  },
+);

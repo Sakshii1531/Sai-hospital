@@ -8,7 +8,26 @@ import {
   PAYMENT_METHODS,
   PAYMENT_PURPOSES,
   PAYMENT_RECORD_STATUSES,
+  REFUND_STATUSES,
 } from './payment.model.js';
+
+export const PaymentRefundSchema = z.object({
+  id: z.string(),
+  purpose: z.enum(PAYMENT_PURPOSES),
+  referenceId: z.string(),
+  amount: z.number().int(),
+  /** What was cancelled. */
+  label: z.string(),
+  reason: z.string().optional(),
+  /** done: back with the patient · processing / failed: online · manual: staff hand it back at the hospital. */
+  status: z.enum(REFUND_STATUSES),
+  gatewayRefundId: z.string().optional(),
+  failureReason: z.string().optional(),
+  reference: z.string().optional(),
+  createdAt: z.string(),
+  processedAt: z.string().optional(),
+});
+export type PaymentRefundDto = z.infer<typeof PaymentRefundSchema>;
 
 export const PaymentSchema = z.object({
   id: z.string(),
@@ -24,6 +43,9 @@ export const PaymentSchema = z.object({
   parts: z
     .array(z.object({ purpose: z.enum(BILLABLE_PURPOSES), referenceId: z.string(), amount: z.number().int() }))
     .optional(),
+  /** Given back (or on its way back) for items cancelled after they were paid. */
+  refundedAmount: z.number().int().optional(),
+  refunds: z.array(PaymentRefundSchema).optional(),
   method: z.enum(PAYMENT_METHODS),
   status: z.enum(PAYMENT_RECORD_STATUSES),
   razorpayPaymentId: z.string().optional(),
@@ -76,6 +98,14 @@ export type MockCompleteInput = z.infer<typeof mockCompleteSchema>;
 
 export const paymentIdParamsSchema = z.object({ id: objectIdSchema });
 
+export const refundParamsSchema = z.object({ id: objectIdSchema, refundId: objectIdSchema });
+export type RefundParams = z.infer<typeof refundParamsSchema>;
+
+export const completeRefundSchema = z
+  .object({ /** Cash voucher or bank reference. */ reference: z.string().trim().max(120).optional() })
+  .default({});
+export type CompleteRefundInput = z.infer<typeof completeRefundSchema>;
+
 export const itemInvoiceQuerySchema = itemSchema;
 export type ItemInvoiceQuery = z.infer<typeof itemInvoiceQuerySchema>;
 
@@ -99,8 +129,12 @@ export const PayableSchema = z.object({
   lines: z.array(z.object({ description: z.string(), detail: z.string().optional(), amount: z.number().int() })).optional(),
   /** For a combined bill: each item, so ones still unpaid can be paid on their own. */
   parts: z.array(z.object({ purpose: z.enum(BILLABLE_PURPOSES), ...payableFields })).optional(),
-  /** Only payable online (video consultations): no "pay at the counter" option. */
+  /** Only payable online (video consultations, app bookings waiting for their payment): not at the counter. */
   onlineOnly: z.boolean().optional(),
+  /** An app booking waiting for this payment is held until then (ISO time), and let go after. */
+  holdUntil: z.string().optional(),
+  /** A video consultation: the app lists it under Video consultations. */
+  video: z.boolean().optional(),
 });
 export type PayableDto = z.infer<typeof PayableSchema>;
 
@@ -142,6 +176,8 @@ export const listPaymentsQuerySchema = paginationQuerySchema.extend({
   purpose: z.enum(PAYMENT_PURPOSES).optional(),
   method: z.enum(PAYMENT_METHODS).optional(),
   status: z.enum(PAYMENT_RECORD_STATUSES).optional(),
+  /** open: payments with a refund staff still have to see to (give back, or retry). */
+  refunds: z.enum(['open']).optional(),
   search: z.string().trim().min(1).max(50).optional(),
   ...dateRange,
 }).refine(isDateRange, dateRangeIssue);

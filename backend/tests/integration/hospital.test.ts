@@ -7,6 +7,7 @@ import { hashPassword } from '../../src/modules/auth/password.js';
 import { AppointmentModel } from '../../src/modules/appointments/appointment.model.js';
 import { UserModel } from '../../src/modules/users/user.model.js';
 import { signIn } from '../helpers/auth.js';
+import { payInApp } from '../helpers/pay.js';
 import { useTestDatabase } from '../helpers/db.js';
 
 vi.mock('../../src/modules/notifications/index.js', () => ({
@@ -269,12 +270,35 @@ describe('hospital setup and booking', () => {
       '09:40',
     ]);
 
+    // Booked in the app: the slot is held while the patient pays online, and nothing is confirmed yet.
     const booked = await request(app)
       .post('/api/v1/appointments')
       .set(as(patient.token))
       .send({ doctorId, date, time: '09:20' })
       .expect(201);
-    expect(booked.body.data).toMatchObject({ time: '09:20', token: 1, fee: 800, status: 'booked' });
+    expect(booked.body.data).toMatchObject({
+      time: '09:20',
+      token: 1,
+      fee: 800,
+      status: 'pending_payment',
+      paymentStatus: 'unpaid',
+    });
+    const holdFor = Date.parse(booked.body.data.holdExpiresAt) - Date.now();
+    expect(holdFor).toBeGreaterThan(14 * 60_000);
+    expect(holdFor).toBeLessThanOrEqual(15 * 60_000);
+    // Not at the counter: only the online payment confirms it.
+    await request(app)
+      .post('/api/v1/payments/counter')
+      .set(as(admin))
+      .send({ purpose: 'appointment', referenceId: booked.body.data.id, method: 'cash' })
+      .expect(400);
+    await payInApp(app, patient.token, 'appointment', booked.body.data.id);
+    const confirmed = await request(app)
+      .get(`/api/v1/appointments/${booked.body.data.id}`)
+      .set(as(patient.token))
+      .expect(200);
+    expect(confirmed.body.data).toMatchObject({ status: 'booked', paymentStatus: 'paid' });
+    expect(confirmed.body.data.holdExpiresAt).toBeUndefined();
 
     const other = await tokenFor('patient', 'second@example.com');
     await request(app)
@@ -299,7 +323,7 @@ describe('hospital setup and booking', () => {
     await request(app).get(`/api/v1/appointments/${booked.body.data.id}`).set(as(other.token)).expect(404);
   });
 
-  it('frees the slot when a patient cancels', async () => {
+  it('frees the slot when a patient cancels before paying', async () => {
     const date = daysFromToday(2);
     const booked = await request(app)
       .post('/api/v1/appointments')
@@ -324,13 +348,15 @@ describe('hospital setup and booking', () => {
       tokenFor('patient', 'p3@example.com'),
     ]);
     const tomorrow = daysFromToday(1);
-    const bookAs = (token: string, time: string) =>
-      request(app)
+    const bookAs = async (token: string, time: string) => {
+      const { body } = await request(app)
         .post('/api/v1/appointments')
         .set(as(token))
         .send({ doctorId, date: tomorrow, time })
-        .expect(201)
-        .then((r) => r.body.data.id as string);
+        .expect(201);
+      await payInApp(app, token, 'appointment', body.data.id);
+      return body.data.id as string;
+    };
     const first = await bookAs(others[0]!.token, '09:00');
     const second = await bookAs(others[1]!.token, '09:20');
     const mine = await bookAs(patient.token, '09:40');
@@ -343,8 +369,8 @@ describe('hospital setup and booking', () => {
     expect(upcoming.body.data).toMatchObject({ phase: 'upcoming', ahead: null, nowServingToken: null });
     await request(app).post(`/api/v1/appointments/${first}/call`).set(as(admin)).expect(400);
 
-    // Move the day to today, the slots 45 minutes ago onwards
-    const base = Date.now() - 45 * 60_000;
+    // Move the day to today, the slots from 2 minutes from now (nobody late yet)
+    const base = Date.now() + 2 * 60_000;
     for (const [i, id] of [first, second, mine].entries()) {
       const startsAt = new Date(base + i * 20 * 60_000);
       await AppointmentModel.updateOne(
@@ -368,10 +394,11 @@ describe('hospital setup and booking', () => {
     expect(called.body.data.calledAt).toBeDefined();
     status = await queueOf(mine);
     expect(status).toMatchObject({ phase: 'waiting', ahead: 1, nowServingToken: called.body.data.token });
-    // One ahead + one with the doctor, 20 minutes each: about 40 minutes from now
+    // One ahead + one with the doctor, 20 minutes each: about 40 minutes, but not before my 42-minute slot
     const wait = Date.parse(status.expectedAt) - Date.now();
-    expect(wait).toBeGreaterThan(38 * 60_000);
-    expect(wait).toBeLessThan(41 * 60_000);
+    expect(wait).toBeGreaterThan(40 * 60_000);
+    expect(wait).toBeLessThan(43 * 60_000);
+    expect(status.checkInBy).toBe(new Date(base + 40 * 60_000 + 15 * 60_000).toISOString());
     expect((await queueOf(first, others[0]!.token)).phase).toBe('your_turn');
 
     // The board: who's in, who's next (only checked-in patients can be called next)
@@ -422,15 +449,34 @@ describe('hospital setup and booking', () => {
   it('reschedules a visit to a free slot, keeping its fee, up to the patient limit', async () => {
     const day1 = daysFromToday(1);
     const day2 = daysFromToday(2);
-    const book = (token: string, date: string, time: string) =>
-      request(app).post('/api/v1/appointments').set(as(token)).send({ doctorId, date, time });
+    /** Booked in the app and paid. */
+    const book = async (token: string, date: string, time: string) => {
+      const { body } = await request(app)
+        .post('/api/v1/appointments')
+        .set(as(token))
+        .send({ doctorId, date, time })
+        .expect(201);
+      await payInApp(app, token, 'appointment', body.data.id);
+      return (await request(app).get(`/api/v1/appointments/${body.data.id}`).set(as(token)).expect(200)).body.data;
+    };
     const move = (token: string, id: string, date: string, time: string) =>
       request(app).post(`/api/v1/appointments/${id}/reschedule`).set(as(token)).send({ date, time });
 
-    const visit = (await book(patient.token, day1, '09:00').expect(201)).body.data;
+    // Not paid yet: nothing to move.
+    const unpaid = (
+      await request(app)
+        .post('/api/v1/appointments')
+        .set(as(patient.token))
+        .send({ doctorId, date: day2, time: '09:40' })
+        .expect(201)
+    ).body.data;
+    expect((await move(patient.token, unpaid.id, day2, '09:00').expect(400)).body.error.message).toMatch(/Pay/);
+    await request(app).post(`/api/v1/appointments/${unpaid.id}/cancel`).set(as(patient.token)).expect(200);
+
+    const visit = await book(patient.token, day1, '09:00');
     expect(visit).toMatchObject({ rescheduleCount: 0, canReschedule: true });
     const other = await tokenFor('patient', 'second@example.com');
-    await book(other.token, day1, '09:20').expect(201);
+    await book(other.token, day1, '09:20');
 
     // Not onto a taken slot, the same slot, or a time the doctor isn't in; not someone else's visit
     await move(patient.token, visit.id, day1, '09:20').expect(409);
@@ -462,8 +508,13 @@ describe('hospital setup and booking', () => {
     const byDesk = await move(admin, visit.id, day2, '09:20').expect(200);
     expect(byDesk.body.data).toMatchObject({ time: '09:20', rescheduleCount: 3 });
 
-    // Cancelled visits can't be moved
-    await request(app).post(`/api/v1/appointments/${visit.id}/cancel`).set(as(patient.token)).expect(200);
+    // Paid: the patient can't cancel it themselves; once the hospital has, it can't be moved
+    await request(app).post(`/api/v1/appointments/${visit.id}/cancel`).set(as(patient.token)).expect(400);
+    await request(app)
+      .patch(`/api/v1/appointments/${visit.id}/status`)
+      .set(as(admin))
+      .send({ status: 'cancelled' })
+      .expect(200);
     await move(admin, visit.id, day2, '09:40').expect(400);
   });
 
@@ -493,20 +544,26 @@ describe('hospital setup and booking', () => {
       /after the appointment time/,
     );
 
-    // The appointment time arrives (moved to an hour ago today)
+    // The appointment time arrives (moved to 5 minutes ago today: still in the grace minutes)
     const moveTo = (appointmentId: string, date: string, startsAt: Date) =>
       AppointmentModel.updateOne(
         { _id: appointmentId },
         { date, startsAt, endsAt: new Date(startsAt.getTime() + 15 * 60_000) },
       );
-    await moveTo(id, hospitalToday(), new Date(Date.now() - 60 * 60_000));
+    await moveTo(id, hospitalToday(), new Date(Date.now() - 5 * 60_000));
 
-    // Marked no-show, then the patient turns up late: undo, check in, complete
-    await setStatus(id, 'no_show').expect(200);
-    await setStatus(id, 'checked_in').expect(400);
-    const undone = await setStatus(id, 'booked').expect(200);
-    expect(undone.body.data.status).toBe('booked');
-    await setStatus(id, 'checked_in').expect(200);
+    // "Did not come" (its older name too) marks it missed: the slot is let go, the booking stays usable
+    const marked = (await setStatus(id, 'no_show').expect(200)).body.data;
+    expect(marked).toMatchObject({ status: 'missed', validUntil: hospitalToday(), checkInUntil: hospitalToday() });
+    expect(marked.missedAt).toBeDefined();
+    expect(await AppointmentModel.findById(id).lean()).toMatchObject({ holdsSlot: false });
+    await setStatus(id, 'missed').expect(400); // already
+    await setStatus(id, 'booked').expect(400); // not "undone": they check in when they come
+    await setStatus(id, 'completed').expect(400);
+    // The patient turns up: a walk-in into today's queue, then done
+    const walkedIn = (await setStatus(id, 'checked_in').expect(200)).body.data;
+    expect(walkedIn).toMatchObject({ status: 'checked_in', date: hospitalToday() });
+    expect(Date.now() - Date.parse(walkedIn.startsAt)).toBeLessThan(60_000);
     await setStatus(id, 'completed').expect(200);
 
     const list = await request(app)
@@ -515,15 +572,20 @@ describe('hospital setup and booking', () => {
       .expect(200);
     expect(list.body.meta.total).toBe(1);
 
-    // A no-show from an earlier day can no longer be undone
+    // Not checked in on an earlier day, valid on that day only (the default): expired by itself
     const other = await request(app)
       .post('/api/v1/appointments')
       .set(as(admin))
       .send({ doctorId, date, time: '09:00', patientId: patient.id })
       .expect(201);
     await moveTo(other.body.data.id, daysFromToday(-1), new Date(Date.now() - 26 * 60 * 60_000));
-    await setStatus(other.body.data.id, 'no_show').expect(200);
-    await setStatus(other.body.data.id, 'booked').expect(400);
+    const gone = await request(app).get(`/api/v1/appointments/${other.body.data.id}`).set(as(admin)).expect(200);
+    expect(gone.body.data).toMatchObject({ status: 'expired', canReschedule: false });
+    expect((await setStatus(other.body.data.id, 'checked_in').expect(400)).body.error.message).toMatch(
+      /expired .* book a new appointment/,
+    );
+    await setStatus(other.body.data.id, 'no_show').expect(400);
+    await setStatus(other.body.data.id, 'cancelled').expect(400);
   });
 
   it('keeps a missed booking valid for the set days, lists it to call, and queues a late check-in today', async () => {
@@ -545,13 +607,10 @@ describe('hospital setup and booking', () => {
       request(app).patch(`/api/v1/appointments/${id}/status`).set(as(admin)).send({ status });
     const missed = () => request(app).get('/api/v1/appointments/missed').set(as(admin)).expect(200);
 
-    const late = (await book('09:00')).body.data.id;
-    const expired = (await book('09:20')).body.data.id;
-    await backdate(late, 2);
-    await backdate(expired, 3);
-
-    // Default: check-in on the appointment day only, nothing to call back
-    expect((await setStatus(late, 'checked_in').expect(400)).body.error.message).toMatch(
+    // Default: valid on the appointment day only. Missed yesterday: expired, nothing to call back
+    const yesterday = (await book('09:40')).body.data.id;
+    await backdate(yesterday, 1);
+    expect((await setStatus(yesterday, 'checked_in').expect(400)).body.error.message).toMatch(
       /book a new appointment/,
     );
     expect((await missed()).body.data).toMatchObject({ total: 0, validityDays: 0 });
@@ -574,15 +633,40 @@ describe('hospital setup and booking', () => {
       .expect(200);
     expect(saved.body.data.appointmentValidityDays).toBe(2);
 
-    // The front desk sees who to call; the patient still sees the visit as upcoming
+    // A setting changed later doesn't bring an expired booking back
+    await setStatus(yesterday, 'checked_in').expect(400);
+
+    // Missed 2 and 3 days ago, under the 2-day rule
+    const late = (await book('09:00')).body.data.id;
+    const expired = (await book('09:20')).body.data.id;
+    await backdate(late, 2);
+    await backdate(expired, 3);
+
+    // The front desk sees who to call; the patient still sees the visit as upcoming, missed
     const list = (await missed()).body.data;
     expect(list).toMatchObject({ total: 1, validityDays: 2 });
-    expect(list.items[0]).toMatchObject({ id: late, checkInUntil: hospitalToday() });
+    expect(list.items[0]).toMatchObject({
+      id: late,
+      status: 'missed',
+      checkInUntil: hospitalToday(),
+      validUntil: hospitalToday(),
+    });
     const mine = await request(app)
       .get('/api/v1/appointments/mine?scope=upcoming')
       .set(as(patient.token))
       .expect(200);
     expect(mine.body.data.map((a: { id: string }) => a.id)).toEqual([late]);
+    expect(mine.body.data[0]).toMatchObject({ status: 'missed', canReschedule: true });
+    const closed = await request(app)
+      .get('/api/v1/appointments/mine?scope=cancelled')
+      .set(as(patient.token))
+      .expect(200);
+    expect(closed.body.data.map((a: { id: string; status: string }) => [a.id, a.status])).toEqual(
+      expect.arrayContaining([
+        [yesterday, 'expired'],
+        [expired, 'expired'],
+      ]),
+    );
 
     // Called the patient: off the list
     const called = await request(app)

@@ -1,14 +1,14 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { http } from '@/lib/api-client';
 import { ApiError } from '@/lib/api-error';
 import { useAuthStore } from '@/stores/auth-store';
 import { renderWithProviders } from '@/test/render';
-import type { DeskVisit } from '@/types/api';
+import type { DeskArrival, DeskLab, DeskVisit } from '@/types/api';
 
-import { completeMobile } from '../desk';
+import { completeMobile, inTab } from '../desk';
 import { FrontDeskPage } from './FrontDeskPage';
 
 const ref = (name: string) => ({ id: name, name });
@@ -31,9 +31,40 @@ const visit = (token: number, o: Partial<DeskVisit> = {}): DeskVisit => ({
   canUndoCheckIn: false,
   ...o,
 });
-const waiting: Partial<DeskVisit> = { state: 'waiting', canCheckIn: false, canUndoCheckIn: true };
+const lab = (o: Partial<DeskLab> = {}): DeskLab => ({
+  id: 'l1',
+  orderNo: 'LAB-261214-7KQ2XA',
+  tests: 2,
+  fastingHours: 10,
+  date: '2026-12-14',
+  state: 'expected',
+  total: 900,
+  payment: 'unpaid',
+  canCheckIn: true,
+  early: false,
+  canUndoCheckIn: false,
+  ...o,
+});
+const here = { state: 'waiting' as const, canCheckIn: false, canUndoCheckIn: true };
+const unpaid = (part?: { payment: string }, amount = 0) => (part?.payment === 'unpaid' ? amount : 0);
+/** One row of the list, with the fields the server derives from the parts. */
+const arrival = (id: number, v?: DeskVisit, l?: DeskLab, o: Partial<DeskArrival> = {}): DeskArrival => ({
+  id: `a${id}`,
+  kind: v && l ? 'combined' : v ? 'visit' : 'lab',
+  bookingNo: v && l ? `BK-0000000${id}` : (v?.bookingNo ?? l!.orderNo),
+  name: `Patient ${id}`,
+  phone: `987654321${id}`,
+  state: [v?.state, l?.state].includes('waiting') ? 'here' : v?.state === 'done' ? 'done' : 'expected',
+  partlyDone: false,
+  ...(v && { visit: v }),
+  ...(l && { lab: l }),
+  due: unpaid(v, v?.fee) + unpaid(l, l?.total),
+  refundDue: 0,
+  canCheckIn: Boolean(v?.canCheckIn || l?.canCheckIn),
+  ...o,
+});
 
-let visits: DeskVisit[];
+let arrivals: DeskArrival[];
 let patient: unknown;
 const get = vi.fn();
 beforeEach(() => {
@@ -44,7 +75,11 @@ beforeEach(() => {
     removeEventListener: vi.fn(),
   }));
   useAuthStore.setState({ access: { role: null, permissions: ['front_desk.use'] } });
-  visits = [visit(1), visit(2, waiting), visit(3, { state: 'done', canCheckIn: false, payment: 'paid' })];
+  arrivals = [
+    arrival(1, visit(1)),
+    arrival(2, visit(2, here)),
+    arrival(3, visit(3, { state: 'done', canCheckIn: false, payment: 'paid' })),
+  ];
   patient = null;
   get.mockReset().mockImplementation((url: string) =>
     Promise.resolve(
@@ -52,8 +87,8 @@ beforeEach(() => {
         '/front-desk/today': {
           branch: ref('Main'),
           date: '2026-12-14',
-          summary: { total: 3, expected: 1, waiting: 1, withDoctor: 0, done: 1, unpaid: 2 },
-          visits,
+          summary: { total: 3, expected: 1, waiting: 1, atLab: 0, withDoctor: 0, done: 1, unpaid: 2 },
+          arrivals,
         },
         '/front-desk/doctors': [
           {
@@ -75,24 +110,176 @@ beforeEach(() => {
 });
 
 it('checks a patient in with one click, then offers to take the fee', async () => {
-  const post = vi.spyOn(http, 'post').mockResolvedValue(visit(1, waiting) as never);
+  const post = vi.spyOn(http, 'post').mockResolvedValue(arrival(1, visit(1, here)) as never);
   renderWithProviders(<FrontDeskPage />);
 
   // Who hasn't arrived comes first; the others are in their own tabs.
   expect(await screen.findByText('Patient 1')).toBeInTheDocument();
   expect(screen.queryByText('Patient 2')).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Check in Patient 1' }));
-  expect(post).toHaveBeenCalledWith('/front-desk/visits/v1/check-in', undefined, expect.anything());
+  expect(post).toHaveBeenCalledWith('/front-desk/arrivals/a1/check-in', {}, expect.anything());
 
-  const note = within((await screen.findByText(/is checked in and now in/)).closest('[role=status]')!);
-  expect(note.getByText(/The fee is still to be paid/)).toBeInTheDocument();
+  const note = within((await screen.findByText(/is checked in\./)).closest('[role=status]')!);
+  expect(note.getByText(/Token 1 in Dr. Asha Rao's queue.*₹500 is still to be paid/)).toBeInTheDocument();
   expect(note.getByRole('button', { name: 'Undo' })).toBeInTheDocument();
   await userEvent.click(note.getByRole('button', { name: /Collect/ }));
   await userEvent.click(screen.getByRole('radio', { name: 'UPI' }));
   await userEvent.click(screen.getByRole('button', { name: /Mark .*500 as paid/ }));
   await waitFor(() =>
-    expect(post).toHaveBeenCalledWith('/front-desk/visits/v1/payment', { method: 'upi' }, expect.anything()),
+    expect(post).toHaveBeenCalledWith(
+      '/front-desk/arrivals/a1/payment',
+      { method: 'upi' },
+      expect.anything(),
+    ),
   );
+});
+
+it('shows the details of a booking, and checks in from there', async () => {
+  const listed = get.getMockImplementation()!;
+  get.mockImplementation((url: string) =>
+    url === '/front-desk/arrivals/a1'
+      ? Promise.resolve({
+          ...arrival(1, visit(1, { payment: 'paid' }), lab({ tests: 1 }), { bookedUnder: 'Ravi Rao' }),
+          branch: ref('Main'),
+          relation: 'child',
+          gender: 'female',
+          visitDetails: {
+            endsAt: '2026-12-14T04:50:00.000Z',
+            baseFee: 600,
+            discount: 100,
+            paid: {
+              method: 'cash',
+              at: '2026-12-14T04:00:00.000Z',
+              invoiceNo: 'INV/26-27/0001',
+              takenBy: 'Riya',
+              together: false,
+            },
+            bookedBy: 'patient',
+            createdAt: '2026-12-13T04:30:00.000Z',
+            rescheduleCount: 0,
+          },
+          labDetails: {
+            subtotal: 900,
+            discount: 0,
+            bookedBy: 'patient',
+            createdAt: '2026-12-13T04:30:00.000Z',
+          },
+          refunds: [
+            {
+              id: 'r1',
+              label: 'Lipid profile (cancelled)',
+              amount: 400,
+              status: 'manual',
+              method: 'cash',
+              createdAt: '2026-12-13T05:30:00.000Z',
+            },
+          ],
+        })
+      : listed(url),
+  );
+  const post = vi.spyOn(http, 'post').mockResolvedValue(arrival(1, visit(1, here)) as never);
+  renderWithProviders(<FrontDeskPage />);
+  await userEvent.click(await screen.findByRole('button', { name: 'View details of Patient 1' }));
+  const dialog = within(screen.getByRole('dialog', { name: 'Booking details' }));
+  expect(await dialog.findByText(/taken by Riya/)).toBeInTheDocument();
+  expect(dialog.getByText('Invoice INV/26-27/0001')).toBeInTheDocument();
+  expect(dialog.getByText(/Child/)).toBeInTheDocument();
+  expect(dialog.getByText('1 lab test')).toBeInTheDocument();
+  expect(dialog.getByText('To give back')).toBeInTheDocument();
+  expect(dialog.getByText('Not given: email, date of birth')).toBeInTheDocument();
+  await userEvent.click(dialog.getByRole('button', { name: 'Check in' }));
+  expect(post).toHaveBeenCalledWith('/front-desk/arrivals/a1/check-in', {}, expect.anything());
+  expect(await screen.findByText(/is checked in\./)).toBeInTheDocument();
+});
+
+describe('a doctor visit and lab tests in one booking', () => {
+  const atBoth = () => arrival(5, visit(5, here), lab({ ...here, ticketNo: 3 }));
+  beforeEach(() => {
+    arrivals = [arrival(5, visit(5), lab())];
+  });
+
+  it('is one card, checked in once for the doctor and the lab', async () => {
+    const post = vi.spyOn(http, 'post').mockResolvedValue(atBoth() as never);
+    renderWithProviders(<FrontDeskPage />);
+    expect(await screen.findAllByText('Patient 5')).toHaveLength(1);
+    expect(screen.getByText('2 lab tests')).toBeInTheDocument();
+    expect(screen.getByText(/10 h fasting/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Check in Patient 5' }));
+    expect(post).toHaveBeenCalledWith('/front-desk/arrivals/a5/check-in', {}, expect.anything());
+    const note = within((await screen.findByText(/is checked in\./)).closest('[role=status]')!);
+    expect(note.getByText(/Token 5 in .* queue · Lab ticket 3 for 2 lab tests/)).toBeInTheDocument();
+    await userEvent.click(note.getByRole('button', { name: 'Undo' }));
+    expect(post).toHaveBeenLastCalledWith(
+      '/front-desk/arrivals/a5/undo-check-in',
+      { parts: ['visit', 'lab'] },
+      expect.anything(),
+    );
+  });
+
+  it('can be checked in for one part only, and undone alone', async () => {
+    const post = vi
+      .spyOn(http, 'post')
+      .mockResolvedValue(arrival(5, visit(5), lab({ ...here, ticketNo: 3 })) as never);
+    renderWithProviders(<FrontDeskPage />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Check in Patient 5 for the lab only' }));
+    expect(post).toHaveBeenCalledWith(
+      '/front-desk/arrivals/a5/check-in',
+      { parts: ['lab'] },
+      expect.anything(),
+    );
+    const note = within((await screen.findByText(/is checked in\./)).closest('[role=status]')!);
+    expect(note.queryByText(/queue/)).not.toBeInTheDocument();
+    await userEvent.click(note.getByRole('button', { name: 'Undo' }));
+    expect(post).toHaveBeenLastCalledWith(
+      '/front-desk/arrivals/a5/undo-check-in',
+      { parts: ['lab'] },
+      expect.anything(),
+    );
+  });
+
+  it('takes the money for everything, or for one part', async () => {
+    const post = vi
+      .spyOn(http, 'post')
+      .mockResolvedValue(arrival(5, visit(5), lab({ payment: 'paid' })) as never);
+    renderWithProviders(<FrontDeskPage />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Collect ₹1,400 from Patient 5' }));
+    expect(screen.getByRole('button', { name: 'Mark ₹1,400 as paid' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('radio', { name: /2 lab tests/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Mark ₹900 as paid' }));
+    await waitFor(() =>
+      expect(post).toHaveBeenCalledWith(
+        '/front-desk/arrivals/a5/payment',
+        { method: 'cash', parts: ['lab'] },
+        expect.anything(),
+      ),
+    );
+    expect(await screen.findByText(/paid ₹900\. ₹500 is still to be paid/)).toBeInTheDocument();
+  });
+
+  it('records cash handed back, once confirmed', async () => {
+    arrivals = [arrival(5, visit(5), lab(), { refundDue: 400 })];
+    const post = vi.spyOn(http, 'post').mockResolvedValue(arrival(5, visit(5), lab()) as never);
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+    renderWithProviders(<FrontDeskPage />);
+    const button = await screen.findByRole('button', { name: 'Give ₹400 back to Patient 5' });
+    await userEvent.click(button);
+    expect(post).not.toHaveBeenCalled();
+    await userEvent.click(button);
+    expect(confirm).toHaveBeenCalledTimes(2);
+    expect(await screen.findByText(/got ₹400 back/)).toBeInTheDocument();
+    expect(post).toHaveBeenCalledWith('/front-desk/arrivals/a5/refund', undefined, expect.anything());
+  });
+});
+
+it('puts a booking in the list its parts call for', () => {
+  const place = (state: DeskArrival['state'], partlyDone: boolean, canCheckIn: boolean) =>
+    (['arriving', 'in', 'done'] as const).filter((tab) => inTab(tab, { state, partlyDone, canCheckIn }));
+  expect(place('here', false, true)).toEqual(['in']);
+  expect(place('expected', false, true)).toEqual(['arriving']);
+  // Seen by the doctor; the sample is still to be given today, or only on a later day.
+  expect(place('expected', true, true)).toEqual(['arriving']);
+  expect(place('expected', true, false)).toEqual(['done']);
+  expect(place('cancelled', false, false)).toEqual(['done']);
 });
 
 it('searches every list at once', async () => {
@@ -109,7 +296,9 @@ it('searches every list at once', async () => {
 });
 
 it('books a new walk-in: name, doctor, next free time and cash', async () => {
-  const post = vi.spyOn(http, 'post').mockResolvedValue(visit(4, { ...waiting, payment: 'paid' }) as never);
+  const post = vi
+    .spyOn(http, 'post')
+    .mockResolvedValue(arrival(4, visit(4, { ...here, payment: 'paid' })) as never);
   renderWithProviders(<FrontDeskPage />);
   await screen.findByText('Patient 1');
   await userEvent.click(screen.getByRole('button', { name: 'New walk-in' }));
@@ -141,12 +330,12 @@ it('books a new walk-in: name, doctor, next free time and cash', async () => {
       expect.anything(),
     ),
   );
-  expect(await screen.findByText('Token 4: Patient 4')).toBeInTheDocument();
+  expect(await screen.findByText(/Token 4 in Dr. Asha Rao's queue. ₹500 received/)).toBeInTheDocument();
 });
 
 it('knows a registered patient and their family', async () => {
   patient = { id: 'p1', name: 'Asha Rao', family: [{ id: 'm1', name: 'Mini Rao', relation: 'child' }] };
-  const post = vi.spyOn(http, 'post').mockResolvedValue(visit(4, waiting) as never);
+  const post = vi.spyOn(http, 'post').mockResolvedValue(arrival(4, visit(4, here)) as never);
   renderWithProviders(<FrontDeskPage />);
   await screen.findByText('Patient 1');
   await userEvent.click(screen.getByRole('button', { name: 'New walk-in' }));

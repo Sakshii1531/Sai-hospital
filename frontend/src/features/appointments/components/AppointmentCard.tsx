@@ -1,6 +1,7 @@
 import { CalendarClock, Clock, Gift, Hash, History, MapPin, Stethoscope, Ticket } from 'lucide-react';
 import type { ReactNode } from 'react';
 
+import { BookingQrButton } from '@/components/booking-qr/BookingQr';
 import { ItemPaymentBadge } from '@/features/payments';
 import { ForMemberTag } from '@/features/family';
 import { cn } from '@/lib/cn';
@@ -26,10 +27,12 @@ export function AppointmentCard({
   actions?: ReactNode;
 }) {
   const live = useLiveVisit(a);
-  const inactive = a.status === 'cancelled' || a.status === 'no_show';
-  // Missed the day, but the hospital keeps bookings valid for a few days: they can still come.
+  const inactive = a.status === 'cancelled' || a.status === 'no_show' || a.status === 'expired';
+  // Missed, but the hospital keeps bookings valid for a few days: a new time, or a walk-in.
   const today = hospitalToday();
-  const missedButValid = a.status === 'booked' && a.date < today && a.checkInUntil && a.checkInUntil >= today;
+  const validUntil = live.status === 'missed' ? (a.checkInUntil ?? a.validUntil) : undefined;
+  const validDay = (date: string) =>
+    date === today ? 'today' : formatDate(date, { weekday: 'short', day: 'numeric', month: 'short' });
   return (
     <article className="overflow-hidden rounded-xl border border-slate-200 bg-white">
       <div className="flex gap-3.5 p-4 sm:p-5">
@@ -87,14 +90,28 @@ export function AppointmentCard({
             </div>
           </dl>
 
-          {missedButValid && (
+          {live.status === 'missed' && (
             <p className="flex items-start gap-1.5 rounded-md bg-amber-50 px-2.5 py-1.5 text-xs text-amber-800">
               <CalendarClock className="mt-px size-3.5 shrink-0" aria-hidden="true" />
-              You missed this appointment. Your booking is still valid until{' '}
-              {a.checkInUntil === today
-                ? 'today'
-                : formatDate(a.checkInUntil!, { weekday: 'short', day: 'numeric', month: 'short' })}
-              : visit the hospital and check in at the front desk to join the doctor&apos;s queue.
+              <span>
+                You missed this appointment, so its time was given to others.
+                {validUntil ? (
+                  <>
+                    {' '}
+                    Your booking is valid till <strong className="font-semibold">{validDay(validUntil)}</strong>: pick
+                    a new time at no extra charge, or walk in and check in at the reception to join that day&apos;s
+                    queue.
+                  </>
+                ) : (
+                  ' Your booking details are being updated.'
+                )}
+              </span>
+            </p>
+          )}
+          {a.status === 'expired' && (
+            <p className="flex items-center gap-1.5 text-xs text-slate-500">
+              <History className="size-3.5" aria-hidden="true" />
+              Missed, and not used{a.validUntil ? ` by ${validDay(a.validUntil)}` : ''}: this booking has expired.
             </p>
           )}
 
@@ -131,6 +148,10 @@ export function AppointmentCard({
               </span>
             )}
             {!inactive && a.fee > 0 && <ItemPaymentBadge status={a.paymentStatus} />}
+            {/* One booked with lab tests is checked in with that booking's own code. */}
+            {(a.status === 'booked' || a.status === 'missed') && a.mode !== 'video' && !a.combinedBookingId && (
+              <BookingQrButton bookingNo={a.bookingNo} className="ml-auto" />
+            )}
           </div>
         </div>
       </div>

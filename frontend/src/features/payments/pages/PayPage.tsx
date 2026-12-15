@@ -1,20 +1,21 @@
-import { CheckCircle2, CreditCard, Landmark, ShieldCheck, Smartphone, Wallet } from 'lucide-react';
+import { CheckCircle2, Clock3, CreditCard, Landmark, ShieldCheck, Smartphone } from 'lucide-react';
 import { Link, Navigate, useLocation, useParams } from 'react-router';
 
 import { QueryState } from '@/components/feedback';
 import { Alert, Button, buttonStyles } from '@/components/ui';
 import { getErrorMessage } from '@/lib/api-error';
 import { cn } from '@/lib/cn';
-import { formatCurrency } from '@/lib/format';
+import { clockTime, formatCurrency } from '@/lib/format';
 import type { PaymentPurpose } from '@/types/api';
 
 import { usePayable, usePaymentConfig, usePayOnline } from '../api';
 import { isPaymentPurpose, PAYABLE_PAGES, payPath } from '../payable-pages';
 
 /**
- * "How would you like to pay?" for one of the patient's items: right after booking a visit, or from
- * "Pay" on an unpaid item. Pay online now (Razorpay, or the test gateway in development) or at
- * the hospital.
+ * Paying for one of the patient's items online (Razorpay, or the test gateway in development): right
+ * after booking, or from "Pay" on an unpaid item. A booking made in the app is confirmed by this
+ * payment, and its time is held only until `holdUntil`. Bookings made before that rule (confirmed,
+ * unpaid) can still be paid at the reception, which the screen mentions; it offers no "pay later".
  */
 export function PayPage() {
   const { purpose, referenceId } = useParams();
@@ -24,29 +25,53 @@ export function PayPage() {
 
 function PayScreen({ purpose, referenceId }: { purpose: PaymentPurpose; referenceId: string }) {
   // `booked`: true after a doctor booking, or the heading to show (e.g. "Lab tests ordered!").
-  const booked = (useLocation().state as { booked?: boolean | string } | null)?.booked;
+  // `back`: the booking this bill is for.
+  const { booked, back } = (useLocation().state as { booked?: boolean | string; back?: string } | null) ?? {};
   const justBooked = Boolean(booked);
   const page = PAYABLE_PAGES[purpose];
   const payable = usePayable({ purpose, referenceId });
   const config = usePaymentConfig();
   const pay = usePayOnline();
 
+  // Waiting for this payment: held until then, confirmed by it.
+  const holdUntil = payable.data?.payable ? payable.data.holdUntil : undefined;
+
   return (
     <div className="mx-auto max-w-lg space-y-4">
-      {justBooked && (
-        <div className="flex items-center gap-3 rounded-2xl bg-emerald-50 p-4 ring-1 ring-emerald-200/70">
-          <CheckCircle2 className="size-9 shrink-0 text-emerald-600" aria-hidden="true" />
+      {holdUntil ? (
+        <div
+          className="flex items-center gap-3 rounded-2xl bg-amber-50 p-4 ring-1 ring-amber-200/70"
+          role="status"
+        >
+          <Clock3 className="size-9 shrink-0 text-amber-600" aria-hidden="true" />
           <div>
-            <h1 className="font-semibold text-emerald-900">
-              {typeof booked === 'string' ? booked : 'Appointment booked!'}
+            <h1 className="font-semibold text-amber-900">
+              Pay by {clockTime(holdUntil)} to confirm your booking
             </h1>
-            <p className="text-sm text-emerald-800">
-              {purpose === 'combined'
-                ? 'Here is the total bill for your visit and tests.'
-                : 'Pay now to skip the queue at the reception.'}
+            <p className="text-sm text-amber-800">
+              {justBooked ? 'Your time is held for you until then. ' : ''}
+              Bookings in the app are confirmed once paid online. If it isn&apos;t paid by then, the booking is
+              released.
             </p>
           </div>
         </div>
+      ) : (
+        justBooked &&
+        payable.data && (
+          <div className="flex items-center gap-3 rounded-2xl bg-emerald-50 p-4 ring-1 ring-emerald-200/70">
+            <CheckCircle2 className="size-9 shrink-0 text-emerald-600" aria-hidden="true" />
+            <div>
+              <h1 className="font-semibold text-emerald-900">
+                {typeof booked === 'string' ? booked : 'Appointment booked!'}
+              </h1>
+              <p className="text-sm text-emerald-800">
+                {purpose === 'combined'
+                  ? 'Here is the total bill for your visit and tests.'
+                  : 'Pay now to skip the queue at the reception.'}
+              </p>
+            </div>
+          </div>
+        )
       )}
 
       <QueryState query={payable}>
@@ -94,11 +119,15 @@ function PayScreen({ purpose, referenceId }: { purpose: PaymentPurpose; referenc
             </div>
 
             <div className="space-y-3 p-5">
-              {item.onlineOnly && !config.data?.onlineEnabled && item.payable ? (
-                <Alert tone="error">
-                  Online payment is not available right now, so this video consultation can't be confirmed. Please try
-                  again later or contact the hospital.
-                </Alert>
+              {item.payable && config.data && !config.data.onlineEnabled ? (
+                item.onlineOnly ? (
+                  <Alert tone="error">
+                    Online payment is not available right now, so this booking can&apos;t be confirmed. Please try
+                    again later or contact the hospital.
+                  </Alert>
+                ) : (
+                  <Alert tone="info">Online payment is not available right now. {page.counterHint}</Alert>
+                )
               ) : null}
               {!item.payable ? (
                 <>
@@ -116,10 +145,10 @@ function PayScreen({ purpose, referenceId }: { purpose: PaymentPurpose; referenc
                       </Link>
                     ))}
                   <Link
-                    to={item.onlineOnly ? '/my-consultations' : page.listPath}
+                    to={item.video ? '/my-consultations' : page.listPath}
                     className={cn(buttonStyles({ variant: 'secondary' }), 'w-full')}
                   >
-                    Go to {item.onlineOnly ? 'Video consultations' : page.listLabel}
+                    Go to {item.video ? 'Video consultations' : page.listLabel}
                   </Link>
                 </>
               ) : (
@@ -153,22 +182,20 @@ function PayScreen({ purpose, referenceId }: { purpose: PaymentPurpose; referenc
                       {pay.isError && <Alert tone="error">{getErrorMessage(pay.error)}</Alert>}
                     </>
                   )}
-                  {/* Video consultations are confirmed by the online payment only. */}
-                  {!item.onlineOnly && (
-                    <>
-                      <Link
-                        to={page.listPath}
-                        state={justBooked ? { booked: true } : undefined}
-                        className={cn(
-                          buttonStyles({ variant: 'secondary' }),
-                          'h-12 w-full rounded-xl text-[15px]',
-                        )}
-                      >
-                        <Wallet className="size-4" aria-hidden="true" />
-                        Pay at the hospital
-                      </Link>
-                      <p className="text-center text-xs text-slate-500">{page.counterHint}</p>
-                    </>
+                  {/* Already confirmed (booked before payment came first, or by the hospital): the reception takes it too. */}
+                  {!item.onlineOnly && config.data?.onlineEnabled && (
+                    <p className="text-center text-xs text-slate-500">
+                      Already confirmed. You can also {page.counterHint.charAt(0).toLowerCase()}
+                      {page.counterHint.slice(1)}
+                    </p>
+                  )}
+                  {!justBooked && (
+                    <Link
+                      to={back ?? page.listPath}
+                      className="block text-center text-sm font-medium text-slate-600 hover:text-slate-900"
+                    >
+                      Back to {back ? 'the booking' : page.listLabel}
+                    </Link>
                   )}
                 </>
               )}

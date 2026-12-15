@@ -17,7 +17,7 @@ export function dayGroups(board: Pick<QueueBoard, 'entries' | 'nowServingId'>) {
     stillIn: is('checked_in').filter((a) => a.calledAt && a.id !== board.nowServingId),
     expected: is('booked'),
     seen: is('completed'),
-    missed: is('no_show'),
+    missed: board.entries.filter((a) => ['missed', 'expired', 'no_show'].includes(a.status)),
   };
 }
 

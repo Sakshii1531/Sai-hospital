@@ -29,7 +29,11 @@ export function RescheduleModal({
   asStaff?: boolean;
 }) {
   return (
-    <Modal open={a !== null} onClose={onClose} title="Reschedule appointment">
+    <Modal
+      open={a !== null}
+      onClose={onClose}
+      title={a?.status === 'missed' ? 'Pick a new time' : 'Reschedule appointment'}
+    >
       {/* Keyed so each appointment starts fresh. */}
       {a && <RescheduleForm key={a.id} appointment={a} onClose={onClose} onDone={onDone} asStaff={asStaff} />}
     </Modal>
@@ -47,10 +51,15 @@ function RescheduleForm({
   onDone?: (updated: Appointment) => void;
   asStaff: boolean;
 }) {
-  const [date, setDate] = useState(a.date < hospitalToday() ? hospitalToday() : a.date);
+  const today = hospitalToday();
+  const [date, setDate] = useState(a.date < today ? today : a.date);
   const [time, setTime] = useState('');
   const reschedule = useRescheduleAppointment();
   const movesLeft = 2 - a.rescheduleCount;
+  const missed = a.status === 'missed';
+  // A missed booking (or one given a new time after missing) is valid until a set day.
+  const lastDay = a.validUntil;
+  const lastDayText = lastDay && (lastDay === today ? 'today' : formatDate(lastDay, { weekday: 'short', day: 'numeric', month: 'short' }));
 
   const confirm = () =>
     reschedule.mutate(
@@ -75,7 +84,7 @@ function RescheduleForm({
             {a.doctor.name}
           </p>
           <p className="text-slate-500">
-            Now: {when(a.date, a.time)}
+            {missed ? 'Missed' : 'Now'}: {when(a.date, a.time)}
             {time && (
               <>
                 {' '}
@@ -91,6 +100,7 @@ function RescheduleForm({
         <p className="text-sm font-medium text-slate-700">New date</p>
         <DateStrip
           value={date}
+          until={asStaff ? undefined : lastDay}
           onChange={(d) => {
             setDate(d);
             setTime('');
@@ -102,14 +112,24 @@ function RescheduleForm({
         <SlotGrid doctorId={a.doctor.id} date={date} value={time} onChange={setTime} />
       </div>
 
-      <p className="text-xs text-slate-500">
-        Same doctor and fee
-        {a.paymentStatus === 'paid' ? '; your payment carries over' : ''}.
-        {!asStaff &&
-          (movesLeft === 1
-            ? ' This is the last time you can move this visit yourself.'
-            : ` You can move a visit up to 2 times.`)}
-      </p>
+      {missed || lastDay ? (
+        <p className="text-xs text-slate-500">
+          Same doctor, no extra charge
+          {a.paymentStatus === 'paid' ? '; the payment carries over' : ''}.{' '}
+          {asStaff
+            ? lastDay && `The booking is valid till ${lastDayText}; staff can pick a later day.`
+            : lastDay && `Your booking is valid till ${lastDayText}, so pick a day up to then.`}
+        </p>
+      ) : (
+        <p className="text-xs text-slate-500">
+          Same doctor and fee
+          {a.paymentStatus === 'paid' ? '; your payment carries over' : ''}.
+          {!asStaff &&
+            (movesLeft === 1
+              ? ' This is the last time you can move this visit yourself.'
+              : ` You can move a visit up to 2 times.`)}
+        </p>
+      )}
 
       {reschedule.isError && <Alert tone="error">{getErrorMessage(reschedule.error)}</Alert>}
 

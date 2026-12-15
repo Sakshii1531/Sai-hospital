@@ -53,9 +53,16 @@ export const reportsService = {
       reportsRepository.labOrders(r),
       reportsRepository.newPatients(r),
     ]);
+    // Missed (and later expired) hospital visits are "did not come", like a video no-show.
+    const didNotCome = new Set(['no_show', 'missed', 'expired']);
+    const statusRows = visits.byStatus.map((r) => ({ ...r, _id: didNotCome.has(r._id) ? 'no_show' : r._id }));
     const byStatus = tally(
       ['booked', 'checked_in', 'completed', 'cancelled', 'no_show'] as const,
-      visits.byStatus,
+      [...new Set(statusRows.map((r) => r._id))].map((_id) => ({
+        _id,
+        count: statusRows.filter((r) => r._id === _id).reduce((sum, r) => sum + r.count, 0),
+        total: 0,
+      })),
       'count',
     );
     const revenueByDay = new Map(revenue.daily.map((d) => [d._id, d.total]));
@@ -206,7 +213,7 @@ export const reportsService = {
           email(o.patientId),
           o.forPerson ? `${o.forPerson.name} (${o.forPerson.relation})` : 'Self',
           name(o.branchId),
-          o.items.map((i) => i.name).join('; '),
+          o.items.map((i) => (i.cancelledAt ? `${i.name} (cancelled)` : i.name)).join('; '),
           o.subtotal,
           o.discount,
           o.total,

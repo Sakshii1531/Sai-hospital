@@ -29,6 +29,14 @@ const STATUS_LABEL: Record<PaymentDto['status'], string> = {
   failed: 'FAILED',
 };
 
+/** A payment with money given back says so next to "paid". */
+function statusLabel(p: PaymentDto) {
+  const refunds = p.refunds ?? [];
+  if (p.status !== 'paid' || !refunds.length) return STATUS_LABEL[p.status];
+  const back = refunds.filter((r) => r.status === 'done').reduce((sum, r) => sum + r.amount, 0);
+  return back >= p.amount ? 'REFUNDED' : back === (p.refundedAmount ?? 0) ? 'PAID · PART REFUNDED' : 'PAID · REFUND DUE';
+}
+
 /** Only paid payments have a receipt. */
 export const hasReceipt = (p: PaymentDto) => p.status === 'paid' || p.status === 'refund_due';
 
@@ -175,7 +183,7 @@ export function renderReceiptPdf(p: PaymentDto, inv: InvoiceContext): Promise<Bu
   y += 9;
   doc.rect(left, y, width, 23).fill(BRAND);
   bold(11.5, '#ffffff').text('INVOICE', left, y + 7, { width, align: 'center', characterSpacing: 1.5 });
-  bold(9, '#ffffff').text(STATUS_LABEL[p.status], left, y + 8, { width: width - PAD, align: 'right' });
+  bold(9, '#ffffff').text(statusLabel(p), left, y + 8, { width: width - PAD, align: 'right' });
   y += 23;
 
   // --- Patient (left box) and invoice (right box), as label / value rows
@@ -285,19 +293,26 @@ export function renderReceiptPdf(p: PaymentDto, inv: InvoiceContext): Promise<Bu
       : []),
     ['Total amount', money(p.amount), true],
     ['Amount paid', money(p.amount)],
-    ['Balance due', money(0)],
+    ...(p.refunds?.length
+      ? ([
+          ...p.refunds.map((r) => [`${r.status === 'done' ? 'Refunded' : 'To refund'}: ${r.label}`, money(-r.amount)]),
+          ['Net paid', money(p.amount - (p.refundedAmount ?? 0)), true],
+        ] as [string, string, boolean?][])
+      : ([['Balance due', money(0)]] as [string, string][])),
   ];
-  const closing = 22 * sums.length + 190;
+  const closing = 22 * sums.length + 12 * (p.refunds?.length ?? 0) + 190;
   if (y + closing > frameBottom) nextPage();
 
   const totalsTop = y;
   const totalsX = qtyX;
+  const labelWidth = amountX - totalsX - PAD;
   sums.forEach(([label, value, strong], n) => {
     if (strong) doc.rect(totalsX, y, right - totalsX, 22).fill(SHADE);
     const font = strong ? bold : regular;
-    font(strong ? 10.5 : 9.5).text(label, totalsX + PAD, y + 7, { width: amountX - totalsX - PAD, lineBreak: false, ellipsis: true });
+    font(strong ? 10.5 : 9.5).text(label, totalsX + PAD, y + 7, { width: labelWidth });
+    const labelBottom = doc.y; // a long name ("Refunded: …") takes a second line
     font(strong ? 10.5 : 9.5).text(value, amountX, y + 7, { width: right - amountX - PAD, align: 'right' });
-    y += 22;
+    y = Math.max(y + 22, labelBottom + 4);
     if (n < sums.length - 1) hLine(y, totalsX);
   });
 

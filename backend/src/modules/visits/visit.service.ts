@@ -9,7 +9,7 @@ import { doctorService } from '../doctors/index.js';
 import { familyService } from '../family/index.js';
 import { homeLabService } from '../home-collection/index.js';
 import { inboxService } from '../inbox/index.js';
-import { labOrderService } from '../lab-orders/index.js';
+import { activeItems, labOrderService } from '../lab-orders/index.js';
 import {
   linkTests,
   PRESCRIPTION_EDIT_HOURS,
@@ -237,7 +237,7 @@ export const visitService = {
         ...orders.map((o) => ({
           orderId: o._id.toString(),
           date: o.date,
-          tests: o.items.map((i) => i.name),
+          tests: activeItems(o).map((i) => i.name),
           files: o.reports.map((r) => ({ id: r._id.toString(), fileName: r.fileName })),
         })),
       ].sort((x, y) => y.date.localeCompare(x.date)),

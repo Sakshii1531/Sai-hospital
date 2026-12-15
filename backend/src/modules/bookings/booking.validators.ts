@@ -1,0 +1,165 @@
+import { z } from 'zod';
+
+import { paginationQuerySchema } from '../../core/http/pagination.js';
+import { dateOnlySchema, nameRefSchema, objectIdSchema, timeSchema } from '../../core/http/schemas.js';
+import { AppointmentSchema } from '../appointments/index.js';
+import { ForMemberSchema } from '../family/index.js';
+import { createLabOrderSchema, LabOrderSchema } from '../lab-orders/index.js';
+import { PAYMENT_METHODS, PaymentRefundSchema } from '../payments/index.js';
+import { BOOKING_STATUSES } from './booking.status.js';
+
+const onlyOne = (a: unknown, b: unknown) => (a === undefined) !== (b === undefined);
+
+/**
+ * Either part may exist already (booked a moment ago, not yet grouped) or be booked now. The branch
+ * is the one of the doctor or of the existing part; the other part has to be at the same one.
+ */
+export const createBookingSchema = z
+  .object({
+    appointmentId: objectIdSchema.optional(),
+    appointment: z
+      .object({
+        doctorId: objectIdSchema,
+        date: dateOnlySchema,
+        time: timeSchema,
+        notes: z.string().trim().max(500).optional(),
+      })
+      .optional(),
+    labOrderId: objectIdSchema.optional(),
+    lab: createLabOrderSchema.pick({ testIds: true, date: true, notes: true }).optional(),
+    /** For one of the patient's family members: both parts are for the same person. */
+    familyMemberId: objectIdSchema.optional(),
+    /** The branch the patient chose, to be told when a part is at another one. */
+    branchId: objectIdSchema.optional(),
+  })
+  .refine((b) => onlyOne(b.appointmentId, b.appointment), {
+    message: 'Choose a doctor and time, or an appointment you already have',
+    path: ['appointment'],
+  })
+  .refine((b) => onlyOne(b.labOrderId, b.lab), {
+    message: 'Choose lab tests, or a lab order you already have',
+    path: ['lab'],
+  });
+export type CreateBookingInput = z.infer<typeof createBookingSchema>;
+
+/** Whether the patient may cancel this part now, and what they would get back. */
+const CancelSchema = z.object({
+  allowed: z.boolean(),
+  refund: z.number().int(),
+  /** Why not, when it isn't allowed. */
+  reason: z.string().optional(),
+});
+export type CancelDto = z.infer<typeof CancelSchema>;
+
+export const BookingSchema = z.object({
+  id: z.string(),
+  bookingNo: z.string(),
+  /**
+   * upcoming · in_progress: at the hospital, or waiting for reports · partly_done: one part is
+   * finished, the other is not · completed · cancelled: both parts cancelled or never attended.
+   */
+  status: z.enum(BOOKING_STATUSES),
+  branch: nameRefSchema,
+  forMember: ForMemberSchema.optional(),
+  appointment: AppointmentSchema,
+  labOrder: LabOrderSchema,
+  cancel: z.object({
+    appointment: CancelSchema,
+    labOrder: CancelSchema,
+    /** By test id. */
+    tests: z.record(z.string(), CancelSchema),
+  }),
+  money: z.object({
+    /** What the parts not cancelled cost. */
+    total: z.number().int(),
+    paid: z.number().int(),
+    /** Back with the patient. */
+    refunded: z.number().int(),
+    /** On its way back, or to be collected at the hospital. */
+    refundPending: z.number().int(),
+    /** Still to pay. */
+    due: z.number().int(),
+    /** One for everything, or one per part when they were paid apart. */
+    invoices: z.array(z.object({ paymentId: z.string(), receiptNo: z.string() })),
+    refunds: z.array(PaymentRefundSchema.extend({ paymentId: z.string(), method: z.enum(PAYMENT_METHODS) })),
+  }),
+  createdAt: z.string(),
+});
+export type BookingDto = z.infer<typeof BookingSchema>;
+
+/** open: something is still to happen, so half-done bookings stay here · closed: the rest. */
+export const myBookingsQuerySchema = paginationQuerySchema.extend({
+  scope: z.enum(['open', 'closed']).default('open'),
+});
+export type MyBookingsQuery = z.infer<typeof myBookingsQuerySchema>;
+
+export const labQueueQuerySchema = z.object({
+  branchId: objectIdSchema.optional(),
+  /** Defaults to today (hospital time). */
+  date: dateOnlySchema.optional(),
+});
+export type LabQueueQuery = z.infer<typeof labQueueQuerySchema>;
+
+/**
+ * One person in the sample collection queue. Of a doctor visit booked with it only where it stands
+ * is shown, so the lab knows whether to wait: no doctor, reason or prescription.
+ */
+export const LabTicketSchema = z.object({
+  orderId: z.string(),
+  orderNo: z.string(),
+  /** Their number in the queue; none until they are checked in. */
+  ticketNo: z.number().int().optional(),
+  bookingNo: z.string().optional(),
+  name: z.string(),
+  phone: z.string().optional(),
+  branch: nameRefSchema,
+  date: z.string(),
+  /** expected: not here yet · waiting: checked in, sample to be taken · collected · report_ready. */
+  state: z.enum(['expected', 'waiting', 'collected', 'report_ready']),
+  status: LabOrderSchema.shape.status,
+  tests: z.array(
+    z.object({
+      name: z.string(),
+      code: z.string(),
+      sampleType: z.string().optional(),
+      fastingHours: z.number().optional(),
+    }),
+  ),
+  notes: z.string().optional(),
+  paymentStatus: LabOrderSchema.shape.paymentStatus,
+  total: z.number().int(),
+  checkedInAt: z.string().optional(),
+  sampleCollectedAt: z.string().optional(),
+  /** When the last of the reports should be ready. */
+  reportExpectedAt: z.string().optional(),
+  doctorVisit: z
+    .object({
+      time: z.string(),
+      state: z.enum(['later', 'expected', 'waiting', 'with_doctor', 'done', 'not_coming']),
+    })
+    .optional(),
+});
+export type LabTicketDto = z.infer<typeof LabTicketSchema>;
+
+export const LabQueueSchema = z.object({
+  date: z.string(),
+  summary: z.object({
+    waiting: z.number().int(),
+    expected: z.number().int(),
+    collected: z.number().int(),
+    reportReady: z.number().int(),
+  }),
+  /** Waiting first, by number; then expected; then done. */
+  tickets: z.array(LabTicketSchema),
+});
+export type LabQueueDto = z.infer<typeof LabQueueSchema>;
+
+export const doctorLabsQuerySchema = z.object({ date: dateOnlySchema.optional() });
+
+/** For the doctor's own patients of the day who also have lab tests: how far those are. */
+export const DoctorLabSchema = z.object({
+  appointmentId: z.string(),
+  tests: z.number().int(),
+  state: z.enum(['not_yet', 'at_lab', 'collected', 'report_ready']),
+});
+export type DoctorLabDto = z.infer<typeof DoctorLabSchema>;

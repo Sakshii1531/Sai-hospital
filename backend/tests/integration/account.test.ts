@@ -80,15 +80,24 @@ describe('deleting a patient account', () => {
           schedule: [0, 1, 2, 3, 4, 5, 6].map((day) => ({ day, start: '09:00', end: '12:00' })),
         })
     ).body.data.id;
+    // Booked by the hospital for the patient: confirmed, paid at the counter.
     const book = (time: string) =>
       request(app)
         .post('/api/v1/appointments')
-        .set(as(token))
-        .send({ doctorId, date: tomorrow(), time })
+        .set(as(admin))
+        .send({ patientId, doctorId, date: tomorrow(), time })
         .expect(201)
         .then((r) => r.body.data.id as string);
     const unpaid = await book('09:00');
     const paid = await book('09:15');
+    // Booked in the app and not paid yet: let go as well.
+    const waiting = (
+      await request(app)
+        .post('/api/v1/appointments')
+        .set(as(token))
+        .send({ doctorId, date: tomorrow(), time: '09:30' })
+        .expect(201)
+    ).body.data.id as string;
     await request(app)
       .post('/api/v1/payments/counter')
       .set(as(admin))
@@ -105,7 +114,7 @@ describe('deleting a patient account', () => {
     const check = await request(app).get('/api/v1/account/deletion-check').set(as(token)).expect(200);
     expect(check.body.data).toMatchObject({
       canDelete: false,
-      willCancel: { appointments: 1, labOrders: 0 },
+      willCancel: { appointments: 2, labOrders: 0 },
       hasActiveMembership: false,
       familyMembers: 1,
     });
@@ -143,6 +152,8 @@ describe('deleting a patient account', () => {
       cancelReason: 'Account deleted by the patient',
     });
     expect(visit.body.data.patient.name).toBe('Deleted user');
+    const held = await request(app).get(`/api/v1/appointments/${waiting}`).set(as(admin)).expect(200);
+    expect(held.body.data.status).toBe('cancelled');
     expect(await FamilyMemberModel.countDocuments({ ownerId: patientId })).toBe(0);
     expect(await SubscriberModel.countDocuments({ email: 'asha@example.com' })).toBe(0);
     const user = await UserModel.findById(patientId).lean();

@@ -6,6 +6,9 @@ import type { SiteSettingsDto, UpdateSettingsInput } from './settings.validators
 /** Website pictures admins can upload: home banner and FAQ section. */
 export type SiteImageSlot = 'heroImage' | 'faqImage';
 
+/** Minutes a late patient can still check in, until an admin sets another value. */
+export const DEFAULT_MISSED_GRACE_MINUTES = 15;
+
 /** Used until an admin saves a name in Settings. */
 export const DEFAULT_HOSPITAL_NAME = 'Sai Hospital';
 
@@ -27,6 +30,7 @@ const toDto = (s: SiteSettings | null): SiteSettingsDto => ({
   ...(s?.supportHours && { supportHours: s.supportHours }),
   chatEnabled: s?.chatEnabled ?? true,
   appointmentValidityDays: s?.appointmentValidityDays ?? 0,
+  missedGraceMinutes: s?.missedGraceMinutes ?? DEFAULT_MISSED_GRACE_MINUTES,
   // Until an admin decides otherwise a follow-up costs the same as any visit.
   followUpCharge: s?.followUpCharge ?? 'full',
   followUpDiscountPercent: s?.followUpDiscountPercent ?? 50,
@@ -58,6 +62,12 @@ export const settingsService = {
   /** Days after the appointment date a booking can still be checked in (appointments). */
   async appointmentValidityDays() {
     return (await this.get()).appointmentValidityDays;
+  },
+
+  /** How long a booking stays usable: grace after the slot time, and validity days after its date. */
+  async appointmentRules() {
+    const s = await this.get();
+    return { validityDays: s.appointmentValidityDays, graceMinutes: s.missedGraceMinutes };
   },
 
   /** What a follow-up visit costs (appointments). */

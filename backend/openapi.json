@@ -2575,6 +2575,8 @@
               "checked_in",
               "completed",
               "cancelled",
+              "missed",
+              "expired",
               "no_show"
             ]
           },
@@ -2597,6 +2599,12 @@
             "type": "string"
           },
           "checkInUntil": {
+            "type": "string"
+          },
+          "missedAt": {
+            "type": "string"
+          },
+          "validUntil": {
             "type": "string"
           },
           "missedSlotAt": {
@@ -2634,6 +2642,9 @@
               "rating",
               "at"
             ]
+          },
+          "combinedBookingId": {
+            "type": "string"
           },
           "bookedBy": {
             "type": "string",
@@ -2779,6 +2790,7 @@
               "checked_in",
               "completed",
               "cancelled",
+              "missed",
               "no_show"
             ]
           },
@@ -2810,11 +2822,18 @@
               "waiting",
               "your_turn",
               "done",
+              "missed",
               "closed"
             ]
           },
           "checkedIn": {
             "type": "boolean"
+          },
+          "checkInBy": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "nowServingToken": {
             "type": [
@@ -2856,6 +2875,7 @@
           "date",
           "phase",
           "checkedIn",
+          "checkInBy",
           "nowServingToken",
           "ahead",
           "expectedAt",
@@ -3096,6 +3116,8 @@
                     "checked_in",
                     "completed",
                     "cancelled",
+                    "missed",
+                    "expired",
                     "no_show"
                   ]
                 },
@@ -3118,6 +3140,12 @@
                   "type": "string"
                 },
                 "checkInUntil": {
+                  "type": "string"
+                },
+                "missedAt": {
+                  "type": "string"
+                },
+                "validUntil": {
                   "type": "string"
                 },
                 "missedSlotAt": {
@@ -3155,6 +3183,9 @@
                     "rating",
                     "at"
                   ]
+                },
+                "combinedBookingId": {
+                  "type": "string"
                 },
                 "bookedBy": {
                   "type": "string",
@@ -3493,6 +3524,8 @@
                         "checked_in",
                         "completed",
                         "cancelled",
+                        "missed",
+                        "expired",
                         "no_show"
                       ]
                     },
@@ -3515,6 +3548,12 @@
                       "type": "string"
                     },
                     "checkInUntil": {
+                      "type": "string"
+                    },
+                    "missedAt": {
+                      "type": "string"
+                    },
+                    "validUntil": {
                       "type": "string"
                     },
                     "missedSlotAt": {
@@ -3552,6 +3591,9 @@
                         "rating",
                         "at"
                       ]
+                    },
+                    "combinedBookingId": {
+                      "type": "string"
                     },
                     "bookedBy": {
                       "type": "string",
@@ -3784,6 +3826,8 @@
                     "checked_in",
                     "completed",
                     "cancelled",
+                    "missed",
+                    "expired",
                     "no_show"
                   ]
                 },
@@ -3806,6 +3850,12 @@
                   "type": "string"
                 },
                 "checkInUntil": {
+                  "type": "string"
+                },
+                "missedAt": {
+                  "type": "string"
+                },
+                "validUntil": {
                   "type": "string"
                 },
                 "missedSlotAt": {
@@ -3843,6 +3893,9 @@
                     "rating",
                     "at"
                   ]
+                },
+                "combinedBookingId": {
+                  "type": "string"
                 },
                 "bookedBy": {
                   "type": "string",
@@ -3951,6 +4004,1077 @@
           "reason"
         ]
       },
+      "CombinedBooking": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "bookingNo": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "upcoming",
+              "in_progress",
+              "partly_done",
+              "completed",
+              "cancelled"
+            ]
+          },
+          "branch": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ]
+          },
+          "forMember": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "relation": {
+                "type": "string",
+                "enum": [
+                  "spouse",
+                  "child",
+                  "parent",
+                  "sibling",
+                  "grandparent",
+                  "other"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "relation"
+            ]
+          },
+          "appointment": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "bookingNo": {
+                "type": "string"
+              },
+              "patient": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "email": {
+                    "type": "string"
+                  },
+                  "phone": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "email"
+                ]
+              },
+              "forMember": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "relation": {
+                    "type": "string",
+                    "enum": [
+                      "spouse",
+                      "child",
+                      "parent",
+                      "sibling",
+                      "grandparent",
+                      "other"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "relation"
+                ]
+              },
+              "doctor": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ]
+              },
+              "branch": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ]
+              },
+              "department": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ]
+              },
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "in_person",
+                  "video"
+                ]
+              },
+              "holdExpiresAt": {
+                "type": "string"
+              },
+              "date": {
+                "type": "string"
+              },
+              "time": {
+                "type": "string"
+              },
+              "startsAt": {
+                "type": "string"
+              },
+              "endsAt": {
+                "type": "string"
+              },
+              "token": {
+                "type": "integer"
+              },
+              "baseFee": {
+                "type": "integer"
+              },
+              "discount": {
+                "type": "integer"
+              },
+              "fee": {
+                "type": "integer"
+              },
+              "freeConsultation": {
+                "type": "boolean"
+              },
+              "followUpPrice": {
+                "type": "object",
+                "properties": {
+                  "validUntil": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "validUntil"
+                ]
+              },
+              "priority": {
+                "type": "boolean"
+              },
+              "paymentStatus": {
+                "type": "string",
+                "enum": [
+                  "unpaid",
+                  "paid",
+                  "waived",
+                  "refunded"
+                ]
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "pending_payment",
+                  "booked",
+                  "checked_in",
+                  "completed",
+                  "cancelled",
+                  "missed",
+                  "expired",
+                  "no_show"
+                ]
+              },
+              "notes": {
+                "type": "string"
+              },
+              "cancelReason": {
+                "type": "string"
+              },
+              "rescheduleCount": {
+                "type": "integer"
+              },
+              "canReschedule": {
+                "type": "boolean"
+              },
+              "originalStartsAt": {
+                "type": "string"
+              },
+              "calledAt": {
+                "type": "string"
+              },
+              "checkInUntil": {
+                "type": "string"
+              },
+              "missedAt": {
+                "type": "string"
+              },
+              "validUntil": {
+                "type": "string"
+              },
+              "missedSlotAt": {
+                "type": "string"
+              },
+              "followedUpAt": {
+                "type": "string"
+              },
+              "completedAt": {
+                "type": "string"
+              },
+              "undoUntil": {
+                "type": "string"
+              },
+              "hasPrescription": {
+                "type": "boolean"
+              },
+              "followUpDate": {
+                "type": "string"
+              },
+              "feedback": {
+                "type": "object",
+                "properties": {
+                  "rating": {
+                    "type": "integer"
+                  },
+                  "comment": {
+                    "type": "string"
+                  },
+                  "at": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "rating",
+                  "at"
+                ]
+              },
+              "combinedBookingId": {
+                "type": "string"
+              },
+              "bookedBy": {
+                "type": "string",
+                "enum": [
+                  "patient",
+                  "admin"
+                ]
+              },
+              "createdAt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "bookingNo",
+              "patient",
+              "doctor",
+              "branch",
+              "department",
+              "mode",
+              "date",
+              "time",
+              "startsAt",
+              "endsAt",
+              "token",
+              "baseFee",
+              "discount",
+              "fee",
+              "freeConsultation",
+              "priority",
+              "paymentStatus",
+              "status",
+              "rescheduleCount",
+              "canReschedule",
+              "bookedBy",
+              "createdAt"
+            ]
+          },
+          "labOrder": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "orderNo": {
+                "type": "string"
+              },
+              "patient": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "email": {
+                    "type": "string"
+                  },
+                  "phone": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "email"
+                ]
+              },
+              "forMember": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "relation": {
+                    "type": "string",
+                    "enum": [
+                      "spouse",
+                      "child",
+                      "parent",
+                      "sibling",
+                      "grandparent",
+                      "other"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "relation"
+                ]
+              },
+              "branch": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ]
+              },
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "testId": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "category": {
+                      "type": "string"
+                    },
+                    "price": {
+                      "type": "number"
+                    },
+                    "sampleType": {
+                      "type": "string"
+                    },
+                    "fastingHours": {
+                      "type": "number"
+                    },
+                    "turnaroundHours": {
+                      "type": "number"
+                    },
+                    "reportExpectedAt": {
+                      "type": "string"
+                    },
+                    "cancelledAt": {
+                      "type": "string"
+                    },
+                    "refundAmount": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "testId",
+                    "name",
+                    "code",
+                    "category",
+                    "price"
+                  ]
+                }
+              },
+              "subtotal": {
+                "type": "integer"
+              },
+              "discount": {
+                "type": "integer"
+              },
+              "total": {
+                "type": "integer"
+              },
+              "date": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "pending_payment",
+                  "ordered",
+                  "sample_collected",
+                  "processing",
+                  "report_ready",
+                  "cancelled"
+                ]
+              },
+              "holdExpiresAt": {
+                "type": "string"
+              },
+              "paymentStatus": {
+                "type": "string",
+                "enum": [
+                  "unpaid",
+                  "paid",
+                  "refunded"
+                ]
+              },
+              "reports": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "fileName": {
+                      "type": "string"
+                    },
+                    "mimeType": {
+                      "type": "string"
+                    },
+                    "size": {
+                      "type": "integer"
+                    },
+                    "uploadedAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "fileName",
+                    "mimeType",
+                    "size",
+                    "uploadedAt"
+                  ]
+                }
+              },
+              "reportsLocked": {
+                "type": "boolean"
+              },
+              "notes": {
+                "type": "string"
+              },
+              "cancelReason": {
+                "type": "string"
+              },
+              "combinedBookingId": {
+                "type": "string"
+              },
+              "checkedInAt": {
+                "type": "string"
+              },
+              "ticketNo": {
+                "type": "integer"
+              },
+              "ticketDate": {
+                "type": "string"
+              },
+              "sampleCollectedAt": {
+                "type": "string"
+              },
+              "reportReadyAt": {
+                "type": "string"
+              },
+              "bookedBy": {
+                "type": "string",
+                "enum": [
+                  "patient",
+                  "admin"
+                ]
+              },
+              "createdAt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "orderNo",
+              "patient",
+              "branch",
+              "items",
+              "subtotal",
+              "discount",
+              "total",
+              "date",
+              "status",
+              "paymentStatus",
+              "reports",
+              "reportsLocked",
+              "bookedBy",
+              "createdAt"
+            ]
+          },
+          "cancel": {
+            "type": "object",
+            "properties": {
+              "appointment": {
+                "type": "object",
+                "properties": {
+                  "allowed": {
+                    "type": "boolean"
+                  },
+                  "refund": {
+                    "type": "integer"
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "allowed",
+                  "refund"
+                ]
+              },
+              "labOrder": {
+                "type": "object",
+                "properties": {
+                  "allowed": {
+                    "type": "boolean"
+                  },
+                  "refund": {
+                    "type": "integer"
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "allowed",
+                  "refund"
+                ]
+              },
+              "tests": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "object",
+                  "properties": {
+                    "allowed": {
+                      "type": "boolean"
+                    },
+                    "refund": {
+                      "type": "integer"
+                    },
+                    "reason": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "allowed",
+                    "refund"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "appointment",
+              "labOrder",
+              "tests"
+            ]
+          },
+          "money": {
+            "type": "object",
+            "properties": {
+              "total": {
+                "type": "integer"
+              },
+              "paid": {
+                "type": "integer"
+              },
+              "refunded": {
+                "type": "integer"
+              },
+              "refundPending": {
+                "type": "integer"
+              },
+              "due": {
+                "type": "integer"
+              },
+              "invoices": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "paymentId": {
+                      "type": "string"
+                    },
+                    "receiptNo": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "paymentId",
+                    "receiptNo"
+                  ]
+                }
+              },
+              "refunds": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "purpose": {
+                      "type": "string",
+                      "enum": [
+                        "appointment",
+                        "membership",
+                        "lab_order",
+                        "home_collection",
+                        "combined"
+                      ]
+                    },
+                    "referenceId": {
+                      "type": "string"
+                    },
+                    "amount": {
+                      "type": "integer"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "reason": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "processing",
+                        "done",
+                        "manual",
+                        "failed"
+                      ]
+                    },
+                    "gatewayRefundId": {
+                      "type": "string"
+                    },
+                    "failureReason": {
+                      "type": "string"
+                    },
+                    "reference": {
+                      "type": "string"
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    },
+                    "processedAt": {
+                      "type": "string"
+                    },
+                    "paymentId": {
+                      "type": "string"
+                    },
+                    "method": {
+                      "type": "string",
+                      "enum": [
+                        "online",
+                        "cash",
+                        "card",
+                        "upi"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "purpose",
+                    "referenceId",
+                    "amount",
+                    "label",
+                    "status",
+                    "createdAt",
+                    "paymentId",
+                    "method"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "total",
+              "paid",
+              "refunded",
+              "refundPending",
+              "due",
+              "invoices",
+              "refunds"
+            ]
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "bookingNo",
+          "status",
+          "branch",
+          "appointment",
+          "labOrder",
+          "cancel",
+          "money",
+          "createdAt"
+        ]
+      },
+      "CreateCombinedBookingRequest": {
+        "type": "object",
+        "properties": {
+          "appointmentId": {
+            "type": "string",
+            "pattern": "^[a-f\\d]{24}$/i"
+          },
+          "appointment": {
+            "type": "object",
+            "properties": {
+              "doctorId": {
+                "type": "string",
+                "pattern": "^[a-f\\d]{24}$/i"
+              },
+              "date": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              "time": {
+                "type": "string",
+                "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+              },
+              "notes": {
+                "type": "string",
+                "maxLength": 500
+              }
+            },
+            "required": [
+              "doctorId",
+              "date",
+              "time"
+            ]
+          },
+          "labOrderId": {
+            "type": "string",
+            "pattern": "^[a-f\\d]{24}$/i"
+          },
+          "lab": {
+            "type": "object",
+            "properties": {
+              "testIds": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-f\\d]{24}$/i"
+                },
+                "minItems": 1,
+                "maxItems": 30
+              },
+              "date": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              "notes": {
+                "type": "string",
+                "maxLength": 500
+              }
+            },
+            "required": [
+              "testIds",
+              "date"
+            ]
+          },
+          "familyMemberId": {
+            "type": "string",
+            "pattern": "^[a-f\\d]{24}$/i"
+          },
+          "branchId": {
+            "type": "string",
+            "pattern": "^[a-f\\d]{24}$/i"
+          }
+        }
+      },
+      "LabQueue": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "object",
+            "properties": {
+              "waiting": {
+                "type": "integer"
+              },
+              "expected": {
+                "type": "integer"
+              },
+              "collected": {
+                "type": "integer"
+              },
+              "reportReady": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "waiting",
+              "expected",
+              "collected",
+              "reportReady"
+            ]
+          },
+          "tickets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "orderId": {
+                  "type": "string"
+                },
+                "orderNo": {
+                  "type": "string"
+                },
+                "ticketNo": {
+                  "type": "integer"
+                },
+                "bookingNo": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "phone": {
+                  "type": "string"
+                },
+                "branch": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ]
+                },
+                "date": {
+                  "type": "string"
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "expected",
+                    "waiting",
+                    "collected",
+                    "report_ready"
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "pending_payment",
+                    "ordered",
+                    "sample_collected",
+                    "processing",
+                    "report_ready",
+                    "cancelled"
+                  ]
+                },
+                "tests": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "code": {
+                        "type": "string"
+                      },
+                      "sampleType": {
+                        "type": "string"
+                      },
+                      "fastingHours": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "code"
+                    ]
+                  }
+                },
+                "notes": {
+                  "type": "string"
+                },
+                "paymentStatus": {
+                  "type": "string",
+                  "enum": [
+                    "unpaid",
+                    "paid",
+                    "refunded"
+                  ]
+                },
+                "total": {
+                  "type": "integer"
+                },
+                "checkedInAt": {
+                  "type": "string"
+                },
+                "sampleCollectedAt": {
+                  "type": "string"
+                },
+                "reportExpectedAt": {
+                  "type": "string"
+                },
+                "doctorVisit": {
+                  "type": "object",
+                  "properties": {
+                    "time": {
+                      "type": "string"
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "later",
+                        "expected",
+                        "waiting",
+                        "with_doctor",
+                        "done",
+                        "not_coming"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "time",
+                    "state"
+                  ]
+                }
+              },
+              "required": [
+                "orderId",
+                "orderNo",
+                "name",
+                "branch",
+                "date",
+                "state",
+                "status",
+                "tests",
+                "paymentStatus",
+                "total"
+              ]
+            }
+          }
+        },
+        "required": [
+          "date",
+          "summary",
+          "tickets"
+        ]
+      },
+      "DoctorLab": {
+        "type": "object",
+        "properties": {
+          "appointmentId": {
+            "type": "string"
+          },
+          "tests": {
+            "type": "integer"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "not_yet",
+              "at_lab",
+              "collected",
+              "report_ready"
+            ]
+          }
+        },
+        "required": [
+          "appointmentId",
+          "tests",
+          "state"
+        ]
+      },
       "DeskVisit": {
         "type": "object",
         "properties": {
@@ -4022,6 +5146,7 @@
               "with_doctor",
               "done",
               "missed",
+              "expired",
               "cancelled"
             ]
           },
@@ -4065,6 +5190,313 @@
           "canUndoCheckIn"
         ]
       },
+      "DeskLab": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "orderNo": {
+            "type": "string"
+          },
+          "tests": {
+            "type": "integer"
+          },
+          "fastingHours": {
+            "type": "number"
+          },
+          "date": {
+            "type": "string"
+          },
+          "ticketNo": {
+            "type": "integer"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "expected",
+              "waiting",
+              "done",
+              "cancelled"
+            ]
+          },
+          "total": {
+            "type": "integer"
+          },
+          "payment": {
+            "type": "string",
+            "enum": [
+              "unpaid",
+              "paid",
+              "nothing_to_pay",
+              "refunded"
+            ]
+          },
+          "canCheckIn": {
+            "type": "boolean"
+          },
+          "early": {
+            "type": "boolean"
+          },
+          "canUndoCheckIn": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "orderNo",
+          "tests",
+          "date",
+          "state",
+          "total",
+          "payment",
+          "canCheckIn",
+          "early",
+          "canUndoCheckIn"
+        ]
+      },
+      "DeskArrival": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "combined",
+              "visit",
+              "lab"
+            ]
+          },
+          "bookingNo": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "bookedUnder": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "expected",
+              "here",
+              "done",
+              "missed",
+              "expired",
+              "cancelled"
+            ]
+          },
+          "partlyDone": {
+            "type": "boolean"
+          },
+          "visit": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "bookingNo": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "phone": {
+                "type": "string"
+              },
+              "bookedUnder": {
+                "type": "string"
+              },
+              "doctor": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ]
+              },
+              "department": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ]
+              },
+              "date": {
+                "type": "string"
+              },
+              "time": {
+                "type": "string"
+              },
+              "startsAt": {
+                "type": "string"
+              },
+              "token": {
+                "type": "integer"
+              },
+              "priority": {
+                "type": "boolean"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "expected",
+                  "waiting",
+                  "with_doctor",
+                  "done",
+                  "missed",
+                  "expired",
+                  "cancelled"
+                ]
+              },
+              "fee": {
+                "type": "integer"
+              },
+              "payment": {
+                "type": "string",
+                "enum": [
+                  "unpaid",
+                  "paid",
+                  "nothing_to_pay",
+                  "refunded"
+                ]
+              },
+              "validUntil": {
+                "type": "string"
+              },
+              "canCheckIn": {
+                "type": "boolean"
+              },
+              "canUndoCheckIn": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "bookingNo",
+              "name",
+              "doctor",
+              "department",
+              "date",
+              "time",
+              "startsAt",
+              "token",
+              "priority",
+              "state",
+              "fee",
+              "payment",
+              "canCheckIn",
+              "canUndoCheckIn"
+            ]
+          },
+          "lab": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "orderNo": {
+                "type": "string"
+              },
+              "tests": {
+                "type": "integer"
+              },
+              "fastingHours": {
+                "type": "number"
+              },
+              "date": {
+                "type": "string"
+              },
+              "ticketNo": {
+                "type": "integer"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "expected",
+                  "waiting",
+                  "done",
+                  "cancelled"
+                ]
+              },
+              "total": {
+                "type": "integer"
+              },
+              "payment": {
+                "type": "string",
+                "enum": [
+                  "unpaid",
+                  "paid",
+                  "nothing_to_pay",
+                  "refunded"
+                ]
+              },
+              "canCheckIn": {
+                "type": "boolean"
+              },
+              "early": {
+                "type": "boolean"
+              },
+              "canUndoCheckIn": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "orderNo",
+              "tests",
+              "date",
+              "state",
+              "total",
+              "payment",
+              "canCheckIn",
+              "early",
+              "canUndoCheckIn"
+            ]
+          },
+          "due": {
+            "type": "integer"
+          },
+          "refundDue": {
+            "type": "integer"
+          },
+          "canCheckIn": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "bookingNo",
+          "name",
+          "state",
+          "partlyDone",
+          "due",
+          "refundDue",
+          "canCheckIn"
+        ]
+      },
       "DeskToday": {
         "type": "object",
         "properties": {
@@ -4098,6 +5530,9 @@
               "waiting": {
                 "type": "integer"
               },
+              "atLab": {
+                "type": "integer"
+              },
               "withDoctor": {
                 "type": "integer"
               },
@@ -4112,18 +5547,27 @@
               "total",
               "expected",
               "waiting",
+              "atLab",
               "withDoctor",
               "done",
               "unpaid"
             ]
           },
-          "visits": {
+          "arrivals": {
             "type": "array",
             "items": {
               "type": "object",
               "properties": {
                 "id": {
                   "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "combined",
+                    "visit",
+                    "lab"
+                  ]
                 },
                 "bookingNo": {
                   "type": "string"
@@ -4137,100 +5581,220 @@
                 "bookedUnder": {
                   "type": "string"
                 },
-                "doctor": {
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "string"
-                    },
-                    "name": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "id",
-                    "name"
-                  ]
-                },
-                "department": {
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "string"
-                    },
-                    "name": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "id",
-                    "name"
-                  ]
-                },
-                "date": {
-                  "type": "string"
-                },
-                "time": {
-                  "type": "string"
-                },
-                "startsAt": {
-                  "type": "string"
-                },
-                "token": {
-                  "type": "integer"
-                },
-                "priority": {
-                  "type": "boolean"
-                },
                 "state": {
                   "type": "string",
                   "enum": [
                     "expected",
-                    "waiting",
-                    "with_doctor",
+                    "here",
                     "done",
                     "missed",
+                    "expired",
                     "cancelled"
                   ]
                 },
-                "fee": {
-                  "type": "integer"
-                },
-                "payment": {
-                  "type": "string",
-                  "enum": [
-                    "unpaid",
-                    "paid",
-                    "nothing_to_pay",
-                    "refunded"
-                  ]
-                },
-                "validUntil": {
-                  "type": "string"
-                },
-                "canCheckIn": {
+                "partlyDone": {
                   "type": "boolean"
                 },
-                "canUndoCheckIn": {
+                "visit": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "bookingNo": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "phone": {
+                      "type": "string"
+                    },
+                    "bookedUnder": {
+                      "type": "string"
+                    },
+                    "doctor": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ]
+                    },
+                    "department": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ]
+                    },
+                    "date": {
+                      "type": "string"
+                    },
+                    "time": {
+                      "type": "string"
+                    },
+                    "startsAt": {
+                      "type": "string"
+                    },
+                    "token": {
+                      "type": "integer"
+                    },
+                    "priority": {
+                      "type": "boolean"
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "expected",
+                        "waiting",
+                        "with_doctor",
+                        "done",
+                        "missed",
+                        "expired",
+                        "cancelled"
+                      ]
+                    },
+                    "fee": {
+                      "type": "integer"
+                    },
+                    "payment": {
+                      "type": "string",
+                      "enum": [
+                        "unpaid",
+                        "paid",
+                        "nothing_to_pay",
+                        "refunded"
+                      ]
+                    },
+                    "validUntil": {
+                      "type": "string"
+                    },
+                    "canCheckIn": {
+                      "type": "boolean"
+                    },
+                    "canUndoCheckIn": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "bookingNo",
+                    "name",
+                    "doctor",
+                    "department",
+                    "date",
+                    "time",
+                    "startsAt",
+                    "token",
+                    "priority",
+                    "state",
+                    "fee",
+                    "payment",
+                    "canCheckIn",
+                    "canUndoCheckIn"
+                  ]
+                },
+                "lab": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "orderNo": {
+                      "type": "string"
+                    },
+                    "tests": {
+                      "type": "integer"
+                    },
+                    "fastingHours": {
+                      "type": "number"
+                    },
+                    "date": {
+                      "type": "string"
+                    },
+                    "ticketNo": {
+                      "type": "integer"
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "expected",
+                        "waiting",
+                        "done",
+                        "cancelled"
+                      ]
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "payment": {
+                      "type": "string",
+                      "enum": [
+                        "unpaid",
+                        "paid",
+                        "nothing_to_pay",
+                        "refunded"
+                      ]
+                    },
+                    "canCheckIn": {
+                      "type": "boolean"
+                    },
+                    "early": {
+                      "type": "boolean"
+                    },
+                    "canUndoCheckIn": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "orderNo",
+                    "tests",
+                    "date",
+                    "state",
+                    "total",
+                    "payment",
+                    "canCheckIn",
+                    "early",
+                    "canUndoCheckIn"
+                  ]
+                },
+                "due": {
+                  "type": "integer"
+                },
+                "refundDue": {
+                  "type": "integer"
+                },
+                "canCheckIn": {
                   "type": "boolean"
                 }
               },
               "required": [
                 "id",
+                "kind",
                 "bookingNo",
                 "name",
-                "doctor",
-                "department",
-                "date",
-                "time",
-                "startsAt",
-                "token",
-                "priority",
                 "state",
-                "fee",
-                "payment",
-                "canCheckIn",
-                "canUndoCheckIn"
+                "partlyDone",
+                "due",
+                "refundDue",
+                "canCheckIn"
               ]
             }
           }
@@ -4239,7 +5803,7 @@
           "branch",
           "date",
           "summary",
-          "visits"
+          "arrivals"
         ]
       },
       "DeskDoctor": {
@@ -4417,6 +5981,498 @@
           "doctorId"
         ]
       },
+      "DeskArrivalDetails": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "combined",
+              "visit",
+              "lab"
+            ]
+          },
+          "bookingNo": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "bookedUnder": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "expected",
+              "here",
+              "done",
+              "missed",
+              "expired",
+              "cancelled"
+            ]
+          },
+          "partlyDone": {
+            "type": "boolean"
+          },
+          "visit": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "bookingNo": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "phone": {
+                "type": "string"
+              },
+              "bookedUnder": {
+                "type": "string"
+              },
+              "doctor": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ]
+              },
+              "department": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ]
+              },
+              "date": {
+                "type": "string"
+              },
+              "time": {
+                "type": "string"
+              },
+              "startsAt": {
+                "type": "string"
+              },
+              "token": {
+                "type": "integer"
+              },
+              "priority": {
+                "type": "boolean"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "expected",
+                  "waiting",
+                  "with_doctor",
+                  "done",
+                  "missed",
+                  "expired",
+                  "cancelled"
+                ]
+              },
+              "fee": {
+                "type": "integer"
+              },
+              "payment": {
+                "type": "string",
+                "enum": [
+                  "unpaid",
+                  "paid",
+                  "nothing_to_pay",
+                  "refunded"
+                ]
+              },
+              "validUntil": {
+                "type": "string"
+              },
+              "canCheckIn": {
+                "type": "boolean"
+              },
+              "canUndoCheckIn": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "bookingNo",
+              "name",
+              "doctor",
+              "department",
+              "date",
+              "time",
+              "startsAt",
+              "token",
+              "priority",
+              "state",
+              "fee",
+              "payment",
+              "canCheckIn",
+              "canUndoCheckIn"
+            ]
+          },
+          "lab": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "orderNo": {
+                "type": "string"
+              },
+              "tests": {
+                "type": "integer"
+              },
+              "fastingHours": {
+                "type": "number"
+              },
+              "date": {
+                "type": "string"
+              },
+              "ticketNo": {
+                "type": "integer"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "expected",
+                  "waiting",
+                  "done",
+                  "cancelled"
+                ]
+              },
+              "total": {
+                "type": "integer"
+              },
+              "payment": {
+                "type": "string",
+                "enum": [
+                  "unpaid",
+                  "paid",
+                  "nothing_to_pay",
+                  "refunded"
+                ]
+              },
+              "canCheckIn": {
+                "type": "boolean"
+              },
+              "early": {
+                "type": "boolean"
+              },
+              "canUndoCheckIn": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "orderNo",
+              "tests",
+              "date",
+              "state",
+              "total",
+              "payment",
+              "canCheckIn",
+              "early",
+              "canUndoCheckIn"
+            ]
+          },
+          "due": {
+            "type": "integer"
+          },
+          "refundDue": {
+            "type": "integer"
+          },
+          "canCheckIn": {
+            "type": "boolean"
+          },
+          "branch": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ]
+          },
+          "email": {
+            "type": "string"
+          },
+          "dateOfBirth": {
+            "type": "string"
+          },
+          "gender": {
+            "type": "string",
+            "enum": [
+              "female",
+              "male",
+              "other"
+            ]
+          },
+          "relation": {
+            "type": "string",
+            "enum": [
+              "spouse",
+              "child",
+              "parent",
+              "sibling",
+              "grandparent",
+              "other"
+            ]
+          },
+          "visitDetails": {
+            "type": "object",
+            "properties": {
+              "endsAt": {
+                "type": "string"
+              },
+              "baseFee": {
+                "type": "integer"
+              },
+              "discount": {
+                "type": "integer"
+              },
+              "paid": {
+                "type": "object",
+                "properties": {
+                  "method": {
+                    "type": "string",
+                    "enum": [
+                      "online",
+                      "cash",
+                      "card",
+                      "upi"
+                    ]
+                  },
+                  "at": {
+                    "type": "string"
+                  },
+                  "invoiceNo": {
+                    "type": "string"
+                  },
+                  "takenBy": {
+                    "type": "string"
+                  },
+                  "together": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "method",
+                  "at",
+                  "invoiceNo",
+                  "together"
+                ]
+              },
+              "bookedBy": {
+                "type": "string",
+                "enum": [
+                  "patient",
+                  "admin"
+                ]
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "rescheduleCount": {
+                "type": "integer"
+              },
+              "originalStartsAt": {
+                "type": "string"
+              },
+              "missedSlotAt": {
+                "type": "string"
+              },
+              "calledAt": {
+                "type": "string"
+              },
+              "completedAt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "endsAt",
+              "baseFee",
+              "discount",
+              "bookedBy",
+              "createdAt",
+              "rescheduleCount"
+            ]
+          },
+          "labDetails": {
+            "type": "object",
+            "properties": {
+              "subtotal": {
+                "type": "integer"
+              },
+              "discount": {
+                "type": "integer"
+              },
+              "paid": {
+                "type": "object",
+                "properties": {
+                  "method": {
+                    "type": "string",
+                    "enum": [
+                      "online",
+                      "cash",
+                      "card",
+                      "upi"
+                    ]
+                  },
+                  "at": {
+                    "type": "string"
+                  },
+                  "invoiceNo": {
+                    "type": "string"
+                  },
+                  "takenBy": {
+                    "type": "string"
+                  },
+                  "together": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "method",
+                  "at",
+                  "invoiceNo",
+                  "together"
+                ]
+              },
+              "bookedBy": {
+                "type": "string",
+                "enum": [
+                  "patient",
+                  "admin"
+                ]
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "checkedInAt": {
+                "type": "string"
+              },
+              "sampleCollectedAt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "subtotal",
+              "discount",
+              "bookedBy",
+              "createdAt"
+            ]
+          },
+          "refunds": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "integer"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "processing",
+                    "done",
+                    "manual",
+                    "failed"
+                  ]
+                },
+                "method": {
+                  "type": "string",
+                  "enum": [
+                    "online",
+                    "cash",
+                    "card",
+                    "upi"
+                  ]
+                },
+                "createdAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "label",
+                "amount",
+                "status",
+                "method",
+                "createdAt"
+              ]
+            }
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "bookingNo",
+          "name",
+          "state",
+          "partlyDone",
+          "due",
+          "refundDue",
+          "canCheckIn",
+          "branch",
+          "refunds"
+        ]
+      },
+      "DeskPartsRequest": {
+        "type": "object",
+        "properties": {
+          "parts": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "visit",
+                "lab"
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 2
+          }
+        },
+        "default": {}
+      },
       "DeskPaymentRequest": {
         "type": "object",
         "properties": {
@@ -4427,6 +6483,18 @@
               "card",
               "upi"
             ]
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "visit",
+                "lab"
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 2
           }
         },
         "required": [
@@ -4636,6 +6704,8 @@
                   "checked_in",
                   "completed",
                   "cancelled",
+                  "missed",
+                  "expired",
                   "no_show"
                 ]
               },
@@ -4658,6 +6728,12 @@
                 "type": "string"
               },
               "checkInUntil": {
+                "type": "string"
+              },
+              "missedAt": {
+                "type": "string"
+              },
+              "validUntil": {
                 "type": "string"
               },
               "missedSlotAt": {
@@ -4695,6 +6771,9 @@
                   "rating",
                   "at"
                 ]
+              },
+              "combinedBookingId": {
+                "type": "string"
               },
               "bookedBy": {
                 "type": "string",
@@ -5891,6 +7970,8 @@
                   "checked_in",
                   "completed",
                   "cancelled",
+                  "missed",
+                  "expired",
                   "no_show"
                 ]
               },
@@ -5913,6 +7994,12 @@
                 "type": "string"
               },
               "checkInUntil": {
+                "type": "string"
+              },
+              "missedAt": {
+                "type": "string"
+              },
+              "validUntil": {
                 "type": "string"
               },
               "missedSlotAt": {
@@ -5950,6 +8037,9 @@
                   "rating",
                   "at"
                 ]
+              },
+              "combinedBookingId": {
+                "type": "string"
               },
               "bookedBy": {
                 "type": "string",
@@ -6892,6 +8982,24 @@
                 },
                 "price": {
                   "type": "number"
+                },
+                "sampleType": {
+                  "type": "string"
+                },
+                "fastingHours": {
+                  "type": "number"
+                },
+                "turnaroundHours": {
+                  "type": "number"
+                },
+                "reportExpectedAt": {
+                  "type": "string"
+                },
+                "cancelledAt": {
+                  "type": "string"
+                },
+                "refundAmount": {
+                  "type": "integer"
                 }
               },
               "required": [
@@ -6918,12 +9026,16 @@
           "status": {
             "type": "string",
             "enum": [
+              "pending_payment",
               "ordered",
               "sample_collected",
               "processing",
               "report_ready",
               "cancelled"
             ]
+          },
+          "holdExpiresAt": {
+            "type": "string"
           },
           "paymentStatus": {
             "type": "string",
@@ -6970,6 +9082,24 @@
             "type": "string"
           },
           "cancelReason": {
+            "type": "string"
+          },
+          "combinedBookingId": {
+            "type": "string"
+          },
+          "checkedInAt": {
+            "type": "string"
+          },
+          "ticketNo": {
+            "type": "integer"
+          },
+          "ticketDate": {
+            "type": "string"
+          },
+          "sampleCollectedAt": {
+            "type": "string"
+          },
+          "reportReadyAt": {
             "type": "string"
           },
           "bookedBy": {
@@ -7164,6 +9294,75 @@
                 "purpose",
                 "referenceId",
                 "amount"
+              ]
+            }
+          },
+          "refundedAmount": {
+            "type": "integer"
+          },
+          "refunds": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "purpose": {
+                  "type": "string",
+                  "enum": [
+                    "appointment",
+                    "membership",
+                    "lab_order",
+                    "home_collection",
+                    "combined"
+                  ]
+                },
+                "referenceId": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "integer"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "processing",
+                    "done",
+                    "manual",
+                    "failed"
+                  ]
+                },
+                "gatewayRefundId": {
+                  "type": "string"
+                },
+                "failureReason": {
+                  "type": "string"
+                },
+                "reference": {
+                  "type": "string"
+                },
+                "createdAt": {
+                  "type": "string"
+                },
+                "processedAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "purpose",
+                "referenceId",
+                "amount",
+                "label",
+                "status",
+                "createdAt"
               ]
             }
           },
@@ -7540,6 +9739,12 @@
             }
           },
           "onlineOnly": {
+            "type": "boolean"
+          },
+          "holdUntil": {
+            "type": "string"
+          },
+          "video": {
             "type": "boolean"
           }
         },
@@ -7925,6 +10130,8 @@
                     "checked_in",
                     "completed",
                     "cancelled",
+                    "missed",
+                    "expired",
                     "no_show"
                   ]
                 },
@@ -7947,6 +10154,12 @@
                   "type": "string"
                 },
                 "checkInUntil": {
+                  "type": "string"
+                },
+                "missedAt": {
+                  "type": "string"
+                },
+                "validUntil": {
                   "type": "string"
                 },
                 "missedSlotAt": {
@@ -7984,6 +10197,9 @@
                     "rating",
                     "at"
                   ]
+                },
+                "combinedBookingId": {
+                  "type": "string"
                 },
                 "bookedBy": {
                   "type": "string",
@@ -8096,6 +10312,9 @@
           "appointmentValidityDays": {
             "type": "integer"
           },
+          "missedGraceMinutes": {
+            "type": "integer"
+          },
           "followUpCharge": {
             "type": "string",
             "enum": [
@@ -8136,6 +10355,7 @@
           "hospitalName",
           "chatEnabled",
           "appointmentValidityDays",
+          "missedGraceMinutes",
           "followUpCharge",
           "followUpDiscountPercent",
           "followUpValidityDays"
@@ -8253,6 +10473,11 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 30
+          },
+          "missedGraceMinutes": {
+            "type": "integer",
+            "minimum": 5,
+            "maximum": 120
           },
           "followUpCharge": {
             "type": "string",
@@ -18278,7 +20503,7 @@
         "tags": [
           "Appointments"
         ],
-        "summary": "Patients to call: booked visits whose slot is over and that can still be checked in within the validity days (admin)",
+        "summary": "Patients to call: missed visits (not checked in within the grace minutes) that are still valid, not called yet (admin)",
         "security": [
           {
             "bearerAuth": []
@@ -18805,6 +21030,7 @@
           "Appointments"
         ],
         "summary": "Book a slot (patients for themselves; admins pass patientId)",
+        "description": "A patient's own booking with something to pay is held as pending_payment (holdExpiresAt, 15 minutes, never past the start) until it is paid online, which confirms it; unpaid, it is let go. With nothing to pay it is confirmed at once. Refused (400) when online payment is off. Bookings by the hospital are confirmed and paid at the counter.",
         "security": [
           {
             "bearerAuth": []
@@ -18954,6 +21180,8 @@
                 "checked_in",
                 "completed",
                 "cancelled",
+                "missed",
+                "expired",
                 "no_show"
               ]
             },
@@ -19080,6 +21308,17 @@
             },
             "required": false,
             "name": "scope",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            },
+            "required": false,
+            "name": "standalone",
             "in": "query"
           }
         ],
@@ -19272,7 +21511,7 @@
         "tags": [
           "Appointments"
         ],
-        "summary": "Move a booked visit to another slot with the same doctor; fee and payment are kept (patient: own, up to 2 times; admin: any)",
+        "summary": "Move a booked visit to another slot with the same doctor; fee and payment are kept (patient: own, up to 2 times; admin: any). A missed visit gets a new slot the same way, free, up to its validUntil day (not counted toward the limit).",
         "security": [
           {
             "bearerAuth": []
@@ -19362,7 +21601,7 @@
         "tags": [
           "Appointments"
         ],
-        "summary": "Check in / complete / cancel / mark no-show (admin). Checking in after the appointment day, within the validity days (Settings), moves the visit into today's queue.",
+        "summary": "Check in / complete / cancel / mark missed (admin). A visit nobody checks in for within the grace minutes (Settings) is marked missed by itself; until its validUntil day, checking it in moves it into that day's queue like a walk-in. After that it expires.",
         "security": [
           {
             "bearerAuth": []
@@ -19437,12 +21676,370 @@
         }
       }
     },
+    "/bookings": {
+      "post": {
+        "tags": [
+          "Combined bookings"
+        ],
+        "summary": "Book a doctor visit and lab tests together, at one branch, for one person (patient)",
+        "description": "Each part is either booked now or one the patient already has and has not started. All or nothing: if one part cannot be booked, the other is left as it was. Parts booked now wait for their online payment (pending_payment, held for 15 minutes); one combined bill pays both and confirms them.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCombinedBookingRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CombinedBooking"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bookings/mine": {
+      "get": {
+        "tags": [
+          "Combined bookings"
+        ],
+        "summary": "The patient's combined bookings; half-done ones stay open until both parts are finished",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            },
+            "required": false,
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "open",
+                "closed"
+              ],
+              "default": "open"
+            },
+            "required": false,
+            "name": "scope",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/CombinedBooking"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PaginationMeta"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bookings/{id}": {
+      "get": {
+        "tags": [
+          "Combined bookings"
+        ],
+        "summary": "One combined booking: live status of each part, what can be cancelled, and the money (patient)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CombinedBooking"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bookings/lab-queue": {
+      "get": {
+        "tags": [
+          "Combined bookings"
+        ],
+        "summary": "Sample collection queue of a day: waiting, expected and done (lab_orders.view)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": false,
+            "name": "branchId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "required": false,
+            "name": "date",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/LabQueue"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bookings/my-day": {
+      "get": {
+        "tags": [
+          "Combined bookings"
+        ],
+        "summary": "How far the lab tests booked with the signed-in doctor's visits of a day are",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "required": false,
+            "name": "date",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/DoctorLab"
+                      }
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/front-desk/today": {
       "get": {
         "tags": [
           "Front desk"
         ],
-        "summary": "Today's hospital visits, or a search by name, phone or booking ID. No clinical details (front_desk.use, own branch)",
+        "summary": "Today's arrivals (doctor visits, lab tests, or both in one booking), or a search by name, phone or booking ID. No clinical details (front_desk.use, own branch)",
         "security": [
           {
             "bearerAuth": []
@@ -19868,7 +22465,7 @@
                       ]
                     },
                     "data": {
-                      "$ref": "#/components/schemas/DeskVisit"
+                      "$ref": "#/components/schemas/DeskArrival"
                     }
                   },
                   "required": [
@@ -19922,12 +22519,12 @@
         }
       }
     },
-    "/front-desk/visits/{id}/check-in": {
-      "post": {
+    "/front-desk/arrivals/{id}": {
+      "get": {
         "tags": [
           "Front desk"
         ],
-        "summary": "Check a patient in: they join their doctor's live queue (front_desk.use, own branch)",
+        "summary": "One booking (by its id, or its visit or lab order): patient, parts and payment. No clinical details (front_desk.use, own branch)",
         "security": [
           {
             "bearerAuth": []
@@ -19968,7 +22565,7 @@
                       ]
                     },
                     "data": {
-                      "$ref": "#/components/schemas/DeskVisit"
+                      "$ref": "#/components/schemas/DeskArrivalDetails"
                     }
                   },
                   "required": [
@@ -20012,12 +22609,12 @@
         }
       }
     },
-    "/front-desk/visits/{id}/undo-check-in": {
+    "/front-desk/arrivals/{id}/check-in": {
       "post": {
         "tags": [
           "Front desk"
         ],
-        "summary": "Undo a check-in, until the patient is called in (front_desk.use, own branch)",
+        "summary": "Check a patient in, once for the whole booking: into their doctor's live queue and the lab's sample queue. `parts`: only those (front_desk.use, own branch)",
         "security": [
           {
             "bearerAuth": []
@@ -20043,6 +22640,15 @@
             "in": "query"
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeskPartsRequest"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Success",
@@ -20058,7 +22664,7 @@
                       ]
                     },
                     "data": {
-                      "$ref": "#/components/schemas/DeskVisit"
+                      "$ref": "#/components/schemas/DeskArrival"
                     }
                   },
                   "required": [
@@ -20098,16 +22704,135 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         }
       }
     },
-    "/front-desk/visits/{id}/payment": {
+    "/front-desk/arrivals/{id}/undo-check-in": {
       "post": {
         "tags": [
           "Front desk"
         ],
-        "summary": "Record the fee as paid at the counter (front_desk.use, own branch)",
+        "summary": "Undo a check-in, until the patient is called in or the sample is taken (front_desk.use, own branch)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": false,
+            "name": "branchId",
+            "in": "query"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeskPartsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/DeskArrival"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/front-desk/arrivals/{id}/payment": {
+      "post": {
+        "tags": [
+          "Front desk"
+        ],
+        "summary": "Take what is due at the counter, for both parts or one (front_desk.use, own branch)",
         "security": [
           {
             "bearerAuth": []
@@ -20157,7 +22882,7 @@
                       ]
                     },
                     "data": {
-                      "$ref": "#/components/schemas/DeskVisit"
+                      "$ref": "#/components/schemas/DeskArrival"
                     }
                   },
                   "required": [
@@ -20211,12 +22936,12 @@
         }
       }
     },
-    "/front-desk/visits/{id}/invoice.pdf": {
-      "get": {
+    "/front-desk/arrivals/{id}/refund": {
+      "post": {
         "tags": [
           "Front desk"
         ],
-        "summary": "The PDF invoice of a paid visit (front_desk.use, own branch)",
+        "summary": "Cash handed back for what was cancelled after it was paid at the hospital (front_desk.use, own branch)",
         "security": [
           {
             "bearerAuth": []
@@ -20239,6 +22964,118 @@
             },
             "required": false,
             "name": "branchId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/DeskArrival"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/front-desk/arrivals/{id}/invoice.pdf": {
+      "get": {
+        "tags": [
+          "Front desk"
+        ],
+        "summary": "The PDF invoice of what is paid, without test names (front_desk.use, own branch)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": false,
+            "name": "branchId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "visit",
+                "lab"
+              ]
+            },
+            "required": false,
+            "name": "part",
             "in": "query"
           }
         ],
@@ -23439,6 +26276,7 @@
           "Lab orders"
         ],
         "summary": "Order diagnostic tests at a branch (patients for themselves; admins pass patientId)",
+        "description": "A patient's own booking with something to pay is held as pending_payment (holdExpiresAt, 15 minutes, never past the start) until it is paid online, which confirms it; unpaid, it is let go. With nothing to pay it is confirmed at once. Refused (400) when online payment is off. Bookings by the hospital are confirmed and paid at the counter.",
         "security": [
           {
             "bearerAuth": []
@@ -23564,6 +26402,7 @@
             "schema": {
               "type": "string",
               "enum": [
+                "pending_payment",
                 "ordered",
                 "sample_collected",
                 "processing",
@@ -23781,7 +26620,7 @@
         "tags": [
           "Lab orders"
         ],
-        "summary": "Cancel own unpaid order before sample collection (patient)",
+        "summary": "Cancel own order before sample collection; a paid one only when booked with a doctor visit (patient)",
         "security": [
           {
             "bearerAuth": []
@@ -23842,6 +26681,102 @@
           },
           "400": {
             "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/diagnostics/orders/{id}/tests/{testId}/cancel": {
+      "post": {
+        "tags": [
+          "Lab orders"
+        ],
+        "summary": "Cancel one test of an own order before sample collection; what was paid for it is refunded (patient)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": true,
+            "name": "testId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 300
+                  }
+                },
+                "default": {}
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/LabOrder"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
             "content": {
               "application/json": {
                 "schema": {
@@ -24838,6 +27773,202 @@
         }
       }
     },
+    "/payments/{id}/refunds/{refundId}/complete": {
+      "post": {
+        "tags": [
+          "Payments"
+        ],
+        "summary": "Money handed back for a refund that could not go back online (admin)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": true,
+            "name": "refundId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reference": {
+                    "type": "string",
+                    "maxLength": 120
+                  }
+                },
+                "default": {}
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Payment"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/payments/{id}/refunds/{refundId}/retry": {
+      "post": {
+        "tags": [
+          "Payments"
+        ],
+        "summary": "Try a refund the gateway refused again (admin)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": true,
+            "name": "refundId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Payment"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/payments/mine": {
       "get": {
         "tags": [
@@ -25000,6 +28131,17 @@
             },
             "required": false,
             "name": "status",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "open"
+              ]
+            },
+            "required": false,
+            "name": "refunds",
             "in": "query"
           },
           {

@@ -58,3 +58,17 @@ export function formatMobile(mobile: string) {
  */
 export const contactLine = (p: { email?: string; phone?: string; mobile?: string }) =>
   p.email || p.phone || (p.mobile ? formatMobile(p.mobile) : '');
+
+/** "Mon, 14 Dec 2026, 9:20 am" */
+export const formatMoment = (iso: string) =>
+  formatDate(iso, {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+
+/** The link that calls a number. */
+export const telLink = (phone: string) => `tel:${phone.replace(/[\s-]/g, '')}`;

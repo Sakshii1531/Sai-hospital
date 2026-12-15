@@ -1,5 +1,7 @@
 import {
   CalendarCheck,
+  CalendarClock,
+  CalendarX2,
   CircleAlert,
   CircleCheck,
   CircleX,
@@ -53,6 +55,18 @@ export const APPOINTMENT_STATUS: Record<AppointmentStatus, StatusDisplay> = {
     tone: 'neutral',
     icon: CircleX,
     hint: 'The appointment was cancelled and will not take place.',
+  },
+  missed: {
+    label: 'Missed',
+    tone: 'danger',
+    icon: CalendarClock,
+    hint: 'The patient did not check in in time, so the slot was let go. The booking can still be used until its last valid day: for a new time, or as a walk-in.',
+  },
+  expired: {
+    label: 'Expired',
+    tone: 'neutral',
+    icon: CalendarX2,
+    hint: 'Missed, and not used before its last valid day. The booking is closed.',
   },
   no_show: {
     label: 'Did not come',
@@ -114,7 +128,7 @@ export function appointmentStatus(
 
 export const APPOINTMENT_STATUS_OPTIONS = Object.entries(APPOINTMENT_STATUS).map(([value, { label }]) => ({
   value,
-  label: value === 'no_show' ? 'Did not come / join' : value === 'checked_in' ? 'Checked in' : label,
+  label: value === 'no_show' ? 'Did not join (video)' : value === 'checked_in' ? 'Checked in' : label,
 }));
 
 export interface AppointmentAction {
@@ -133,9 +147,9 @@ const shortDay = (date: string) => formatDate(date, { weekday: 'short', day: 'nu
 
 /**
  * The status changes the front desk can make on an appointment right now, each with a hint.
- * Mirrors the API's transitions and timing rules (check-in from the appointment day until
- * `checkInUntil`, the hospital's validity period; "did not come" (no_show) after the appointment time;
- * undoing that while the booking is valid); the API has the final word.
+ * Mirrors the API's transitions and timing rules (check-in on the appointment day; "did not come"
+ * (missed) after the appointment time; a missed visit checked in as a walk-in until `checkInUntil`,
+ * its last valid day); the API has the final word.
  */
 export function appointmentActions(
   a: Pick<Appointment, 'status' | 'date' | 'time' | 'startsAt' | 'checkInUntil'> &
@@ -169,10 +183,10 @@ export function appointmentActions(
               }),
         },
         {
-          status: 'no_show',
+          status: 'missed',
           label: 'Did not come',
           quiet: true,
-          hint: 'The patient did not turn up. Closes the booking; no payment is collected. Can be undone while the booking is valid if they arrive late.',
+          hint: "Marks the visit missed and lets the slot go (it happens by itself after the grace minutes). The booking stays valid for a new time, or a walk-in into that day's queue.",
           ...(new Date(a.startsAt) > now && {
             blockedReason: `Available after the appointment time (${when}), if the patient has not arrived.`,
           }),
@@ -182,6 +196,21 @@ export function appointmentActions(
           label: 'Cancel',
           quiet: true,
           hint: 'Cancels the booking and frees the slot for other patients.',
+        },
+      ];
+    case 'missed':
+      return [
+        {
+          status: 'checked_in',
+          label: 'Check in',
+          hint: `Missed their ${when} slot. Checks them in as a walk-in: they join today's queue now, and nobody else's time changes. Valid until ${shortDay(lastDay)}.`,
+          ...(expired && { blockedReason: `This booking expired on ${shortDay(lastDay)}. Book a new appointment.` }),
+        },
+        {
+          status: 'cancelled',
+          label: 'Cancel',
+          quiet: true,
+          hint: 'Closes the booking: it can no longer be used for a new time or a walk-in.',
         },
       ];
     case 'checked_in':

@@ -8,7 +8,7 @@ const blocked = (list: ReturnType<typeof appointmentActions>) =>
   Object.fromEntries(list.map((a) => [a.status, a.blockedReason ?? null]));
 
 describe('appointmentActions', () => {
-  it('blocks check-in and no-show before the appointment', () => {
+  it('blocks check-in and “did not come” before the appointment', () => {
     const actions = appointmentActions(
       { ...appointment, status: 'booked' },
       new Date('2026-12-04T10:00:00Z'),
@@ -16,24 +16,39 @@ describe('appointmentActions', () => {
     );
     expect(blocked(actions)).toEqual({
       checked_in: expect.stringContaining('appointment day'),
-      no_show: expect.stringContaining('after the appointment time'),
+      missed: expect.stringContaining('after the appointment time'),
       cancelled: null,
     });
   });
 
-  it('allows check-in on the day, and no-show once the time has passed', () => {
+  it('allows check-in on the day, and “did not come” (missed) once the time has passed', () => {
     const beforeTime = appointmentActions(
       { ...appointment, status: 'booked' },
       new Date('2026-12-07T04:00:00Z'),
       '2026-12-07',
     );
-    expect(blocked(beforeTime)).toMatchObject({ checked_in: null, no_show: expect.any(String) });
+    expect(blocked(beforeTime)).toMatchObject({ checked_in: null, missed: expect.any(String) });
     const afterTime = appointmentActions(
       { ...appointment, status: 'booked' },
       new Date('2026-12-07T05:00:00Z'),
       '2026-12-07',
     );
-    expect(blocked(afterTime)).toMatchObject({ checked_in: null, no_show: null });
+    expect(blocked(afterTime)).toMatchObject({ checked_in: null, missed: null });
+    expect(afterTime.find((a) => a.status === 'missed')?.hint).toMatch(/lets the slot go/);
+  });
+
+  it('checks a missed patient in as a walk-in while the booking is valid, and never after', () => {
+    const missed = { ...appointment, status: 'missed' as const, checkInUntil: '2026-12-09' };
+    const onDay8 = appointmentActions(missed, new Date('2026-12-08T06:00:00Z'), '2026-12-08');
+    expect(onDay8.map((a) => [a.status, a.blockedReason ?? null])).toEqual([
+      ['checked_in', null],
+      ['cancelled', null],
+    ]);
+    expect(onDay8[0]?.hint).toMatch(/walk-in.*today's queue.*nobody else's time changes.*Valid until Wed, 9 Dec/);
+    const onDay10 = appointmentActions(missed, new Date('2026-12-10T06:00:00Z'), '2026-12-10');
+    expect(blocked(onDay10).checked_in).toMatch(/expired on Wed, 9 Dec/);
+    // Expired: nothing left to do.
+    expect(appointmentActions({ ...appointment, status: 'expired' })).toEqual([]);
   });
 
   it('lets a no-show be undone only on the day', () => {
@@ -75,7 +90,7 @@ describe('appointmentActions', () => {
   });
 
   it('every action explains itself', () => {
-    for (const status of ['booked', 'checked_in', 'no_show'] as const)
+    for (const status of ['booked', 'checked_in', 'missed', 'no_show'] as const)
       for (const action of appointmentActions({ ...appointment, status }))
         expect(action.hint.length).toBeGreaterThan(20);
   });
@@ -94,5 +109,7 @@ describe('appointmentStatus', () => {
     expect(label({ status: 'completed', calledAt: '2026-12-14T07:13:00Z' })).toBe('Completed');
     expect(label({ date: '2026-12-07' })).toBe('Not closed');
     expect(label({ status: 'no_show', mode: 'video' })).toBe('Did not join');
+    expect(label({ status: 'missed' })).toBe('Missed');
+    expect(label({ status: 'expired' })).toBe('Expired');
   });
 });

@@ -1,4 +1,4 @@
-import { Check, CircleX } from 'lucide-react';
+import { Check, CircleX, Clock3 } from 'lucide-react';
 
 import { cn } from '@/lib/cn';
 import type { LabOrderStatus } from '@/types/api';
@@ -14,6 +14,14 @@ export function OrderProgress({ status }: { status: LabOrderStatus }) {
       <p className="flex items-center gap-2 rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-700">
         <CircleX className="size-4" aria-hidden="true" />
         This order was cancelled
+      </p>
+    );
+  }
+  if (status === 'pending_payment') {
+    return (
+      <p className="flex items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm font-medium text-amber-800">
+        <Clock3 className="size-4" aria-hidden="true" />
+        Awaiting payment: these tests are confirmed once paid online
       </p>
     );
   }
@@ -40,7 +48,7 @@ export function OrderProgress({ status }: { status: LabOrderStatus }) {
             )}
             <span
               className={cn(
-                'relative flex size-8 items-center justify-center rounded-full',
+                'relative z-10 flex size-8 items-center justify-center rounded-full',
                 done ? 'bg-brand-600 text-white' : 'border-2 border-slate-200 bg-white text-slate-300',
               )}
             >

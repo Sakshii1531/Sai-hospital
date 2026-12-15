@@ -32,6 +32,37 @@ export const COUNTER_METHODS = ['cash', 'card', 'upi'] as const;
 export const PAYMENT_RECORD_STATUSES = ['pending', 'paid', 'failed', 'refund_due'] as const;
 export type PaymentRecordStatus = (typeof PAYMENT_RECORD_STATUSES)[number];
 
+/**
+ * processing: being sent back through the gateway
+ * done:       the money is back with the patient
+ * manual:     taken at the counter, so staff hand it back and then mark it
+ * failed:     the gateway refused: staff retry it or pay it back another way
+ */
+export const REFUND_STATUSES = ['processing', 'done', 'manual', 'failed'] as const;
+export type RefundStatus = (typeof REFUND_STATUSES)[number];
+
+/** Money given back for (part of) an item this payment paid for, e.g. one cancelled test. */
+export interface PaymentRefund {
+  _id: Types.ObjectId;
+  purpose: PaymentPurpose;
+  referenceId: Types.ObjectId;
+  /** Whole rupees. */
+  amount: number;
+  /** What was cancelled, for the patient and the invoice: "Consultation · Dr. …", "Lab test · CBC". */
+  label: string;
+  reason?: string;
+  status: RefundStatus;
+  gatewayRefundId?: string;
+  failureReason?: string;
+  /** Bank or cash voucher number, when staff gave the money back. */
+  reference?: string;
+  completedBy?: Types.ObjectId;
+  createdAt: Date;
+  /** When the gateway was last asked, so one that was cut short can be tried again. */
+  triedAt: Date;
+  processedAt?: Date;
+}
+
 export interface Payment {
   _id: Types.ObjectId;
   receiptNo: string;
@@ -44,6 +75,9 @@ export interface Payment {
   amount: number;
   /** For a combined payment: the items it pays for, so reports can split the money by kind. */
   parts?: PaymentPart[];
+  /** The sum of `refunds`, whatever their status: never more than `amount`. */
+  refundedAmount?: number;
+  refunds?: PaymentRefund[];
   method: PaymentMethod;
   status: PaymentRecordStatus;
   razorpayOrderId?: string;
@@ -55,6 +89,22 @@ export interface Payment {
   createdAt: Date;
   updatedAt: Date;
 }
+
+const refundSchema = new Schema<PaymentRefund>({
+  purpose: { type: String, enum: PAYMENT_PURPOSES, required: true },
+  referenceId: { type: Schema.Types.ObjectId, required: true },
+  amount: { type: Number, required: true, min: 1 },
+  label: { type: String, required: true, trim: true },
+  reason: { type: String, trim: true },
+  status: { type: String, enum: REFUND_STATUSES, required: true },
+  gatewayRefundId: { type: String },
+  failureReason: { type: String },
+  reference: { type: String, trim: true },
+  completedBy: { type: Schema.Types.ObjectId, ref: 'User' },
+  createdAt: { type: Date, required: true },
+  triedAt: { type: Date, required: true },
+  processedAt: { type: Date },
+});
 
 const paymentSchema = new Schema<Payment>(
   {
@@ -78,6 +128,8 @@ const paymentSchema = new Schema<Payment>(
       ],
       default: undefined,
     },
+    refundedAmount: { type: Number, min: 0 },
+    refunds: { type: [refundSchema], default: undefined },
     method: { type: String, enum: PAYMENT_METHODS, required: true },
     status: { type: String, enum: PAYMENT_RECORD_STATUSES, required: true },
     razorpayOrderId: { type: String },
@@ -98,6 +150,7 @@ paymentSchema.index({ razorpayOrderId: 1 }, { unique: true, sparse: true });
 paymentSchema.index({ status: 1, paidAt: -1 });
 paymentSchema.index({ patientId: 1, createdAt: -1 });
 paymentSchema.index({ 'parts.referenceId': 1 }, { sparse: true });
+paymentSchema.index({ 'refunds.status': 1 }, { sparse: true });
 
 export const PaymentModel = model<Payment>('Payment', paymentSchema);
 

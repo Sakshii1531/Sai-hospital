@@ -11,6 +11,7 @@ import type {
   ListLabOrdersQuery,
   MyLabOrdersQuery,
   ReportParams,
+  TestParams,
   UpdateLabOrderStatusInput,
 } from './lab-order.validators.js';
 
@@ -42,6 +43,11 @@ export const labOrderController = {
     const { id } = req.params as IdParams;
     const { reason } = req.body as CancelLabOrderInput;
     sendSuccess(res, await labOrderService.cancelOwn(id, currentUser(req), reason));
+  },
+  async cancelTest(req: Request, res: Response) {
+    const { id, testId } = req.params as TestParams;
+    const { reason } = req.body as CancelLabOrderInput;
+    sendSuccess(res, await labOrderService.cancelTest(id, testId, currentUser(req), reason));
   },
   async updateStatus(req: Request, res: Response) {
     const { id } = req.params as IdParams;

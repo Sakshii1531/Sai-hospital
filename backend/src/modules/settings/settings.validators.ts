@@ -17,6 +17,8 @@ export const SiteSettingsSchema = z.object({
   chatEnabled: z.boolean(),
   /** Days after the appointment date a booking can still be checked in (0: on the day only). */
   appointmentValidityDays: z.number().int(),
+  /** Minutes after the appointment time a patient can still check in, before it counts as missed. */
+  missedGraceMinutes: z.number().int(),
   /** What a follow-up the doctor advised costs: the full fee, a percentage off, or nothing. */
   followUpCharge: z.enum(FOLLOW_UP_CHARGES),
   followUpDiscountPercent: z.number().int(),
@@ -36,6 +38,10 @@ export type SiteSettingsDto = z.infer<typeof SiteSettingsSchema>;
 
 /** Longest an admin can keep a missed booking open for a late check-in. */
 export const MAX_APPOINTMENT_VALIDITY_DAYS = 30;
+
+/** Shortest and longest wait for a late patient before their visit counts as missed. */
+export const MIN_MISSED_GRACE_MINUTES = 5;
+export const MAX_MISSED_GRACE_MINUTES = 120;
 
 /** Longest a follow-up price can be offered after the visit. */
 export const MAX_FOLLOW_UP_VALIDITY_DAYS = 90;
@@ -68,6 +74,7 @@ export const updateSettingsSchema = z
     supportHours: clearable(z.string().trim().max(120)),
     chatEnabled: z.boolean().optional(),
     appointmentValidityDays: z.number().int().min(0).max(MAX_APPOINTMENT_VALIDITY_DAYS).optional(),
+    missedGraceMinutes: z.number().int().min(MIN_MISSED_GRACE_MINUTES).max(MAX_MISSED_GRACE_MINUTES).optional(),
     followUpCharge: z.enum(FOLLOW_UP_CHARGES).optional(),
     followUpDiscountPercent: z.number().int().min(1).max(99).optional(),
     followUpValidityDays: z.number().int().min(1).max(MAX_FOLLOW_UP_VALIDITY_DAYS).optional(),

@@ -9,10 +9,17 @@ import type { SiteSettings } from '@/types/api';
 
 import { useUpdateSettings } from '../api';
 
-/** Same limit as the API. */
+/** Same limits as the API. */
 const MAX_VALIDITY_DAYS = 30;
+const MIN_GRACE_MINUTES = 5;
+const MAX_GRACE_MINUTES = 120;
 
 const schema = z.object({
+  missedGraceMinutes: z
+    .number({ error: 'Enter a number of minutes' })
+    .int('Enter whole minutes')
+    .min(MIN_GRACE_MINUTES, `At least ${MIN_GRACE_MINUTES} minutes`)
+    .max(MAX_GRACE_MINUTES, `At most ${MAX_GRACE_MINUTES} minutes`),
   appointmentValidityDays: z
     .number({ error: 'Enter a number of days' })
     .int('Enter whole days')
@@ -21,12 +28,17 @@ const schema = z.object({
 });
 type Values = z.infer<typeof schema>;
 
-const toValues = (s: SiteSettings): Values => ({ appointmentValidityDays: s.appointmentValidityDays });
+const toValues = (s: SiteSettings): Values => ({
+  missedGraceMinutes: s.missedGraceMinutes,
+  appointmentValidityDays: s.appointmentValidityDays,
+});
 
 /**
- * How long a booking stays valid after its appointment date. Within that time a patient who
- * missed their slot can still be checked in (they join that day's queue), and they appear on
- * the front desk's "Missed appointments" call list.
+ * When a visit counts as missed, and how long the booking stays usable after that. A patient not
+ * checked in within the grace minutes after their time is marked missed (the slot is let go,
+ * nobody else's time moves). Until the appointment date plus the validity days they can pick a
+ * new time at no charge, or walk in and join that day's queue; they also appear on the front
+ * desk's "Missed appointments" call list. After that the booking expires.
  */
 export function AppointmentRulesCard({ settings }: { settings: SiteSettings }) {
   const update = useUpdateSettings();
@@ -46,7 +58,7 @@ export function AppointmentRulesCard({ settings }: { settings: SiteSettings }) {
         reset(toValues(saved));
         setMessage({
           tone: 'success',
-          text: 'Saved. Check-in and the missed list follow the new period now.',
+          text: 'Saved. Visits missed from now on follow the new rules; bookings already missed keep the day they were given.',
         });
       },
       onError: (error) => {
@@ -61,11 +73,22 @@ export function AppointmentRulesCard({ settings }: { settings: SiteSettings }) {
       <div className="border-b border-slate-200 px-4 py-3">
         <h2 className="text-sm font-semibold text-slate-900">Appointments</h2>
         <p className="mt-0.5 text-sm text-slate-500">
-          How long a booking stays valid when the patient misses their appointment day.
+          When a visit counts as missed, and how long the booking can still be used after that.
         </p>
       </div>
       <form onSubmit={onSubmit} noValidate className="space-y-4 p-4">
-        <div className="max-w-xs">
+        <div className="grid max-w-2xl gap-4 sm:grid-cols-2">
+          <TextField
+            label="Check-in grace (minutes after the appointment time)"
+            type="number"
+            inputMode="numeric"
+            min={MIN_GRACE_MINUTES}
+            max={MAX_GRACE_MINUTES}
+            step={1}
+            hint="Not checked in by then: marked missed and the slot is let go. Later patients keep their times."
+            error={errors.missedGraceMinutes?.message}
+            {...register('missedGraceMinutes', { valueAsNumber: true })}
+          />
           <TextField
             label="Booking valid for (days after the appointment)"
             type="number"
@@ -73,7 +96,7 @@ export function AppointmentRulesCard({ settings }: { settings: SiteSettings }) {
             min={0}
             max={MAX_VALIDITY_DAYS}
             step={1}
-            hint={`0 to ${MAX_VALIDITY_DAYS}. 0 means the appointment day only.`}
+            hint={`0 to ${MAX_VALIDITY_DAYS}. Until then a missed patient can pick a new time for free, or walk in. 0: the appointment day only.`}
             error={errors.appointmentValidityDays?.message}
             {...register('appointmentValidityDays', { valueAsNumber: true })}
           />

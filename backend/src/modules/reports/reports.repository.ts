@@ -103,7 +103,7 @@ export const reportsRepository = {
             departmentId: { $first: '$departmentId' },
             visits: { $sum: 1 },
             completed: { $sum: { $cond: [{ $eq: ['$status', 'completed'] }, 1, 0] } },
-            noShow: { $sum: { $cond: [{ $eq: ['$status', 'no_show'] }, 1, 0] } },
+            noShow: { $sum: { $cond: [{ $in: ['$status', ['no_show', 'missed', 'expired']] }, 1, 0] } },
             feesCollected: { $sum: { $cond: [{ $eq: ['$paymentStatus', 'paid'] }, '$fee', 0] } },
           },
         },
@@ -140,6 +140,7 @@ export const reportsRepository = {
       LabOrderModel.aggregate<{ _id: string; orders: number; amount: number }>([
         { $match: match },
         { $unwind: '$items' },
+        { $match: { 'items.cancelledAt': { $exists: false } } },
         { $group: { _id: '$items.name', orders: { $sum: 1 }, amount: { $sum: '$items.price' } } },
         { $sort: { orders: -1, amount: -1, _id: 1 } },
         { $limit: 10 },

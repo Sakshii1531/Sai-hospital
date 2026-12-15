@@ -1,6 +1,18 @@
 import { AppError } from '../../core/errors.js';
 import type { PaymentPurpose } from './payment.model.js';
 
+/**
+ * Patient app bookings with something to pay (a hospital visit, lab tests) are not confirmed until
+ * paid online: they wait this long for the payment (a visit holds its slot meanwhile, but never
+ * past its start), then they are released. A payment that still comes in later confirms them if
+ * they can still take place, or is refunded.
+ */
+export const PREPAY_HOLD_MINUTES = 15;
+
+/** When a prepaid app booking's wait for the payment ends. */
+export const prepayHoldUntil = (now = new Date(), startsAt?: Date) =>
+  new Date(Math.min(now.getTime() + PREPAY_HOLD_MINUTES * 60_000, startsAt?.getTime() ?? Infinity));
+
 /** What the payments module needs to know about an item before taking money for it. */
 export interface PayableInfo {
   patientId: string;
@@ -15,8 +27,24 @@ export interface PayableInfo {
    * meanwhile at the counter, or in a combined bill) is kept as a refund instead.
    */
   settled?: boolean;
-  /** Can only be paid online (e.g. a video consultation): the app offers no "pay at the counter". */
+  /**
+   * What the item is worth now: its price less anything cancelled (0 once cancelled itself). Money
+   * received above this goes back (see refunds.ts). Left out: the item's module runs its own refunds.
+   */
+  worth?: number;
+  /** What the item's invoice lines add up to, when cancelled (and refunded) lines make that more than `amount`. */
+  billed?: number;
+  /** The family member it is for; none: the account holder. A bill is for one person. */
+  memberId?: string;
+  /**
+   * Can only be paid online (a video consultation, or an app booking waiting for its payment): the
+   * counter can't take it.
+   */
   onlineOnly?: boolean;
+  /** An app booking waiting for its payment: held until then, let go after. */
+  holdUntil?: Date;
+  /** A video consultation (the app lists those apart). */
+  video?: boolean;
 }
 
 /** What an invoice shows beyond the payment itself. Amounts are whole rupees. */
@@ -25,7 +53,7 @@ export interface InvoiceDetails {
   billTo: { name: string; phone?: string; address?: string };
   /** Extra facts under the invoice number, e.g. ["Booking no.", "HC-…"]. */
   facts: [string, string][];
-  items: { description: string; detail?: string; amount: number }[];
+  items: { description: string; detail?: string; amount: number; /** The test names are not for the reception. */ lab?: boolean }[];
   /** Lines between the items and the total; a discount is negative. */
   adjustments: { label: string; amount: number }[];
 }
@@ -40,6 +68,8 @@ export interface PayableHandler {
   markPaid(referenceId: string): Promise<void>;
   /** Called when the gateway reports a failed attempt. The patient may still try again. */
   markFailed?(referenceId: string): Promise<void>;
+  /** Called once all the money for a cancelled item is back with the patient. Must be idempotent. */
+  markRefunded?(referenceId: string): Promise<void>;
   /** Line items for the invoice. Without it the invoice has one line: the payment's description. */
   invoice?(referenceId: string): Promise<InvoiceDetails | null>;
 }

@@ -30,6 +30,7 @@ import { APPOINTMENT_STATUS_OPTIONS, appointmentActions, type AppointmentAction 
 /** Icons in the "⋯" menu. */
 const MENU_ICONS: Partial<Record<AppointmentAction['status'], LucideIcon>> = {
   no_show: UserX,
+  missed: UserX,
   cancelled: Ban,
   booked: Undo2,
 };
@@ -62,8 +63,10 @@ export function AppointmentsPage() {
   const run = (a: Appointment, status: AppointmentAction['status']) => {
     if (status === 'cancelled' && !window.confirm(`Cancel ${a.patient.name}'s appointment?`)) return;
     if (
-      status === 'no_show' &&
-      !window.confirm(`Mark ${a.patient.name} as “Did not come”? This closes the booking.`)
+      status === 'missed' &&
+      !window.confirm(
+        `Mark ${a.patient.name} as “Did not come”? The slot is let go; the booking stays valid for a new time or a walk-in.`,
+      )
     )
       return;
     setStatus.mutate({ id: a.id, status });
@@ -77,8 +80,14 @@ export function AppointmentsPage() {
     const actions = appointmentActions(a);
     const more: ActionMenuItem[] = [
       // Video calls are moved, cancelled and refunded on their own page.
-      ...(a.status === 'booked' && !isVideo
-        ? [{ label: 'Reschedule', icon: CalendarClock, onSelect: () => setMoving(a) }]
+      ...((a.status === 'booked' || a.status === 'missed') && !isVideo
+        ? [
+            {
+              label: a.status === 'missed' ? 'Pick a new time' : 'Reschedule',
+              icon: CalendarClock,
+              onSelect: () => setMoving(a),
+            },
+          ]
         : []),
       ...(a.undoUntil && Date.parse(a.undoUntil) > query.dataUpdatedAt
         ? [{ label: 'Undo “Completed”', icon: Undo2, onSelect: () => reopen.mutate({ id: a.id }) }]
@@ -105,7 +114,10 @@ export function AppointmentsPage() {
           View
         </Button>
         {isVideo && <OpenConsultationButton appointmentId={a.id} date={a.date} />}
-        {!isVideo && a.paymentStatus === 'unpaid' && a.status !== 'cancelled' && a.status !== 'no_show' && (
+        {/* App bookings waiting for their online payment are not paid at the counter. */}
+        {!isVideo &&
+          a.paymentStatus === 'unpaid' &&
+          !['cancelled', 'no_show', 'expired', 'pending_payment'].includes(a.status) && (
           <Tooltip
             content={`Record the ${formatCurrency(a.fee)} fee paid at the counter by cash, card or UPI.`}
           >
@@ -285,7 +297,7 @@ export function AppointmentsPage() {
           Showing one patient's appointments.
         </Alert>
       )}
-      <MissedAppointmentsPanel branchId={orUndefined(get('branchId'))} onView={setViewing} />
+      <MissedAppointmentsPanel branchId={orUndefined(get('branchId'))} onView={setViewing} onReschedule={setMoving} />
       {setStatus.isError && <Alert tone="error">{getErrorMessage(setStatus.error)}</Alert>}
       {reopen.isError && <Alert tone="error">{getErrorMessage(reopen.error)}</Alert>}
       <QueryState

@@ -9,6 +9,7 @@ import { InboxModel } from '../../src/modules/inbox/inbox.model.js';
 import { UserModel } from '../../src/modules/users/user.model.js';
 import { signIn } from '../helpers/auth.js';
 import { useTestDatabase } from '../helpers/db.js';
+import { payInApp } from '../helpers/pay.js';
 
 vi.mock('../../src/modules/notifications/index.js', () => ({
   notificationService: { sendWelcomeEmail: vi.fn() },
@@ -95,6 +96,7 @@ describe('finishing a hospital visit', () => {
         time: '09:00',
       }).expect(201)
     ).body.data.id;
+    await payInApp(app, patient.token, 'appointment', visitId); // booked in the app, so paid online
     const startsAt = new Date(Date.now() - 10 * 60_000);
     await AppointmentModel.updateOne(
       { _id: visitId },
@@ -134,7 +136,8 @@ describe('finishing a hospital visit', () => {
     const sent = await messages();
     expect(sent.map((m) => m.event)).toEqual(['visit.completed']);
     expect(sent[0]!.link).toBe(`/my-appointments/${visitId}`);
-    expect(sent[0]!.body).toMatch(/prescription is ready.*follow-up is advised.*₹500 is still to be paid/);
+    expect(sent[0]!.body).toMatch(/prescription is ready.*follow-up is advised/);
+    expect(sent[0]!.body).not.toMatch(/still to be paid/); // paid online when booked
   });
 
   it('shows each person only what is theirs to see', async () => {
@@ -239,6 +242,7 @@ describe('finishing a hospital visit', () => {
       ).body.data.id as string;
     const cancelled = await book('09:20');
     const lapsed = await book('09:40');
+    await payInApp(app, patient.token, 'appointment', lapsed);
     await post(patient, `/appointments/${cancelled}/cancel`).expect(200);
     // Never came, and nobody closed it.
     const past = new Date(Date.now() - 5 * 24 * 3_600_000);
@@ -299,18 +303,26 @@ describe('finishing a hospital visit', () => {
   });
 
   it("gives a paid visit's own invoice, and nobody else's", async () => {
-    const invoice = (who: Who) =>
-      get(who, `/payments/invoice.pdf?purpose=appointment&referenceId=${visitId}`);
-    await invoice(patient).expect(404);
-    await post(admin, '/payments/counter', {
-      purpose: 'appointment',
-      referenceId: visitId,
-      method: 'cash',
-    }).expect(201);
+    const invoice = (who: Who, id = visitId) =>
+      get(who, `/payments/invoice.pdf?purpose=appointment&referenceId=${id}`);
+    // Paid online when booked in the app.
     const file = await invoice(patient).expect(200);
     expect(file.headers['content-type']).toBe('application/pdf');
     expect(file.headers['content-disposition']).toMatch(/attachment; filename=".+\.pdf"/);
     await invoice(other).expect(404);
+
+    // Booked by the hospital: no invoice until it is paid at the counter.
+    const byPhone = (
+      await post(admin, '/appointments', {
+        patientId: patient.id,
+        doctorId,
+        date: addHospitalDays(hospitalToday(), 2),
+        time: '09:00',
+      }).expect(201)
+    ).body.data.id as string;
+    await invoice(patient, byPhone).expect(404);
+    await post(admin, '/payments/counter', { purpose: 'appointment', referenceId: byPhone, method: 'cash' }).expect(201);
+    await invoice(patient, byPhone).expect(200);
   });
 
   describe('follow-up price', () => {
@@ -345,14 +357,16 @@ describe('finishing a hospital visit', () => {
       });
       expect(await quote(3, other)).toMatchObject({ fee: 500 });
 
+      // Nothing to pay: confirmed straight away, without the payment gateway.
       const followUp = await book(3, '09:00');
       expect(followUp).toMatchObject({
+        status: 'booked',
         baseFee: 500,
         fee: 0,
         paymentStatus: 'waived',
         followUpPrice: { validUntil: inDays(7) },
       });
-      expect((await book(4, '09:00')).fee).toBe(500); // one only
+      expect(await book(4, '09:00')).toMatchObject({ fee: 500, status: 'pending_payment' }); // one only
 
       const move = (days: number) =>
         post(patient, `/appointments/${followUp.id}/reschedule`, { date: inDays(days), time: '10:00' });

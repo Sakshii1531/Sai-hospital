@@ -1,19 +1,21 @@
 import { CalendarCheck, Stethoscope } from 'lucide-react';
 import { useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, Navigate, useParams } from 'react-router';
 
 import { QueryState } from '@/components/feedback';
 import { Alert, Button, buttonStyles, PageHeader, StickyActionBar } from '@/components/ui';
-import { DateStrip, SlotGrid, useBookAppointment, useBookingPrice } from '@/features/appointments';
+import { DateStrip, SlotGrid, useBookingPrice } from '@/features/appointments';
 import { useLabOrder } from '@/features/lab-orders';
 import { getErrorMessage } from '@/lib/api-error';
 import { cn } from '@/lib/cn';
 import { formatCurrency, formatDate, formatTimeOfDay } from '@/lib/format';
 import { addDays, hospitalToday } from '@/lib/hospital-date';
-import type { Doctor, LabOrder } from '@/types/api';
+import type { CombinedBooking, Doctor, LabOrder } from '@/types/api';
 
+import { useCreateBooking } from '../api';
 import { AskStep } from '../components/AskStep';
 import { DoctorPicker } from '../components/DoctorPicker';
+import { bookingPath } from '../paths';
 import { isDue, useContinueToBill, type BillItem } from '../use-continue-to-bill';
 
 /** The date strip shows two weeks: start on the sample day when it falls inside them. */
@@ -23,8 +25,9 @@ const firstDate = (orderDate: string) => {
 };
 
 /**
- * After ordering lab tests: "Would you like to see a doctor too?" Yes: every doctor, narrowed by
- * one or more specialities, then a slot, then one bill for both. No: the bill for the tests alone.
+ * After ordering lab tests: "Would you like to see a doctor too?" Yes: every doctor of the
+ * same branch, narrowed by one or more specialities, then a slot, which makes one booking of the
+ * two, then one bill for both. No: the bill for the tests alone.
  */
 export function AddDoctorPage() {
   const { orderId = '' } = useParams();
@@ -32,9 +35,11 @@ export function AddDoctorPage() {
   return (
     <QueryState query={order}>
       {(o) =>
-        o.status === 'cancelled' ? (
+        o.combinedBookingId ? (
+          <Navigate to={bookingPath(o.combinedBookingId)} replace />
+        ) : o.status !== 'ordered' && o.status !== 'pending_payment' ? (
           <div className="mx-auto max-w-lg space-y-3">
-            <Alert tone="info">This lab order was cancelled.</Alert>
+            <Alert tone="info">This lab order is no longer open, so a doctor visit can&apos;t be added to it.</Alert>
             <Link to="/book-appointment" className={cn(buttonStyles({ variant: 'secondary' }), 'w-full')}>
               Book a doctor on its own
             </Link>
@@ -52,19 +57,22 @@ function AddDoctor({ order: o }: { order: LabOrder }) {
   const [doctor, setDoctor] = useState<Doctor>();
   const [date, setDate] = useState(firstDate(o.date));
   const [time, setTime] = useState('');
-  const book = useBookAppointment();
+  const book = useCreateBooking();
   const bill = useContinueToBill({ to: '/my-reports', state: { ordered: true } }, 'Lab tests ordered!');
   const tests: BillItem = { purpose: 'lab_order', referenceId: o.id, due: isDue(o, o.total) };
   const forWhom = o.forMember ? ` for ${o.forMember.name}` : '';
   const price = useBookingPrice(doctor, date, o.forMember?.id);
 
+  const billFor = ({ id, appointment: a }: CombinedBooking) =>
+    bill.go([tests, { purpose: 'appointment', referenceId: a.id, due: isDue(a, a.fee) }], bookingPath(id));
   const bookAndBill = () => {
+    // Already booked, only the bill didn't work: try that again.
+    if (book.data) return billFor(book.data);
     if (!doctor || !time) return;
     book.mutate(
-      { doctorId: doctor.id, date, time, ...(o.forMember && { familyMemberId: o.forMember.id }) },
+      { labOrderId: o.id, branchId: o.branch.id, appointment: { doctorId: doctor.id, date, time } },
       {
-        onSuccess: (appointment) =>
-          bill.go([tests, { purpose: 'appointment', referenceId: appointment.id, due: isDue(appointment, appointment.fee) }]),
+        onSuccess: billFor,
         // The slot may have just been taken: let the patient pick another.
         onError: () => setTime(''),
       },
@@ -83,13 +91,16 @@ function AddDoctor({ order: o }: { order: LabOrder }) {
     return (
       <div className="space-y-3">
         <AskStep
-          done="Lab tests ordered!"
+          done={o.status === 'pending_payment' ? 'Your lab tests are held for you' : 'Lab tests ordered!'}
+          awaitingPayment={o.status === 'pending_payment'}
           summary={summary}
           icon={Stethoscope}
           question="Would you like to book a doctor appointment too?"
           hint="See a doctor about your tests or anything else, and pay for both together."
           yesLabel="Yes, book a doctor"
-          noLabel={tests.due ? 'No, go to my bill' : 'No, I’m done'}
+          noLabel={
+            o.status === 'pending_payment' ? 'No, continue to payment' : tests.due ? 'No, go to my bill' : 'No, I’m done'
+          }
           onYes={() => setStep('pick')}
           onNo={() => bill.go([tests])}
           isPending={bill.isPending}
@@ -102,9 +113,10 @@ function AddDoctor({ order: o }: { order: LabOrder }) {
   const busy = book.isPending || bill.isPending;
   return (
     <div className="space-y-4 pb-28 lg:pb-0">
-      <PageHeader title="Book a doctor" description={`All our doctors${forWhom}. Narrow them down by speciality.`} />
+      <PageHeader title="Book a doctor" description={`Doctors at ${o.branch.name}, where your tests are${forWhom}. Narrow them down by speciality.`} />
 
       <DoctorPicker
+        branch={o.branch}
         value={doctor}
         onChange={(d) => {
           setDoctor(d);
@@ -118,11 +130,6 @@ function AddDoctor({ order: o }: { order: LabOrder }) {
             <CalendarCheck className="size-[18px] text-brand-600" aria-hidden="true" />
             Date &amp; time with {doctor.name}
           </h2>
-          {doctor.branch.id !== o.branch.id && (
-            <p className="text-sm text-amber-800">
-              {doctor.name} sees patients at {doctor.branch.name}; your tests are at {o.branch.name}.
-            </p>
-          )}
           <DateStrip
             value={date}
             onChange={(d) => {

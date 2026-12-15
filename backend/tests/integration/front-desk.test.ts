@@ -49,18 +49,24 @@ describe('front desk and doctor OPD', () => {
   };
   const make = async (path: string, body: object) =>
     (await call(admin, 'post', path, body).expect(201)).body.data.id as string;
-  const deskToday = async (search?: string) =>
-    (
+  /** The day as the desk sees it; every booking in these tests is a doctor visit on its own. */
+  const deskToday = async (search?: string) => {
+    const { data } = (
       await call(
         desk,
         'get',
         `/front-desk/today${search ? `?search=${encodeURIComponent(search)}` : ''}`,
       ).expect(200)
-    ).body.data;
+    ).body;
+    return { ...data, visits: data.arrivals.map((a: { visit: object }) => a.visit) };
+  };
   const myDay = async (who: Who) =>
     (await call(who, 'get', '/appointments/my-day').expect(200)).body.data.board;
 
-  /** A booking of the patient's, moved to `minutes` from now today (or another day). */
+  /**
+   * A booking of the patient's made by the hospital (on the phone, or in the admin panel): confirmed,
+   * paid at the counter. Moved to `minutes` from now today (or another day).
+   */
   const booking = async (withDoctor: string, minutes: number, date = today, body: object = {}) => {
     const bookedFor = addHospitalDays(today, 1);
     const slots = (
@@ -71,10 +77,11 @@ describe('front desk and doctor OPD', () => {
       ).expect(200)
     ).body.data.slots as { time: string; available: boolean }[];
     const { id } = (
-      await call(patient, 'post', '/appointments', {
+      await call(admin, 'post', '/appointments', {
         doctorId: withDoctor,
         date: bookedFor,
         time: slots.find((s) => s.available)!.time,
+        patientId: patient.id,
         ...body,
       }).expect(201)
     ).body.data;
@@ -245,9 +252,9 @@ describe('front desk and doctor OPD', () => {
     // Asking for another branch changes nothing; its visits don't exist here.
     const asked = await call(desk, 'get', `/front-desk/today?branchId=${otherBranchId}`).expect(200);
     expect(asked.body.data.branch.id).toBe(branchId);
-    await call(desk, 'post', `/front-desk/visits/${theirs}/check-in`).expect(404);
-    await call(desk, 'post', `/front-desk/visits/${theirs}/payment`, { method: 'cash' }).expect(404);
-    await call(desk, 'get', `/front-desk/visits/${theirs}/invoice.pdf`).expect(404);
+    await call(desk, 'post', `/front-desk/arrivals/${theirs}/check-in`).expect(404);
+    await call(desk, 'post', `/front-desk/arrivals/${theirs}/payment`, { method: 'cash' }).expect(404);
+    await call(desk, 'get', `/front-desk/arrivals/${theirs}/invoice.pdf`).expect(404);
     await call(desk, 'post', '/front-desk/walk-ins', {
       mobile: newMobile(),
       name: 'New Person',
@@ -270,7 +277,15 @@ describe('front desk and doctor OPD', () => {
   it('finds a booking by name, phone or booking ID, without anything clinical', async () => {
     const id = await booking(doctorId, 60, today, { notes: 'Chest pain since Monday' });
     const { visits, summary } = await deskToday();
-    expect(summary).toEqual({ total: 1, expected: 1, waiting: 0, withDoctor: 0, done: 0, unpaid: 1 });
+    expect(summary).toEqual({
+      total: 1,
+      expected: 1,
+      waiting: 0,
+      atLab: 0,
+      withDoctor: 0,
+      done: 0,
+      unpaid: 1,
+    });
     expect(JSON.stringify(visits)).not.toContain('Chest pain');
     expect(visits[0].bookingNo).toBe(`APT-${id.slice(-8).toUpperCase()}`);
 
@@ -288,14 +303,48 @@ describe('front desk and doctor OPD', () => {
     expect((await deskToday('Nobody')).visits).toHaveLength(0);
   });
 
+  it('shows one visit in full: patient, booking and payment, nothing clinical', async () => {
+    const id = await booking(doctorId, 60, today, { notes: 'Chest pain since Monday' });
+    const details = async (who: Who, status = 200) =>
+      (await call(who, 'get', `/front-desk/arrivals/${id}`).expect(status)).body.data;
+    expect(await details(desk)).toMatchObject({
+      id,
+      email: 'asha@example.com',
+      dateOfBirth: '1990-01-01',
+      kind: 'visit',
+      branch: { id: branchId },
+      visitDetails: { baseFee: 500, discount: 0, bookedBy: 'admin' },
+      visit: { payment: 'unpaid' },
+      due: 500,
+    });
+    await call(desk, 'post', `/front-desk/arrivals/${id}/payment`, { method: 'cash' }).expect(200);
+    await call(desk, 'post', `/front-desk/arrivals/${id}/check-in`).expect(200);
+    await call(doctor, 'post', `/appointments/${id}/call`).expect(200);
+    await call(doctor, 'post', `/visits/${id}/finish`, { prescription }).expect(200);
+    const after = await details(desk);
+    expect(after).toMatchObject({
+      state: 'done',
+      due: 0,
+      visitDetails: {
+        completedAt: expect.any(String),
+        paid: { method: 'cash', takenBy: 'Riya Desk', together: false, invoiceNo: expect.any(String) },
+      },
+    });
+    expect(JSON.stringify(after)).not.toMatch(/Chest pain|B\+|rescription|Viral|Paracetamol/);
+
+    await details(doctor, 403);
+    await call(admin, 'patch', `/staff/${desk.id}`, { branchId: otherBranchId }).expect(200);
+    await details(desk, 404);
+  });
+
   it('a missed booking that is still valid is found by searching, and can be checked in', async () => {
     await call(admin, 'patch', '/settings', { appointmentValidityDays: 2 }).expect(200);
     const id = await booking(doctorId, -24 * 60, addHospitalDays(today, -1));
     expect((await deskToday()).visits).toHaveLength(0);
     const [found] = (await deskToday('Asha')).visits;
     expect(found).toMatchObject({ id, canCheckIn: true, validUntil: expect.any(String) });
-    const checkedIn = await call(desk, 'post', `/front-desk/visits/${id}/check-in`).expect(200);
-    expect(checkedIn.body.data).toMatchObject({ state: 'waiting', date: today, canUndoCheckIn: false });
+    const checkedIn = await call(desk, 'post', `/front-desk/arrivals/${id}/check-in`).expect(200);
+    expect(checkedIn.body.data.visit).toMatchObject({ state: 'waiting', date: today, canUndoCheckIn: false });
   });
 
   it('checked-in patients reach their doctor in order; the doctor runs the visit', async () => {
@@ -303,20 +352,20 @@ describe('front desk and doctor OPD', () => {
     const sooner = await booking(doctorId, 30);
     expect((await myDay(doctor)).nextId).toBeNull(); // booked, but nobody has arrived
 
-    const checkedIn = await call(desk, 'post', `/front-desk/visits/${later}/check-in`).expect(200);
-    expect(checkedIn.body.data).toMatchObject({ state: 'waiting', canCheckIn: false, canUndoCheckIn: true });
+    const checkedIn = await call(desk, 'post', `/front-desk/arrivals/${later}/check-in`).expect(200);
+    expect(checkedIn.body.data.visit).toMatchObject({ state: 'waiting', canCheckIn: false, canUndoCheckIn: true });
     expect((await myDay(doctor)).nextId).toBe(later);
-    await call(desk, 'post', `/front-desk/visits/${sooner}/check-in`).expect(200);
+    await call(desk, 'post', `/front-desk/arrivals/${sooner}/check-in`).expect(200);
     expect((await myDay(doctor)).nextId).toBe(sooner); // appointment time decides, not who came first
     expect((await myDay(otherDoctor)).entries).toHaveLength(0);
 
     // Checked in by mistake: undone, and out of the doctor's queue again.
-    await call(desk, 'post', `/front-desk/visits/${sooner}/undo-check-in`).expect(200);
+    await call(desk, 'post', `/front-desk/arrivals/${sooner}/undo-check-in`).expect(200);
     expect((await myDay(doctor)).nextId).toBe(later);
 
     await call(otherDoctor, 'post', `/appointments/${later}/call`).expect(404);
     await call(doctor, 'post', `/appointments/${later}/call`).expect(200);
-    await call(desk, 'post', `/front-desk/visits/${later}/undo-check-in`).expect(400);
+    await call(desk, 'post', `/front-desk/arrivals/${later}/undo-check-in`).expect(400);
     expect((await deskToday()).visits.find((v: { id: string }) => v.id === later).state).toBe('with_doctor');
     await call(doctor, 'post', `/visits/${later}/finish`, { prescription }).expect(200);
     const done = (await deskToday()).visits.find((v: { id: string }) => v.id === later);
@@ -336,12 +385,12 @@ describe('front desk and doctor OPD', () => {
 
   it('takes the fee at the counter once, with an invoice', async () => {
     const id = await booking(doctorId, 60);
-    await call(desk, 'get', `/front-desk/visits/${id}/invoice.pdf`).expect(404);
-    const paid = await call(desk, 'post', `/front-desk/visits/${id}/payment`, { method: 'upi' }).expect(200);
-    expect(paid.body.data).toMatchObject({ payment: 'paid', fee: 500, state: 'expected' });
-    const again = await call(desk, 'post', `/front-desk/visits/${id}/payment`, { method: 'cash' });
+    await call(desk, 'get', `/front-desk/arrivals/${id}/invoice.pdf`).expect(404);
+    const paid = await call(desk, 'post', `/front-desk/arrivals/${id}/payment`, { method: 'upi' }).expect(200);
+    expect(paid.body.data.visit).toMatchObject({ payment: 'paid', fee: 500, state: 'expected' });
+    const again = await call(desk, 'post', `/front-desk/arrivals/${id}/payment`, { method: 'cash' });
     expect([400, 409]).toContain(again.status);
-    const invoice = await call(desk, 'get', `/front-desk/visits/${id}/invoice.pdf`).expect(200);
+    const invoice = await call(desk, 'get', `/front-desk/arrivals/${id}/invoice.pdf`).expect(200);
     expect(invoice.headers['content-type']).toBe('application/pdf');
     expect((await deskToday()).summary.unpaid).toBe(0);
   });
@@ -361,7 +410,7 @@ describe('front desk and doctor OPD', () => {
         doctorId,
         paymentMethod: 'cash',
       }).expect(201)
-    ).body.data;
+    ).body.data.visit;
     expect(visit).toMatchObject({ name: 'Vikram Walker', state: 'waiting', payment: 'paid', token: 1 });
     expect((await myDay(doctor)).nextId).toBe(visit.id);
     await call(desk, 'post', '/front-desk/walk-ins', { mobile, doctorId }).expect(409); // already waiting
@@ -381,7 +430,7 @@ describe('front desk and doctor OPD', () => {
       newFamilyMember: { name: 'Mini Rao', relation: 'child' },
       doctorId,
     };
-    const first = (await call(desk, 'post', '/front-desk/walk-ins', child).expect(201)).body.data;
+    const first = (await call(desk, 'post', '/front-desk/walk-ins', child).expect(201)).body.data.visit;
     expect(first).toMatchObject({ name: 'Mini Rao', bookedUnder: 'Asha Rao', payment: 'unpaid' });
     await call(desk, 'post', '/front-desk/walk-ins', child).expect(409);
     const { family } = (await call(desk, 'get', `/front-desk/patient?mobile=${patientMobile}`)).body.data
@@ -390,7 +439,7 @@ describe('front desk and doctor OPD', () => {
 
     // Nobody with an appointment is overtaken by someone who came without one.
     const booked = await booking(doctorId, 30);
-    await call(desk, 'post', `/front-desk/visits/${booked}/check-in`).expect(200);
+    await call(desk, 'post', `/front-desk/arrivals/${booked}/check-in`).expect(200);
     const last = (
       await call(desk, 'post', '/front-desk/walk-ins', {
         mobile: newMobile(),
@@ -407,7 +456,7 @@ describe('front desk and doctor OPD', () => {
     const time = working[0].freeTimes.at(-1) as string | undefined;
     if (time) {
       const walkIn = { mobile: newMobile(), name: 'Timed One', doctorId, time };
-      const timed = (await call(desk, 'post', '/front-desk/walk-ins', walkIn).expect(201)).body.data;
+      const timed = (await call(desk, 'post', '/front-desk/walk-ins', walkIn).expect(201)).body.data.visit;
       expect(timed.time).toBe(time);
       await call(desk, 'post', '/front-desk/walk-ins', { ...walkIn, mobile: newMobile() }).expect(409);
     }

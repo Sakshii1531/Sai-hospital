@@ -8,7 +8,7 @@ import { getErrorMessage } from '@/lib/api-error';
 import { cn } from '@/lib/cn';
 import { formatCurrency, formatMobile, formatTimeOfDay } from '@/lib/format';
 import { personName } from '@/lib/schemas';
-import type { DeskVisit, Schemas } from '@/types/api';
+import type { DeskArrival, Schemas } from '@/types/api';
 
 import { useDeskDoctors, useDeskPatient, useDeskQuote, useWalkIn } from '../api';
 import { completeMobile } from '../desk';
@@ -27,7 +27,7 @@ export function WalkInDialog({
   open: boolean;
   branchId?: string;
   onClose: () => void;
-  onBooked: (visit: DeskVisit) => void;
+  onBooked: (arrival: DeskArrival) => void;
 }) {
   return (
     <Modal open={open} onClose={onClose} title="New walk-in">
@@ -45,7 +45,7 @@ function WalkInForm({
 }: {
   branchId?: string;
   onClose: () => void;
-  onBooked: (visit: DeskVisit) => void;
+  onBooked: (arrival: DeskArrival) => void;
 }) {
   const [mobileText, setMobileText] = useState('');
   const [name, setName] = useState('');

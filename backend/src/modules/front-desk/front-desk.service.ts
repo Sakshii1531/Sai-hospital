@@ -3,80 +3,57 @@ import { AppError } from '../../core/errors.js';
 import { hasPermissions } from '../../core/middleware/authenticate.js';
 import { displayMobile } from '../../core/mobile.js';
 import { hospitalToday, hospitalWeekday } from '../../core/time/hospital-time.js';
-import { appointmentService, type Appointment, type AppointmentDto } from '../appointments/index.js';
+import { appointmentService } from '../appointments/index.js';
 import { branchService } from '../branches/index.js';
 import { doctorService } from '../doctors/index.js';
 import { familyService } from '../family/index.js';
-import { paymentService } from '../payments/index.js';
+import { labOrderService } from '../lab-orders/index.js';
+import { billService, paymentService, refundLabel } from '../payments/index.js';
 import { userService } from '../users/index.js';
+import { arrivalsAt, findArrival, matches, onTodaysList, toArrivalDtos, type Arrival } from './arrivals.js';
 import type {
+  DeskArrivalDetailsDto,
+  DeskArrivalDto,
   DeskDoctorDto,
+  DeskPaidDto,
+  DeskPart,
+  DeskPartsInput,
   DeskPatientDto,
   DeskPaymentInput,
   DeskQuoteQuery,
   DeskTodayDto,
-  DeskVisitDto,
   WalkInInput,
 } from './front-desk.validators.js';
 
-const STATE: Record<Exclude<Appointment['status'], 'checked_in'>, DeskVisitDto['state']> = {
-  pending_payment: 'expected',
-  booked: 'expected',
-  completed: 'done',
-  no_show: 'missed',
-  cancelled: 'cancelled',
-};
-const PAYMENT = { unpaid: 'unpaid', paid: 'paid', waived: 'nothing_to_pay', refunded: 'refunded' } as const;
+/** By the doctor's time; those only for the lab by their number, or first thing on their day. */
+const byTime = (x: DeskArrivalDto, y: DeskArrivalDto) =>
+  (x.visit?.startsAt ?? x.lab!.date).localeCompare(y.visit?.startsAt ?? y.lab!.date) ||
+  (x.lab?.ticketNo ?? 0) - (y.lab?.ticketNo ?? 0);
 
-function toDeskVisit(a: AppointmentDto): DeskVisitDto {
-  const today = hospitalToday();
-  const state = a.status === 'checked_in' ? (a.calledAt ? 'with_doctor' : 'waiting') : STATE[a.status];
+const arrivalDto = async (arrival: Arrival) => (await toArrivalDtos([arrival]))[0]!;
+const at = async (branchId: string, id: string) => arrivalDto(await findArrival(branchId, id));
+
+/** How an item was paid, for the details. */
+async function paidFor(purpose: 'appointment' | 'lab_order', id: string): Promise<DeskPaidDto | undefined> {
+  const payment = await paymentService.settledFor(purpose, id);
+  if (!payment) return undefined;
   return {
-    id: a.id,
-    bookingNo: a.bookingNo,
-    name: a.forMember?.name ?? a.patient.name,
-    ...(a.patient.phone && { phone: a.patient.phone }),
-    ...(a.forMember && { bookedUnder: a.patient.name }),
-    doctor: a.doctor,
-    department: a.department,
-    date: a.date,
-    time: a.time,
-    startsAt: a.startsAt,
-    token: a.token,
-    priority: a.priority,
-    state,
-    fee: a.fee,
-    payment: PAYMENT[a.paymentStatus],
-    ...(a.status === 'booked' && a.date < today && a.checkInUntil && { validUntil: a.checkInUntil }),
-    canCheckIn:
-      a.status === 'booked' && a.date <= today && (a.date === today || (a.checkInUntil ?? '') >= today),
-    canUndoCheckIn: state === 'waiting' && !a.missedSlotAt,
+    method: payment.method,
+    at: payment.paidAt ?? payment.createdAt,
+    invoiceNo: payment.receiptNo,
+    ...(payment.recordedBy && { takenBy: payment.recordedBy.name }),
+    together: payment.purpose === 'combined',
   };
 }
 
-const digits = (value: string) => value.replace(/\D/g, '');
-
-/** Name, phone (4 digits or more) or booking ID. */
-export function matches(
-  v: Pick<DeskVisitDto, 'name' | 'bookedUnder' | 'phone' | 'bookingNo'>,
-  search: string,
-) {
-  const q = search.trim().toLowerCase();
-  if ([v.name, v.bookedUnder].some((name) => name?.toLowerCase().includes(q))) return true;
-  const code = q.replace(/[^a-z0-9]/g, '').replace(/^apt/, '');
-  if (code.length >= 4 && v.bookingNo.toLowerCase().replace(/^apt-/, '').includes(code)) return true;
-  if (!/^[+\d\s()-]+$/.test(q)) return false;
-  // "+91 98765…", "098765…" and "98765…" are the same number.
-  const number = digits(q).replace(/^(?:91|0)(?=\d{10}$)/, '');
-  return number.length >= 4 && digits(v.phone ?? '').includes(number);
-}
-
-/** A hospital visit of this branch; anything else doesn't exist for the desk. */
-async function visitAt(branchId: string, id: string) {
-  const a = await appointmentService.getRecord(id);
-  const dto = appointmentService.toDto(a);
-  if (dto.mode === 'video' || dto.branch.id !== branchId) throw AppError.notFound('Appointment not found');
-  return dto;
+/** Puts a patient in their doctor's queue. A second click, or a second desk, changes nothing. */
+async function checkInVisit(id: string) {
+  try {
+    await appointmentService.updateStatus(id, { status: 'checked_in' });
+  } catch (err) {
+    if (!(err instanceof AppError) || (await appointmentService.getRecord(id)).status !== 'checked_in')
+      throw err;
+  }
 }
 
 async function doctorAt(branchId: string, doctorId: string) {
@@ -115,24 +92,24 @@ export const frontDeskService = {
   },
 
   async today(branch: { id: string; name: string }, search?: string): Promise<DeskTodayDto> {
-    const day = (await appointmentService.deskDay(branch.id)).map(toDeskVisit);
+    const arrivals = await toArrivalDtos(await arrivalsAt(branch.id, { searching: Boolean(search) }));
     const date = hospitalToday();
-    const ofToday = day.filter((v) => v.date === date);
-    const count = (test: (v: DeskVisitDto) => boolean) => ofToday.filter(test).length;
-    const open = (v: DeskVisitDto) => v.state !== 'cancelled' && v.state !== 'missed';
+    const listed = arrivals.filter((a) => onTodaysList(a, date));
+    const count = (test: (a: DeskArrivalDto) => boolean) => listed.filter(test).length;
     return {
       branch,
       date,
       summary: {
-        total: count((v) => v.state !== 'cancelled'),
-        expected: count((v) => v.state === 'expected'),
-        waiting: count((v) => v.state === 'waiting'),
-        withDoctor: count((v) => v.state === 'with_doctor'),
-        done: count((v) => v.state === 'done'),
-        unpaid: count((v) => open(v) && v.payment === 'unpaid'),
+        total: count((a) => a.state !== 'cancelled'),
+        expected: count((a) => a.state === 'expected'),
+        waiting: count((a) => a.visit?.state === 'waiting'),
+        atLab: count((a) => a.lab?.state === 'waiting'),
+        withDoctor: count((a) => a.visit?.state === 'with_doctor'),
+        done: count((a) => a.state === 'done'),
+        unpaid: count((a) => a.due > 0),
       },
-      // Earlier bookings that are still valid show up when looked for, not in the day's list.
-      visits: search ? day.filter((v) => matches(v, search)) : ofToday,
+      // Bookings of other days show up when looked for, not in the day's list.
+      arrivals: (search ? arrivals.filter((a) => matches(a, search)) : listed).sort(byTime),
     };
   },
 
@@ -183,7 +160,7 @@ export const frontDeskService = {
   },
 
   /** Someone at the desk without a booking: booked for today, checked in, and paid if they paid. */
-  async walkIn(branchId: string, input: WalkInInput, actor: AuthUser): Promise<DeskVisitDto> {
+  async walkIn(branchId: string, input: WalkInInput, actor: AuthUser): Promise<DeskArrivalDto> {
     await doctorAt(branchId, input.doctorId);
     let patient = await userService.lookupPatientByMobile(input.mobile);
     if (patient && !patient.isActive) throw AppError.badRequest('This patient account is disabled');
@@ -213,27 +190,155 @@ export const frontDeskService = {
         { purpose: 'appointment', referenceId: booked.id, method: input.paymentMethod },
         actor,
       );
-    return toDeskVisit(await visitAt(branchId, booked.id));
+    return at(branchId, booked.id);
   },
 
-  async checkIn(branchId: string, id: string) {
-    await visitAt(branchId, id);
-    return toDeskVisit(await appointmentService.updateStatus(id, { status: 'checked_in' }));
+  /** Everything the reception may know about one arrival. Fields are picked one by one, on purpose. */
+  async details(branchId: string, id: string): Promise<DeskArrivalDetailsDto> {
+    const arrival = await findArrival(branchId, id);
+    const dto = await arrivalDto(arrival);
+    const a = arrival.visit && appointmentService.toDto(arrival.visit);
+    const o = arrival.order && labOrderService.toDto(arrival.order);
+    const { patient, forMember, branch } = (a ?? o)!;
+    const [account, family, visitPaid, labPaid, visitMoney, labMoney] = await Promise.all([
+      userService.getById(patient.id),
+      forMember ? familyService.listMine(patient.id) : [],
+      a && paidFor('appointment', a.id),
+      o && paidFor('lab_order', o.id),
+      a && paymentService.moneyFor('appointment', a.id),
+      o && paymentService.moneyFor('lab_order', o.id),
+    ]);
+    // A family member may have been removed since: then only the name on the booking is left.
+    const person = forMember ? family.find((m) => m.id === forMember.id) : account;
+    return {
+      ...dto,
+      branch,
+      ...(patient.email && { email: patient.email }),
+      ...(person?.dateOfBirth && { dateOfBirth: person.dateOfBirth }),
+      ...(person?.gender && { gender: person.gender }),
+      ...(forMember && { relation: forMember.relation }),
+      ...(a && {
+        visitDetails: {
+          endsAt: a.endsAt,
+          baseFee: a.baseFee,
+          discount: a.discount,
+          ...(visitPaid && { paid: visitPaid }),
+          bookedBy: a.bookedBy,
+          createdAt: a.createdAt,
+          rescheduleCount: a.rescheduleCount,
+          ...(a.originalStartsAt && { originalStartsAt: a.originalStartsAt }),
+          ...(a.missedSlotAt && { missedSlotAt: a.missedSlotAt }),
+          ...(a.calledAt && { calledAt: a.calledAt }),
+          ...(a.completedAt && { completedAt: a.completedAt }),
+        },
+      }),
+      ...(o && {
+        labDetails: {
+          subtotal: o.subtotal,
+          discount: o.discount,
+          ...(labPaid && { paid: labPaid }),
+          bookedBy: o.bookedBy,
+          createdAt: o.createdAt,
+          ...(o.checkedInAt && { checkedInAt: o.checkedInAt }),
+          ...(o.sampleCollectedAt && { sampleCollectedAt: o.sampleCollectedAt }),
+        },
+      }),
+      refunds: [...(visitMoney?.refunds ?? []), ...(labMoney?.refunds ?? [])].map((r) => ({
+        id: r.id,
+        label: refundLabel(r),
+        amount: r.amount,
+        status: r.status,
+        method: r.method,
+        createdAt: r.createdAt,
+      })),
+    };
   },
 
-  async undoCheckIn(branchId: string, id: string) {
-    await visitAt(branchId, id);
-    return toDeskVisit(await appointmentService.undoCheckIn(id));
+  /**
+   * One click for the whole booking: into the doctor's live queue and the lab's sample queue, which
+   * then run on their own, in whichever order suits the patient. With `parts`, only what they came
+   * for. Again on somebody already checked in: nothing changes, so a double click is harmless.
+   */
+  async checkIn(branchId: string, id: string, { parts }: DeskPartsInput) {
+    const dto = await at(branchId, id);
+    const wanted = (part: DeskPart) => (parts ? parts.includes(part) : true);
+    if (parts?.some((part) => !dto[part])) throw AppError.badRequest('That is not part of this booking');
+
+    // The doctor's side first: it has the rules about the day. Asked for by name, it says why not.
+    const visit = wanted('visit') ? dto.visit : undefined;
+    const visitHere = visit?.state === 'waiting' || visit?.state === 'with_doctor';
+    if (visit && !visitHere && (visit.canCheckIn || parts || !dto.lab)) await checkInVisit(visit.id);
+
+    const lab = wanted('lab') ? dto.lab : undefined;
+    const askedFor = parts || !dto.visit; // tests booked for a later day are only done early on request
+    if (lab && (askedFor || (lab.canCheckIn && !lab.early))) await labOrderService.checkIn(lab.id);
+
+    const after = await at(branchId, id);
+    if (!parts && after.state !== 'here' && after.state !== 'done')
+      throw AppError.badRequest('Nothing in this booking can be checked in today');
+    return after;
   },
 
-  async pay(branchId: string, id: string, { method }: DeskPaymentInput, actor: AuthUser) {
-    await visitAt(branchId, id);
-    await paymentService.recordCounter({ purpose: 'appointment', referenceId: id, method }, actor);
-    return toDeskVisit(await visitAt(branchId, id));
+  async undoCheckIn(branchId: string, id: string, { parts }: DeskPartsInput) {
+    const { visit, lab } = await at(branchId, id);
+    const undo = {
+      visit: visit && (parts?.includes('visit') ?? visit.canUndoCheckIn),
+      lab: lab && (parts?.includes('lab') ?? lab.canUndoCheckIn),
+    };
+    if (!undo.visit && !undo.lab) throw AppError.badRequest('This check-in can no longer be undone');
+    if (undo.visit) await appointmentService.undoCheckIn(visit!.id);
+    if (undo.lab) await labOrderService.undoCheckIn(lab!.id);
+    return at(branchId, id);
   },
 
-  async invoice(branchId: string, id: string, actor: AuthUser) {
-    await visitAt(branchId, id);
-    return paymentService.invoiceFor({ purpose: 'appointment', referenceId: id }, actor);
+  /** Takes what is due at the counter: one payment, and one invoice, for both parts. */
+  async pay(branchId: string, id: string, { method, parts }: DeskPaymentInput, actor: AuthUser) {
+    const arrival = await findArrival(branchId, id);
+    const { visit, lab } = await arrivalDto(arrival);
+    const unpaid = (part: DeskPart, x?: { state: string; payment: string }) =>
+      x &&
+      x.payment === 'unpaid' &&
+      x.state !== 'cancelled' &&
+      x.state !== 'missed' &&
+      (parts?.includes(part) ?? true);
+    const items = [
+      ...(unpaid('visit', visit) ? [{ purpose: 'appointment' as const, referenceId: visit!.id }] : []),
+      ...(unpaid('lab', lab) ? [{ purpose: 'lab_order' as const, referenceId: lab!.id }] : []),
+    ];
+    if (!items.length) throw AppError.conflict('There is nothing left to pay');
+    if (items.length === 1) await paymentService.recordCounter({ ...items[0]!, method }, actor);
+    else {
+      const bill = await billService.create({ items }, this.patientOf(arrival));
+      await paymentService.recordCounter({ purpose: 'combined', referenceId: bill.id, method }, actor);
+    }
+    return at(branchId, id);
+  },
+
+  patientOf({ visit, order }: Arrival) {
+    return (visit ? appointmentService.toDto(visit) : labOrderService.toDto(order!)).patient.id;
+  },
+
+  /** Cash handed back for what was cancelled after it was paid at the hospital. */
+  async giveBack(branchId: string, id: string, actor: AuthUser) {
+    const { visit, lab } = await at(branchId, id);
+    const done = await paymentService.completeManualRefunds(
+      [visit?.id, lab?.id].filter((x) => x !== undefined),
+      actor,
+    );
+    if (!done) throw AppError.conflict('There is nothing left to give back');
+    return at(branchId, id);
+  },
+
+  /** The invoice without the names of the tests, which the reception isn't told. */
+  async invoice(branchId: string, id: string, part: DeskPart | undefined, actor: AuthUser) {
+    const { visit, lab } = await at(branchId, id);
+    const paid = (x?: { payment: string }) => x?.payment === 'paid' || x?.payment === 'refunded';
+    const which = part ?? (paid(visit) || !lab ? 'visit' : 'lab');
+    const item =
+      which === 'visit'
+        ? visit && { purpose: 'appointment' as const, referenceId: visit.id }
+        : lab && { purpose: 'lab_order' as const, referenceId: lab.id };
+    if (!item) throw AppError.notFound('That is not part of this booking');
+    return paymentService.invoiceFor(item, actor, { hideTests: true });
   },
 };

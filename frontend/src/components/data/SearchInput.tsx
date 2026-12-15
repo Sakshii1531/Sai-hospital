@@ -1,7 +1,10 @@
 import { Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
-/** Search box that reports its value after the user pauses typing. */
+/**
+ * Search box that reports its value after the user pauses typing. When `value` changes to something
+ * it didn't report itself (a scan, "clear filters", the Back button), the box shows that instead.
+ */
 export function SearchInput({
   value,
   onChange,
@@ -17,10 +20,22 @@ export function SearchInput({
   maxLength?: number;
 }) {
   const [draft, setDraft] = useState(value);
+  const [reported, setReported] = useState(value);
+  const [seen, setSeen] = useState(value);
+  if (value !== seen) {
+    setSeen(value);
+    if (value !== reported) {
+      setReported(value);
+      setDraft(value);
+    }
+  }
 
   useEffect(() => {
     if (draft === value) return;
-    const timer = setTimeout(() => onChange(draft.trim()), delay);
+    const timer = setTimeout(() => {
+      setReported(draft.trim());
+      onChange(draft.trim());
+    }, delay);
     return () => clearTimeout(timer);
   }, [draft, value, delay, onChange]);
 

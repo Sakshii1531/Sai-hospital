@@ -66,12 +66,16 @@ export const razorpay = {
   },
 
   /** Refunds (part of) a captured payment. https://razorpay.com/docs/api/refunds/ */
-  async refund(paymentId: string, input: { amountPaise: number; notes?: Record<string, string> }) {
+  async refund(
+    paymentId: string,
+    input: { amountPaise: number; notes?: Record<string, string>; /** Asking twice with the same key refunds once. */ idempotencyKey?: string },
+  ) {
     const { keyId, secret } = credentials();
     const response = await fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(paymentId)}/refund`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
+        ...(input.idempotencyKey && { 'X-Refund-Idempotency': input.idempotencyKey }),
         Authorization: `Basic ${Buffer.from(`${keyId}:${secret}`).toString('base64')}`,
       },
       body: JSON.stringify({ amount: input.amountPaise, notes: input.notes }),

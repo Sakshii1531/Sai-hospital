@@ -1,4 +1,4 @@
-import { Eye, Mail, PhoneCall, PhoneOutgoing, UserRound, UserX } from 'lucide-react';
+import { Ban, CalendarClock, Eye, Mail, PhoneCall, PhoneOutgoing, UserRound } from 'lucide-react';
 
 import { ActionMenu, Alert, Badge, Button, Tooltip } from '@/components/ui';
 import { usePermissions } from '@/features/auth';
@@ -13,17 +13,21 @@ const whoFor = (a: Appointment) => a.forMember?.name ?? a.patient.name;
 const shortDay = (date: string) => formatDate(date, { weekday: 'short', day: 'numeric', month: 'short' });
 
 /**
- * Front desk: patients who missed their slot and can still come in (the booking is valid for
- * the days set in Settings). Call them, then mark them called; check them in when they arrive
- * (they join today's live queue). Shows nothing when there is nobody to call.
+ * Front desk: patients who missed their slot (not checked in within the grace minutes) and can
+ * still use the booking, for the days set in Settings. Call them, then mark them called; give
+ * them a new time, or check them in when they walk in (they join today's live queue). Shows
+ * nothing when there is nobody to call.
  */
 export function MissedAppointmentsPanel({
   branchId,
   onView,
+  onReschedule,
 }: {
   branchId?: string;
   /** Adds a "View" button that opens the appointment's details. */
   onView?: (appointment: Appointment) => void;
+  /** Adds "Pick a new time" to the menu. */
+  onReschedule?: (appointment: Appointment) => void;
 }) {
   const { can } = usePermissions();
   const canManage = can('appointments.manage');
@@ -136,7 +140,7 @@ export function MissedAppointmentsPanel({
                         Mark called
                       </Button>
                     </Tooltip>
-                    <Tooltip content="The patient has arrived. Checks them in and adds them to today's live queue.">
+                    <Tooltip content="The patient has walked in. Checks them in: they join today's live queue now, and nobody else's time changes.">
                       <Button
                         size="sm"
                         disabled={busy}
@@ -149,12 +153,20 @@ export function MissedAppointmentsPanel({
                       label={`More actions for ${whoFor(a)}`}
                       disabled={busy}
                       items={[
+                        ...(onReschedule
+                          ? [{ label: 'Pick a new time', icon: CalendarClock, onSelect: () => onReschedule(a) }]
+                          : []),
                         {
-                          label: 'Did not come',
-                          icon: UserX,
+                          label: 'Cancel booking',
+                          icon: Ban,
+                          danger: true,
                           onSelect: () => {
-                            if (window.confirm(`Mark ${whoFor(a)} as “Did not come”? This closes the booking.`))
-                              setStatus.mutate({ id: a.id, status: 'no_show' });
+                            if (
+                              window.confirm(
+                                `Cancel ${whoFor(a)}'s booking? It can then no longer be used for a new time or a walk-in.`,
+                              )
+                            )
+                              setStatus.mutate({ id: a.id, status: 'cancelled' });
                           },
                         },
                       ]}

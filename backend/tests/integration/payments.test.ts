@@ -137,11 +137,18 @@ describe('payments, memberships and lab orders', () => {
   afterEach(() => vi.restoreAllMocks());
   afterAll(() => rm('tests/.uploads', { recursive: true, force: true }));
 
+  /** Booked in the app: held until paid online. */
   const book = (time: string) =>
     request(app)
       .post('/api/v1/appointments')
       .set(as(patient.token))
       .send({ doctorId, date: tomorrow(), time });
+  /** Booked by the hospital for the patient (a phone call): confirmed, paid at the counter or online. */
+  const bookAtDesk = (time: string) =>
+    request(app)
+      .post('/api/v1/appointments')
+      .set(as(admin))
+      .send({ patientId: patient.id, doctorId, date: tomorrow(), time });
 
   it('sells a membership online and applies its benefits to bookings', async () => {
     const config = await request(app).get('/api/v1/payments/config').set(as(patient.token)).expect(200);
@@ -308,7 +315,7 @@ describe('payments, memberships and lab orders', () => {
   });
 
   it('takes counter payments once, and never twice for the same item', async () => {
-    const appointment = (await book('10:00').expect(201)).body.data;
+    const appointment = (await bookAtDesk('10:00').expect(201)).body.data;
     expect(appointment.fee).toBe(500);
 
     const paid = await request(app)
@@ -366,7 +373,7 @@ describe('payments, memberships and lab orders', () => {
   });
 
   it('issues PDF receipts for paid payments only, to the patient and admins', async () => {
-    const appointment = (await book('10:30').expect(201)).body.data;
+    const appointment = (await bookAtDesk('10:30').expect(201)).body.data;
     const checkout = await request(app)
       .post('/api/v1/payments/checkout')
       .set(as(patient.token))
@@ -431,10 +438,11 @@ describe('payments, memberships and lab orders', () => {
   });
 
   it('runs a lab order from ordering to a paid, downloadable report', async () => {
+    // Ordered by the hospital for the patient, so paid at the counter.
     const order = await request(app)
       .post('/api/v1/diagnostics/orders')
-      .set(as(patient.token))
-      .send({ branchId, testIds, date: tomorrow() })
+      .set(as(admin))
+      .send({ patientId: patient.id, branchId, testIds, date: tomorrow() })
       .expect(201);
     expect(order.body.data).toMatchObject({ subtotal: 1000, discount: 0, total: 1000, status: 'ordered' });
     expect(order.body.data.orderNo).toMatch(/^LAB-\d{6}-[A-F0-9]{6}$/);
@@ -627,7 +635,8 @@ describe('payments, memberships and lab orders', () => {
     });
 
     it('only bills unpaid items of the patient, and copes with one being cancelled or paid meanwhile', async () => {
-      const appointment = (await book('09:15').expect(201)).body.data;
+      // Booked by the hospital, so it can also be paid at the counter.
+      const appointment = (await bookAtDesk('09:15').expect(201)).body.data;
       const order = (await orderTests([testIds[0]!])).body.data;
       const items = [
         { purpose: 'appointment', referenceId: appointment.id },

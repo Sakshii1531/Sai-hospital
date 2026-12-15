@@ -59,11 +59,12 @@ describe('admin reports', () => {
           schedule: [0, 1, 2, 3, 4, 5, 6].map((day) => ({ day, start: '09:00', end: '12:00' })),
         })
     ).body.data.id;
+    // Booked by the hospital for the patient (phone bookings), paid at the counter.
     const book = (time: string) =>
       request(app)
         .post('/api/v1/appointments')
-        .set(as(patient.token))
-        .send({ doctorId, date: tomorrow, time })
+        .set(as(admin))
+        .send({ patientId: patient.id, doctorId, date: tomorrow, time })
         .expect(201)
         .then((r) => r.body.data.id as string);
     const paid = await book('09:00');
@@ -91,8 +92,8 @@ describe('admin reports', () => {
     ).body.data.id;
     await request(app)
       .post('/api/v1/diagnostics/orders')
-      .set(as(patient.token))
-      .send({ branchId, date: tomorrow, testIds: [testId] })
+      .set(as(admin))
+      .send({ patientId: patient.id, branchId, date: tomorrow, testIds: [testId] })
       .expect(201);
 
     const summary = await request(app)

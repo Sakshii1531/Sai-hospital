@@ -64,7 +64,16 @@ export function LabOrdersPage() {
     },
     {
       header: 'Tests',
-      cell: (o) => <p className="max-w-56 text-sm">{o.items.map((i) => i.name).join(', ')}</p>,
+      cell: (o) => (
+        <ul className="max-w-56 text-sm">
+          {o.items.map((i) => (
+            <li key={i.testId} className={i.cancelledAt && 'text-slate-400'}>
+              <span className={i.cancelledAt && 'line-through'}>{i.name}</span>
+              {i.cancelledAt && ' (cancelled)'}
+            </li>
+          ))}
+        </ul>
+      ),
     },
     {
       header: 'Amount',
@@ -82,7 +91,8 @@ export function LabOrdersPage() {
       className: 'text-right',
       cell: (o) => (
         <div className="flex flex-wrap justify-end gap-1">
-          {o.paymentStatus === 'unpaid' && o.status !== 'cancelled' && (
+          {/* App orders waiting for their online payment are not paid at the counter. */}
+          {o.paymentStatus === 'unpaid' && o.status !== 'cancelled' && o.status !== 'pending_payment' && (
             <Button
               size="sm"
               onClick={() =>

@@ -234,6 +234,13 @@ export const router = createBrowserRouter([
                     }),
                   },
                   {
+                    // A doctor visit and lab tests booked together: both parts, live.
+                    path: '/my-bookings/:id',
+                    lazy: async () => ({
+                      Component: (await import('@/features/combined-booking/pages/BookingPage')).BookingPage,
+                    }),
+                  },
+                  {
                     path: '/my-reports',
                     lazy: async () => ({
                       Component: (await import('@/features/lab-orders/pages/MyLabOrdersPage'))
@@ -489,6 +496,12 @@ export const router = createBrowserRouter([
                     path: '/admin/users',
                     lazy: async () => ({
                       Component: (await import('@/features/users/pages/UsersPage')).UsersPage,
+                    }),
+                  },
+                  {
+                    path: '/admin/lab-queue',
+                    lazy: async () => ({
+                      Component: (await import('@/features/lab-orders/pages/LabQueuePage')).LabQueuePage,
                     }),
                   },
                   {

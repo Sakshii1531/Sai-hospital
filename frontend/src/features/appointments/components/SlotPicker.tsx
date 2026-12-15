@@ -17,9 +17,18 @@ const tile = (selected: boolean) =>
       : 'border-slate-200 bg-white text-slate-800 hover:border-brand-300 hover:bg-brand-50/40',
   );
 
-export function DateStrip({ value, onChange }: { value: string; onChange: (date: string) => void }) {
+export function DateStrip({
+  value,
+  onChange,
+  until,
+}: {
+  value: string;
+  onChange: (date: string) => void;
+  /** The last day that can be picked (a missed booking's last valid day). */
+  until?: string;
+}) {
   // The day chosen on arrival (a follow-up may be weeks away) decides how far the strip goes.
-  const [dates] = useState(() => bookingDays(value));
+  const [dates] = useState(() => bookingDays(value).filter((date) => !until || date <= until));
   const strip = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const chosen = strip.current?.querySelector<HTMLElement>('[aria-selected=true]');

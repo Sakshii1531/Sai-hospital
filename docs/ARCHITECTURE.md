@@ -48,7 +48,8 @@ backend/src/
     ├── diagnostics/      # one test catalogue: pathology, radiology, … (per branch)
     ├── memberships/      # plans, and patients' memberships (purchase, benefits)
     ├── appointments/     # availability from schedules, booking, status lifecycle
-    ├── front-desk/       # reception: today's visits of one branch, check-in, walk-ins, counter payments
+    ├── bookings/         # a doctor visit and lab tests as one booking; the lab's sample queue
+    ├── front-desk/       # reception: today's arrivals of one branch, check-in, walk-ins, counter payments
     ├── visits/           # finishing a visit, prescription, follow-up, medical history for the visit's doctor
     ├── lab-orders/       # diagnostic orders, status, report files (/diagnostics/orders)
     ├── home-collection/  # home sample collection: areas, slots, bookings, technicians, samples, lab reports, refunds
@@ -181,13 +182,67 @@ Jobs retry 3 times with exponential backoff. The API never runs processors. `wor
   `/payments/webhook` (raw body, signature header) settles payments whose browser never came back.
   A second payment for an already paid item is kept as `refund_due`.
 - Counter: `POST /payments/counter` (admin) records cash / card machine / UPI QR, with who took it.
-- Razorpay is optional: without keys, `GET /payments/config` reports `onlineEnabled: false` and the
-  UI only offers counter payment.
+- Razorpay is optional: without keys, `GET /payments/config` reports `onlineEnabled: false`; the app then
+  can't take bookings with something to pay (see below), and the counter takes payment as always.
 - Membership benefits are applied by the server at booking/ordering time: a free consultation first,
   else the plan's discount. Prices are snapshotted on the appointment / order.
 - Lab reports are stored privately (`infra/storage.ts`): Cloudinary `authenticated` raw files when
   configured, else `UPLOAD_DIR`. Downloads use 5-minute signed links; patients get them only for paid
   orders. Uploads are checked by their first bytes (PDF/JPG/PNG), not the declared type.
+
+### Doctor visit + lab tests in one booking
+
+- `modules/bookings` joins one appointment and one lab order (`CombinedBooking`, number `BK-…`). It stores only the
+  link: each part keeps its own status, so no order of events (lab first, doctor first) can block or overwrite the
+  other. The booking's status is computed from the two (`booking.status.ts`) and stays open until both are finished.
+- `POST /bookings` books new parts or joins ones the patient already has: same branch, same person, all or nothing.
+  Appointments and lab orders booked on their own are untouched and have no `combinedBookingId`.
+- **Reception**: `/front-desk/arrivals` lists one card per booking. `check-in` without `parts` does everything due
+  today (doctor's queue and a lab ticket); `parts: ['visit']` or `['lab']` only that one. Repeating it is harmless.
+- **Lab**: `GET /bookings/lab-queue` (`lab_orders.view`). It shows where the doctor visit stands, never why.
+  **Doctor**: `GET /bookings/my-day`, how far their own patients' tests are. **Reception**: the number of tests, not
+  their names, on its invoices too.
+- **Cancelling a part**: a visit until it starts, a test until the sample is taken. `payments/refunds.ts` gives back
+  what was paid above what the part is now worth, so running it twice never refunds twice. Online money goes back
+  through the gateway; counter money is `manual` until the reception or Payments marks it as given.
+
+### Prepaid app bookings
+
+A doctor visit or lab tests booked by the patient in the app is confirmed by its online payment. There is no
+"pay at the hospital" in the app.
+
+- **Held, not confirmed**: with something to pay, `POST /appointments`, `/diagnostics/orders` and `/bookings`
+  create the parts as `pending_payment` with `holdExpiresAt` = 15 minutes (`PREPAY_HOLD_MINUTES`, never past the
+  start). The slot is held meanwhile. The reception doesn't expect them, can't check them in, and the counter
+  refuses them (`onlineOnly`). `GET /payments/payable` gives `holdUntil` for the pay screen.
+- **Paid**: the payable's `markPaid` confirms it (`booked` / `ordered`, `paid`). One combined bill confirms both parts.
+- **Not paid in time**: `settle` (appointments, every minute and on reads) and `releaseExpiredHolds` (lab orders, on
+  reads) cancel it with "Payment not completed in time" and free the slot. A payment that arrives later still
+  confirms it if the time is free (lab orders: the day hasn't passed); otherwise it is worth 0 and refunded.
+- **₹0** (free follow-up, membership benefit): confirmed straight away, without the gateway.
+- **No gateway**: `assertOnlinePayments()` refuses app bookings with something to pay (400).
+- **Not affected**: bookings by the hospital (phone bookings with `patientId`, walk-ins with "Mark paid & check in"
+  or "Pay later"), and app bookings made before this rule (`booked` / `ordered` and unpaid). These are paid at the
+  counter or online, and checked in, as before. Home collection has its own payment modes
+  (`allowCashOnCollection`).
+
+### Missed appointments: grace, validity, expiry
+
+A booked time is never pushed forward for someone who isn't there, so later patients keep theirs.
+
+- **Grace** (`missedGraceMinutes`, Settings, default 15): until then a booked hospital visit keeps its slot. The live
+  queue gives the patient the time to check in by (`checkInBy`), not an estimate that slides with the clock, and a
+  patient who is late and not checked in is never counted "ahead" of anyone (`appointment.queue.ts`).
+- **Missed**: not checked in by then (or "Did not come" at the desk, after the time). The slot is let go
+  (`holdsSlot: false`); nothing else moves and nothing is held on later days. `validUntil` = the date +
+  `appointmentValidityDays`, fixed at that moment, so a later setting change or missing again never stretches it.
+  Until then the patient can pick any free slot up to `validUntil` (`POST /appointments/:id/reschedule`, free, not
+  counted toward the reschedule limit; the fee and payment carry over), or walk in: checking in moves the visit
+  into that day's queue at the arrival time, with a new token (`missedSlotAt` keeps the slot missed).
+- **Expired**: `validUntil` passed without either. Final, nothing is refunded; reports count it as "did not come".
+- `settle` in `appointment.service.ts` applies these rules with conditional updates. The worker runs it every
+  minute (`appointment.jobs.ts`: the queue file name is taken by the live queue), and reads run it for the visits
+  they show, so the rules hold without Redis too. Video consultations keep their own rules (`no_show`).
 
 ### API versioning
 

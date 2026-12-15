@@ -36,6 +36,10 @@ export type QueueStatus = Schemas['QueueStatus'];
 export type QueueBoard = Schemas['QueueBoard'];
 /** A visit as the reception sees it: nothing clinical. */
 export type DeskVisit = Schemas['DeskVisit'];
+export type DeskLab = Schemas['DeskLab'];
+export type DeskArrival = Schemas['DeskArrival'];
+export type DeskArrivalDetails = Schemas['DeskArrivalDetails'];
+export type DeskPart = 'visit' | 'lab';
 export type DeskDoctor = Schemas['DeskDoctor'];
 /** The patient's earlier visits and reports, for the doctor seeing them. */
 export type VisitHistory = Schemas['VisitHistory'];
@@ -43,6 +47,10 @@ export type MissedAppointments = Schemas['MissedAppointments'];
 export type Membership = Schemas['Membership'];
 export type LabOrder = Schemas['LabOrder'];
 export type LabOrderStatus = LabOrder['status'];
+export type CombinedBooking = Schemas['CombinedBooking'];
+export type LabQueue = Schemas['LabQueue'];
+export type LabTicket = LabQueue['tickets'][number];
+export type DoctorLab = Schemas['DoctorLab'];
 export type Payment = Schemas['Payment'];
 export type PaymentMethod = Payment['method'];
 export type PaymentPurpose = Payment['purpose'];

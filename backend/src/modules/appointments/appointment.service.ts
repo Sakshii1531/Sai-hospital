@@ -1,4 +1,4 @@
-import type { Types } from 'mongoose';
+import { Types } from 'mongoose';
 
 import type { AuthUser } from '../../core/auth/jwt.js';
 import { AppError, isDuplicateKeyError } from '../../core/errors.js';
@@ -21,11 +21,11 @@ import {
   hasBenefit,
   membershipService,
 } from '../memberships/index.js';
-import { registerPayable } from '../payments/index.js';
+import { paymentService, prepayHoldUntil, registerPayable } from '../payments/index.js';
 import { settingsService } from '../settings/index.js';
 import { userService } from '../users/index.js';
 import { HOLD_EXPIRED_REASON, type Appointment, type AppointmentStatus } from './appointment.model.js';
-import { isWaiting, MISSED_AFTER_MINUTES, nextToCall, nowServing, queueStatus } from './appointment.queue.js';
+import { isWaiting, nextToCall, nowServing, queueStatus } from './appointment.queue.js';
 import { choosePrice, findFollowUp, takePrice } from './appointment.pricing.js';
 import { appointmentRepository } from './appointment.repository.js';
 import type {
@@ -54,32 +54,75 @@ const VIDEO_MANAGED_ELSEWHERE = 'Video consultations are managed from the video 
 /** Furthest ahead a patient can book. */
 const MAX_DAYS_AHEAD = 60;
 
+/** How long the reception still finds an expired booking (to tell the patient why). */
+const EXPIRED_SHOWN_DAYS = 7;
+
 /** How long after marking a visit done it can be undone. */
 const UNDO_MINUTES = 10;
 
 /** How many times a patient may move a visit themselves; after that, the front desk can. */
 export const MAX_PATIENT_RESCHEDULES = 2;
 
-/** Whether the patient can still move this visit themselves (booked, not started, under the limit). */
-const patientCanReschedule = (a: Appointment, now = new Date()) =>
-  a.status === 'booked' && a.startsAt > now && (a.rescheduleCount ?? 0) < MAX_PATIENT_RESCHEDULES;
+/** A missed hospital visit that can still be used: for a new time, or a walk-in. */
+const stillValid = (a: Appointment, now = new Date()) =>
+  a.status === 'missed' && (a.validUntil ?? '') >= hospitalToday(now);
 
-/** Which status changes the front desk may make. no_show -> booked undoes a no-show. */
+/**
+ * Whether the patient can still move this visit themselves: booked, not started, under the
+ * limit; or missed and still valid (a new time is free and doesn't count toward the limit).
+ */
+const patientCanReschedule = (a: Appointment, now = new Date()) =>
+  (a.status === 'booked' && a.startsAt > now && (a.rescheduleCount ?? 0) < MAX_PATIENT_RESCHEDULES) ||
+  stillValid(a, now);
+
+/**
+ * Which status changes the front desk may make. no_show -> booked undoes an older no-show;
+ * missed -> checked_in is a walk-in within the validity days. expired is final.
+ */
 const TRANSITIONS: Record<AppointmentStatus, AppointmentStatus[]> = {
-  pending_payment: [],
-  booked: ['checked_in', 'cancelled', 'no_show'],
+  pending_payment: ['cancelled'],
+  booked: ['checked_in', 'cancelled', 'missed'],
   checked_in: ['completed', 'cancelled'],
   completed: [],
   cancelled: [],
+  missed: ['checked_in', 'cancelled'],
+  expired: [],
   no_show: ['booked'],
 };
 
 /**
- * The last day a visit can still be checked in: its date plus the hospital's validity days
- * (Admin › Settings). Until then a patient who missed their slot can still come in.
+ * The last day a visit can still be checked in: fixed when it was missed (validUntil), otherwise
+ * its date plus the hospital's validity days (Admin › Settings).
  */
-const lastCheckInDay = (a: Pick<Appointment, 'date'>, validityDays: number) =>
-  addHospitalDays(a.date, validityDays);
+const lastCheckInDay = (a: Pick<Appointment, 'date' | 'validUntil'>, validityDays: number) =>
+  a.validUntil ?? addHospitalDays(a.date, validityDays);
+
+const asIds = (ids: string[]) => ids.filter((id) => Types.ObjectId.isValid(id));
+
+/**
+ * App bookings whose online payment never came in time are released (see PREPAY_HOLD_MINUTES).
+ * The grace rule, for the visits in `scope`: booked hospital visits nobody checked in for within
+ * the grace minutes after their time are marked missed (their slot is let go, nobody else's time
+ * changes), and missed visits whose last valid day is over expire. The worker runs it every
+ * minute; reads run it for what they show, so it holds without the worker too. Conditional
+ * updates, so running it twice, or next to a check-in, is safe.
+ */
+async function settle(scope: Record<string, unknown> = {}, now = new Date()) {
+  // App bookings whose online payment never came: their slot goes back first.
+  const released = await appointmentRepository.releaseExpiredVisitHolds(scope, now);
+  const { validityDays, graceMinutes } = await settingsService.appointmentRules();
+  const due = await appointmentRepository.dueToMiss(scope, new Date(now.getTime() - graceMinutes * 60_000));
+  let missed = 0;
+  for (const a of due) {
+    const done = await appointmentRepository.markMissed(a._id.toString(), a.startsAt, {
+      missedAt: now,
+      validUntil: a.validUntil ?? addHospitalDays(a.date, validityDays),
+    });
+    if (done) missed++;
+  }
+  const expired = await appointmentRepository.expireMissed(scope, hospitalToday(now));
+  return { released, missed, expired };
+}
 
 const dayLabel = (date: string) => formatHospitalDate(hospitalDateTime(date, '12:00'));
 
@@ -88,7 +131,7 @@ function timingProblem(a: Appointment, status: AppointmentStatus, validityDays: 
   const today = hospitalToday(now);
   const when = `${hospitalTimeOf(a.startsAt)}, ${formatHospitalDate(a.startsAt)}`;
   const lastDay = lastCheckInDay(a, validityDays);
-  if (status === 'no_show' && a.startsAt > now)
+  if ((status === 'no_show' || status === 'missed') && a.startsAt > now)
     return `“Did not come” can only be marked after the appointment time (${when})`;
   if (status === 'checked_in' && a.date > today)
     return `Patients can be checked in on the appointment day (${formatHospitalDate(a.startsAt)})`;
@@ -106,7 +149,7 @@ function timingProblem(a: Appointment, status: AppointmentStatus, validityDays: 
 /** Taken from the id, so every booking has one, older ones too. */
 const bookingNo = (a: Pick<Appointment, '_id'>) => `APT-${a._id.toString().slice(-8).toUpperCase()}`;
 
-/** `validityDays` (Admin › Settings) adds checkInUntil to booked and no-show visits. */
+/** `validityDays` (Admin › Settings) adds checkInUntil to booked, missed and no-show visits. */
 export function toAppointmentDto(a: Appointment, validityDays?: number): AppointmentDto {
   const patient = a.patientId as Ref;
   const startsAt = a.startsAt.toISOString();
@@ -144,6 +187,9 @@ export function toAppointmentDto(a: Appointment, validityDays?: number): Appoint
     ...(a.calledAt && { calledAt: a.calledAt.toISOString() }),
     ...(validityDays !== undefined &&
       (a.status === 'booked' || a.status === 'no_show') && { checkInUntil: lastCheckInDay(a, validityDays) }),
+    ...(a.status === 'missed' && a.validUntil && { checkInUntil: a.validUntil }),
+    ...(a.missedAt && { missedAt: a.missedAt.toISOString() }),
+    ...(a.validUntil && (a.status === 'missed' || a.status === 'booked') && { validUntil: a.validUntil }),
     ...(a.missedSlotAt && { missedSlotAt: a.missedSlotAt.toISOString() }),
     ...(a.followedUpAt && { followedUpAt: a.followedUpAt.toISOString() }),
     ...(a.completedAt && { completedAt: a.completedAt.toISOString() }),
@@ -159,6 +205,7 @@ export function toAppointmentDto(a: Appointment, validityDays?: number): Appoint
         at: a.feedback.at.toISOString(),
       },
     }),
+    ...(a.combinedBookingId && { combinedBookingId: a.combinedBookingId.toString() }),
     bookedBy: a.bookedBy,
     createdAt: a.createdAt.toISOString(),
   };
@@ -295,10 +342,13 @@ async function applyVideoPayment(a: Appointment, now: Date): Promise<VideoPaymen
 }
 
 /**
- * Idempotent: verify and the webhook may both call it, and webhooks can be repeated. A repeat tells
- * the listeners again (they ignore what they already did), so a run that was cut short is finished.
+ * The payment for a booking that waited for it: a video consultation, or a hospital visit booked
+ * in the app. Idempotent: verify and the webhook may both call it, and webhooks can be repeated. A
+ * repeat tells the video listeners again (they ignore what they already did), so a run that was
+ * cut short is finished. A hospital visit whose slot was lost meanwhile is cancelled and paid: the
+ * payments module gives that money back (it is worth nothing now).
  */
-async function confirmVideoPayment(id: string) {
+async function confirmHeldPayment(id: string) {
   for (let attempt = 0; attempt < 4; attempt++) {
     const a = await appointmentRepository.findById(id);
     if (!a) return;
@@ -307,14 +357,22 @@ async function confirmVideoPayment(id: string) {
     else if (a.paymentStatus === 'paid') outcome = a.status === 'cancelled' ? 'slot_lost' : 'confirmed';
     else return; // free, or already refunded
     if (!outcome) continue;
-    for (const listener of videoPaidListeners) await listener(id, outcome);
+    if (a.mode === 'video') for (const listener of videoPaidListeners) await listener(id, outcome);
     return;
   }
   // The gateway sends the webhook again when it gets an error.
   throw AppError.conflict('The booking is changing, please try again');
 }
 
-/** Books a hospital visit at the given time: price, membership benefits and token are worked out here. */
+/** Booked together with lab tests: under that booking, with the id it reserved. */
+type Grouped = { _id: Types.ObjectId; combinedBookingId: Types.ObjectId };
+
+/**
+ * Books a hospital visit at the given time: price, membership benefits and token are worked out here.
+ * `prepay` (patient app bookings): with something to pay it waits for the online payment
+ * (pending_payment, holding the slot until holdExpiresAt) and is booked once paid; nothing to pay,
+ * it is booked at once. Staff bookings are booked at once and can be paid at the counter.
+ */
 async function createVisit({
   patientId,
   familyMemberId,
@@ -324,6 +382,8 @@ async function createVisit({
   holdsSlot = true,
   notes,
   bookedBy,
+  grouped,
+  prepay = false,
 }: {
   patientId: string;
   familyMemberId?: string;
@@ -333,14 +393,19 @@ async function createVisit({
   holdsSlot?: boolean;
   notes?: string;
   bookedBy: 'patient' | 'admin';
+  grouped?: Grouped;
+  prepay?: boolean;
 }) {
   const forPerson = familyMemberId ? await familyService.forPerson(patientId, familyMemberId) : undefined;
   // Membership benefits belong to the account holder: family members' visits are full price.
   const membership = forPerson ? null : await membershipService.activeFor(patientId);
   const followUp = await findFollowUp({ patientId, doctorId: doctor.id, familyMemberId });
+  if (prepay && doctor.consultationFee > 0) paymentService.assertOnlinePayments();
   const price = await takePrice(doctor.consultationFee, date, { membership, followUp });
+  const waitForPayment = prepay && price.fee > 0;
   const created = await appointmentRepository
     .create({
+      ...grouped,
       patientId: patientId as unknown as Types.ObjectId,
       ...(forPerson && { forPerson }),
       doctorId: doctor.id as unknown as Types.ObjectId,
@@ -353,6 +418,7 @@ async function createVisit({
       ...price,
       priority: hasBenefit(membership?.benefits, 'priority_appointments'),
       paymentStatus: price.fee === 0 ? 'waived' : 'unpaid',
+      ...(waitForPayment && { status: 'pending_payment', holdExpiresAt: prepayHoldUntil(new Date(), startsAt) }),
       holdsSlot,
       ...(notes && { notes }),
       bookedBy,
@@ -371,30 +437,44 @@ registerPayable('appointment', {
     if (!a) return null;
     const dto = toAppointmentDto(a);
     const video = a.mode === 'video';
-    const holdOver = a.status === 'pending_payment' && (!a.holdExpiresAt || a.holdExpiresAt <= new Date());
+    const pending = a.status === 'pending_payment';
+    const holdOver = pending && (!a.holdExpiresAt || a.holdExpiresAt <= new Date());
     const reason =
       a.paymentStatus !== 'unpaid'
         ? `This appointment is ${a.paymentStatus === 'paid' ? 'already paid' : 'not payable'}`
-        : holdOver || (video && a.cancelReason === HOLD_EXPIRED_REASON && a.status === 'cancelled')
+        : holdOver || (a.cancelReason === HOLD_EXPIRED_REASON && a.status === 'cancelled')
           ? 'The time you picked was released because the payment was not completed in time. Please book again.'
           : a.status === 'cancelled' || a.status === 'no_show'
             ? 'This appointment was cancelled'
-            : undefined;
+            : a.status === 'expired'
+              ? 'This booking has expired'
+              : undefined;
     return {
       patientId: dto.patient.id,
       branchId: dto.branch.id,
+      ...(a.forPerson && { memberId: a.forPerson.memberId.toString() }),
       amount: a.fee,
+      // Video consultations have their own refunds (teleconsult module).
+      ...(!video && { worth: a.status === 'cancelled' ? 0 : a.fee }),
       description: `${video ? 'Video consultation' : 'Consultation'} · ${dto.doctor.name} · ${formatHospitalDate(a.startsAt)}${a.forPerson ? ` · for ${a.forPerson.name}` : ''}`,
-      settled: a.paymentStatus === 'paid',
-      ...(video && { onlineOnly: true }),
+      settled: a.paymentStatus === 'paid' || (!video && a.paymentStatus === 'refunded'),
+      // Video consultations, and app bookings waiting for their payment, are confirmed online only.
+      ...((video || pending) && { onlineOnly: true }),
+      ...(pending && !holdOver && a.holdExpiresAt && { holdUntil: a.holdExpiresAt }),
+      ...(video && { video: true }),
       ...(reason && { notPayableReason: reason }),
     };
   },
   async markPaid(id) {
     const a = await appointmentRepository.findById(id);
-    if (a?.mode === 'video') return confirmVideoPayment(id);
+    const waited =
+      a?.mode === 'video' ||
+      a?.status === 'pending_payment' ||
+      (a?.status === 'cancelled' && a.cancelReason === HOLD_EXPIRED_REASON);
+    if (waited) return confirmHeldPayment(id);
     await appointmentRepository.markPaid(id);
   },
+  markRefunded: (id) => appointmentRepository.markRefunded(id),
   async markFailed(id) {
     const a = await appointmentRepository.findById(id);
     if (a?.mode === 'video' && a.paymentStatus === 'unpaid')
@@ -472,7 +552,7 @@ export const appointmentService = {
     };
   },
 
-  async book(input: BookAppointmentInput, actor: AuthUser) {
+  async book(input: BookAppointmentInput, actor: AuthUser, grouped?: Grouped) {
     const isAdmin = actor.role === 'admin';
     if (isAdmin && !input.patientId)
       throw AppError.badRequest('patientId is required when booking for a patient');
@@ -499,8 +579,14 @@ export const appointmentService = {
       startsAt,
       notes: input.notes,
       bookedBy: isAdmin ? 'admin' : 'patient',
+      grouped,
+      // Booked in the app: confirmed by the online payment (or at once when there is nothing to pay).
+      prepay: !isAdmin,
     });
   },
+
+  join: (id: string, bookingId: Types.ObjectId) => appointmentRepository.join(id, bookingId),
+  leave: (id: string, bookingId: Types.ObjectId) => appointmentRepository.leave(id, bookingId),
 
   /**
    * Front desk: someone who came without a booking, for today. At a free time, or without one (the
@@ -543,12 +629,24 @@ export const appointmentService = {
     return createVisit({ patientId, familyMemberId, doctor, date, startsAt, holdsSlot: false, bookedBy: 'admin' });
   },
 
-  /** Front desk: one branch's hospital visits today, with earlier ones that can still be checked in. */
+  /**
+   * Front desk: one branch's hospital visits today, with earlier ones that can still be checked in
+   * and later ones booked together with lab tests.
+   */
   async deskDay(branchId: string) {
+    await settle({ branchId });
     const today = hospitalToday();
     const validityDays = await settingsService.appointmentValidityDays();
-    const visits = await appointmentRepository.deskDay(branchId, today, addHospitalDays(today, -validityDays));
-    return visits.map((a) => toAppointmentDto(a, validityDays));
+    const [visits, later] = await Promise.all([
+      appointmentRepository.deskDay(
+        branchId,
+        today,
+        addHospitalDays(today, -validityDays),
+        addHospitalDays(today, -EXPIRED_SHOWN_DAYS),
+      ),
+      appointmentRepository.combinedAfter(branchId, today),
+    ]);
+    return [...visits, ...later];
   },
 
   /** Front desk: checked in by mistake. Not once they were called in, or moved here from a missed day. */
@@ -578,27 +676,40 @@ export const appointmentService = {
     });
   },
 
-  async listMine(patientId: string, { page, limit, scope }: MyAppointmentsQuery) {
+  async listMine(patientId: string, { page, limit, scope, standalone }: MyAppointmentsQuery) {
     const now = new Date();
+    await settle({ patientId }, now);
     const validityDays = await settingsService.appointmentValidityDays();
+    const today = hospitalToday(now);
     // Open visits stay upcoming after their slot time while they can still be checked in: on
-    // the day (the doctor may be running late, and the patient follows the live queue) and for
-    // the hospital's validity days after it, until they are completed or closed.
-    const firstOpenDay = addHospitalDays(hospitalToday(now), -validityDays);
-    const closed = { status: { $in: ['cancelled', 'no_show'] } };
+    // the day (the patient follows the live queue), and missed ones until their last valid day
+    // (they can pick a new time or walk in), until they are completed or closed.
+    const firstOpenDay = addHospitalDays(today, -validityDays);
+    const closed = { status: { $in: ['cancelled', 'no_show', 'expired'] } };
     // Never attended, and too late to: nobody marked it, but for the patient it is a missed visit.
     const lapsed = { status: { $in: ['booked', 'checked_in'] }, date: { $lt: firstOpenDay } };
     const byScope: Record<MyAppointmentsQuery['scope'], Record<string, unknown>> = {
       upcoming: {
-        status: { $in: ['booked', 'checked_in'] },
-        $or: [{ startsAt: { $gte: now } }, { date: { $gte: firstOpenDay } }],
+        $or: [
+          {
+            status: { $in: ['booked', 'checked_in'] },
+            $or: [{ startsAt: { $gte: now } }, { date: { $gte: firstOpenDay } }],
+          },
+          { status: 'missed', validUntil: { $gte: today } },
+          { status: 'pending_payment', holdExpiresAt: { $gt: now } },
+        ],
       },
       completed: { status: 'completed' },
       cancelled: { $or: [closed, lapsed] },
       past: { $or: [{ status: 'completed' }, closed, lapsed] },
     };
     // Video consultations have their own list (My consultations).
-    const filter = { patientId, mode: { $ne: 'video' }, ...byScope[scope] };
+    const filter = {
+      patientId,
+      mode: { $ne: 'video' },
+      ...(standalone && { combinedBookingId: { $exists: false } }),
+      ...byScope[scope],
+    };
     const { items, total } = await appointmentRepository.list(
       filter,
       { page, limit },
@@ -613,6 +724,7 @@ export const appointmentService = {
   async list({ page, limit, mode, ...rest }: ListAppointmentsQuery) {
     // Visits booked before video consultations existed have no mode: they are hospital visits.
     const filter = { ...rest, mode: mode === 'in_person' ? { $ne: 'video' } : mode };
+    await settle();
     const [{ items, total }, validityDays] = await Promise.all([
       appointmentRepository.list(filter, { page, limit }),
       settingsService.appointmentValidityDays(),
@@ -624,6 +736,7 @@ export const appointmentService = {
   },
 
   async getById(id: string, actor: AuthUser) {
+    await settle({ _id: { $in: asIds([id]) } });
     const appointment = await appointmentRepository.findById(id);
     const patient = appointment?.patientId as Ref | undefined;
     const ownerId = patient && ('name' in patient ? patient._id.toString() : patient.toString());
@@ -646,39 +759,62 @@ export const appointmentService = {
   async cancelOwn(id: string, actor: AuthUser, reason?: string) {
     const appointment = await this.getById(id, actor);
     if (appointment.mode === 'video') throw AppError.badRequest(VIDEO_MANAGED_ELSEWHERE);
+    if (appointment.status === 'missed')
+      throw AppError.badRequest(
+        'This appointment was missed: pick a new time while the booking is valid, or contact the hospital',
+      );
+    // Not paid yet: cancelling just lets the held slot go.
+    if (appointment.status === 'pending_payment') return this.applyStatus(id, 'cancelled', reason, ['pending_payment']);
     if (appointment.status !== 'booked')
       throw AppError.badRequest('Only booked appointments can be cancelled');
     if (new Date(appointment.startsAt) <= new Date())
       throw AppError.badRequest('This appointment has already started');
-    if (appointment.paymentStatus === 'paid') {
+    // Booked with lab tests, the fee goes back by itself (see applyStatus).
+    if (appointment.paymentStatus === 'paid' && !appointment.combinedBookingId) {
       throw AppError.badRequest(
         'This appointment is paid: reschedule it instead, or contact the hospital to cancel',
       );
     }
-    return this.applyStatus(id, 'cancelled', reason);
+    return this.applyStatus(id, 'cancelled', reason, ['booked']);
   },
 
   /**
    * Moves a booked visit to another slot with the same doctor. Fee, payment and membership
    * benefits stay as booked. Patients: their own visits, before they start, up to
    * MAX_PATIENT_RESCHEDULES times. Admins (front desk): any booked visit, any number of times.
+   *
+   * A missed visit that is still valid gets a new slot the same way, at no charge and without
+   * counting toward the limit, on a day up to its validUntil (staff may go past it, which then
+   * no longer applies). Nothing is held for it meanwhile: it takes whatever is still free.
    */
   async reschedule(id: string, { date, time }: RescheduleAppointmentInput, actor: AuthUser) {
     const isAdmin = actor.role === 'admin';
     const current = await this.getById(id, actor); // 404 unless it's the patient's own (or an admin)
     const appointment = (await appointmentRepository.findById(id))!;
     const doctorId = current.doctor.id;
+    const missed = appointment.status === 'missed';
+    const lastDay = appointment.validUntil;
     if (appointment.mode === 'video') throw AppError.badRequest(VIDEO_MANAGED_ELSEWHERE);
-    if (appointment.status !== 'booked')
+    if (appointment.status === 'expired')
+      throw AppError.badRequest(
+        `This booking expired on ${dayLabel(lastDay ?? appointment.date)}: please book a new appointment`,
+      );
+    if (appointment.status === 'pending_payment')
+      throw AppError.badRequest('Pay for this booking first to confirm it, or cancel it and book another time');
+    if (appointment.status !== 'booked' && !missed)
       throw AppError.badRequest('Only booked appointments can be rescheduled');
     if (!isAdmin) {
-      if (appointment.startsAt <= new Date())
+      if (!missed && appointment.startsAt <= new Date())
         throw AppError.badRequest('This appointment has already started');
-      if ((appointment.rescheduleCount ?? 0) >= MAX_PATIENT_RESCHEDULES) {
+      if (!missed && (appointment.rescheduleCount ?? 0) >= MAX_PATIENT_RESCHEDULES) {
         throw AppError.badRequest(
           `This visit was already moved ${MAX_PATIENT_RESCHEDULES} times: please contact the hospital to change it`,
         );
       }
+      if (lastDay && date > lastDay)
+        throw AppError.badRequest(
+          `Your booking is valid until ${dayLabel(lastDay)}: pick a date up to then, or contact the hospital`,
+        );
       checkFollowUpWindow(appointment, date);
     }
     checkBookingWindow(date);
@@ -692,7 +828,7 @@ export const appointmentService = {
     if (!slot.available) throw AppError.conflict('This slot is no longer available, please pick another');
     await appointmentRepository.releaseExpiredHolds({ doctorId, startsAt });
 
-    const updated = await appointmentRepository.moveSlot(id, appointment.startsAt, {
+    const to = {
       date,
       startsAt,
       endsAt: new Date(startsAt.getTime() + doctor.slotMinutes * 60_000),
@@ -701,16 +837,35 @@ export const appointmentService = {
           ? appointment.token
           : (await appointmentRepository.lastToken(doctorId, date)) + 1,
       ...(!appointment.originalStartsAt && { originalStartsAt: appointment.startsAt }),
-    });
+    };
+    // Staff moving it past its last valid day decide afresh: that limit no longer applies.
+    const options = { clearValidity: Boolean(isAdmin && lastDay && date > lastDay) };
+    let updated: Appointment | null;
+    try {
+      updated = missed
+        ? await appointmentRepository.rebookMissed(id, appointment.startsAt, to, options)
+        : await appointmentRepository.moveSlot(id, appointment.startsAt, to, options);
+    } catch (err) {
+      if (isDuplicateKeyError(err)) throw AppError.conflict('This slot is no longer available, please pick another');
+      throw err;
+    }
     if (!updated) throw AppError.conflict('This appointment was changed meanwhile, please try again');
     return toAppointmentDto(updated, await settingsService.appointmentValidityDays());
   },
 
   /** Front desk / admin moves an appointment through its lifecycle. */
-  async updateStatus(id: string, { status, reason }: UpdateAppointmentStatusInput) {
+  async updateStatus(id: string, { status: wanted, reason }: UpdateAppointmentStatusInput) {
+    await settle({ _id: { $in: asIds([id]) } });
     const appointment = await appointmentRepository.findById(id);
     if (!appointment) throw AppError.notFound('Appointment not found');
     if (appointment.mode === 'video') throw AppError.badRequest(VIDEO_MANAGED_ELSEWHERE);
+    // "Did not come" for a hospital visit is a missed visit: the booking stays usable for the
+    // validity days. (no_show is its older name; video consultations keep it.)
+    const status = wanted === 'no_show' && appointment.status === 'booked' ? 'missed' : wanted;
+    if (appointment.status === 'expired')
+      throw AppError.badRequest(
+        `This booking expired on ${dayLabel(appointment.validUntil ?? appointment.date)} without a check-in: book a new appointment`,
+      );
     if (!TRANSITIONS[appointment.status].includes(status)) {
       throw AppError.badRequest(
         `Cannot change a ${appointment.status.replace('_', ' ')} appointment to ${status.replace('_', ' ')}`,
@@ -719,7 +874,9 @@ export const appointmentService = {
     const validityDays = await settingsService.appointmentValidityDays();
     const problem = timingProblem(appointment, status, validityDays);
     if (problem) throw AppError.badRequest(problem);
-    if (status === 'checked_in' && appointment.date < hospitalToday()) return this.checkInLate(appointment);
+    if (status === 'checked_in' && (appointment.status === 'missed' || appointment.date < hospitalToday()))
+      return this.checkInLate(appointment);
+    if (status === 'missed') return this.markMissed(appointment);
     const updated = await this.applyStatus(id, status, reason);
     if (status === 'completed') {
       const done = await this.getRecord(id);
@@ -728,10 +885,22 @@ export const appointmentService = {
     return updated;
   },
 
+  /** The front desk: the patient did not come. Same as the grace rule, only sooner. */
+  async markMissed(a: Appointment, now = new Date()) {
+    const validityDays = await settingsService.appointmentValidityDays();
+    const updated = await appointmentRepository.markMissed(a._id.toString(), a.startsAt, {
+      missedAt: now,
+      validUntil: a.validUntil ?? addHospitalDays(a.date, validityDays),
+    });
+    if (!updated) throw AppError.conflict('This appointment was changed meanwhile, please try again');
+    return toAppointmentDto(updated, validityDays);
+  },
+
   /**
-   * The patient missed their day but came within the validity period: check them in and move
-   * the visit into today's live queue, by arrival time, with a new token for today. Fee, payment
-   * and membership benefits stay as booked; the missed slot is kept on the visit.
+   * The patient missed their slot but came within the validity period: check them in and move
+   * the visit into today's live queue, by arrival time (like a walk-in), with a new token for
+   * today. Fee, payment and membership benefits stay as booked; the missed slot is kept on the
+   * visit. Nobody else's time changes.
    */
   async checkInLate(appointment: Appointment) {
     const doctorId = toAppointmentDto(appointment).doctor.id;
@@ -749,17 +918,14 @@ export const appointmentService = {
   },
 
   /**
-   * Front desk: patients to call. Booked visits whose slot ended over MISSED_AFTER_MINUTES ago
-   * and that can still be checked in (within the validity days), not yet called about.
+   * Front desk: patients to call. Missed visits that can still be used (within the validity
+   * days), not yet called about.
    */
   async missed({ branchId }: MissedAppointmentsQuery): Promise<MissedAppointmentsDto> {
     const now = new Date();
+    await settle(branchId ? { branchId } : {}, now);
     const validityDays = await settingsService.appointmentValidityDays();
-    const items = await appointmentRepository.missed({
-      fromDate: addHospitalDays(hospitalToday(now), -validityDays),
-      endedBefore: new Date(now.getTime() - MISSED_AFTER_MINUTES * 60_000),
-      branchId,
-    });
+    const items = await appointmentRepository.missed({ today: hospitalToday(now), branchId });
     return { items: items.map((a) => toAppointmentDto(a, validityDays)), total: items.length, validityDays };
   },
 
@@ -782,28 +948,43 @@ export const appointmentService = {
     const appointment = await appointmentRepository.findById(id);
     if (!appointment) throw AppError.notFound('Appointment not found');
     if (appointment.mode === 'video') throw AppError.badRequest(VIDEO_MANAGED_ELSEWHERE);
-    if (appointment.status !== 'booked') throw AppError.badRequest('Only booked appointments need a call back');
+    if (appointment.status !== 'booked' && appointment.status !== 'missed')
+      throw AppError.badRequest('Only missed appointments need a call back');
     const updated = await appointmentRepository.markFollowedUp(id);
     if (!updated) throw AppError.conflict('This appointment was changed meanwhile, please try again');
     return toAppointmentDto(updated, await settingsService.appointmentValidityDays());
   },
 
-  async applyStatus(id: string, status: AppointmentStatus, reason?: string) {
-    const before = await appointmentRepository.findById(id);
-    if (status === 'cancelled' && before?.usedFreeConsultation && before.membershipId) {
-      await membershipService.releaseFreeConsultation(before.membershipId);
-    }
-    const updated = await appointmentRepository.updateById(id, {
-      status,
-      ...(status === 'completed' && { completedAt: new Date() }),
-      ...(status === 'cancelled' && {
-        holdsSlot: false,
-        ...(reason && { cancelReason: reason }),
-        ...(before?.usedFreeConsultation && { usedFreeConsultation: false }),
-      }),
+  /**
+   * Only from the status it has now (or one of `from`): two people acting at once can't undo each
+   * other. Cancelling gives a membership's free consultation back and, for a visit booked with lab
+   * tests, what was paid for it.
+   */
+  async applyStatus(id: string, status: AppointmentStatus, reason?: string, from?: AppointmentStatus[]) {
+    const before = await this.getRecord(id);
+    const updated = await appointmentRepository.transition(id, from ?? [before.status], {
+      $set: {
+        status,
+        ...(status === 'completed' && { completedAt: new Date() }),
+        ...(status === 'cancelled' && {
+          holdsSlot: false,
+          ...(reason && { cancelReason: reason }),
+          ...(before.usedFreeConsultation && { usedFreeConsultation: false }),
+        }),
+      },
     });
-    if (!updated) throw AppError.notFound('Appointment not found');
-    return toAppointmentDto(updated, await settingsService.appointmentValidityDays());
+    if (!updated) throw AppError.conflict('This appointment was changed meanwhile, please try again');
+    if (status === 'cancelled') {
+      if (before.usedFreeConsultation && before.membershipId)
+        await membershipService.releaseFreeConsultation(before.membershipId);
+      // Unpaid too: a payment may just have come in.
+      if (updated.combinedBookingId || updated.paymentStatus === 'unpaid')
+        await paymentService.refundExcess('appointment', id, {
+          label: `Consultation · ${toAppointmentDto(updated).doctor.name}`,
+          ...(reason && { reason }),
+        });
+    }
+    return toAppointmentDto(await this.getRecord(id), await settingsService.appointmentValidityDays());
   },
 
   /** Patient (own) or admin: where a visit stands in the doctor's queue right now. */
@@ -813,18 +994,18 @@ export const appointmentService = {
     const now = new Date();
     const today = hospitalToday(now);
     const isLive = me.date === today && (me.status === 'booked' || me.status === 'checked_in');
-    const [day, doctor] = isLive
-      ? await Promise.all([
-          appointmentRepository.dayQueue(dto.doctor.id, today),
-          doctorService.getById(dto.doctor.id),
-        ])
-      : [[], { slotMinutes: 0 }];
-    return queueStatus(me, day, { slotMinutes: doctor.slotMinutes, now, today });
+    const [day, doctor, { graceMinutes }] = await Promise.all([
+      isLive ? appointmentRepository.dayQueue(dto.doctor.id, today) : [],
+      isLive ? doctorService.getById(dto.doctor.id) : { slotMinutes: 0 },
+      settingsService.appointmentRules(),
+    ]);
+    return queueStatus(me, day, { slotMinutes: doctor.slotMinutes, graceMinutes, now, today });
   },
 
   /** Admin (front desk): one doctor's queue for a day, with who's in and who's next. */
   async queueBoard({ doctorId, date = hospitalToday() }: QueueBoardQuery): Promise<QueueBoardDto> {
     const now = new Date();
+    await settle({ doctorId }, now);
     const [doctor, day, validityDays] = await Promise.all([
       doctorService.getById(doctorId),
       appointmentRepository.dayQueue(doctorId, date),
@@ -841,7 +1022,7 @@ export const appointmentService = {
         waiting: count((a) => isWaiting(a, now)),
         arrived: count((a) => a.status === 'checked_in' && !a.calledAt),
         completed: count((a) => a.status === 'completed'),
-        noShow: count((a) => a.status === 'no_show'),
+        noShow: count((a) => a.status === 'no_show' || a.status === 'missed' || a.status === 'expired'),
       },
       entries: day.map((a) => toAppointmentDto(a, validityDays)),
     };
@@ -862,9 +1043,12 @@ export const appointmentService = {
 
   /** Admin (front desk): calls a patient in to the doctor, today only. Checks them in if needed. */
   async callIn(id: string) {
+    await settle({ _id: { $in: asIds([id]) } });
     const appointment = await appointmentRepository.findById(id);
     if (!appointment) throw AppError.notFound('Appointment not found');
     if (appointment.mode === 'video') throw AppError.badRequest(VIDEO_MANAGED_ELSEWHERE);
+    if (appointment.status === 'missed')
+      throw AppError.badRequest('This patient missed their time: check them in first, then call them in');
     if (appointment.status !== 'booked' && appointment.status !== 'checked_in')
       throw AppError.badRequest(`A ${appointment.status.replace('_', ' ')} appointment can't be called in`);
     if (appointment.date !== hospitalToday())
@@ -947,10 +1131,14 @@ export const appointmentService = {
 
   /** Several at once, by id, for lists (one query instead of one per row). */
   async getRecords(ids: string[]) {
+    if (ids.length) await settle({ _id: { $in: asIds(ids) } });
     return new Map((await appointmentRepository.findByIds(ids)).map((a) => [a._id.toString(), a]));
   },
 
-  toDto: (a: Appointment) => toAppointmentDto(a),
+  toDto: (a: Appointment, validityDays?: number) => toAppointmentDto(a, validityDays),
+
+  /** The worker's minute-by-minute run of the grace rule, over every branch. */
+  sweep: (now = new Date()) => settle({}, now),
 
   /** Releases one video booking's run-out payment hold. True if it was released now. */
   async expireHold(id: string, now = new Date()) {

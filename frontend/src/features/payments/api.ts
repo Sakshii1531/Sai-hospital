@@ -20,6 +20,11 @@ export interface PayableItem {
   referenceId: string;
 }
 
+export interface RefundRef {
+  id: string;
+  refundId: string;
+}
+
 export const paymentsApi = {
   config: () => http.get<Schemas['PaymentConfig']>('/payments/config'),
   checkout: (body: Schemas['CheckoutRequest']) => http.post<Schemas['Checkout']>('/payments/checkout', body),
@@ -30,6 +35,10 @@ export const paymentsApi = {
   completeMock: (id: string, outcome: 'success' | 'failure') =>
     http.post<Payment>(`/payments/mock/${id}/complete`, { outcome }),
   counter: (body: Schemas['CounterPaymentRequest']) => http.post<Payment>('/payments/counter', body),
+  completeRefund: ({ id, refundId, ...body }: RefundRef & { reference?: string }) =>
+    http.post<Payment>(`/payments/${id}/refunds/${refundId}/complete`, body),
+  retryRefund: ({ id, refundId }: RefundRef) =>
+    http.post<Payment>(`/payments/${id}/refunds/${refundId}/retry`),
   list: (params: QueryOf<'/payments'>) => http.getPage<Payment>('/payments', { params }),
   mine: (params: QueryOf<'/payments/mine'>) => http.getPage<Payment>('/payments/mine', { params }),
   revenue: (params: QueryOf<'/payments/revenue'>) => http.get<Revenue>('/payments/revenue', { params }),
@@ -154,6 +163,18 @@ export function usePayOnline() {
     },
     onSettled: refresh,
   });
+}
+
+/** Money handed back at the hospital. */
+export function useCompleteRefund() {
+  const refresh = useRefreshAll();
+  return useMutation({ mutationFn: paymentsApi.completeRefund, onSuccess: refresh });
+}
+
+/** Asks the gateway again for a refund it refused. */
+export function useRetryRefund() {
+  const refresh = useRefreshAll();
+  return useMutation({ mutationFn: paymentsApi.retryRefund, onSettled: refresh });
 }
 
 export function useRecordCounterPayment() {

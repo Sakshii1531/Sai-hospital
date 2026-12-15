@@ -64,7 +64,7 @@ export function registerAppointmentDocs() {
     path: '/appointments/missed',
     tags,
     summary:
-      'Patients to call: booked visits whose slot is over and that can still be checked in within the validity days (admin)',
+      'Patients to call: missed visits (not checked in within the grace minutes) that are still valid, not called yet (admin)',
     security,
     request: { query: missedAppointmentsQuerySchema },
     responses: { 200: successResponse(registry.register('MissedAppointments', MissedAppointmentsSchema)) },
@@ -143,6 +143,8 @@ export function registerAppointmentDocs() {
     path: '/appointments',
     tags,
     summary: 'Book a slot (patients for themselves; admins pass patientId)',
+    description:
+      "A patient's own booking with something to pay is held as pending_payment (holdExpiresAt, 15 minutes, never past the start) until it is paid online, which confirms it; unpaid, it is let go. With nothing to pay it is confirmed at once. Refused (400) when online payment is off. Bookings by the hospital are confirmed and paid at the counter.",
     security,
     request: { body: json(BookRequest) },
     responses: {
@@ -193,7 +195,7 @@ export function registerAppointmentDocs() {
     path: '/appointments/{id}/reschedule',
     tags,
     summary:
-      'Move a booked visit to another slot with the same doctor; fee and payment are kept (patient: own, up to 2 times; admin: any)',
+      'Move a booked visit to another slot with the same doctor; fee and payment are kept (patient: own, up to 2 times; admin: any). A missed visit gets a new slot the same way, free, up to its validUntil day (not counted toward the limit).',
     security,
     request: { params: idParamsSchema, body: json(RescheduleRequest) },
     responses: {
@@ -208,7 +210,7 @@ export function registerAppointmentDocs() {
     path: '/appointments/{id}/status',
     tags,
     summary:
-      "Check in / complete / cancel / mark no-show (admin). Checking in after the appointment day, within the validity days (Settings), moves the visit into today's queue.",
+      "Check in / complete / cancel / mark missed (admin). A visit nobody checks in for within the grace minutes (Settings) is marked missed by itself; until its validUntil day, checking it in moves it into that day's queue like a walk-in. After that it expires.",
     security,
     request: { params: idParamsSchema, body: json(StatusRequest) },
     responses: { 200: successResponse(Appointment), 400: errorResponses[400], 404: errorResponses[404] },

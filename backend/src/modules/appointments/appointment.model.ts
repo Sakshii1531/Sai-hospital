@@ -5,6 +5,12 @@ import { forPersonSchema, type ForPerson } from '../family/index.js';
 /**
  * pending_payment: a video consultation whose slot is held while the patient pays online
  * (until holdExpiresAt); it becomes booked once the payment is verified.
+ * missed: a hospital visit nobody checked in for within the grace minutes after its time
+ * (Settings). Its slot is let go, nothing else moves. Until validUntil the patient can pick
+ * another free slot at no charge, or walk in and join that day's queue.
+ * expired: missed, and validUntil passed without either. Final.
+ * no_show: a video consultation the patient did not join (and hospital visits marked so before
+ * "missed" existed).
  */
 export const APPOINTMENT_STATUSES = [
   'pending_payment',
@@ -12,6 +18,8 @@ export const APPOINTMENT_STATUSES = [
   'checked_in',
   'completed',
   'cancelled',
+  'missed',
+  'expired',
   'no_show',
 ] as const;
 export type AppointmentStatus = (typeof APPOINTMENT_STATUSES)[number];
@@ -35,6 +43,8 @@ export interface Appointment {
   doctorId: Types.ObjectId;
   branchId: Types.ObjectId;
   departmentId: Types.ObjectId;
+  /** Booked together with lab tests (see the bookings module). */
+  combinedBookingId?: Types.ObjectId;
   mode: AppointmentMode;
   /** pending_payment only: when the held slot is released if the payment hasn't come in. */
   holdExpiresAt?: Date;
@@ -73,6 +83,14 @@ export interface Appointment {
   missedSlotAt?: Date;
   /** When the front desk called a patient who missed their slot (clears the "call back" list). */
   followedUpAt?: Date;
+  /** When the visit was marked missed (by the grace rule, or by the front desk). */
+  missedAt?: Date;
+  /**
+   * The last day (hospital date) the booking can still be used, set when it is first missed:
+   * its date plus the validity days of that moment. A slot picked again keeps it, so missing
+   * again never makes a booking last longer.
+   */
+  validUntil?: string;
   /** When the visit was marked done. */
   completedAt?: Date;
   /** When the patient was told that it is complete. */
@@ -97,6 +115,7 @@ const appointmentSchema = new Schema<Appointment>(
     doctorId: { type: Schema.Types.ObjectId, ref: 'Doctor', required: true },
     branchId: { type: Schema.Types.ObjectId, ref: 'Branch', required: true },
     departmentId: { type: Schema.Types.ObjectId, ref: 'Department', required: true },
+    combinedBookingId: { type: Schema.Types.ObjectId, ref: 'CombinedBooking' },
     mode: { type: String, enum: APPOINTMENT_MODES, default: 'in_person' },
     holdExpiresAt: { type: Date },
     date: { type: String, required: true },
@@ -119,6 +138,8 @@ const appointmentSchema = new Schema<Appointment>(
     calledAt: { type: Date },
     missedSlotAt: { type: Date },
     followedUpAt: { type: Date },
+    missedAt: { type: Date },
+    validUntil: { type: String },
     completedAt: { type: Date },
     completionNotifiedAt: { type: Date },
     hasPrescription: { type: Boolean },
@@ -158,5 +179,7 @@ appointmentSchema.index({ patientId: 1, startsAt: -1 });
 appointmentSchema.index({ branchId: 1, date: 1, status: 1 });
 appointmentSchema.index({ doctorId: 1, date: 1 });
 appointmentSchema.index({ status: 1, date: 1 });
+// The grace sweep: booked visits whose time is past.
+appointmentSchema.index({ status: 1, startsAt: 1 });
 
 export const AppointmentModel = model<Appointment>('Appointment', appointmentSchema);

@@ -2,7 +2,12 @@ import { Schema, model, type Types } from 'mongoose';
 
 import { forPersonSchema, type ForPerson } from '../family/index.js';
 
+/**
+ * pending_payment: booked in the app with something to pay, waiting for the online payment
+ * (until holdExpiresAt). It is ordered once paid; if the payment never comes it is cancelled.
+ */
 export const LAB_ORDER_STATUSES = [
+  'pending_payment',
   'ordered',
   'sample_collected',
   'processing',
@@ -10,6 +15,9 @@ export const LAB_ORDER_STATUSES = [
   'cancelled',
 ] as const;
 export type LabOrderStatus = (typeof LAB_ORDER_STATUSES)[number];
+
+/** Why an app order was cancelled when its wait for the payment ran out (a late payment may revive it). */
+export const LAB_HOLD_EXPIRED_REASON = 'Payment not completed in time';
 
 export const LAB_PAYMENT_STATUSES = ['unpaid', 'paid', 'refunded'] as const;
 export type LabPaymentStatus = (typeof LAB_PAYMENT_STATUSES)[number];
@@ -21,6 +29,14 @@ export interface LabOrderItem {
   code: string;
   category: string;
   price: number;
+  /** Copied too, for the report's expected time and the lab's queue. Missing on older orders. */
+  turnaroundHours?: number;
+  fastingHours?: number;
+  sampleType?: string;
+  /** Taken off the order on its own; the other tests go ahead. */
+  cancelledAt?: Date;
+  /** What was given back for it, when the order was already paid. */
+  refundAmount?: number;
 }
 
 export interface LabReport {
@@ -41,6 +57,9 @@ export interface LabOrder {
   /** Set when the tests are for one of the patient's family members. */
   forPerson?: ForPerson;
   branchId: Types.ObjectId;
+  /** Booked together with a doctor visit (see the bookings module). */
+  combinedBookingId?: Types.ObjectId;
+  /** subtotal, discount and total are of the tests not cancelled. */
   items: LabOrderItem[];
   subtotal: number;
   discount: number;
@@ -49,10 +68,21 @@ export interface LabOrder {
   /** Day the patient plans to visit for sample collection / scan (hospital date). */
   date: string;
   status: LabOrderStatus;
+  /** pending_payment only: when the order is let go if the payment hasn't come in. */
+  holdExpiresAt?: Date;
   paymentStatus: LabPaymentStatus;
   reports: LabReport[];
   notes?: string;
   cancelReason?: string;
+  /**
+   * The patient is at the lab: checked in at the front desk, with a number in that day's sample
+   * queue. The order stays "ordered" until the sample is taken.
+   */
+  checkedInAt?: Date;
+  ticketNo?: number;
+  ticketDate?: string;
+  sampleCollectedAt?: Date;
+  reportReadyAt?: Date;
   bookedBy: 'patient' | 'admin';
   createdAt: Date;
   updatedAt: Date;
@@ -65,6 +95,11 @@ const itemSchema = new Schema<LabOrderItem>(
     code: { type: String, required: true },
     category: { type: String, required: true },
     price: { type: Number, required: true, min: 0 },
+    turnaroundHours: { type: Number, min: 0 },
+    fastingHours: { type: Number, min: 0 },
+    sampleType: { type: String },
+    cancelledAt: { type: Date },
+    refundAmount: { type: Number, min: 0 },
   },
   { _id: false },
 );
@@ -85,6 +120,7 @@ const labOrderSchema = new Schema<LabOrder>(
     patientId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     forPerson: { type: forPersonSchema },
     branchId: { type: Schema.Types.ObjectId, ref: 'Branch', required: true },
+    combinedBookingId: { type: Schema.Types.ObjectId, ref: 'CombinedBooking' },
     items: { type: [itemSchema], required: true },
     subtotal: { type: Number, required: true, min: 0 },
     discount: { type: Number, default: 0, min: 0 },
@@ -92,10 +128,16 @@ const labOrderSchema = new Schema<LabOrder>(
     membershipId: { type: Schema.Types.ObjectId, ref: 'Membership' },
     date: { type: String, required: true },
     status: { type: String, enum: LAB_ORDER_STATUSES, default: 'ordered' },
+    holdExpiresAt: { type: Date },
     paymentStatus: { type: String, enum: LAB_PAYMENT_STATUSES, default: 'unpaid' },
     reports: { type: [reportSchema], default: [] },
     notes: { type: String, trim: true },
     cancelReason: { type: String, trim: true },
+    checkedInAt: { type: Date },
+    ticketNo: { type: Number },
+    ticketDate: { type: String },
+    sampleCollectedAt: { type: Date },
+    reportReadyAt: { type: Date },
     bookedBy: { type: String, enum: ['patient', 'admin'], required: true },
   },
   { timestamps: true },
@@ -104,5 +146,16 @@ const labOrderSchema = new Schema<LabOrder>(
 labOrderSchema.index({ patientId: 1, createdAt: -1 });
 labOrderSchema.index({ branchId: 1, date: 1, status: 1 });
 labOrderSchema.index({ status: 1, createdAt: -1 });
+labOrderSchema.index({ branchId: 1, ticketDate: 1 }, { sparse: true });
+
+/** The last number given in a branch's sample queue on a day ("<branch>:<date>"). */
+interface LabTicketCounter {
+  _id: string;
+  seq: number;
+}
+export const LabTicketCounterModel = model<LabTicketCounter>(
+  'LabTicketCounter',
+  new Schema<LabTicketCounter>({ _id: { type: String }, seq: { type: Number, default: 0 } }),
+);
 
 export const LabOrderModel = model<LabOrder>('LabOrder', labOrderSchema);

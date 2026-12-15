@@ -6,6 +6,7 @@ import { PaymentBillModel, type BillablePurpose, type PaymentBill } from './paym
 import type { BillDto, CreateBillInput } from './payment.validators.js';
 
 const NOUN: Record<BillablePurpose, string> = { appointment: 'The appointment', lab_order: 'The lab order' };
+const addUp = (lines: { amount: number }[]) => lines.reduce((sum, l) => sum + l.amount, 0);
 const LINE_LABEL: Record<BillablePurpose, string> = { appointment: 'Doctor consultation', lab_order: 'Lab tests' };
 
 const loadBill = (id: string) => PaymentBillModel.findById(id).lean<PaymentBill>().exec();
@@ -43,6 +44,9 @@ registerPayable('combined', {
     const parts = await billParts(bill);
     const reason = notPayableReason(parts);
     const known = parts.filter((p): p is Part & { info: PayableInfo } => p.info !== null);
+    // The parts are held until the first of them is let go.
+    const holds = known.flatMap((p) => (p.info.holdUntil ? [p.info.holdUntil.getTime()] : []));
+    const holdUntil = holds.length ? new Date(Math.min(...holds)) : undefined;
     return {
       patientId: bill.patientId.toString(),
       ...(known[0]?.info.branchId && { branchId: known[0].info.branchId }),
@@ -51,6 +55,7 @@ registerPayable('combined', {
       // Any part already paid means money for it arrived some other way: refund this payment.
       settled: known.some((p) => p.info.settled),
       ...(known.some((p) => p.info.onlineOnly) && { onlineOnly: true }),
+      ...(holdUntil && { holdUntil }),
       ...(reason && { notPayableReason: reason }),
     };
   },
@@ -83,9 +88,10 @@ registerPayable('combined', {
       const lines = details?.items.length
         ? [...details.items, ...details.adjustments.map((a) => ({ description: a.label, amount: a.amount }))]
         : [];
-      const adds = lines.reduce((sum, l) => sum + l.amount, 0) === part.info.amount;
+      const billed = part.info.billed ?? part.info.amount;
+      const adds = addUp(lines) === billed;
       merged.items.push(
-        ...(adds ? lines : [{ description: LINE_LABEL[part.purpose], detail: part.info.description, amount: part.info.amount }]),
+        ...(adds ? lines : [{ description: LINE_LABEL[part.purpose], detail: part.info.description, amount: billed }]),
       );
     }
     return merged;
@@ -99,6 +105,10 @@ export const billService = {
    */
   async create({ items }: CreateBillInput, patientId: string): Promise<BillDto> {
     const infos = await Promise.all(items.map((i) => loadPayable(i.purpose, i.referenceId, patientId)));
+    if (new Set(infos.map((i) => i.branchId)).size > 1)
+      throw AppError.badRequest('The appointment and the lab tests are at different branches, so they are paid separately');
+    if (new Set(infos.map((i) => i.memberId ?? '')).size > 1)
+      throw AppError.badRequest('The appointment and the lab tests are for different people, so they are paid separately');
     const bill = await PaymentBillModel.create({
       patientId,
       parts: items.map((i) => ({ purpose: i.purpose, referenceId: i.referenceId as unknown as Types.ObjectId })),

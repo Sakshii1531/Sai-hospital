@@ -13,6 +13,7 @@ import {
   listLabOrdersQuerySchema,
   myLabOrdersQuerySchema,
   reportParamsSchema,
+  testParamsSchema,
   updateLabOrderStatusSchema,
 } from './lab-order.validators.js';
 
@@ -67,6 +68,12 @@ labOrderRouter.post(
   authorize('patient'),
   validate({ params: idParamsSchema, body: cancelLabOrderSchema }),
   labOrderController.cancel,
+);
+labOrderRouter.post(
+  '/:id/tests/:testId/cancel',
+  authorize('patient'),
+  validate({ params: testParamsSchema, body: cancelLabOrderSchema }),
+  labOrderController.cancelTest,
 );
 labOrderRouter.patch(
   '/:id/status',

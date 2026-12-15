@@ -1,0 +1,77 @@
+import { Router, type Request, type Response } from 'express';
+
+import { sendSuccess } from '../../core/http/response.js';
+import { idParamsSchema } from '../../core/http/schemas.js';
+import {
+  authenticate,
+  authorize,
+  currentUser,
+  requireAnyPermission,
+  requirePermission,
+} from '../../core/middleware/authenticate.js';
+import { validate } from '../../core/middleware/validate.js';
+import { bookingService } from './booking.service.js';
+import {
+  createBookingSchema,
+  doctorLabsQuerySchema,
+  labQueueQuerySchema,
+  myBookingsQuerySchema,
+  type CreateBookingInput,
+  type LabQueueQuery,
+  type MyBookingsQuery,
+} from './booking.validators.js';
+
+/**
+ * Doctor visits booked together with lab tests. Each side of the hospital has its own view: the
+ * patient the whole booking, the lab its sample queue, the doctor how far their patients' tests
+ * are, and the reception its arrivals (front-desk module).
+ */
+export const bookingRouter = Router();
+bookingRouter.use(authenticate);
+
+bookingRouter.post(
+  '/',
+  authorize('patient'),
+  validate({ body: createBookingSchema }),
+  async (req: Request, res: Response) => {
+    sendSuccess(res, await bookingService.create(req.body as CreateBookingInput, currentUser(req)), {
+      status: 201,
+    });
+  },
+);
+bookingRouter.get(
+  '/mine',
+  authorize('patient'),
+  validate({ query: myBookingsQuerySchema }),
+  async (req: Request, res: Response) => {
+    const { items, meta } = await bookingService.listMine(
+      currentUser(req).id,
+      req.query as unknown as MyBookingsQuery,
+    );
+    sendSuccess(res, items, { meta });
+  },
+);
+bookingRouter.get(
+  '/lab-queue',
+  requirePermission('lab_orders.view'),
+  validate({ query: labQueueQuerySchema }),
+  async (req: Request, res: Response) => {
+    sendSuccess(res, await bookingService.labQueue(req.query as unknown as LabQueueQuery));
+  },
+);
+bookingRouter.get(
+  '/my-day',
+  requireAnyPermission('appointments.view', 'teleconsult.conduct'),
+  validate({ query: doctorLabsQuerySchema }),
+  async (req: Request, res: Response) => {
+    sendSuccess(res, await bookingService.doctorLabs(currentUser(req), req.query.date as string | undefined));
+  },
+);
+bookingRouter.get(
+  '/:id',
+  authorize('patient'),
+  validate({ params: idParamsSchema }),
+  async (req: Request, res: Response) => {
+    sendSuccess(res, await bookingService.get(String(req.params.id), currentUser(req)));
+  },
+);

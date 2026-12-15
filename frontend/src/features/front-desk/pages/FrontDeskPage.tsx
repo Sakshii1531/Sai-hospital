@@ -1,49 +1,38 @@
 import {
   CalendarClock,
   CircleCheck,
-  Download,
   Hourglass,
   LayoutList,
   RefreshCw,
-  Undo2,
-  UserCheck,
+  ScanQrCode,
   UserPlus,
-  Wallet,
 } from 'lucide-react';
 import { useState } from 'react';
 
 import { FilterSelect, SearchInput } from '@/components/data';
 import { EmptyState, QueryState } from '@/components/feedback';
-import {
-  ActionMenu,
-  Alert,
-  Badge,
-  Button,
-  PageHeader,
-  SegmentedTabs,
-  Stat,
-  StatGroup,
-  type ActionMenuItem,
-} from '@/components/ui';
-import { PriorityBadge } from '@/features/appointments';
+import { Alert, Button, PageHeader, SegmentedTabs, Stat, StatGroup } from '@/components/ui';
 import { usePermissions } from '@/features/auth';
 import { useBranchOptions } from '@/features/branches';
-import { ItemPaymentBadge } from '@/features/payments';
 import { orUndefined, useListParams } from '@/hooks/use-list-params';
 import { getErrorMessage } from '@/lib/api-error';
 import { cn } from '@/lib/cn';
-import { formatCurrency, formatDate, formatTimeOfDay } from '@/lib/format';
-import type { DeskDoctor, DeskVisit, Schemas } from '@/types/api';
+import { formatCurrency, formatDate } from '@/lib/format';
+import type { DeskArrival, DeskDoctor, DeskPart, Schemas } from '@/types/api';
 
-import { useDeskAction, useDeskDoctors, useDeskInvoice, useDeskToday } from '../api';
+import { useDeskAction, useDeskDoctors, useDeskInvoice, useDeskRefund, useDeskToday } from '../api';
+import { ArrivalDetailsDialog } from '../components/ArrivalDetailsDialog';
+import { ArrivalRow } from '../components/ArrivalRow';
 import { CollectPaymentDialog } from '../components/CollectPaymentDialog';
+import { ScanDialog } from '../components/ScanDialog';
 import { WalkInDialog } from '../components/WalkInDialog';
-import { canCollect, DESK_TABS, inTab, VISIT_STATE, type DeskTab } from '../desk';
+import { DESK_TABS, hasInvoice, inTab, justCheckedIn, testCount, type DeskTab } from '../desk';
 
 /**
- * The reception of one branch, today: who is coming, checking them in, taking the fee, and booking
- * people who walk in. It holds nothing clinical; checked-in patients appear in their doctor's
- * queue ("My patients") by themselves.
+ * The reception of one branch, today: who is coming, checking them in, taking what is due, and
+ * booking people who walk in. A doctor visit and lab tests booked together are one row with one
+ * "Check in". It holds nothing clinical; checked-in patients appear in their doctor's queue ("My
+ * patients") and in the "Lab queue" by themselves.
  */
 export function FrontDeskPage() {
   const { get, set } = useListParams();
@@ -56,9 +45,8 @@ export function FrontDeskPage() {
   const search = get('search');
   const today = useDeskToday(branchId, orUndefined(search), { enabled: ready });
   const [walkIn, setWalkIn] = useState(false);
-  const [booked, setBooked] = useState<DeskVisit | null>(null);
-  /** The search box keeps its own text: a new key empties it along with the search. */
-  const [searchKey, setSearchKey] = useState(0);
+  const [scanning, setScanning] = useState(false);
+  const [booked, setBooked] = useState<DeskArrival | null>(null);
 
   return (
     <div className="space-y-5">
@@ -85,6 +73,10 @@ export function FrontDeskPage() {
                 ))}
               </select>
             )}
+            <Button variant="secondary" onClick={() => setScanning(true)} disabled={!today.data}>
+              <ScanQrCode className="size-4" aria-hidden="true" />
+              Scan QR
+            </Button>
             <Button onClick={() => setWalkIn(true)} disabled={!today.data}>
               <UserPlus className="size-4" aria-hidden="true" />
               New walk-in
@@ -99,7 +91,6 @@ export function FrontDeskPage() {
             data={data}
             branchId={branchId}
             dimmed={today.isPlaceholderData}
-            searchKey={searchKey}
             booked={booked}
             clearBooked={() => setBooked(null)}
           />
@@ -109,70 +100,101 @@ export function FrontDeskPage() {
         open={walkIn}
         branchId={branchId}
         onClose={() => setWalkIn(false)}
-        onBooked={(visit) => {
+        onBooked={(arrival) => {
           setWalkIn(false);
-          setBooked(visit);
-          setSearchKey((key) => key + 1);
+          setBooked(arrival);
           set({ search: undefined });
+        }}
+      />
+      <ScanDialog
+        open={scanning}
+        onClose={() => setScanning(false)}
+        onScan={(text) => {
+          setScanning(false);
+          set({ search: text });
         }}
       />
     </div>
   );
 }
 
-const paidText = (v: DeskVisit) =>
-  v.payment === 'paid'
-    ? ` ${formatCurrency(v.fee)} received.`
-    : canCollect(v)
-      ? ' The fee is still to be paid.'
-      : '';
+type News = { arrival: DeskArrival } & (
+  { what: 'check-in'; parts: DeskPart[] } | { what: 'payment' | 'refund'; amount: number }
+);
+
+/** Where the parts just checked in are now waiting. */
+function checkedInText({ visit, lab }: DeskArrival, parts: DeskPart[]) {
+  const places = [
+    visit && parts.includes('visit') && `Token ${visit.token} in ${visit.doctor.name}'s queue`,
+    lab &&
+      parts.includes('lab') &&
+      `${lab.ticketNo ? `Lab ticket ${lab.ticketNo}` : 'At the lab'} for ${testCount(lab.tests)}`,
+  ].filter(Boolean);
+  return `is checked in. ${places.join(' · ')}.`;
+}
 
 function Desk({
   data,
   branchId,
   dimmed,
-  searchKey,
   booked,
   clearBooked,
 }: {
   data: Schemas['DeskToday'];
   branchId?: string;
   dimmed: boolean;
-  searchKey: number;
   /** The walk-in just booked. */
-  booked: DeskVisit | null;
+  booked: DeskArrival | null;
   clearBooked: () => void;
 }) {
   const { get, set } = useListParams();
   const doctors = useDeskDoctors(branchId);
   const action = useDeskAction(branchId);
   const invoice = useDeskInvoice(branchId);
-  const [paying, setPaying] = useState<DeskVisit | null>(null);
-  /** What was just done, to say so: a check-in (or walk-in), or a payment. */
-  const [done, setDone] = useState<{ visit: DeskVisit; what: 'check-in' | 'payment' } | null>(null);
-  const news = booked ? { visit: booked, what: 'check-in' as const } : done;
+  const refund = useDeskRefund(branchId);
+  const [paying, setPaying] = useState<DeskArrival | null>(null);
+  const [viewing, setViewing] = useState<DeskArrival | null>(null);
+  /** What was just done, to say so. */
+  const [done, setDone] = useState<News | null>(null);
+  const news: News | null = booked ? { arrival: booked, what: 'check-in', parts: ['visit'] } : done;
+
+  // A late check-in can't be taken back: the old slot is gone.
+  const undoable =
+    news?.what === 'check-in' ? news.parts.filter((part) => news.arrival[part]?.canUndoCheckIn) : [];
 
   const { summary: s } = data;
   const search = get('search');
   const tab = DESK_TABS.find((t) => t === get('show')) ?? 'arriving';
   const doctorId = get('doctor');
-  const listed = data.visits.filter((v) => !doctorId || v.doctor.id === doctorId);
-  // A search looks everywhere: whoever is at the desk may be in any of the lists.
-  const visits = search ? listed : listed.filter((v) => inTab(tab, v));
-  const count = (t: DeskTab) => (search ? '' : ` (${listed.filter((v) => inTab(t, v)).length})`);
-  const doctorOptions = [...new Map(data.visits.map((v) => [v.doctor.id, v.doctor.name]))].map(
-    ([value, label]) => ({ value, label }),
+  const listed = data.arrivals.filter(
+    (a) => !doctorId || (doctorId === NO_DOCTOR ? !a.visit : a.visit?.doctor.id === doctorId),
   );
+  // A search looks everywhere: whoever is at the desk may be in any of the lists.
+  const arrivals = search ? listed : listed.filter((a) => inTab(tab, a));
+  const count = (t: DeskTab) => (search ? '' : ` (${listed.filter((a) => inTab(t, a)).length})`);
+  const byDoctor = new Map(
+    data.arrivals.flatMap((a) => (a.visit ? [[a.visit.doctor.id, a.visit.doctor.name]] : [])),
+  );
+  const doctorOptions = [
+    ...[...byDoctor].map(([value, label]) => ({ value, label })),
+    ...(data.arrivals.some((a) => !a.visit) ? [{ value: NO_DOCTOR, label: 'Lab tests only' }] : []),
+  ];
+  const busy = action.isPending || refund.isPending;
 
-  const report = (visit: DeskVisit, what: 'check-in' | 'payment') => {
+  const report = (latest: News) => {
     clearBooked();
-    setDone({ visit, what });
+    setDone(latest);
   };
-  const checkIn = (v: DeskVisit) =>
-    action.mutate({ id: v.id, action: 'check-in' }, { onSuccess: (visit) => report(visit, 'check-in') });
-  const undo = (v: DeskVisit) =>
+  const checkIn = (a: DeskArrival, parts?: DeskPart[]) =>
     action.mutate(
-      { id: v.id, action: 'undo-check-in' },
+      { id: a.id, action: 'check-in', parts },
+      {
+        onSuccess: (arrival) => report({ arrival, what: 'check-in', parts: justCheckedIn(a, arrival) }),
+      },
+    );
+  const undo = (a: DeskArrival, parts?: DeskPart[]) =>
+    action.mutate(
+      { id: a.id, action: 'undo-check-in', parts },
       {
         onSuccess: () => {
           clearBooked();
@@ -180,17 +202,29 @@ function Desk({
         },
       },
     );
-  const error = action.error ?? invoice.error;
+  const giveBack = (a: DeskArrival) => {
+    const amount = formatCurrency(a.refundDue);
+    if (window.confirm(`Have you handed ${amount} back to ${a.name}? This records it as returned.`))
+      refund.mutate(a.id, {
+        onSuccess: (arrival) => report({ arrival, what: 'refund', amount: a.refundDue }),
+      });
+  };
+  const error = action.error ?? refund.error ?? invoice.error;
 
   return (
     <div className="space-y-5">
-      <StatGroup className="grid-cols-3 lg:grid-cols-6">
-        <Stat label="Today" value={s.total} note="Hospital visits" />
+      <StatGroup className="grid-cols-2 sm:grid-cols-4 xl:grid-cols-7 max-xl:[&>*:last-child]:col-span-2">
+        <Stat label="Today" value={s.total} note="Bookings" />
         <Stat label="Not arrived" value={s.expected} note="Booked" />
-        <Stat label="Waiting" value={s.waiting} note="Checked in" />
+        <Stat label="Waiting" value={s.waiting} note="For a doctor" />
+        <Stat label="At the lab" value={s.atLab} note="For their sample" />
         <Stat label="With doctor" value={s.withDoctor} note="Right now" />
-        <Stat label="Done" value={s.done} note="Seen today" />
-        <Stat label="Fee to collect" value={s.unpaid} note={s.unpaid === 1 ? 'Visit' : 'Visits'} />
+        <Stat label="Done" value={s.done} note="Finished today" />
+        <Stat
+          label="To collect"
+          value={s.unpaid}
+          note={s.unpaid === 1 ? 'Unpaid booking' : 'Unpaid bookings'}
+        />
       </StatGroup>
 
       <DoctorStrip doctors={doctors.data ?? []} />
@@ -201,27 +235,27 @@ function Desk({
           tone="success"
           action={
             <div className="flex shrink-0 flex-wrap justify-end gap-2">
-              {news.what === 'check-in' && canCollect(news.visit) && (
-                <Button size="sm" onClick={() => setPaying(news.visit)}>
-                  Collect {formatCurrency(news.visit.fee)}
+              {news.what === 'check-in' && news.arrival.due > 0 && (
+                <Button size="sm" onClick={() => setPaying(news.arrival)}>
+                  Collect {formatCurrency(news.arrival.due)}
                 </Button>
               )}
-              {news.visit.payment === 'paid' && (
+              {hasInvoice(news.arrival) && (
                 <Button
                   size="sm"
                   variant="secondary"
                   isLoading={invoice.isPending}
-                  onClick={() => invoice.mutate(news.visit.id)}
+                  onClick={() => invoice.mutate(news.arrival.id)}
                 >
                   Invoice
                 </Button>
               )}
-              {news.what === 'check-in' && !booked && news.visit.canUndoCheckIn && (
+              {news.what === 'check-in' && !booked && undoable.length > 0 && (
                 <Button
                   size="sm"
                   variant="secondary"
-                  disabled={action.isPending}
-                  onClick={() => undo(news.visit)}
+                  disabled={busy}
+                  onClick={() => undo(news.arrival, undoable)}
                 >
                   Undo
                 </Button>
@@ -229,18 +263,14 @@ function Desk({
             </div>
           }
         >
-          {news.what === 'check-in' ? (
-            <>
-              <strong className="font-semibold">
-                Token {news.visit.token}: {news.visit.name}
-              </strong>{' '}
-              is checked in and now in {news.visit.doctor.name}&apos;s queue.{paidText(news.visit)}
-            </>
-          ) : (
-            <>
-              <strong className="font-semibold">{news.visit.name}</strong>:{paidText(news.visit)}
-            </>
-          )}
+          <strong className="font-semibold">{news.arrival.name}</strong>{' '}
+          {news.what === 'check-in' && checkedInText(news.arrival, news.parts)}
+          {news.what === 'payment' && `paid ${formatCurrency(news.amount)}.`}
+          {news.what === 'refund' && `got ${formatCurrency(news.amount)} back.`}
+          {news.what !== 'refund' &&
+            news.arrival.due > 0 &&
+            ` ${formatCurrency(news.arrival.due)} is still to be paid.`}
+          {booked?.visit?.payment === 'paid' && ` ${formatCurrency(booked.visit.fee)} received.`}
         </Alert>
       )}
 
@@ -248,7 +278,6 @@ function Desk({
         <div className="flex flex-col gap-3 border-b border-slate-200 p-3 lg:flex-row lg:items-center">
           <div className="[&>label]:sm:w-full lg:w-80">
             <SearchInput
-              key={searchKey}
               value={search}
               onChange={(value) => set({ search: value })}
               placeholder="Name, phone or booking ID"
@@ -278,7 +307,7 @@ function Desk({
             )}
           </div>
         </div>
-        {visits.length === 0 ? (
+        {arrivals.length === 0 ? (
           <div className="p-4">
             <EmptyState
               title={search ? `Nobody found for “${search}”` : EMPTY[tab]}
@@ -291,16 +320,18 @@ function Desk({
           </div>
         ) : (
           <ul className={cn('divide-y divide-slate-100', dimmed && 'opacity-60')}>
-            {visits.map((v) => (
-              <VisitRow
-                key={v.id}
-                visit={v}
+            {arrivals.map((a) => (
+              <ArrivalRow
+                key={a.id}
+                arrival={a}
                 today={data.date}
-                busy={action.isPending}
-                onCheckIn={() => checkIn(v)}
-                onCollect={() => setPaying(v)}
-                onUndo={() => undo(v)}
-                onInvoice={() => invoice.mutate(v.id)}
+                busy={busy}
+                onView={() => setViewing(a)}
+                onCheckIn={(parts) => checkIn(a, parts)}
+                onCollect={() => setPaying(a)}
+                onUndo={(parts) => undo(a, parts)}
+                onGiveBack={() => giveBack(a)}
+                onInvoice={() => invoice.mutate(a.id)}
               />
             ))}
           </ul>
@@ -308,27 +339,49 @@ function Desk({
       </section>
       <p className="flex items-center gap-1.5 px-1 text-xs text-slate-500">
         <RefreshCw className="size-3.5" aria-hidden="true" />
-        Updates by itself. Doctors see a patient as soon as you check them in.
+        Updates by itself. Doctors and the lab see a patient as soon as you check them in.
       </p>
 
+      <ArrivalDetailsDialog
+        arrival={viewing}
+        branchId={branchId}
+        onClose={() => setViewing(null)}
+        busy={busy}
+        onCheckIn={(a) => {
+          setViewing(null);
+          checkIn(a);
+        }}
+        onCollect={(a) => {
+          setViewing(null);
+          setPaying(a);
+        }}
+        onGiveBack={(a) => {
+          setViewing(null);
+          giveBack(a);
+        }}
+        onInvoice={(a) => invoice.mutate(a.id)}
+      />
       <CollectPaymentDialog
-        visit={paying}
+        arrival={paying}
         branchId={branchId}
         onClose={() => setPaying(null)}
-        onPaid={(visit) => {
+        onPaid={(arrival, amount) => {
           setPaying(null);
-          report(visit, 'payment');
+          report({ arrival, what: 'payment', amount });
         }}
       />
     </div>
   );
 }
 
+/** The doctor filter's choice for bookings without a doctor visit. */
+const NO_DOCTOR = 'none';
+
 const EMPTY: Record<DeskTab, string> = {
   arriving: 'Everyone booked has arrived',
   in: 'Nobody is waiting',
   done: 'Nobody has been seen yet',
-  all: 'No appointments today',
+  all: 'No bookings today',
 };
 
 /** Who is seeing patients now and how long their queues are, to answer "how long will it take?". */
@@ -356,105 +409,5 @@ function DoctorStrip({ doctors }: { doctors: DeskDoctor[] }) {
         ))}
       </ul>
     </section>
-  );
-}
-
-function VisitRow({
-  visit: v,
-  today,
-  busy,
-  onCheckIn,
-  onCollect,
-  onUndo,
-  onInvoice,
-}: {
-  visit: DeskVisit;
-  today: string;
-  busy: boolean;
-  onCheckIn: () => void;
-  onCollect: () => void;
-  onUndo: () => void;
-  onInvoice: () => void;
-}) {
-  const state = VISIT_STATE[v.state];
-  const inactive = v.state === 'cancelled' || v.state === 'missed';
-  const more: ActionMenuItem[] = [
-    ...(v.payment === 'paid' ? [{ label: 'Download invoice', icon: Download, onSelect: onInvoice }] : []),
-    ...(v.canUndoCheckIn ? [{ label: 'Undo check-in', icon: Undo2, onSelect: onUndo }] : []),
-  ];
-  return (
-    <li
-      className={cn(
-        'flex flex-wrap items-center gap-x-4 gap-y-2.5 px-4 py-3',
-        // Fixed columns on a wide screen, so every row lines up.
-        'lg:grid lg:grid-cols-[2.5rem_minmax(0,1.5fr)_minmax(0,1.2fr)_5.5rem_6.5rem_17rem]',
-      )}
-    >
-      <span className="tabular inline-flex h-8 min-w-10 items-center justify-center rounded-md border border-slate-200 bg-slate-50 px-1.5 font-mono text-sm font-semibold text-slate-700">
-        <span className="sr-only">Token </span>
-        {v.token}
-      </span>
-      <div className="min-w-0 flex-1 basis-40">
-        <p className={cn('font-medium break-words', inactive ? 'text-slate-500' : 'text-slate-900')}>
-          {v.name}
-          <PriorityBadge priority={v.priority} />
-        </p>
-        <p className="text-xs break-words text-slate-500">
-          {[v.phone, v.bookingNo, v.bookedUnder && `with ${v.bookedUnder}`].filter(Boolean).join(' · ')}
-        </p>
-      </div>
-      <div className="min-w-0 max-lg:basis-full max-lg:pl-14">
-        <p className="text-sm break-words text-slate-700">{v.doctor.name}</p>
-        <p className="text-xs text-slate-500">
-          {v.date !== today && `${formatDate(v.date, { day: 'numeric', month: 'short' })}, `}
-          {formatTimeOfDay(v.time)} · {v.department.name}
-          {v.validUntil && (
-            <span className="text-amber-700">
-              {' '}
-              · valid until {formatDate(v.validUntil, { day: 'numeric', month: 'short' })}
-            </span>
-          )}
-        </p>
-      </div>
-      <span className="flex max-lg:pl-14">
-        <ItemPaymentBadge status={v.payment === 'nothing_to_pay' ? 'waived' : v.payment} />
-      </span>
-      <Badge tone={state.tone} icon={state.icon}>
-        {state.label}
-      </Badge>
-      <div
-        className={cn(
-          'flex items-center justify-end gap-2',
-          // On a phone the buttons get their own line; the menu alone sits beside the status.
-          canCollect(v) || v.canCheckIn ? 'max-lg:basis-full max-lg:pl-14' : 'max-lg:-my-2 max-lg:ml-auto',
-        )}
-      >
-        {canCollect(v) && (
-          <Button
-            size="sm"
-            variant="secondary"
-            className="max-lg:flex-1"
-            aria-label={`Collect ${formatCurrency(v.fee)} from ${v.name}`}
-            onClick={onCollect}
-          >
-            <Wallet className="size-4" aria-hidden="true" />
-            Collect {formatCurrency(v.fee)}
-          </Button>
-        )}
-        {v.canCheckIn && (
-          <Button
-            size="sm"
-            className="max-lg:flex-1"
-            aria-label={`Check in ${v.name}`}
-            disabled={busy}
-            onClick={onCheckIn}
-          >
-            <UserCheck className="size-4" aria-hidden="true" />
-            Check in
-          </Button>
-        )}
-        {more.length > 0 && <ActionMenu label={`More actions for ${v.name}`} disabled={busy} items={more} />}
-      </div>
-    </li>
   );
 }

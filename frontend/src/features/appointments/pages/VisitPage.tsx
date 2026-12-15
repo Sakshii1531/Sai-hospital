@@ -1,10 +1,11 @@
 import { ClipboardList, Receipt, Star } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { useParams } from 'react-router';
+import { Link, useParams } from 'react-router';
 
 import { QueryState } from '@/components/feedback';
 import { Alert, Button, PageHeader, TextAreaField } from '@/components/ui';
-import { ItemInvoiceButton, PayOnlineButton } from '@/features/payments';
+import { bookingPath } from '@/features/combined-booking';
+import { AwaitingPayment, ItemInvoiceButton, PayOnlineButton } from '@/features/payments';
 import { PrescriptionView } from '@/features/teleconsult';
 import { getErrorMessage } from '@/lib/api-error';
 import { formatCurrency } from '@/lib/format';
@@ -32,7 +33,19 @@ function VisitDetails({ visit }: { visit: Visit }) {
   const done = a.status === 'completed';
   return (
     <>
-      <AppointmentCard appointment={a} />
+      <AppointmentCard
+        appointment={a}
+        actions={
+          a.combinedBookingId && (
+            <p className="text-sm text-slate-600">
+              Booked together with lab tests.{' '}
+              <Link to={bookingPath(a.combinedBookingId)} className="font-medium text-brand-700 hover:underline">
+                View the whole booking
+              </Link>
+            </p>
+          )
+        }
+      />
       {done && <FollowUpCard appointment={a} />}
       {done && (
         <Card icon={ClipboardList} title="Prescription">
@@ -49,9 +62,16 @@ function VisitDetails({ visit }: { visit: Visit }) {
           )}
         </Card>
       )}
-      {a.fee > 0 && a.status !== 'cancelled' && a.status !== 'no_show' && (
+      {a.fee > 0 && !['cancelled', 'no_show', 'expired'].includes(a.status) && (
         <Card icon={Receipt} title="Payment">
-          {a.paymentStatus === 'unpaid' ? (
+          {a.status === 'pending_payment' ? (
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <p className="text-sm text-slate-700">
+                <span className="font-semibold text-slate-900">{formatCurrency(a.fee)}</span> to pay online.
+              </p>
+              <AwaitingPayment purpose="appointment" referenceId={a.id} amount={a.fee} holdUntil={a.holdExpiresAt} />
+            </div>
+          ) : a.paymentStatus === 'unpaid' ? (
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-sm text-slate-700">
                 <span className="font-semibold text-slate-900">{formatCurrency(a.fee)}</span> is still to be

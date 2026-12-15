@@ -4,7 +4,9 @@ import { Link, useLocation } from 'react-router';
 import { Pagination } from '@/components/data';
 import { QueryState } from '@/components/feedback';
 import { Alert, Button, buttonStyles, PageHeader } from '@/components/ui';
-import { ItemPaymentBadge, PayOnlineButton } from '@/features/payments';
+import { BookingQrButton } from '@/components/booking-qr/BookingQr';
+import { bookingPath } from '@/features/combined-booking';
+import { AwaitingPayment, ItemPaymentBadge, PayOnlineButton } from '@/features/payments';
 import { useListParams } from '@/hooks/use-list-params';
 import { getErrorMessage } from '@/lib/api-error';
 import { cn } from '@/lib/cn';
@@ -26,6 +28,7 @@ function OrderCard({
   onCancel: () => void;
 }) {
   const active = o.status !== 'cancelled';
+  const count = active ? o.items.filter((i) => !i.cancelledAt).length : o.items.length;
   return (
     <article className="overflow-hidden rounded-xl border border-slate-200 bg-white">
       <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 p-4 sm:p-5">
@@ -35,7 +38,7 @@ function OrderCard({
           </span>
           <div className="min-w-0">
             <p className="font-semibold text-slate-900">
-              {o.items.length} test{o.items.length === 1 ? '' : 's'}
+              {count} test{count === 1 ? '' : 's'}
             </p>
             {o.forMember && <ForMemberTag member={o.forMember} className="mt-1" />}
             <div className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-slate-500">
@@ -54,7 +57,10 @@ function OrderCard({
             </div>
           </div>
         </div>
-        {active && <ItemPaymentBadge status={o.paymentStatus} />}
+        <div className="flex flex-col items-end gap-2">
+          {active && <ItemPaymentBadge status={o.paymentStatus} />}
+          {o.status === 'ordered' && !o.combinedBookingId && <BookingQrButton bookingNo={o.orderNo} />}
+        </div>
       </header>
 
       <div className="space-y-4 px-4 pb-4 sm:px-5 sm:pb-5">
@@ -63,8 +69,13 @@ function OrderCard({
         <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200 text-sm">
           {o.items.map((i) => (
             <li key={i.testId} className="flex justify-between gap-3 px-3.5 py-2.5">
-              <span className="text-slate-700">{i.name}</span>
-              <span className="text-slate-600">{formatCurrency(i.price)}</span>
+              <span className={i.cancelledAt ? 'text-slate-400' : 'text-slate-700'}>
+                <span className={i.cancelledAt && 'line-through'}>{i.name}</span>
+                {i.cancelledAt && ' · cancelled'}
+              </span>
+              <span className={i.cancelledAt ? 'text-slate-400 line-through' : 'text-slate-600'}>
+                {formatCurrency(i.price)}
+              </span>
             </li>
           ))}
           {o.discount > 0 && (
@@ -87,16 +98,31 @@ function OrderCard({
         )}
       </div>
 
-      {active && o.paymentStatus === 'unpaid' && (
+      {o.combinedBookingId && (
+        <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/60 px-4 py-3 text-sm text-slate-600 sm:px-5">
+          Booked together with a doctor visit.
+          <Link
+            to={bookingPath(o.combinedBookingId)}
+            className={buttonStyles({ variant: 'secondary', size: 'sm' })}
+          >
+            View booking
+          </Link>
+        </footer>
+      )}
+      {active && o.paymentStatus === 'unpaid' && !o.combinedBookingId && (
         <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/60 px-4 py-3 sm:px-5">
-          <PayOnlineButton
-            size="sm"
-            purpose="lab_order"
-            referenceId={o.id}
-            amount={o.total}
-            offlineHint="Pay at the lab counter on your visit."
-          />
-          {o.status === 'ordered' && (
+          {o.status === 'pending_payment' ? (
+            <AwaitingPayment purpose="lab_order" referenceId={o.id} amount={o.total} holdUntil={o.holdExpiresAt} />
+          ) : (
+            <PayOnlineButton
+              size="sm"
+              purpose="lab_order"
+              referenceId={o.id}
+              amount={o.total}
+              offlineHint="Pay at the lab counter on your visit."
+            />
+          )}
+          {(o.status === 'ordered' || o.status === 'pending_payment') && (
             <Button
               size="sm"
               variant="ghost"

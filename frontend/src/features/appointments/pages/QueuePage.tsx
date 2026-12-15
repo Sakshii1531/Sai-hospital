@@ -98,7 +98,13 @@ export function QueuePage() {
               onCall={(a) => callIn.mutate({ id: a.id })}
               onStatus={(a, status) => {
                 if (status === 'cancelled' && !window.confirm(`Cancel ${whoFor(a)}'s appointment?`)) return;
-                if (status === 'no_show' && !window.confirm(`Mark ${whoFor(a)} as “Did not come”? This closes the booking.`)) return;
+                if (
+                  status === 'missed' &&
+                  !window.confirm(
+                    `Mark ${whoFor(a)} as “Did not come”? The slot is let go; the booking stays valid for a new time or a walk-in.`,
+                  )
+                )
+                  return;
                 setStatus.mutate({ id: a.id, status });
               }}
             />
@@ -213,7 +219,7 @@ function Board({
           {b.entries.map((a) => {
             const isServing = a.id === b.nowServingId;
             const canCall = isToday && !isServing && (a.status === 'booked' || a.status === 'checked_in');
-            const done = a.status === 'completed' || a.status === 'no_show';
+            const done = ['completed', 'no_show', 'missed', 'expired'].includes(a.status);
             return (
               <li
                 key={a.id}

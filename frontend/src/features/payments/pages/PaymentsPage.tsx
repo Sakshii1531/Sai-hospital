@@ -9,6 +9,7 @@ import type { Payment, PaymentMethod, PaymentPurpose } from '@/types/api';
 
 import { usePayments, useRevenue } from '../api';
 import { PaymentStatusBadge } from '../components/PaymentBadges';
+import { RefundList } from '../components/RefundList';
 import { ReceiptButton } from '../components/ReceiptButton';
 import { PAYMENT_METHOD_LABEL, PAYMENT_PURPOSE_LABEL, PAYMENT_RECORD_STATUS } from '../labels';
 
@@ -29,12 +30,14 @@ export function PaymentsPage() {
   const to = get('to') || from;
   const branchId = orUndefined(get('branchId'));
 
+  const openRefunds = get('refunds') === 'open';
+
   const revenue = useRevenue({ from, to, branchId });
   const query = usePayments({
     page,
     limit: 25,
-    from,
-    to,
+    // Money still to give back is listed whatever day it was paid.
+    ...(openRefunds ? { refunds: 'open' as const } : { from, to }),
     branchId,
     method: orUndefined(get('method')) as PaymentMethod | undefined,
     purpose: orUndefined(get('purpose')) as PaymentPurpose | undefined,
@@ -93,9 +96,24 @@ export function PaymentsPage() {
     {
       header: 'Amount',
       className: 'text-right',
-      cell: (p) => <span className="font-medium">{formatCurrency(p.amount)}</span>,
+      cell: (p) => (
+        <>
+          <p className="font-medium">{formatCurrency(p.amount)}</p>
+          {p.refundedAmount ? (
+            <p className="text-xs text-slate-500">− {formatCurrency(p.refundedAmount)} refund</p>
+          ) : null}
+        </>
+      ),
     },
-    { header: 'Status', cell: (p) => <PaymentStatusBadge status={p.status} /> },
+    {
+      header: 'Status',
+      cell: (p) => (
+        <>
+          <PaymentStatusBadge status={p.status} />
+          <RefundList payment={p} />
+        </>
+      ),
+    },
     {
       header: '',
       className: 'text-right',
@@ -176,6 +194,13 @@ export function PaymentsPage() {
           onChange={(v) => set({ status: v })}
           options={options(PAYMENT_RECORD_STATUS)}
         />
+        <Button
+          variant={openRefunds ? 'primary' : 'secondary'}
+          aria-pressed={openRefunds}
+          onClick={() => set({ refunds: openRefunds ? undefined : 'open' })}
+        >
+          Refunds to give
+        </Button>
       </div>
 
       <QueryState
@@ -183,8 +208,12 @@ export function PaymentsPage() {
         isEmpty={(d) => d.items.length === 0}
         empty={
           <EmptyState
-            title="No payments in this period"
-            description="Pick other dates or clear the filters."
+            title={openRefunds ? 'No refunds to give' : 'No payments in this period'}
+            description={
+              openRefunds
+                ? 'Everything cancelled after payment has been given back.'
+                : 'Pick other dates or clear the filters.'
+            }
           />
         }
       >

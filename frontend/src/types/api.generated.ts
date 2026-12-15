@@ -3468,7 +3468,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Patients to call: booked visits whose slot is over and that can still be checked in within the validity days (admin) */
+        /** Patients to call: missed visits (not checked in within the grace minutes) that are still valid, not called yet (admin) */
         get: {
             parameters: {
                 query?: {
@@ -3885,7 +3885,7 @@ export interface paths {
                     doctorId?: string;
                     patientId?: string;
                     date?: string;
-                    status?: "pending_payment" | "booked" | "checked_in" | "completed" | "cancelled" | "no_show";
+                    status?: "pending_payment" | "booked" | "checked_in" | "completed" | "cancelled" | "missed" | "expired" | "no_show";
                     paymentStatus?: "unpaid" | "paid" | "waived" | "refunded";
                     mode?: "in_person" | "video";
                 };
@@ -3921,7 +3921,10 @@ export interface paths {
             };
         };
         put?: never;
-        /** Book a slot (patients for themselves; admins pass patientId) */
+        /**
+         * Book a slot (patients for themselves; admins pass patientId)
+         * @description A patient's own booking with something to pay is held as pending_payment (holdExpiresAt, 15 minutes, never past the start) until it is paid online, which confirms it; unpaid, it is let go. With nothing to pay it is confirmed at once. Refused (400) when online payment is off. Bookings by the hospital are confirmed and paid at the counter.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -3997,6 +4000,7 @@ export interface paths {
                     page?: number;
                     limit?: number;
                     scope?: "upcoming" | "completed" | "cancelled" | "past";
+                    standalone?: "true";
                 };
                 header?: never;
                 path?: never;
@@ -4154,7 +4158,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Move a booked visit to another slot with the same doctor; fee and payment are kept (patient: own, up to 2 times; admin: any) */
+        /** Move a booked visit to another slot with the same doctor; fee and payment are kept (patient: own, up to 2 times; admin: any). A missed visit gets a new slot the same way, free, up to its validUntil day (not counted toward the limit). */
         post: {
             parameters: {
                 query?: never;
@@ -4231,7 +4235,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Check in / complete / cancel / mark no-show (admin). Checking in after the appointment day, within the validity days (Settings), moves the visit into today's queue. */
+        /** Check in / complete / cancel / mark missed (admin). A visit nobody checks in for within the grace minutes (Settings) is marked missed by itself; until its validUntil day, checking it in moves it into that day's queue like a walk-in. After that it expires. */
         patch: {
             parameters: {
                 query?: never;
@@ -4282,6 +4286,279 @@ export interface paths {
         };
         trace?: never;
     };
+    "/bookings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Book a doctor visit and lab tests together, at one branch, for one person (patient)
+         * @description Each part is either booked now or one the patient already has and has not started. All or nothing: if one part cannot be booked, the other is left as it was. Parts booked now wait for their online payment (pending_payment, held for 15 minutes); one combined bill pays both and confirms them.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["CreateCombinedBookingRequest"];
+                };
+            };
+            responses: {
+                /** @description Success */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["CombinedBooking"];
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bookings/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The patient's combined bookings; half-done ones stay open until both parts are finished */
+        get: {
+            parameters: {
+                query?: {
+                    page?: number;
+                    limit?: number;
+                    scope?: "open" | "closed";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["CombinedBooking"][];
+                            meta: components["schemas"]["PaginationMeta"];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bookings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One combined booking: live status of each part, what can be cancelled, and the money (patient) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["CombinedBooking"];
+                        };
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bookings/lab-queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sample collection queue of a day: waiting, expected and done (lab_orders.view) */
+        get: {
+            parameters: {
+                query?: {
+                    branchId?: string;
+                    date?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["LabQueue"];
+                        };
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bookings/my-day": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How far the lab tests booked with the signed-in doctor's visits of a day are */
+        get: {
+            parameters: {
+                query?: {
+                    date?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["DoctorLab"][];
+                        };
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/front-desk/today": {
         parameters: {
             query?: never;
@@ -4289,7 +4566,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Today's hospital visits, or a search by name, phone or booking ID. No clinical details (front_desk.use, own branch) */
+        /** Today's arrivals (doctor visits, lab tests, or both in one booking), or a search by name, phone or booking ID. No clinical details (front_desk.use, own branch) */
         get: {
             parameters: {
                 query?: {
@@ -4600,7 +4877,7 @@ export interface paths {
                         "application/json": {
                             /** @enum {boolean} */
                             success: true;
-                            data: components["schemas"]["DeskVisit"];
+                            data: components["schemas"]["DeskArrival"];
                         };
                     };
                 };
@@ -4648,17 +4925,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/front-desk/visits/{id}/check-in": {
+    "/front-desk/arrivals/{id}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
-        put?: never;
-        /** Check a patient in: they join their doctor's live queue (front_desk.use, own branch) */
-        post: {
+        /** One booking (by its id, or its visit or lab order): patient, parts and payment. No clinical details (front_desk.use, own branch) */
+        get: {
             parameters: {
                 query?: {
                     branchId?: string;
@@ -4680,7 +4955,7 @@ export interface paths {
                         "application/json": {
                             /** @enum {boolean} */
                             success: true;
-                            data: components["schemas"]["DeskVisit"];
+                            data: components["schemas"]["DeskArrivalDetails"];
                         };
                     };
                 };
@@ -4713,13 +4988,15 @@ export interface paths {
                 };
             };
         };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/front-desk/visits/{id}/undo-check-in": {
+    "/front-desk/arrivals/{id}/check-in": {
         parameters: {
             query?: never;
             header?: never;
@@ -4728,7 +5005,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Undo a check-in, until the patient is called in (front_desk.use, own branch) */
+        /** Check a patient in, once for the whole booking: into their doctor's live queue and the lab's sample queue. `parts`: only those (front_desk.use, own branch) */
         post: {
             parameters: {
                 query?: {
@@ -4740,7 +5017,11 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["DeskPartsRequest"];
+                };
+            };
             responses: {
                 /** @description Success */
                 200: {
@@ -4751,7 +5032,7 @@ export interface paths {
                         "application/json": {
                             /** @enum {boolean} */
                             success: true;
-                            data: components["schemas"]["DeskVisit"];
+                            data: components["schemas"]["DeskArrival"];
                         };
                     };
                 };
@@ -4782,6 +5063,15 @@ export interface paths {
                         "application/json": components["schemas"]["ApiError"];
                     };
                 };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -4790,7 +5080,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/front-desk/visits/{id}/payment": {
+    "/front-desk/arrivals/{id}/undo-check-in": {
         parameters: {
             query?: never;
             header?: never;
@@ -4799,7 +5089,91 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Record the fee as paid at the counter (front_desk.use, own branch) */
+        /** Undo a check-in, until the patient is called in or the sample is taken (front_desk.use, own branch) */
+        post: {
+            parameters: {
+                query?: {
+                    branchId?: string;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["DeskPartsRequest"];
+                };
+            };
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["DeskArrival"];
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/front-desk/arrivals/{id}/payment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take what is due at the counter, for both parts or one (front_desk.use, own branch) */
         post: {
             parameters: {
                 query?: {
@@ -4826,7 +5200,7 @@ export interface paths {
                         "application/json": {
                             /** @enum {boolean} */
                             success: true;
-                            data: components["schemas"]["DeskVisit"];
+                            data: components["schemas"]["DeskArrival"];
                         };
                     };
                 };
@@ -4874,18 +5248,99 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/front-desk/visits/{id}/invoice.pdf": {
+    "/front-desk/arrivals/{id}/refund": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** The PDF invoice of a paid visit (front_desk.use, own branch) */
+        get?: never;
+        put?: never;
+        /** Cash handed back for what was cancelled after it was paid at the hospital (front_desk.use, own branch) */
+        post: {
+            parameters: {
+                query?: {
+                    branchId?: string;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["DeskArrival"];
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/front-desk/arrivals/{id}/invoice.pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The PDF invoice of what is paid, without test names (front_desk.use, own branch) */
         get: {
             parameters: {
                 query?: {
                     branchId?: string;
+                    part?: "visit" | "lab";
                 };
                 header?: never;
                 path: {
@@ -7380,7 +7835,7 @@ export interface paths {
                     branchId?: string;
                     patientId?: string;
                     date?: string;
-                    status?: "ordered" | "sample_collected" | "processing" | "report_ready" | "cancelled";
+                    status?: "pending_payment" | "ordered" | "sample_collected" | "processing" | "report_ready" | "cancelled";
                     paymentStatus?: "unpaid" | "paid" | "refunded";
                     search?: string;
                 };
@@ -7416,7 +7871,10 @@ export interface paths {
             };
         };
         put?: never;
-        /** Order diagnostic tests at a branch (patients for themselves; admins pass patientId) */
+        /**
+         * Order diagnostic tests at a branch (patients for themselves; admins pass patientId)
+         * @description A patient's own booking with something to pay is held as pending_payment (holdExpiresAt, 15 minutes, never past the start) until it is paid online, which confirms it; unpaid, it is let go. With nothing to pay it is confirmed at once. Refused (400) when online payment is off. Bookings by the hospital are confirmed and paid at the counter.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -7573,7 +8031,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Cancel own unpaid order before sample collection (patient) */
+        /** Cancel own order before sample collection; a paid one only when booked with a doctor visit (patient) */
         post: {
             parameters: {
                 query?: never;
@@ -7606,6 +8064,73 @@ export interface paths {
                 };
                 /** @description Bad request */
                 400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/diagnostics/orders/{id}/tests/{testId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel one test of an own order before sample collection; what was paid for it is refunded (patient) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    testId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        reason?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["LabOrder"];
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -8461,6 +8986,152 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/payments/{id}/refunds/{refundId}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Money handed back for a refund that could not go back online (admin) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    refundId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        reference?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["Payment"];
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/payments/{id}/refunds/{refundId}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Try a refund the gateway refused again (admin) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    refundId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["Payment"];
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/payments/mine": {
         parameters: {
             query?: never;
@@ -8523,6 +9194,7 @@ export interface paths {
                     purpose?: "appointment" | "membership" | "lab_order" | "home_collection" | "combined";
                     method?: "online" | "cash" | "card" | "upi";
                     status?: "pending" | "paid" | "failed" | "refund_due";
+                    refunds?: "open";
                     search?: string;
                     from?: string;
                     to?: string;
@@ -17193,7 +17865,7 @@ export interface components {
             /** @enum {string} */
             paymentStatus: "unpaid" | "paid" | "waived" | "refunded";
             /** @enum {string} */
-            status: "pending_payment" | "booked" | "checked_in" | "completed" | "cancelled" | "no_show";
+            status: "pending_payment" | "booked" | "checked_in" | "completed" | "cancelled" | "missed" | "expired" | "no_show";
             notes?: string;
             cancelReason?: string;
             rescheduleCount: number;
@@ -17201,6 +17873,8 @@ export interface components {
             originalStartsAt?: string;
             calledAt?: string;
             checkInUntil?: string;
+            missedAt?: string;
+            validUntil?: string;
             missedSlotAt?: string;
             followedUpAt?: string;
             completedAt?: string;
@@ -17212,6 +17886,7 @@ export interface components {
                 comment?: string;
                 at: string;
             };
+            combinedBookingId?: string;
             /** @enum {string} */
             bookedBy: "patient" | "admin";
             createdAt: string;
@@ -17241,7 +17916,7 @@ export interface components {
         };
         UpdateAppointmentStatusRequest: {
             /** @enum {string} */
-            status: "booked" | "checked_in" | "completed" | "cancelled" | "no_show";
+            status: "booked" | "checked_in" | "completed" | "cancelled" | "missed" | "no_show";
             reason?: string;
         };
         QueueStatus: {
@@ -17249,8 +17924,9 @@ export interface components {
             token: number;
             date: string;
             /** @enum {string} */
-            phase: "upcoming" | "waiting" | "your_turn" | "done" | "closed";
+            phase: "upcoming" | "waiting" | "your_turn" | "done" | "missed" | "closed";
             checkedIn: boolean;
+            checkInBy: string | null;
             nowServingToken: number | null;
             ahead: number | null;
             expectedAt: string | null;
@@ -17319,7 +17995,7 @@ export interface components {
                 /** @enum {string} */
                 paymentStatus: "unpaid" | "paid" | "waived" | "refunded";
                 /** @enum {string} */
-                status: "pending_payment" | "booked" | "checked_in" | "completed" | "cancelled" | "no_show";
+                status: "pending_payment" | "booked" | "checked_in" | "completed" | "cancelled" | "missed" | "expired" | "no_show";
                 notes?: string;
                 cancelReason?: string;
                 rescheduleCount: number;
@@ -17327,6 +18003,8 @@ export interface components {
                 originalStartsAt?: string;
                 calledAt?: string;
                 checkInUntil?: string;
+                missedAt?: string;
+                validUntil?: string;
                 missedSlotAt?: string;
                 followedUpAt?: string;
                 completedAt?: string;
@@ -17338,6 +18016,7 @@ export interface components {
                     comment?: string;
                     at: string;
                 };
+                combinedBookingId?: string;
                 /** @enum {string} */
                 bookedBy: "patient" | "admin";
                 createdAt: string;
@@ -17417,7 +18096,7 @@ export interface components {
                     /** @enum {string} */
                     paymentStatus: "unpaid" | "paid" | "waived" | "refunded";
                     /** @enum {string} */
-                    status: "pending_payment" | "booked" | "checked_in" | "completed" | "cancelled" | "no_show";
+                    status: "pending_payment" | "booked" | "checked_in" | "completed" | "cancelled" | "missed" | "expired" | "no_show";
                     notes?: string;
                     cancelReason?: string;
                     rescheduleCount: number;
@@ -17425,6 +18104,8 @@ export interface components {
                     originalStartsAt?: string;
                     calledAt?: string;
                     checkInUntil?: string;
+                    missedAt?: string;
+                    validUntil?: string;
                     missedSlotAt?: string;
                     followedUpAt?: string;
                     completedAt?: string;
@@ -17436,6 +18117,7 @@ export interface components {
                         comment?: string;
                         at: string;
                     };
+                    combinedBookingId?: string;
                     /** @enum {string} */
                     bookedBy: "patient" | "admin";
                     createdAt: string;
@@ -17489,7 +18171,7 @@ export interface components {
                 /** @enum {string} */
                 paymentStatus: "unpaid" | "paid" | "waived" | "refunded";
                 /** @enum {string} */
-                status: "pending_payment" | "booked" | "checked_in" | "completed" | "cancelled" | "no_show";
+                status: "pending_payment" | "booked" | "checked_in" | "completed" | "cancelled" | "missed" | "expired" | "no_show";
                 notes?: string;
                 cancelReason?: string;
                 rescheduleCount: number;
@@ -17497,6 +18179,8 @@ export interface components {
                 originalStartsAt?: string;
                 calledAt?: string;
                 checkInUntil?: string;
+                missedAt?: string;
+                validUntil?: string;
                 missedSlotAt?: string;
                 followedUpAt?: string;
                 completedAt?: string;
@@ -17508,6 +18192,7 @@ export interface components {
                     comment?: string;
                     at: string;
                 };
+                combinedBookingId?: string;
                 /** @enum {string} */
                 bookedBy: "patient" | "admin";
                 createdAt: string;
@@ -17529,6 +18214,272 @@ export interface components {
                 discountPercent: number;
             };
         };
+        CombinedBooking: {
+            id: string;
+            bookingNo: string;
+            /** @enum {string} */
+            status: "upcoming" | "in_progress" | "partly_done" | "completed" | "cancelled";
+            branch: {
+                id: string;
+                name: string;
+            };
+            forMember?: {
+                id: string;
+                name: string;
+                /** @enum {string} */
+                relation: "spouse" | "child" | "parent" | "sibling" | "grandparent" | "other";
+            };
+            appointment: {
+                id: string;
+                bookingNo: string;
+                patient: {
+                    id: string;
+                    name: string;
+                    email: string;
+                    phone?: string;
+                };
+                forMember?: {
+                    id: string;
+                    name: string;
+                    /** @enum {string} */
+                    relation: "spouse" | "child" | "parent" | "sibling" | "grandparent" | "other";
+                };
+                doctor: {
+                    id: string;
+                    name: string;
+                };
+                branch: {
+                    id: string;
+                    name: string;
+                };
+                department: {
+                    id: string;
+                    name: string;
+                };
+                /** @enum {string} */
+                mode: "in_person" | "video";
+                holdExpiresAt?: string;
+                date: string;
+                time: string;
+                startsAt: string;
+                endsAt: string;
+                token: number;
+                baseFee: number;
+                discount: number;
+                fee: number;
+                freeConsultation: boolean;
+                followUpPrice?: {
+                    validUntil: string;
+                };
+                priority: boolean;
+                /** @enum {string} */
+                paymentStatus: "unpaid" | "paid" | "waived" | "refunded";
+                /** @enum {string} */
+                status: "pending_payment" | "booked" | "checked_in" | "completed" | "cancelled" | "missed" | "expired" | "no_show";
+                notes?: string;
+                cancelReason?: string;
+                rescheduleCount: number;
+                canReschedule: boolean;
+                originalStartsAt?: string;
+                calledAt?: string;
+                checkInUntil?: string;
+                missedAt?: string;
+                validUntil?: string;
+                missedSlotAt?: string;
+                followedUpAt?: string;
+                completedAt?: string;
+                undoUntil?: string;
+                hasPrescription?: boolean;
+                followUpDate?: string;
+                feedback?: {
+                    rating: number;
+                    comment?: string;
+                    at: string;
+                };
+                combinedBookingId?: string;
+                /** @enum {string} */
+                bookedBy: "patient" | "admin";
+                createdAt: string;
+            };
+            labOrder: {
+                id: string;
+                orderNo: string;
+                patient: {
+                    id: string;
+                    name: string;
+                    email: string;
+                    phone?: string;
+                };
+                forMember?: {
+                    id: string;
+                    name: string;
+                    /** @enum {string} */
+                    relation: "spouse" | "child" | "parent" | "sibling" | "grandparent" | "other";
+                };
+                branch: {
+                    id: string;
+                    name: string;
+                };
+                items: {
+                    testId: string;
+                    name: string;
+                    code: string;
+                    category: string;
+                    price: number;
+                    sampleType?: string;
+                    fastingHours?: number;
+                    turnaroundHours?: number;
+                    reportExpectedAt?: string;
+                    cancelledAt?: string;
+                    refundAmount?: number;
+                }[];
+                subtotal: number;
+                discount: number;
+                total: number;
+                date: string;
+                /** @enum {string} */
+                status: "pending_payment" | "ordered" | "sample_collected" | "processing" | "report_ready" | "cancelled";
+                holdExpiresAt?: string;
+                /** @enum {string} */
+                paymentStatus: "unpaid" | "paid" | "refunded";
+                reports: {
+                    id: string;
+                    fileName: string;
+                    mimeType: string;
+                    size: number;
+                    uploadedAt: string;
+                }[];
+                reportsLocked: boolean;
+                notes?: string;
+                cancelReason?: string;
+                combinedBookingId?: string;
+                checkedInAt?: string;
+                ticketNo?: number;
+                ticketDate?: string;
+                sampleCollectedAt?: string;
+                reportReadyAt?: string;
+                /** @enum {string} */
+                bookedBy: "patient" | "admin";
+                createdAt: string;
+            };
+            cancel: {
+                appointment: {
+                    allowed: boolean;
+                    refund: number;
+                    reason?: string;
+                };
+                labOrder: {
+                    allowed: boolean;
+                    refund: number;
+                    reason?: string;
+                };
+                tests: {
+                    [key: string]: {
+                        allowed: boolean;
+                        refund: number;
+                        reason?: string;
+                    };
+                };
+            };
+            money: {
+                total: number;
+                paid: number;
+                refunded: number;
+                refundPending: number;
+                due: number;
+                invoices: {
+                    paymentId: string;
+                    receiptNo: string;
+                }[];
+                refunds: {
+                    id: string;
+                    /** @enum {string} */
+                    purpose: "appointment" | "membership" | "lab_order" | "home_collection" | "combined";
+                    referenceId: string;
+                    amount: number;
+                    label: string;
+                    reason?: string;
+                    /** @enum {string} */
+                    status: "processing" | "done" | "manual" | "failed";
+                    gatewayRefundId?: string;
+                    failureReason?: string;
+                    reference?: string;
+                    createdAt: string;
+                    processedAt?: string;
+                    paymentId: string;
+                    /** @enum {string} */
+                    method: "online" | "cash" | "card" | "upi";
+                }[];
+            };
+            createdAt: string;
+        };
+        CreateCombinedBookingRequest: {
+            appointmentId?: string;
+            appointment?: {
+                doctorId: string;
+                date: string;
+                time: string;
+                notes?: string;
+            };
+            labOrderId?: string;
+            lab?: {
+                testIds: string[];
+                date: string;
+                notes?: string;
+            };
+            familyMemberId?: string;
+            branchId?: string;
+        };
+        LabQueue: {
+            date: string;
+            summary: {
+                waiting: number;
+                expected: number;
+                collected: number;
+                reportReady: number;
+            };
+            tickets: {
+                orderId: string;
+                orderNo: string;
+                ticketNo?: number;
+                bookingNo?: string;
+                name: string;
+                phone?: string;
+                branch: {
+                    id: string;
+                    name: string;
+                };
+                date: string;
+                /** @enum {string} */
+                state: "expected" | "waiting" | "collected" | "report_ready";
+                /** @enum {string} */
+                status: "pending_payment" | "ordered" | "sample_collected" | "processing" | "report_ready" | "cancelled";
+                tests: {
+                    name: string;
+                    code: string;
+                    sampleType?: string;
+                    fastingHours?: number;
+                }[];
+                notes?: string;
+                /** @enum {string} */
+                paymentStatus: "unpaid" | "paid" | "refunded";
+                total: number;
+                checkedInAt?: string;
+                sampleCollectedAt?: string;
+                reportExpectedAt?: string;
+                doctorVisit?: {
+                    time: string;
+                    /** @enum {string} */
+                    state: "later" | "expected" | "waiting" | "with_doctor" | "done" | "not_coming";
+                };
+            }[];
+        };
+        DoctorLab: {
+            appointmentId: string;
+            tests: number;
+            /** @enum {string} */
+            state: "not_yet" | "at_lab" | "collected" | "report_ready";
+        };
         DeskVisit: {
             id: string;
             bookingNo: string;
@@ -17549,7 +18500,7 @@ export interface components {
             token: number;
             priority: boolean;
             /** @enum {string} */
-            state: "expected" | "waiting" | "with_doctor" | "done" | "missed" | "cancelled";
+            state: "expected" | "waiting" | "with_doctor" | "done" | "missed" | "expired" | "cancelled";
             fee: number;
             /** @enum {string} */
             payment: "unpaid" | "paid" | "nothing_to_pay" | "refunded";
@@ -17557,21 +18508,34 @@ export interface components {
             canCheckIn: boolean;
             canUndoCheckIn: boolean;
         };
-        DeskToday: {
-            branch: {
-                id: string;
-                name: string;
-            };
+        DeskLab: {
+            id: string;
+            orderNo: string;
+            tests: number;
+            fastingHours?: number;
             date: string;
-            summary: {
-                total: number;
-                expected: number;
-                waiting: number;
-                withDoctor: number;
-                done: number;
-                unpaid: number;
-            };
-            visits: {
+            ticketNo?: number;
+            /** @enum {string} */
+            state: "expected" | "waiting" | "done" | "cancelled";
+            total: number;
+            /** @enum {string} */
+            payment: "unpaid" | "paid" | "nothing_to_pay" | "refunded";
+            canCheckIn: boolean;
+            early: boolean;
+            canUndoCheckIn: boolean;
+        };
+        DeskArrival: {
+            id: string;
+            /** @enum {string} */
+            kind: "combined" | "visit" | "lab";
+            bookingNo: string;
+            name: string;
+            phone?: string;
+            bookedUnder?: string;
+            /** @enum {string} */
+            state: "expected" | "here" | "done" | "missed" | "expired" | "cancelled";
+            partlyDone: boolean;
+            visit?: {
                 id: string;
                 bookingNo: string;
                 name: string;
@@ -17591,13 +18555,107 @@ export interface components {
                 token: number;
                 priority: boolean;
                 /** @enum {string} */
-                state: "expected" | "waiting" | "with_doctor" | "done" | "missed" | "cancelled";
+                state: "expected" | "waiting" | "with_doctor" | "done" | "missed" | "expired" | "cancelled";
                 fee: number;
                 /** @enum {string} */
                 payment: "unpaid" | "paid" | "nothing_to_pay" | "refunded";
                 validUntil?: string;
                 canCheckIn: boolean;
                 canUndoCheckIn: boolean;
+            };
+            lab?: {
+                id: string;
+                orderNo: string;
+                tests: number;
+                fastingHours?: number;
+                date: string;
+                ticketNo?: number;
+                /** @enum {string} */
+                state: "expected" | "waiting" | "done" | "cancelled";
+                total: number;
+                /** @enum {string} */
+                payment: "unpaid" | "paid" | "nothing_to_pay" | "refunded";
+                canCheckIn: boolean;
+                early: boolean;
+                canUndoCheckIn: boolean;
+            };
+            due: number;
+            refundDue: number;
+            canCheckIn: boolean;
+        };
+        DeskToday: {
+            branch: {
+                id: string;
+                name: string;
+            };
+            date: string;
+            summary: {
+                total: number;
+                expected: number;
+                waiting: number;
+                atLab: number;
+                withDoctor: number;
+                done: number;
+                unpaid: number;
+            };
+            arrivals: {
+                id: string;
+                /** @enum {string} */
+                kind: "combined" | "visit" | "lab";
+                bookingNo: string;
+                name: string;
+                phone?: string;
+                bookedUnder?: string;
+                /** @enum {string} */
+                state: "expected" | "here" | "done" | "missed" | "expired" | "cancelled";
+                partlyDone: boolean;
+                visit?: {
+                    id: string;
+                    bookingNo: string;
+                    name: string;
+                    phone?: string;
+                    bookedUnder?: string;
+                    doctor: {
+                        id: string;
+                        name: string;
+                    };
+                    department: {
+                        id: string;
+                        name: string;
+                    };
+                    date: string;
+                    time: string;
+                    startsAt: string;
+                    token: number;
+                    priority: boolean;
+                    /** @enum {string} */
+                    state: "expected" | "waiting" | "with_doctor" | "done" | "missed" | "expired" | "cancelled";
+                    fee: number;
+                    /** @enum {string} */
+                    payment: "unpaid" | "paid" | "nothing_to_pay" | "refunded";
+                    validUntil?: string;
+                    canCheckIn: boolean;
+                    canUndoCheckIn: boolean;
+                };
+                lab?: {
+                    id: string;
+                    orderNo: string;
+                    tests: number;
+                    fastingHours?: number;
+                    date: string;
+                    ticketNo?: number;
+                    /** @enum {string} */
+                    state: "expected" | "waiting" | "done" | "cancelled";
+                    total: number;
+                    /** @enum {string} */
+                    payment: "unpaid" | "paid" | "nothing_to_pay" | "refunded";
+                    canCheckIn: boolean;
+                    early: boolean;
+                    canUndoCheckIn: boolean;
+                };
+                due: number;
+                refundDue: number;
+                canCheckIn: boolean;
             }[];
         };
         DeskDoctor: {
@@ -17638,9 +18696,131 @@ export interface components {
             /** @enum {string} */
             paymentMethod?: "cash" | "card" | "upi";
         };
+        DeskArrivalDetails: {
+            id: string;
+            /** @enum {string} */
+            kind: "combined" | "visit" | "lab";
+            bookingNo: string;
+            name: string;
+            phone?: string;
+            bookedUnder?: string;
+            /** @enum {string} */
+            state: "expected" | "here" | "done" | "missed" | "expired" | "cancelled";
+            partlyDone: boolean;
+            visit?: {
+                id: string;
+                bookingNo: string;
+                name: string;
+                phone?: string;
+                bookedUnder?: string;
+                doctor: {
+                    id: string;
+                    name: string;
+                };
+                department: {
+                    id: string;
+                    name: string;
+                };
+                date: string;
+                time: string;
+                startsAt: string;
+                token: number;
+                priority: boolean;
+                /** @enum {string} */
+                state: "expected" | "waiting" | "with_doctor" | "done" | "missed" | "expired" | "cancelled";
+                fee: number;
+                /** @enum {string} */
+                payment: "unpaid" | "paid" | "nothing_to_pay" | "refunded";
+                validUntil?: string;
+                canCheckIn: boolean;
+                canUndoCheckIn: boolean;
+            };
+            lab?: {
+                id: string;
+                orderNo: string;
+                tests: number;
+                fastingHours?: number;
+                date: string;
+                ticketNo?: number;
+                /** @enum {string} */
+                state: "expected" | "waiting" | "done" | "cancelled";
+                total: number;
+                /** @enum {string} */
+                payment: "unpaid" | "paid" | "nothing_to_pay" | "refunded";
+                canCheckIn: boolean;
+                early: boolean;
+                canUndoCheckIn: boolean;
+            };
+            due: number;
+            refundDue: number;
+            canCheckIn: boolean;
+            branch: {
+                id: string;
+                name: string;
+            };
+            email?: string;
+            dateOfBirth?: string;
+            /** @enum {string} */
+            gender?: "female" | "male" | "other";
+            /** @enum {string} */
+            relation?: "spouse" | "child" | "parent" | "sibling" | "grandparent" | "other";
+            visitDetails?: {
+                endsAt: string;
+                baseFee: number;
+                discount: number;
+                paid?: {
+                    /** @enum {string} */
+                    method: "online" | "cash" | "card" | "upi";
+                    at: string;
+                    invoiceNo: string;
+                    takenBy?: string;
+                    together: boolean;
+                };
+                /** @enum {string} */
+                bookedBy: "patient" | "admin";
+                createdAt: string;
+                rescheduleCount: number;
+                originalStartsAt?: string;
+                missedSlotAt?: string;
+                calledAt?: string;
+                completedAt?: string;
+            };
+            labDetails?: {
+                subtotal: number;
+                discount: number;
+                paid?: {
+                    /** @enum {string} */
+                    method: "online" | "cash" | "card" | "upi";
+                    at: string;
+                    invoiceNo: string;
+                    takenBy?: string;
+                    together: boolean;
+                };
+                /** @enum {string} */
+                bookedBy: "patient" | "admin";
+                createdAt: string;
+                checkedInAt?: string;
+                sampleCollectedAt?: string;
+            };
+            refunds: {
+                id: string;
+                label: string;
+                amount: number;
+                /** @enum {string} */
+                status: "processing" | "done" | "manual" | "failed";
+                /** @enum {string} */
+                method: "online" | "cash" | "card" | "upi";
+                createdAt: string;
+            }[];
+        };
+        /** @default {} */
+        DeskPartsRequest: {
+            parts?: ("visit" | "lab")[];
+        };
         DeskPaymentRequest: {
             /** @enum {string} */
             method: "cash" | "card" | "upi";
+            parts?: ("visit" | "lab")[];
         };
         Consultation: {
             id: string;
@@ -17694,7 +18874,7 @@ export interface components {
                 /** @enum {string} */
                 paymentStatus: "unpaid" | "paid" | "waived" | "refunded";
                 /** @enum {string} */
-                status: "pending_payment" | "booked" | "checked_in" | "completed" | "cancelled" | "no_show";
+                status: "pending_payment" | "booked" | "checked_in" | "completed" | "cancelled" | "missed" | "expired" | "no_show";
                 notes?: string;
                 cancelReason?: string;
                 rescheduleCount: number;
@@ -17702,6 +18882,8 @@ export interface components {
                 originalStartsAt?: string;
                 calledAt?: string;
                 checkInUntil?: string;
+                missedAt?: string;
+                validUntil?: string;
                 missedSlotAt?: string;
                 followedUpAt?: string;
                 completedAt?: string;
@@ -17713,6 +18895,7 @@ export interface components {
                     comment?: string;
                     at: string;
                 };
+                combinedBookingId?: string;
                 /** @enum {string} */
                 bookedBy: "patient" | "admin";
                 createdAt: string;
@@ -18004,7 +19187,7 @@ export interface components {
                 /** @enum {string} */
                 paymentStatus: "unpaid" | "paid" | "waived" | "refunded";
                 /** @enum {string} */
-                status: "pending_payment" | "booked" | "checked_in" | "completed" | "cancelled" | "no_show";
+                status: "pending_payment" | "booked" | "checked_in" | "completed" | "cancelled" | "missed" | "expired" | "no_show";
                 notes?: string;
                 cancelReason?: string;
                 rescheduleCount: number;
@@ -18012,6 +19195,8 @@ export interface components {
                 originalStartsAt?: string;
                 calledAt?: string;
                 checkInUntil?: string;
+                missedAt?: string;
+                validUntil?: string;
                 missedSlotAt?: string;
                 followedUpAt?: string;
                 completedAt?: string;
@@ -18023,6 +19208,7 @@ export interface components {
                     comment?: string;
                     at: string;
                 };
+                combinedBookingId?: string;
                 /** @enum {string} */
                 bookedBy: "patient" | "admin";
                 createdAt: string;
@@ -18237,13 +19423,20 @@ export interface components {
                 code: string;
                 category: string;
                 price: number;
+                sampleType?: string;
+                fastingHours?: number;
+                turnaroundHours?: number;
+                reportExpectedAt?: string;
+                cancelledAt?: string;
+                refundAmount?: number;
             }[];
             subtotal: number;
             discount: number;
             total: number;
             date: string;
             /** @enum {string} */
-            status: "ordered" | "sample_collected" | "processing" | "report_ready" | "cancelled";
+            status: "pending_payment" | "ordered" | "sample_collected" | "processing" | "report_ready" | "cancelled";
+            holdExpiresAt?: string;
             /** @enum {string} */
             paymentStatus: "unpaid" | "paid" | "refunded";
             reports: {
@@ -18256,6 +19449,12 @@ export interface components {
             reportsLocked: boolean;
             notes?: string;
             cancelReason?: string;
+            combinedBookingId?: string;
+            checkedInAt?: string;
+            ticketNo?: number;
+            ticketDate?: string;
+            sampleCollectedAt?: string;
+            reportReadyAt?: string;
             /** @enum {string} */
             bookedBy: "patient" | "admin";
             createdAt: string;
@@ -18300,6 +19499,23 @@ export interface components {
                 purpose: "appointment" | "lab_order";
                 referenceId: string;
                 amount: number;
+            }[];
+            refundedAmount?: number;
+            refunds?: {
+                id: string;
+                /** @enum {string} */
+                purpose: "appointment" | "membership" | "lab_order" | "home_collection" | "combined";
+                referenceId: string;
+                amount: number;
+                label: string;
+                reason?: string;
+                /** @enum {string} */
+                status: "processing" | "done" | "manual" | "failed";
+                gatewayRefundId?: string;
+                failureReason?: string;
+                reference?: string;
+                createdAt: string;
+                processedAt?: string;
             }[];
             /** @enum {string} */
             method: "online" | "cash" | "card" | "upi";
@@ -18394,6 +19610,8 @@ export interface components {
                 reason?: string;
             }[];
             onlineOnly?: boolean;
+            holdUntil?: string;
+            video?: boolean;
         };
         MockCompleteRequest: {
             /** @enum {string} */
@@ -18494,7 +19712,7 @@ export interface components {
                 /** @enum {string} */
                 paymentStatus: "unpaid" | "paid" | "waived" | "refunded";
                 /** @enum {string} */
-                status: "pending_payment" | "booked" | "checked_in" | "completed" | "cancelled" | "no_show";
+                status: "pending_payment" | "booked" | "checked_in" | "completed" | "cancelled" | "missed" | "expired" | "no_show";
                 notes?: string;
                 cancelReason?: string;
                 rescheduleCount: number;
@@ -18502,6 +19720,8 @@ export interface components {
                 originalStartsAt?: string;
                 calledAt?: string;
                 checkInUntil?: string;
+                missedAt?: string;
+                validUntil?: string;
                 missedSlotAt?: string;
                 followedUpAt?: string;
                 completedAt?: string;
@@ -18513,6 +19733,7 @@ export interface components {
                     comment?: string;
                     at: string;
                 };
+                combinedBookingId?: string;
                 /** @enum {string} */
                 bookedBy: "patient" | "admin";
                 createdAt: string;
@@ -18536,6 +19757,7 @@ export interface components {
             supportHours?: string;
             chatEnabled: boolean;
             appointmentValidityDays: number;
+            missedGraceMinutes: number;
             /** @enum {string} */
             followUpCharge: "full" | "discounted" | "free";
             followUpDiscountPercent: number;
@@ -18558,6 +19780,7 @@ export interface components {
             supportHours?: string | "";
             chatEnabled?: boolean;
             appointmentValidityDays?: number;
+            missedGraceMinutes?: number;
             /** @enum {string} */
             followUpCharge?: "full" | "discounted" | "free";
             followUpDiscountPercent?: number;

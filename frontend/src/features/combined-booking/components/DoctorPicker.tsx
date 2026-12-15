@@ -12,9 +12,18 @@ import { mediaUrl } from '@/lib/media';
 import type { Doctor } from '@/types/api';
 
 /**
- * All doctors who take bookings, narrowed by any number of specialities (none ticked = all).
+ * The doctors of a branch who take bookings, narrowed by any number of specialities (none ticked = all).
  */
-export function DoctorPicker({ value, onChange }: { value?: Doctor; onChange: (doctor: Doctor) => void }) {
+export function DoctorPicker({
+  branch,
+  value,
+  onChange,
+}: {
+  /** One booking is one visit to one place: only this branch's doctors. */
+  branch: Doctor['branch'];
+  value?: Doctor;
+  onChange: (doctor: Doctor) => void;
+}) {
   const [picked, setPicked] = useState<string[]>([]);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -22,6 +31,7 @@ export function DoctorPicker({ value, onChange }: { value?: Doctor; onChange: (d
     page,
     limit: 10,
     isActive: 'true',
+    branchId: branch.id,
     departmentIds: picked.length ? picked.join(',') : undefined,
     search: search || undefined,
   });
@@ -53,7 +63,7 @@ export function DoctorPicker({ value, onChange }: { value?: Doctor; onChange: (d
           <EmptyState
             title="No doctors found"
             description={
-              picked.length || search ? 'Try other specialities or clear the search.' : 'No doctors take bookings right now.'
+              picked.length || search ? 'Try other specialities or clear the search.' : `No doctors at ${branch.name} take bookings right now.`
             }
             action={
               picked.length || search ? (

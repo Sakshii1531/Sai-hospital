@@ -40,6 +40,7 @@ import { useCallIn, useMyDay, useReopen, useSetAppointmentStatus } from '../api'
 import { AppointmentDetailsModal } from '../components/AppointmentDetailsModal';
 import { ConsultationProgress } from '../components/ConsultationProgress';
 import { FinishVisitDialog } from '../components/FinishVisitDialog';
+import { LabTag } from '../components/LabTag';
 import { PatientHistory } from '../components/PatientHistory';
 import { PriorityBadge } from '../components/PriorityBadge';
 import { dayGroups, lateBy, expectedCalls, spanLabel } from '../doctor-day';
@@ -242,6 +243,7 @@ function Day({
                       {forMemberLabel(serving.forMember)}, booked by {serving.patient.name}
                     </p>
                   )}
+                  <LabTag appointment={serving} className="mt-1 text-brand-100" />
                   {serving.calledAt && (
                     <ConsultationProgress calledAt={serving.calledAt} slotMinutes={b.slotMinutes} now={now} />
                   )}
@@ -312,6 +314,7 @@ function Day({
                     <span className="min-w-0 break-words">{whoFor(next)}</span>
                     <PriorityBadge priority={next.priority} />
                   </p>
+                  <LabTag appointment={next} className="mt-1.5" />
                   {canManage && !serving && (
                     <Button
                       className="mt-3 w-full"
@@ -426,7 +429,7 @@ function Day({
                 const late = isToday ? lateBy(a, now) : 0;
                 const actions = canManage && isToday ? appointmentActions(a, new Date(now)) : [];
                 const checkIn = actions.find((x) => x.status === 'checked_in');
-                const noShow = actions.find((x) => x.status === 'no_show');
+                const noShow = actions.find((x) => x.status === 'missed');
                 return (
                   <PatientRow
                     key={a.id}
@@ -463,10 +466,10 @@ function Day({
                             onSelect: () => {
                               if (
                                 window.confirm(
-                                  `Mark ${whoFor(a)} as “Did not come”? This closes the booking.`,
+                                  `Mark ${whoFor(a)} as “Did not come”? The slot is let go; the booking stays valid for a new time or a walk-in.`,
                                 )
                               )
-                                setStatus.mutate({ id: a.id, status: 'no_show' });
+                                setStatus.mutate({ id: a.id, status: 'missed' });
                             },
                           },
                         ]}
@@ -626,6 +629,7 @@ function PatientRow({
           {a.forMember && ` · booked by ${a.patient.name}`}
           {a.notes && ` · ${a.notes.slice(0, 80)}${a.notes.length > 80 ? '…' : ''}`}
         </p>
+        <LabTag appointment={a} className="mt-0.5" />
       </div>
       {note && (
         <span

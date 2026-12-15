@@ -2,7 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 
 import { http } from '@/lib/api-client';
 import { openInNewTab } from '@/lib/open-tab';
-import type { LabOrder, QueryOf, Schemas } from '@/types/api';
+import type { DoctorLab, LabOrder, LabQueue, QueryOf, Schemas } from '@/types/api';
 
 const BASE = '/diagnostics/orders';
 
@@ -11,6 +11,8 @@ export const labOrderKeys = {
   list: (params: QueryOf<'/diagnostics/orders'>) => ['lab-orders', 'list', params] as const,
   mine: (params: QueryOf<'/diagnostics/orders/mine'>) => ['lab-orders', 'mine', params] as const,
   one: (id: string) => ['lab-orders', 'one', id] as const,
+  queue: (params: QueryOf<'/bookings/lab-queue'>) => ['lab-orders', 'queue', params] as const,
+  ofMyPatients: (date?: string) => ['lab-orders', 'my-patients', date] as const,
 };
 
 export const labOrdersApi = {
@@ -20,6 +22,10 @@ export const labOrdersApi = {
   create: (body: Schemas['CreateLabOrderRequest']) => http.post<LabOrder>(BASE, body),
   cancel: ({ id, reason }: { id: string; reason?: string }) =>
     http.post<LabOrder>(`${BASE}/${id}/cancel`, { reason }),
+  cancelTest: ({ id, testId }: { id: string; testId: string }) =>
+    http.post<LabOrder>(`${BASE}/${id}/tests/${testId}/cancel`, {}),
+  queue: (params: QueryOf<'/bookings/lab-queue'>) => http.get<LabQueue>('/bookings/lab-queue', { params }),
+  ofMyPatients: (date?: string) => http.get<DoctorLab[]>('/bookings/my-day', { params: { date } }),
   setStatus: ({ id, ...body }: { id: string } & Schemas['UpdateLabOrderStatusRequest']) =>
     http.patch<LabOrder>(`${BASE}/${id}/status`, body),
   uploadReport: ({ id, file }: { id: string; file: File }) => {
@@ -55,8 +61,10 @@ function useLabOrderMutation<TVars>(mutationFn: (vars: TVars) => Promise<LabOrde
     mutationFn,
     onSuccess: () =>
       Promise.all([
-        queryClient.invalidateQueries({ queryKey: labOrderKeys.all }),
-        queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
+        // Combined bookings show the same orders; a cancelled test can give money back.
+        ...[labOrderKeys.all, ['bookings'], ['dashboard'], ['payments', 'mine']].map((queryKey) =>
+          queryClient.invalidateQueries({ queryKey }),
+        ),
       ]),
   });
 }
@@ -66,6 +74,26 @@ export function useLabOrder(id: string) {
   return useQuery({ queryKey: labOrderKeys.one(id), queryFn: () => labOrdersApi.get(id) });
 }
 
+/** The sample collection queue of a day, refreshed every 15 seconds. */
+export function useLabQueue(params: QueryOf<'/bookings/lab-queue'>) {
+  return useQuery({
+    queryKey: labOrderKeys.queue(params),
+    queryFn: () => labOrdersApi.queue(params),
+    placeholderData: keepPreviousData,
+    refetchInterval: 15_000,
+  });
+}
+
+/** A doctor's account: how far the lab tests booked with their visits of a day are. */
+export function useLabsOfMyPatients(date?: string) {
+  return useQuery({
+    queryKey: labOrderKeys.ofMyPatients(date),
+    queryFn: () => labOrdersApi.ofMyPatients(date),
+    refetchInterval: 30_000,
+  });
+}
+
+export const useCancelLabTest = () => useLabOrderMutation(labOrdersApi.cancelTest);
 export const useCreateLabOrder = () => useLabOrderMutation(labOrdersApi.create);
 export const useCancelLabOrder = () => useLabOrderMutation(labOrdersApi.cancel);
 export const useSetLabOrderStatus = () => useLabOrderMutation(labOrdersApi.setStatus);

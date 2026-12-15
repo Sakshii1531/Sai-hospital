@@ -16,6 +16,7 @@ import {
   myLabOrdersQuerySchema,
   ReportLinkSchema,
   reportParamsSchema,
+  testParamsSchema,
   updateLabOrderStatusSchema,
 } from './lab-order.validators.js';
 
@@ -34,6 +35,8 @@ export function registerLabOrderDocs() {
     path: base,
     tags,
     summary: 'Order diagnostic tests at a branch (patients for themselves; admins pass patientId)',
+    description:
+      "A patient's own booking with something to pay is held as pending_payment (holdExpiresAt, 15 minutes, never past the start) until it is paid online, which confirms it; unpaid, it is let go. With nothing to pay it is confirmed at once. Refused (400) when online payment is off. Bookings by the hospital are confirmed and paid at the counter.",
     security,
     request: { body: json(CreateRequest) },
     responses: { 201: successResponse(LabOrder), 400: errorResponses[400], 422: errorResponses[422] },
@@ -69,10 +72,19 @@ export function registerLabOrderDocs() {
     method: 'post',
     path: `${base}/{id}/cancel`,
     tags,
-    summary: 'Cancel own unpaid order before sample collection (patient)',
+    summary: 'Cancel own order before sample collection; a paid one only when booked with a doctor visit (patient)',
     security,
     request: { params: idParamsSchema, body: json(cancelLabOrderSchema) },
     responses: { 200: successResponse(LabOrder), 400: errorResponses[400] },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/{id}/tests/{testId}/cancel`,
+    tags,
+    summary: 'Cancel one test of an own order before sample collection; what was paid for it is refunded (patient)',
+    security,
+    request: { params: testParamsSchema, body: json(cancelLabOrderSchema) },
+    responses: { 200: successResponse(LabOrder), 400: errorResponses[400], 404: errorResponses[404] },
   });
   registry.registerPath({
     method: 'patch',

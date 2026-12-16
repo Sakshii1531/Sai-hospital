@@ -378,6 +378,7 @@ async function toDto(
     }),
     hasPrescription: dto.hasPrescription ?? false,
     ...(dto.followUpDate && { followUpDate: dto.followUpDate }),
+    ...(dto.feedback && { feedback: dto.feedback }),
     ...(collection && {
       homeCollection: {
         id: collection.id,
@@ -1147,7 +1148,7 @@ export const homeVisitService = {
     };
     const [rows, total] = await Promise.all([
       HomeVisitModel.find(filter)
-        .sort({ startsAt: view === 'open' ? 1 : -1 })
+        .sort({ createdAt: -1, _id: -1 })
         .skip(toSkip({ page, limit }))
         .limit(limit)
         .lean<HomeVisit[]>()

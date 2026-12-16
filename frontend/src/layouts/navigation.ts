@@ -101,7 +101,7 @@ export const navForPermissions = (
 export function findCurrentItem(nav: NavItem[], pathname: string) {
   const all = nav.flatMap((item) =>
     item.children
-      ? [item, ...item.children.map((c) => ({ ...c, section: c.section ?? item.section }))]
+      ? [...item.children.map((c) => ({ ...c, section: c.section ?? item.section })), item]
       : [item],
   );
   return all
@@ -280,6 +280,13 @@ export const adminNav: NavItem[] = [
     section: 'Doctors & OPD',
     keywords: 'house call at home route maps code dispatch on the way',
     children: [
+      {
+        to: '/admin/home-visits',
+        permission: ['home_visits.view', 'home_visits.manage', 'teleconsult.conduct'],
+        label: 'Visits',
+        icon: ClipboardList,
+        keywords: 'home visits queue list bookings',
+      },
       {
         to: '/admin/home-visits/settings',
         permission: 'home_visits.manage',

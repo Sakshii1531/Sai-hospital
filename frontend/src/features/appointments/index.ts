@@ -23,10 +23,12 @@ export { AppointmentStatusBadge } from './components/AppointmentStatusBadge';
 export { LiveQueue, LiveQueueLine } from './components/LiveQueue';
 export { FollowUpCard } from './components/FollowUpCard';
 export { bookableDate } from './booking-window';
+export { feeReason } from './fee-reason';
 export { useBookingPrice } from './booking-price';
 export { isLiveToday } from './queue';
 export { HomeVisitTag, TokenTag, VideoTag } from './components/VideoTag';
 export { FinishVisitDialog } from './components/FinishVisitDialog';
+export { WritePrescriptionDialog } from './components/WritePrescriptionDialog';
 export { AppointmentDetailsModal } from './components/AppointmentDetailsModal';
 export {
   Card as DetailCard,
@@ -35,5 +37,6 @@ export {
   Row as DetailRow,
   Timeline,
 } from './components/DetailParts';
+export { Stars } from './components/Stars';
 export { PriorityBadge } from './components/PriorityBadge';
 export { APPOINTMENT_STATUS, appointmentActions, appointmentStatus } from './status';

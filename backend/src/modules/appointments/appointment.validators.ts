@@ -171,6 +171,29 @@ export const MissedAppointmentsSchema = z.object({
 });
 export type MissedAppointmentsDto = z.infer<typeof MissedAppointmentsSchema>;
 
+/** Patients' ratings of their visits: for the hospital only, never published. */
+export const DoctorRatingSummarySchema = z.object({
+  doctorId: z.string(),
+  /** Average stars, to one decimal. */
+  average: z.number(),
+  count: z.number().int(),
+});
+export const DoctorRatingsSummarySchema = z.object({ doctors: z.array(DoctorRatingSummarySchema) });
+export type DoctorRatingsSummaryDto = z.infer<typeof DoctorRatingsSummarySchema>;
+
+export const doctorRatingsQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+});
+export type DoctorRatingsQuery = z.infer<typeof doctorRatingsQuerySchema>;
+
+export const DoctorRatingsSchema = z.object({
+  average: z.number(),
+  count: z.number().int(),
+  /** The newest rated visits (each with its feedback). */
+  items: z.array(AppointmentSchema),
+});
+export type DoctorRatingsDto = z.infer<typeof DoctorRatingsSchema>;
+
 export const cancelAppointmentSchema = z
   .object({ reason: z.string().trim().max(300).optional() })
   .default({}); // the body is optional

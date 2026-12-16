@@ -4,7 +4,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router';
 
 import { QueryState } from '@/components/feedback';
 import { Alert, Button, buttonStyles, Panel } from '@/components/ui';
-import { FollowUpCard } from '@/features/appointments';
+import { feeReason, FollowUpCard } from '@/features/appointments';
 import { ItemInvoiceButton, MockPayButtons, usePayOnline } from '@/features/payments';
 import { getErrorMessage } from '@/lib/api-error';
 import { formatCurrency, formatDate, slotLength } from '@/lib/format';
@@ -229,6 +229,9 @@ function Detail({ consultation: c }: { consultation: Consultation }) {
           <Row label="Fee">
             {formatCurrency(c.appointment.fee)}
             {c.appointment.paymentStatus === 'paid' && <span className="ml-1 text-xs text-emerald-700">· paid</span>}
+            {feeReason(c.appointment) && (
+              <span className="block text-xs text-emerald-700">{feeReason(c.appointment)}</span>
+            )}
             {c.appointment.paymentStatus === 'paid' && (
               <span className="mt-2 block">
                 <ItemInvoiceButton purpose="appointment" referenceId={c.appointment.id} />

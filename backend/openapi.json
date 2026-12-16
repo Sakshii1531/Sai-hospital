@@ -4076,6 +4076,335 @@
           "validityDays"
         ]
       },
+      "DoctorRatingsSummary": {
+        "type": "object",
+        "properties": {
+          "doctors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "doctorId": {
+                  "type": "string"
+                },
+                "average": {
+                  "type": "number"
+                },
+                "count": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "doctorId",
+                "average",
+                "count"
+              ]
+            }
+          }
+        },
+        "required": [
+          "doctors"
+        ]
+      },
+      "DoctorRatings": {
+        "type": "object",
+        "properties": {
+          "average": {
+            "type": "number"
+          },
+          "count": {
+            "type": "integer"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "bookingNo": {
+                  "type": "string"
+                },
+                "patient": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "email": {
+                      "type": "string"
+                    },
+                    "phone": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "email"
+                  ]
+                },
+                "forMember": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "relation": {
+                      "type": "string",
+                      "enum": [
+                        "spouse",
+                        "child",
+                        "parent",
+                        "sibling",
+                        "grandparent",
+                        "other"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "relation"
+                  ]
+                },
+                "doctor": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ]
+                },
+                "branch": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ]
+                },
+                "department": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ]
+                },
+                "mode": {
+                  "type": "string",
+                  "enum": [
+                    "in_person",
+                    "video",
+                    "home_visit"
+                  ]
+                },
+                "holdExpiresAt": {
+                  "type": "string"
+                },
+                "date": {
+                  "type": "string"
+                },
+                "time": {
+                  "type": "string"
+                },
+                "startsAt": {
+                  "type": "string"
+                },
+                "endsAt": {
+                  "type": "string"
+                },
+                "token": {
+                  "type": "integer"
+                },
+                "baseFee": {
+                  "type": "integer"
+                },
+                "discount": {
+                  "type": "integer"
+                },
+                "fee": {
+                  "type": "integer"
+                },
+                "freeConsultation": {
+                  "type": "boolean"
+                },
+                "followUpPrice": {
+                  "type": "object",
+                  "properties": {
+                    "validUntil": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "validUntil"
+                  ]
+                },
+                "priority": {
+                  "type": "boolean"
+                },
+                "paymentStatus": {
+                  "type": "string",
+                  "enum": [
+                    "unpaid",
+                    "paid",
+                    "waived",
+                    "refunded"
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "pending_payment",
+                    "booked",
+                    "checked_in",
+                    "completed",
+                    "cancelled",
+                    "missed",
+                    "expired",
+                    "no_show"
+                  ]
+                },
+                "notes": {
+                  "type": "string"
+                },
+                "cancelReason": {
+                  "type": "string"
+                },
+                "rescheduleCount": {
+                  "type": "integer"
+                },
+                "canReschedule": {
+                  "type": "boolean"
+                },
+                "originalStartsAt": {
+                  "type": "string"
+                },
+                "calledAt": {
+                  "type": "string"
+                },
+                "checkInUntil": {
+                  "type": "string"
+                },
+                "missedAt": {
+                  "type": "string"
+                },
+                "validUntil": {
+                  "type": "string"
+                },
+                "missedSlotAt": {
+                  "type": "string"
+                },
+                "followedUpAt": {
+                  "type": "string"
+                },
+                "completedAt": {
+                  "type": "string"
+                },
+                "undoUntil": {
+                  "type": "string"
+                },
+                "hasPrescription": {
+                  "type": "boolean"
+                },
+                "followUpDate": {
+                  "type": "string"
+                },
+                "feedback": {
+                  "type": "object",
+                  "properties": {
+                    "rating": {
+                      "type": "integer"
+                    },
+                    "comment": {
+                      "type": "string"
+                    },
+                    "at": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "rating",
+                    "at"
+                  ]
+                },
+                "combinedBookingId": {
+                  "type": "string"
+                },
+                "bookedBy": {
+                  "type": "string",
+                  "enum": [
+                    "patient",
+                    "admin"
+                  ]
+                },
+                "createdAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "bookingNo",
+                "patient",
+                "doctor",
+                "branch",
+                "department",
+                "mode",
+                "date",
+                "time",
+                "startsAt",
+                "endsAt",
+                "token",
+                "baseFee",
+                "discount",
+                "fee",
+                "freeConsultation",
+                "priority",
+                "paymentStatus",
+                "status",
+                "rescheduleCount",
+                "canReschedule",
+                "bookedBy",
+                "createdAt"
+              ]
+            }
+          }
+        },
+        "required": [
+          "average",
+          "count",
+          "items"
+        ]
+      },
       "AppointmentQuote": {
         "type": "object",
         "properties": {
@@ -8631,6 +8960,24 @@
           },
           "followUpDate": {
             "type": "string"
+          },
+          "feedback": {
+            "type": "object",
+            "properties": {
+              "rating": {
+                "type": "integer"
+              },
+              "comment": {
+                "type": "string"
+              },
+              "at": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "rating",
+              "at"
+            ]
           },
           "homeCollection": {
             "type": "object",
@@ -22363,6 +22710,108 @@
                     },
                     "data": {
                       "$ref": "#/components/schemas/MissedAppointments"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/appointments/ratings": {
+      "get": {
+        "tags": [
+          "Appointments"
+        ],
+        "summary": "Every rated doctor's average stars and number of ratings (admin; never published)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/DoctorRatingsSummary"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/appointments/ratings/{id}": {
+      "get": {
+        "tags": [
+          "Appointments"
+        ],
+        "summary": "A doctor's average stars and newest rated visits, with comments (admin; id is the doctor's)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/DoctorRatings"
                     }
                   },
                   "required": [

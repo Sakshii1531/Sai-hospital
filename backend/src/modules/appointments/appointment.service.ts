@@ -37,6 +37,9 @@ import type {
   AvailabilityQuery,
   BookAppointmentInput,
   ListAppointmentsQuery,
+  DoctorRatingsDto,
+  DoctorRatingsQuery,
+  DoctorRatingsSummaryDto,
   MissedAppointmentsDto,
   MissedAppointmentsQuery,
   MyDayDto,
@@ -1079,6 +1082,32 @@ export const appointmentService = {
     const validityDays = await settingsService.appointmentValidityDays();
     const items = await appointmentRepository.missed({ today: hospitalToday(now), branchId });
     return { items: items.map((a) => toAppointmentDto(a, validityDays)), total: items.length, validityDays };
+  },
+
+  /** Every rated doctor's average stars and count (the admin Doctors list). */
+  async ratingsSummary(): Promise<DoctorRatingsSummaryDto> {
+    const rows = await appointmentRepository.ratingSummary();
+    return {
+      doctors: rows.map((r) => ({
+        doctorId: r._id.toString(),
+        average: Math.round(r.average * 10) / 10,
+        count: r.count,
+      })),
+    };
+  },
+
+  /** One doctor's average and newest ratings, with the patient's comments. */
+  async ratingsOf(doctorId: string, { limit }: DoctorRatingsQuery): Promise<DoctorRatingsDto> {
+    const [summary, items] = await Promise.all([
+      appointmentRepository.ratingSummary(),
+      appointmentRepository.ratingsOf(doctorId, limit),
+    ]);
+    const mine = summary.find((r) => r._id.toString() === doctorId);
+    return {
+      average: mine ? Math.round(mine.average * 10) / 10 : 0,
+      count: mine?.count ?? 0,
+      items: items.map((a) => toAppointmentDto(a)),
+    };
   },
 
   /** Undoes "done", pressed by mistake: the patient is back with the doctor. Only for some minutes. */

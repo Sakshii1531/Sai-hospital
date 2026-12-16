@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router';
 
 import { QueryState } from '@/components/feedback';
 import { Alert, Button, Modal, Panel, TextAreaField } from '@/components/ui';
+import { feeReason } from '@/features/appointments';
 import { usePermissions } from '@/features/auth';
 import { getErrorMessage } from '@/lib/api-error';
 import { formatCurrency, formatDate } from '@/lib/format';
@@ -236,6 +237,10 @@ function PatientPanel({ consultation: c }: { consultation: Consultation }) {
         )}
         <Row label="Fee">
           {formatCurrency(c.appointment.fee)} · {PAYMENT_STATE_LABEL[c.paymentState]}
+          {/* Why it is free or cheaper: a follow-up, or the patient's membership. */}
+          {feeReason(c.appointment) && (
+            <span className="block text-xs text-emerald-700">{feeReason(c.appointment)}</span>
+          )}
         </Row>
         {c.doctorNotes && (
           <Row label="Doctor's notes">
@@ -327,8 +332,33 @@ function CompleteModal({
 }) {
   const complete = useCompleteConsultation();
   const [notes, setNotes] = useState('');
+  // No prescription yet: the form opens first. The doctor can still finish without one.
+  const [withoutPrescription, setWithoutPrescription] = useState(false);
+  const close = () => {
+    setWithoutPrescription(false);
+    onClose();
+  };
+
+  if (open && !c.hasPrescription && !withoutPrescription)
+    return (
+      <Modal open onClose={close} title="Write the prescription" size="lg">
+        <div className="space-y-4">
+          <Alert tone="info">
+            No prescription yet. Write it now: the patient gets it with the PDF and one-tap lab test booking.
+          </Alert>
+          {/* Once saved, the consultation has one and this turns into the completion step. */}
+          <PrescriptionForm consultationId={c.id} symptoms={c.symptoms} branchId={c.appointment.branch.id} />
+          <div className="flex justify-end border-t border-slate-100 pt-3">
+            <Button variant="ghost" onClick={() => setWithoutPrescription(true)}>
+              Complete without prescription
+            </Button>
+          </div>
+        </div>
+      </Modal>
+    );
+
   return (
-    <Modal open={open} onClose={onClose} title="Complete the consultation">
+    <Modal open={open} onClose={close} title="Complete the consultation">
       <div className="space-y-4">
         {!c.hasPrescription && (
           <Alert tone="info">No prescription yet. You can still add one for up to {PRESCRIPTION_EDIT_HOURS} hours after completing.</Alert>
@@ -342,7 +372,7 @@ function CompleteModal({
         />
         {complete.isError && <Alert tone="error">{getErrorMessage(complete.error)}</Alert>}
         <div className="flex justify-end gap-2">
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="secondary" onClick={close}>
             Back
           </Button>
           <Button
@@ -352,7 +382,7 @@ function CompleteModal({
                 { id: c.id, ...(notes.trim() && { notes: notes.trim() }) },
                 {
                   onSuccess: () => {
-                    onClose();
+                    close();
                     onDone();
                   },
                 },

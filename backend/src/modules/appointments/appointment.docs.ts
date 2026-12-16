@@ -14,6 +14,9 @@ import {
   availabilityQuerySchema,
   bookAppointmentSchema,
   cancelAppointmentSchema,
+  DoctorRatingsSchema,
+  DoctorRatingsSummarySchema,
+  doctorRatingsQuerySchema,
   listAppointmentsQuerySchema,
   MissedAppointmentsSchema,
   missedAppointmentsQuerySchema,
@@ -56,8 +59,8 @@ export function registerAppointmentDocs() {
     tags,
     summary: "A doctor's queue for a day: the signed-in doctor's own, or `doctorId`'s",
     description:
-      'Without `doctorId`: the account\'s own doctor (both null for accounts not linked to a doctor). ' +
-      'With it: that doctor\'s day, for accounts with appointments.view (403 otherwise).',
+      "Without `doctorId`: the account's own doctor (both null for accounts not linked to a doctor). " +
+      "With it: that doctor's day, for accounts with appointments.view (403 otherwise).",
     security,
     request: { query: myDayQuerySchema },
     responses: { 200: successResponse(registry.register('MyDay', MyDaySchema)) },
@@ -71,6 +74,25 @@ export function registerAppointmentDocs() {
     security,
     request: { query: missedAppointmentsQuerySchema },
     responses: { 200: successResponse(registry.register('MissedAppointments', MissedAppointmentsSchema)) },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/appointments/ratings',
+    tags,
+    summary: "Every rated doctor's average stars and number of ratings (admin; never published)",
+    security,
+    responses: {
+      200: successResponse(registry.register('DoctorRatingsSummary', DoctorRatingsSummarySchema)),
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/appointments/ratings/{id}',
+    tags,
+    summary: "A doctor's average stars and newest rated visits, with comments (admin; id is the doctor's)",
+    security,
+    request: { params: idParamsSchema, query: doctorRatingsQuerySchema },
+    responses: { 200: successResponse(registry.register('DoctorRatings', DoctorRatingsSchema)) },
   });
   registry.registerPath({
     method: 'post',
@@ -132,7 +154,8 @@ export function registerAppointmentDocs() {
     method: 'get',
     path: '/appointments/quote',
     tags,
-    summary: 'What a booking would cost, with the follow-up price or membership benefit it gets (admins pass patientId)',
+    summary:
+      'What a booking would cost, with the follow-up price or membership benefit it gets (admins pass patientId)',
     security,
     request: { query: quoteQuerySchema },
     responses: {

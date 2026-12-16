@@ -282,6 +282,8 @@ export const HomeVisitSchema = z.object({
   /** The prescription is written on the visit (the same as for a clinic visit). */
   hasPrescription: z.boolean(),
   followUpDate: z.string().optional(),
+  /** The patient's rating of the visit, once given: for the hospital, never published. */
+  feedback: z.object({ rating: z.number().int(), comment: z.string().optional(), at: z.string() }).optional(),
   homeCollection: z
     .object({
       id: z.string(),

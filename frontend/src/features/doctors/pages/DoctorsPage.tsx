@@ -1,4 +1,5 @@
 import { Plus } from 'lucide-react';
+import { useState } from 'react';
 
 import {
   ActiveToggle,
@@ -11,6 +12,7 @@ import {
 import { EmptyState, QueryState } from '@/components/feedback';
 import { Avatar, Button, Modal, PageHeader } from '@/components/ui';
 import { mediaUrl } from '@/lib/media';
+import { usePermissions } from '@/features/auth';
 import { useBranchOptions } from '@/features/branches';
 import { useDepartmentOptions } from '@/features/departments';
 import { useEditor } from '@/hooks/use-editor';
@@ -18,8 +20,9 @@ import { orUndefined, useListParams } from '@/hooks/use-list-params';
 import { formatCurrency } from '@/lib/format';
 import type { Doctor } from '@/types/api';
 
-import { useDoctors, useUpdateDoctor } from '../api';
+import { useDoctorRatingsSummary, useDoctors, useUpdateDoctor } from '../api';
 import { DoctorForm } from '../components/DoctorForm';
+import { DoctorRatingsModal, RatingCell } from '../components/DoctorRatings';
 import { workingDays } from '../schedule';
 
 const STATUS_OPTIONS = [
@@ -41,6 +44,10 @@ export function DoctorsPage() {
   });
   const update = useUpdateDoctor();
   const editor = useEditor<Doctor>();
+  // Patients' ratings: for staff who see appointments.
+  const canSeeRatings = usePermissions().can('appointments.view');
+  const ratings = useDoctorRatingsSummary({ enabled: canSeeRatings });
+  const [rated, setRated] = useState<Doctor>();
 
   const columns: Column<Doctor>[] = [
     {
@@ -76,6 +83,14 @@ export function DoctorsPage() {
       ),
     },
     { header: 'Fee', cell: (d) => formatCurrency(d.consultationFee) },
+    ...(canSeeRatings
+      ? [
+          {
+            header: 'Rating',
+            cell: (d: Doctor) => <RatingCell summary={ratings.data?.get(d.id)} onOpen={() => setRated(d)} />,
+          },
+        ]
+      : []),
     {
       header: 'Status',
       cell: (d) => (
@@ -158,6 +173,7 @@ export function DoctorsPage() {
       >
         <DoctorForm doctor={editor.item} onDone={editor.close} />
       </Modal>
+      <DoctorRatingsModal doctor={rated} onClose={() => setRated(undefined)} />
     </div>
   );
 }

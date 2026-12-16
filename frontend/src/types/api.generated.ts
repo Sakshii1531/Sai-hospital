@@ -3508,6 +3508,90 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/appointments/ratings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every rated doctor's average stars and number of ratings (admin; never published) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["DoctorRatingsSummary"];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/appointments/ratings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A doctor's average stars and newest rated visits, with comments (admin; id is the doctor's) */
+        get: {
+            parameters: {
+                query?: {
+                    limit?: number;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["DoctorRatings"];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/appointments/{id}/follow-up": {
         parameters: {
             query?: never;
@@ -19868,6 +19952,89 @@ export interface components {
             total: number;
             validityDays: number;
         };
+        DoctorRatingsSummary: {
+            doctors: {
+                doctorId: string;
+                average: number;
+                count: number;
+            }[];
+        };
+        DoctorRatings: {
+            average: number;
+            count: number;
+            items: {
+                id: string;
+                bookingNo: string;
+                patient: {
+                    id: string;
+                    name: string;
+                    email: string;
+                    phone?: string;
+                };
+                forMember?: {
+                    id: string;
+                    name: string;
+                    /** @enum {string} */
+                    relation: "spouse" | "child" | "parent" | "sibling" | "grandparent" | "other";
+                };
+                doctor: {
+                    id: string;
+                    name: string;
+                };
+                branch: {
+                    id: string;
+                    name: string;
+                };
+                department: {
+                    id: string;
+                    name: string;
+                };
+                /** @enum {string} */
+                mode: "in_person" | "video" | "home_visit";
+                holdExpiresAt?: string;
+                date: string;
+                time: string;
+                startsAt: string;
+                endsAt: string;
+                token: number;
+                baseFee: number;
+                discount: number;
+                fee: number;
+                freeConsultation: boolean;
+                followUpPrice?: {
+                    validUntil: string;
+                };
+                priority: boolean;
+                /** @enum {string} */
+                paymentStatus: "unpaid" | "paid" | "waived" | "refunded";
+                /** @enum {string} */
+                status: "pending_payment" | "booked" | "checked_in" | "completed" | "cancelled" | "missed" | "expired" | "no_show";
+                notes?: string;
+                cancelReason?: string;
+                rescheduleCount: number;
+                canReschedule: boolean;
+                originalStartsAt?: string;
+                calledAt?: string;
+                checkInUntil?: string;
+                missedAt?: string;
+                validUntil?: string;
+                missedSlotAt?: string;
+                followedUpAt?: string;
+                completedAt?: string;
+                undoUntil?: string;
+                hasPrescription?: boolean;
+                followUpDate?: string;
+                feedback?: {
+                    rating: number;
+                    comment?: string;
+                    at: string;
+                };
+                combinedBookingId?: string;
+                /** @enum {string} */
+                bookedBy: "patient" | "admin";
+                createdAt: string;
+            }[];
+        };
         AppointmentQuote: {
             baseFee: number;
             discount: number;
@@ -20992,6 +21159,11 @@ export interface components {
             prescriptionEditableUntil?: string;
             hasPrescription: boolean;
             followUpDate?: string;
+            feedback?: {
+                rating: number;
+                comment?: string;
+                at: string;
+            };
             homeCollection?: {
                 id: string;
                 bookingNo: string;

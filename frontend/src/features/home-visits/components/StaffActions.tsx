@@ -1,8 +1,14 @@
 import { Car, CheckCircle2, ClipboardPen, House, Route, UserX, XCircle } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
 import { Alert, Button, Modal, TextAreaField, TextField } from '@/components/ui';
-import { AppointmentDetailsModal, FinishVisitDialog, useAppointment } from '@/features/appointments';
+import {
+  FinishVisitDialog,
+  PrescriptionModal,
+  useAppointment,
+  WritePrescriptionDialog,
+} from '@/features/appointments';
 import { usePermissions } from '@/features/auth';
 import { useMyDoctor } from '@/features/teleconsult';
 import { getErrorMessage } from '@/lib/api-error';
@@ -16,11 +22,13 @@ import {
   useHomeVisitMissed,
   useHomeVisitOnTheWay,
   useHomeVisitReached,
+  homeVisitKeys,
   type HomeVisit,
 } from '../api';
 import { RescheduleDialog } from './PatientDialogs';
 
-type Dialog = 'confirm' | 'reached' | 'finish' | 'missed' | 'cancel' | 'reschedule' | 'prescription';
+type Dialog =
+  'confirm' | 'reached' | 'finish' | 'missed' | 'cancel' | 'reschedule' | 'write' | 'prescription';
 
 /**
  * What the hospital (confirm, cancel, move) and the visit's doctor (on the way, at the door with
@@ -43,7 +51,7 @@ export function StaffActions({ visit: v, compact = false }: { visit: HomeVisit; 
   // Done: its doctor writes or changes the prescription within the clinic visit's edit window
   // (the server decides); staff can read what was written.
   const canPrescribe = a.prescribe && v.status === 'completed';
-  const canRead = !canPrescribe && v.status === 'completed' && v.hasPrescription;
+  const canRead = v.status === 'completed' && v.hasPrescription;
 
   return (
     <div className={cn('flex flex-wrap items-center gap-2', compact && 'gap-1.5')}>
@@ -82,7 +90,7 @@ export function StaffActions({ visit: v, compact = false }: { visit: HomeVisit; 
           </Button>
         ))}
       {canPrescribe && (
-        <Button size={size} onClick={() => setDialog('prescription')}>
+        <Button size={size} onClick={() => setDialog('write')}>
           <ClipboardPen className="size-4" aria-hidden="true" />
           {v.hasPrescription ? 'Edit prescription' : 'Write prescription'}
         </Button>
@@ -93,7 +101,7 @@ export function StaffActions({ visit: v, compact = false }: { visit: HomeVisit; 
           View prescription
         </Button>
       )}
-      {canPrescribe && v.prescriptionEditableUntil && (
+      {!compact && canPrescribe && v.prescriptionEditableUntil && (
         <span className="text-xs text-slate-500">
           Can be changed until {formatMoment(v.prescriptionEditableUntil)}
         </span>
@@ -122,8 +130,8 @@ export function StaffActions({ visit: v, compact = false }: { visit: HomeVisit; 
       {dialog === 'missed' && <MissedDialog visit={v} onClose={close} />}
       {dialog === 'cancel' && <StaffCancelDialog visit={v} onClose={close} />}
       {dialog === 'reschedule' && <RescheduleDialog visit={v} open onClose={close} />}
-      {(dialog === 'finish' || dialog === 'prescription') && (
-        <VisitDialogs appointmentId={v.appointmentId} finish={dialog === 'finish'} onClose={close} />
+      {(dialog === 'finish' || dialog === 'write' || dialog === 'prescription') && (
+        <VisitDialogs appointmentId={v.appointmentId} kind={dialog} onClose={close} />
       )}
     </div>
   );
@@ -132,20 +140,28 @@ export function StaffActions({ visit: v, compact = false }: { visit: HomeVisit; 
 /** The clinic visit's own dialogs, on the home visit's appointment. */
 function VisitDialogs({
   appointmentId,
-  finish,
+  kind,
   onClose,
 }: {
   appointmentId: string;
-  finish: boolean;
+  kind: 'finish' | 'write' | 'prescription';
   onClose: () => void;
 }) {
   const appointment = useAppointment(appointmentId);
+  const queryClient = useQueryClient();
+  if (kind === 'prescription')
+    return <PrescriptionModal appointmentId={appointmentId} bookTests={false} onClose={onClose} />;
   if (!appointment.data) return null;
-  return finish ? (
-    <FinishVisitDialog appointment={appointment.data} onFinished={onClose} onClose={onClose} />
-  ) : (
-    <AppointmentDetailsModal appointment={appointment.data} onClose={onClose} withHistory />
-  );
+  if (kind === 'write')
+    return (
+      <WritePrescriptionDialog
+        appointment={appointment.data}
+        // The queue shows whether one is written yet.
+        onSaved={() => void queryClient.invalidateQueries({ queryKey: homeVisitKeys.all })}
+        onClose={onClose}
+      />
+    );
+  return <FinishVisitDialog appointment={appointment.data} onFinished={onClose} onClose={onClose} />;
 }
 
 function ConfirmDialog({ visit: v, onClose }: { visit: HomeVisit; onClose: () => void }) {

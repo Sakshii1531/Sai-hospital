@@ -58,7 +58,7 @@ export function HomeVisitsQueuePage() {
         <button
           type="button"
           onClick={() => setViewingId(v.id)}
-          className="font-mono text-xs font-medium text-brand-700 hover:underline"
+          className="whitespace-nowrap font-mono text-xs font-medium text-brand-700 hover:underline"
         >
           {v.visitNo}
         </button>
@@ -86,7 +86,7 @@ export function HomeVisitsQueuePage() {
     },
     {
       header: 'Doctor',
-      cell: (v) => <span className="text-slate-700">{v.doctor.name}</span>,
+      cell: (v) => <span className="whitespace-nowrap text-slate-700">{v.doctor.name}</span>,
     },
     {
       header: 'Status',
@@ -95,7 +95,7 @@ export function HomeVisitsQueuePage() {
     {
       header: 'Actions',
       cell: (v) => (
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex items-center gap-1.5 whitespace-nowrap">
           <Button
             size="sm"
             variant="secondary"
@@ -176,7 +176,7 @@ export function HomeVisitsQueuePage() {
               columns={columns}
               rows={items}
               rowKey={(v) => v.id}
-              minWidth={860}
+              minWidth={960}
               dimmed={query.isPlaceholderData}
             />
             {meta.totalPages > 1 && (

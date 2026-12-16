@@ -9,6 +9,7 @@ import type {
   BookAppointmentInput,
   CancelAppointmentInput,
   ListAppointmentsQuery,
+  DoctorRatingsQuery,
   MissedAppointmentsQuery,
   MyAppointmentsQuery,
   MyDayQuery,
@@ -31,6 +32,15 @@ export const appointmentController = {
   },
   async missed(req: Request, res: Response) {
     sendSuccess(res, await appointmentService.missed(req.query as unknown as MissedAppointmentsQuery));
+  },
+  async ratingsSummary(_req: Request, res: Response) {
+    sendSuccess(res, await appointmentService.ratingsSummary());
+  },
+  async ratingsOf(req: Request, res: Response) {
+    sendSuccess(
+      res,
+      await appointmentService.ratingsOf(String(req.params.id), req.query as unknown as DoctorRatingsQuery),
+    );
   },
   async followUp(req: Request, res: Response) {
     sendSuccess(res, await appointmentService.followUp(String(req.params.id)));

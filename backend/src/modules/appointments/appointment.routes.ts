@@ -1,13 +1,21 @@
 import { Router } from 'express';
 
 import { idParamsSchema } from '../../core/http/schemas.js';
-import { authenticate, authorize, patientOr, patientOrAny, requireAnyPermission, requirePermission } from '../../core/middleware/authenticate.js';
+import {
+  authenticate,
+  authorize,
+  patientOr,
+  patientOrAny,
+  requireAnyPermission,
+  requirePermission,
+} from '../../core/middleware/authenticate.js';
 import { validate } from '../../core/middleware/validate.js';
 import { appointmentController } from './appointment.controller.js';
 import {
   availabilityQuerySchema,
   bookAppointmentSchema,
   cancelAppointmentSchema,
+  doctorRatingsQuerySchema,
   listAppointmentsQuerySchema,
   missedAppointmentsQuerySchema,
   myAppointmentsQuerySchema,
@@ -71,6 +79,18 @@ appointmentRouter.get(
   requirePermission('appointments.view'),
   validate({ query: missedAppointmentsQuerySchema }),
   appointmentController.missed,
+);
+// Patients' ratings of their visits: every doctor's average, and one doctor's newest comments.
+appointmentRouter.get(
+  '/ratings',
+  requirePermission('appointments.view'),
+  appointmentController.ratingsSummary,
+);
+appointmentRouter.get(
+  '/ratings/:id',
+  requirePermission('appointments.view'),
+  validate({ params: idParamsSchema, query: doctorRatingsQuerySchema }),
+  appointmentController.ratingsOf,
 );
 appointmentRouter.post(
   '/:id/follow-up',

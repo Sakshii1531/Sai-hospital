@@ -412,5 +412,16 @@ describe('finishing a hospital visit', () => {
     const rated = await rate(patient, { rating: 4, comment: 'Kind and clear' }).expect(200);
     expect(rated.body.data.appointment.feedback).toMatchObject({ rating: 4, comment: 'Kind and clear' });
     await rate(patient, { rating: 1 }).expect(409);
+
+    // The hospital sees it: the doctor's average, and the comment.
+    const summary = await request(app).get('/api/v1/appointments/ratings').set(as(admin.token)).expect(200);
+    expect(summary.body.data.doctors).toEqual([{ doctorId, average: 4, count: 1 }]);
+    const ratings = await request(app)
+      .get(`/api/v1/appointments/ratings/${doctorId}`)
+      .set(as(admin.token))
+      .expect(200);
+    expect(ratings.body.data).toMatchObject({ average: 4, count: 1 });
+    expect(ratings.body.data.items[0].feedback).toMatchObject({ rating: 4, comment: 'Kind and clear' });
+    await request(app).get('/api/v1/appointments/ratings').set(as(patient.token)).expect(403);
   });
 });

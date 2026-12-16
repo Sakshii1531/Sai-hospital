@@ -489,6 +489,24 @@ export const appointmentRepository = {
     return visits.find((v) => !taken.has(v._id.toString())) ?? null;
   },
 
+  /** Each rated doctor's average stars and number of ratings. */
+  ratingSummary() {
+    return AppointmentModel.aggregate<{ _id: Types.ObjectId; average: number; count: number }>([
+      { $match: { 'feedback.rating': { $exists: true } } },
+      { $group: { _id: '$doctorId', average: { $avg: '$feedback.rating' }, count: { $sum: 1 } } },
+    ]).exec();
+  },
+
+  /** A doctor's ratings, newest first. */
+  ratingsOf(doctorId: string, limit: number) {
+    return AppointmentModel.find({ doctorId, 'feedback.rating': { $exists: true } })
+      .sort({ 'feedback.at': -1 })
+      .limit(limit)
+      .populate(populate)
+      .lean<Appointment[]>()
+      .exec();
+  },
+
   /** False when the visit was rated already. */
   async setFeedback(id: string, feedback: NonNullable<Appointment['feedback']>) {
     const res = await AppointmentModel.updateOne(

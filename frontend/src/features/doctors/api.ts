@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { http } from '@/lib/api-client';
 import { createResource } from '@/lib/resource';
@@ -38,5 +38,31 @@ export function useSetDoctorPhoto() {
       return http.put<Doctor>(`/doctors/${id}/photo`, form);
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: doctorsResource.keys.all }),
+  });
+}
+
+// Patients' ratings of their visits: for the hospital only, never published.
+const ratingKeys = {
+  all: ['appointments', 'ratings'] as const,
+  of: (doctorId: string) => ['appointments', 'ratings', doctorId] as const,
+};
+
+/** Every rated doctor's average stars and count, by doctor id. */
+export function useDoctorRatingsSummary({ enabled = true } = {}) {
+  return useQuery({
+    queryKey: ratingKeys.all,
+    queryFn: () => http.get<Schemas['DoctorRatingsSummary']>('/appointments/ratings'),
+    enabled,
+    select: (data) => new Map(data.doctors.map((d) => [d.doctorId, d])),
+  });
+}
+
+/** One doctor's average and newest ratings, with the patients' comments. */
+export function useDoctorRatings(doctorId: string | undefined) {
+  return useQuery({
+    queryKey: ratingKeys.of(doctorId ?? ''),
+    queryFn: () =>
+      http.get<Schemas['DoctorRatings']>(`/appointments/ratings/${doctorId}`, { params: { limit: 50 } }),
+    enabled: Boolean(doctorId),
   });
 }

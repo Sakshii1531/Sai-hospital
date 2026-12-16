@@ -57,7 +57,8 @@ export function PanelLayout({
   const rootPath = nav[0]?.to;
   const current = useCurrentItem(nav);
   const isAdmin = variant === 'admin';
-  const isRoot = useLocation().pathname === rootPath;
+  const { pathname } = useLocation();
+  const isRoot = pathname === rootPath;
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const shown = filterNav(nav, search);
@@ -65,6 +66,15 @@ export function PanelLayout({
   const [openSections, setOpenSections] = useState<Record<string, boolean>>(() =>
     activeSection ? { [activeSection]: true } : {},
   );
+  const [openItems, setOpenItems] = useState<Record<string, boolean>>(() => {
+    const initial: Record<string, boolean> = {};
+    for (const item of nav) {
+      if (item.children?.some((c) => pathname === c.to || pathname.startsWith(`${c.to}/`))) {
+        initial[item.to] = true;
+      }
+    }
+    return initial;
+  });
   const [prevActiveSection, setPrevActiveSection] = useState(activeSection);
   if (activeSection !== prevActiveSection) {
     setPrevActiveSection(activeSection);
@@ -72,8 +82,19 @@ export function PanelLayout({
       setOpenSections((prev) => ({ ...prev, [activeSection]: true }));
     }
   }
+  const [prevPathname, setPrevPathname] = useState(pathname);
+  if (pathname !== prevPathname) {
+    setPrevPathname(pathname);
+    for (const item of nav) {
+      if (item.children?.some((c) => pathname === c.to || pathname.startsWith(`${c.to}/`)) && !openItems[item.to]) {
+        setOpenItems((prev) => ({ ...prev, [item.to]: true }));
+      }
+    }
+  }
   const toggleSection = (section: string) =>
     setOpenSections((prev) => ({ ...prev, [section]: !prev[section] }));
+  const toggleItem = (to: string) =>
+    setOpenItems((prev) => ({ ...prev, [to]: !prev[to] }));
   const searching = search.trim().length > 0;
   const openFirst = () => {
     if (!shown[0]) return;
@@ -137,77 +158,112 @@ export function PanelLayout({
                   ))}
                 {isOpen && (
                   <ul className={cn('space-y-px', collapsible && 'mt-1 ml-2 border-l border-slate-200 pl-2')}>
-                    {group.items.map((item) => (
-                      <li key={item.to}>
-                        <NavLink
-                          to={item.to}
-                          end={item.to === rootPath || Boolean(item.children?.length)}
-                          onClick={() => setSearch('')}
-                          className={({ isActive }) =>
-                            cn(
-                              'relative flex h-8 items-center gap-2.5 rounded-md px-2 text-[13px] transition-colors',
-                              isActive
-                                ? 'bg-slate-100 font-medium text-slate-900 before:absolute before:inset-y-1.5 before:-left-3 before:w-0.5 before:rounded-r before:bg-brand-600'
-                                : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900',
-                            )
-                          }
-                        >
-                          {({ isActive }) => (
-                            <>
+                    {group.items.map((item) => {
+                      const hasChildren = Boolean(item.children && item.children.length > 0);
+                      const childOpen = searching || Boolean(openItems[item.to]);
+                      const childActive = Boolean(
+                        item.children?.some((c) => pathname === c.to || pathname.startsWith(`${c.to}/`)),
+                      );
+                      return (
+                        <li key={item.to}>
+                          {hasChildren ? (
+                            <button
+                              type="button"
+                              aria-expanded={childOpen}
+                              onClick={() => toggleItem(item.to)}
+                              className={cn(
+                                'relative flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-left text-[13px] transition-colors',
+                                childActive
+                                  ? 'font-medium text-slate-900'
+                                  : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900',
+                              )}
+                            >
                               <item.icon
-                                className={cn('size-4', isActive ? 'text-brand-600' : 'text-slate-400')}
+                                className={cn('size-4', childActive ? 'text-brand-600' : 'text-slate-400')}
                                 aria-hidden="true"
                               />
                               <span className="truncate">{item.label}</span>
-                              {(badges?.[item.to] ?? 0) > 0 && (
-                                <span
-                                  className="ml-auto flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red-600 px-1.5 text-[11px] font-semibold text-white"
-                                  aria-label={`${badges![item.to]} waiting`}
-                                >
-                                  {badges![item.to]! > 99 ? '99+' : badges![item.to]}
-                                </span>
-                              )}
-                              {item.comingSoon && (
-                                <span className="ml-auto text-[11px] text-slate-400">Soon</span>
-                              )}
-                            </>
-                          )}
-                        </NavLink>
-                        {item.children && item.children.length > 0 && (
-                          <ul className="mt-0.5 ml-4 space-y-px border-l border-slate-200 pl-2">
-                            {item.children.map((child) => (
-                              <li key={child.to}>
-                                <NavLink
-                                  to={child.to}
-                                  onClick={() => setSearch('')}
-                                  className={({ isActive }) =>
-                                    cn(
-                                      'relative flex h-7 items-center gap-2 rounded-md px-2 text-[12.5px] transition-colors',
-                                      isActive
-                                        ? 'bg-slate-100 font-medium text-slate-900 before:absolute before:inset-y-1.5 before:-left-2.5 before:w-0.5 before:rounded-r before:bg-brand-600'
-                                        : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900',
-                                    )
-                                  }
-                                >
-                                  {({ isActive }) => (
-                                    <>
-                                      <child.icon
-                                        className={cn(
-                                          'size-3.5',
-                                          isActive ? 'text-brand-600' : 'text-slate-400',
-                                        )}
-                                        aria-hidden="true"
-                                      />
-                                      <span className="truncate">{child.label}</span>
-                                    </>
+                              <ChevronDown
+                                className={cn(
+                                  'ml-auto size-3.5 shrink-0 text-slate-400 transition-transform',
+                                  !childOpen && '-rotate-90',
+                                )}
+                                aria-hidden="true"
+                              />
+                            </button>
+                          ) : (
+                            <NavLink
+                              to={item.to}
+                              end={item.to === rootPath}
+                              onClick={() => setSearch('')}
+                              className={({ isActive }) =>
+                                cn(
+                                  'relative flex h-8 items-center gap-2.5 rounded-md px-2 text-[13px] transition-colors',
+                                  isActive
+                                    ? 'bg-slate-100 font-medium text-slate-900 before:absolute before:inset-y-1.5 before:-left-3 before:w-0.5 before:rounded-r before:bg-brand-600'
+                                    : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900',
+                                )
+                              }
+                            >
+                              {({ isActive }) => (
+                                <>
+                                  <item.icon
+                                    className={cn('size-4', isActive ? 'text-brand-600' : 'text-slate-400')}
+                                    aria-hidden="true"
+                                  />
+                                  <span className="truncate">{item.label}</span>
+                                  {(badges?.[item.to] ?? 0) > 0 && (
+                                    <span
+                                      className="ml-auto flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red-600 px-1.5 text-[11px] font-semibold text-white"
+                                      aria-label={`${badges![item.to]} waiting`}
+                                    >
+                                      {badges![item.to]! > 99 ? '99+' : badges![item.to]}
+                                    </span>
                                   )}
-                                </NavLink>
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-                      </li>
-                    ))}
+                                  {item.comingSoon && (
+                                    <span className="ml-auto text-[11px] text-slate-400">Soon</span>
+                                  )}
+                                </>
+                              )}
+                            </NavLink>
+                          )}
+                          {hasChildren && childOpen && (
+                            <ul className="mt-0.5 ml-4 space-y-px border-l border-slate-200 pl-2">
+                              {item.children!.map((child) => (
+                                <li key={child.to}>
+                                  <NavLink
+                                    to={child.to}
+                                    end={child.to === item.to}
+                                    onClick={() => setSearch('')}
+                                    className={({ isActive }) =>
+                                      cn(
+                                        'relative flex h-7 items-center gap-2 rounded-md px-2 text-[12.5px] transition-colors',
+                                        isActive
+                                          ? 'bg-slate-100 font-medium text-slate-900 before:absolute before:inset-y-1.5 before:-left-2.5 before:w-0.5 before:rounded-r before:bg-brand-600'
+                                          : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900',
+                                      )
+                                    }
+                                  >
+                                    {({ isActive }) => (
+                                      <>
+                                        <child.icon
+                                          className={cn(
+                                            'size-3.5',
+                                            isActive ? 'text-brand-600' : 'text-slate-400',
+                                          )}
+                                          aria-hidden="true"
+                                        />
+                                        <span className="truncate">{child.label}</span>
+                                      </>
+                                    )}
+                                  </NavLink>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </li>
+                      );
+                    })}
                   </ul>
                 )}
               </div>

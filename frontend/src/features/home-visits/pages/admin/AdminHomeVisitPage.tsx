@@ -1,9 +1,10 @@
-import { ExternalLink, History, MapPin, Phone, Receipt } from 'lucide-react';
+import { ExternalLink, History, MapPin, Phone, Receipt, Star } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useParams } from 'react-router';
 
 import { QueryState } from '@/components/feedback';
 import { PageHeader } from '@/components/ui';
+import { Stars } from '@/features/appointments';
 import { ItemInvoiceButton } from '@/features/payments';
 import { formatCurrency, formatDate, formatMoment, formatTimeOfDay, telLink } from '@/lib/format';
 
@@ -126,6 +127,18 @@ export function HomeVisitDetails({ visit: v }: { visit: HomeVisit }) {
           </div>
         )}
       </Card>
+
+      {v.feedback && (
+        <Card icon={Star} title="Patient's rating">
+          <Stars rating={v.feedback.rating} />
+          <p className="mt-2 text-sm break-words whitespace-pre-wrap text-slate-700">
+            {v.feedback.comment ?? 'No comment.'}
+          </p>
+          <p className="mt-1 text-xs text-slate-500">
+            Given {formatMoment(v.feedback.at)} · only the hospital sees this
+          </p>
+        </Card>
+      )}
 
       <Card icon={History} title="Timeline">
         <ol className="space-y-2 text-sm">

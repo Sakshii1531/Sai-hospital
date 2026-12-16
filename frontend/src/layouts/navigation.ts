@@ -83,8 +83,8 @@ export const navForPermissions = (
   nav: NavItem[],
   permissions: readonly Permission[],
   { isDoctor = false } = {},
-) =>
-  nav.flatMap((item) => {
+): NavItem[] =>
+  nav.flatMap((item): NavItem[] => {
     if (!navItemAllowed(item, permissions)) return [];
     const allowedChildren = item.children
       ? navForPermissions(item.children, permissions, { isDoctor })

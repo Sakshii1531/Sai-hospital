@@ -20,6 +20,8 @@ import { registerFaqDocs } from '../modules/faqs/index.js';
 import { registerBookingDocs } from '../modules/bookings/index.js';
 import { registerFrontDeskDocs } from '../modules/front-desk/index.js';
 import { registerHomeCollectionDocs } from '../modules/home-collection/index.js';
+import { registerHomeVisitDocs } from '../modules/home-visits/index.js';
+import { registerLiveDocs } from './live.js';
 import { registerInboxDocs } from '../modules/inbox/index.js';
 import { registerLabOrderDocs } from '../modules/lab-orders/index.js';
 import { registerMembershipsDocs } from '../modules/memberships/index.js';
@@ -52,6 +54,8 @@ export function getOpenApiDocument() {
     registerBookingDocs();
     registerFrontDeskDocs();
     registerTeleconsultDocs();
+    registerHomeVisitDocs();
+    registerLiveDocs();
     registerVisitDocs();
     registerLabOrderDocs();
     registerPaymentDocs();

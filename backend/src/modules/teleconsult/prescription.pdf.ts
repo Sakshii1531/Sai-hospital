@@ -25,11 +25,18 @@ const BRAND_SOFT = '#f0fdfa';
 type Prescription = Omit<PrescriptionDto, 'consultationId'>;
 
 /** Everything printed on the sheet, gathered first so the drawing itself can't fail half-way. */
+/** How the visit took place, on the sheet. A home visit names the branch whose doctor came. */
+const VISIT_LABEL: Record<PrescriptionSheet['visit']['mode'], (branch: string) => string> = {
+  in_person: () => 'Hospital visit',
+  video: () => 'Video consultation',
+  home_visit: (branch) => `Home visit (${branch})`,
+};
+
 export interface PrescriptionSheet {
   hospital: { name: string; branch: string; address?: string; phone?: string; emergencyPhone?: string };
   doctor: { name: string; qualification?: string; department: string; specialization?: string };
   patient: { name: string; age?: number; gender?: string; relation?: string };
-  visit: { mode: 'video' | 'in_person'; at: Date; bookingNo: string };
+  visit: { mode: 'video' | 'in_person' | 'home_visit'; at: Date; bookingNo: string };
   prescription: Prescription;
 }
 
@@ -78,7 +85,7 @@ async function gather(p: Prescription, a: AppointmentDto): Promise<PrescriptionS
       ...(a.forMember && { relation: a.forMember.relation }),
     },
     visit: {
-      mode: a.mode === 'video' ? 'video' : 'in_person',
+      mode: a.mode === 'video' || a.mode === 'home_visit' ? a.mode : 'in_person',
       at: new Date(p.consultedAt),
       bookingNo: a.bookingNo,
     },
@@ -138,12 +145,10 @@ export function drawPrescription(sheet: PrescriptionSheet): Promise<Buffer> {
     .text(doctor.name, left + width / 2, top + 2, { width: half, align: 'right' });
   doc.font('Helvetica').fontSize(9).fillColor(TEXT);
   if (doctor.qualification) doc.text(doctor.qualification, { width: half, align: 'right' });
-  doc
-    .fillColor(MUTED)
-    .text([doctor.specialization, doctor.department].filter(Boolean).join(' · '), {
-      width: half,
-      align: 'right',
-    });
+  doc.fillColor(MUTED).text([doctor.specialization, doctor.department].filter(Boolean).join(' · '), {
+    width: half,
+    align: 'right',
+  });
   doc.y = Math.max(leftEnd, doc.y) + 10;
   doc.moveTo(left, doc.y).lineTo(right, doc.y).lineWidth(1.5).strokeColor(BRAND).stroke();
   doc.y += 12;
@@ -162,7 +167,7 @@ export function drawPrescription(sheet: PrescriptionSheet): Promise<Buffer> {
     ['Date', formatHospitalDate(issued)],
     [
       'Visit',
-      `${visit.mode === 'video' ? 'Video consultation' : 'Hospital visit'}, ${formatHospitalDate(visit.at)} ${hospitalTimeOf(visit.at)}`,
+      `${VISIT_LABEL[visit.mode](hospital.branch)}, ${formatHospitalDate(visit.at)} ${hospitalTimeOf(visit.at)}`,
     ],
     ['Booking ID', visit.bookingNo],
     ['Prescription ID', rxId + (p.version > 1 ? ` (amended, v${p.version})` : '')],

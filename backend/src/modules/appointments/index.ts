@@ -5,9 +5,11 @@ export {
   onVideoPaid,
   onVisitCompleted,
   onVideoPaymentFailed,
+  type HomeSlotRules,
   type VideoPaymentOutcome,
 } from './appointment.service.js';
 export type { Appointment, AppointmentStatus } from './appointment.model.js';
+export { HOLD_EXPIRED_REASON } from './appointment.model.js';
 export { registerAppointmentDocs } from './appointment.docs.js';
 export { appointmentQueue, processAppointmentJob, scheduleAppointmentSweep } from './appointment.jobs.js';
 export { AppointmentSchema, type AppointmentDto } from './appointment.validators.js';

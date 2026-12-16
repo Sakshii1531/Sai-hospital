@@ -39,7 +39,10 @@ function VisitDetails({ visit }: { visit: Visit }) {
           a.combinedBookingId && (
             <p className="text-sm text-slate-600">
               Booked together with lab tests.{' '}
-              <Link to={bookingPath(a.combinedBookingId)} className="font-medium text-brand-700 hover:underline">
+              <Link
+                to={bookingPath(a.combinedBookingId)}
+                className="font-medium text-brand-700 hover:underline"
+              >
                 View the whole booking
               </Link>
             </p>
@@ -62,14 +65,30 @@ function VisitDetails({ visit }: { visit: Visit }) {
           )}
         </Card>
       )}
-      {a.fee > 0 && !['cancelled', 'no_show', 'expired'].includes(a.status) && (
+      {a.mode === 'home_visit' && (
+        <Card icon={Receipt} title="Payment">
+          <p className="text-sm text-slate-700">
+            This was a home visit: the consultation and the home-visit fee were paid together.{' '}
+            <Link to="/my-home-visits?tab=past" className="font-medium text-brand-700 hover:underline">
+              See it under Home visits
+            </Link>{' '}
+            for the invoice.
+          </p>
+        </Card>
+      )}
+      {a.mode !== 'home_visit' && a.fee > 0 && !['cancelled', 'no_show', 'expired'].includes(a.status) && (
         <Card icon={Receipt} title="Payment">
           {a.status === 'pending_payment' ? (
             <div className="flex flex-wrap items-start justify-between gap-3">
               <p className="text-sm text-slate-700">
                 <span className="font-semibold text-slate-900">{formatCurrency(a.fee)}</span> to pay online.
               </p>
-              <AwaitingPayment purpose="appointment" referenceId={a.id} amount={a.fee} holdUntil={a.holdExpiresAt} />
+              <AwaitingPayment
+                purpose="appointment"
+                referenceId={a.id}
+                amount={a.fee}
+                holdUntil={a.holdExpiresAt}
+              />
             </div>
           ) : a.paymentStatus === 'unpaid' ? (
             <div className="flex flex-wrap items-center justify-between gap-3">

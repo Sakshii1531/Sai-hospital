@@ -18,12 +18,20 @@ export interface Size {
 export const coverScale = (image: Size, view: Size) =>
   Math.max(view.width / image.width, view.height / image.height);
 
-/** Keeps the image covering the viewport: no empty edges. */
+/** Largest scale at which the whole image fits inside the viewport (for logos). */
+export const containScale = (image: Size, view: Size) =>
+  Math.min(view.width / image.width, view.height / image.height);
+
+/**
+ * Keeps the image covering the viewport (no empty edges). Smaller than the viewport on a side
+ * (zoomed out to fit), it stays inside it on that side instead.
+ */
 export function clampOffset(offset: Point, image: Size, scale: number, view: Size) {
-  return {
-    x: Math.min(0, Math.max(view.width - image.width * scale, offset.x)),
-    y: Math.min(0, Math.max(view.height - image.height * scale, offset.y)),
+  const axis = (value: number, viewSize: number, imageSize: number) => {
+    const room = viewSize - imageSize * scale;
+    return Math.min(Math.max(0, room), Math.max(Math.min(0, room), value));
   };
+  return { x: axis(offset.x, view.width, image.width), y: axis(offset.y, view.height, image.height) };
 }
 
 /** Image centred in the viewport. */

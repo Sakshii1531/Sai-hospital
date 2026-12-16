@@ -180,6 +180,9 @@ describe('front desk and doctor OPD', () => {
     const paths = getOpenApiDocument().paths ?? {};
     for (const [path, item] of Object.entries(paths)) {
       if (path.startsWith('/auth') || path.startsWith('/front-desk')) continue;
+      // An endless event stream for any signed-in user, carrying only "refetch this" for their own
+      // data (tested in home-visits.test.ts): it would hold this loop open.
+      if (path === '/live') continue;
       for (const method of ['get', 'post', 'patch', 'put', 'delete'] as const) {
         if (!(item as Record<string, unknown>)[method]) continue;
         const res = await call(
@@ -216,6 +219,8 @@ describe('front desk and doctor OPD', () => {
         'get /teleconsult/settings',
         'get /home-collection/config',
         'get /home-collection/serviceability',
+        'get /home-visits/config',
+        'get /home-visits/serviceability',
         'get /payments/config',
         'post /payments/webhook',
         'get /settings',
@@ -353,7 +358,11 @@ describe('front desk and doctor OPD', () => {
     expect((await myDay(doctor)).nextId).toBeNull(); // booked, but nobody has arrived
 
     const checkedIn = await call(desk, 'post', `/front-desk/arrivals/${later}/check-in`).expect(200);
-    expect(checkedIn.body.data.visit).toMatchObject({ state: 'waiting', canCheckIn: false, canUndoCheckIn: true });
+    expect(checkedIn.body.data.visit).toMatchObject({
+      state: 'waiting',
+      canCheckIn: false,
+      canUndoCheckIn: true,
+    });
     expect((await myDay(doctor)).nextId).toBe(later);
     await call(desk, 'post', `/front-desk/arrivals/${sooner}/check-in`).expect(200);
     expect((await myDay(doctor)).nextId).toBe(sooner); // appointment time decides, not who came first
@@ -386,7 +395,9 @@ describe('front desk and doctor OPD', () => {
   it('takes the fee at the counter once, with an invoice', async () => {
     const id = await booking(doctorId, 60);
     await call(desk, 'get', `/front-desk/arrivals/${id}/invoice.pdf`).expect(404);
-    const paid = await call(desk, 'post', `/front-desk/arrivals/${id}/payment`, { method: 'upi' }).expect(200);
+    const paid = await call(desk, 'post', `/front-desk/arrivals/${id}/payment`, { method: 'upi' }).expect(
+      200,
+    );
     expect(paid.body.data.visit).toMatchObject({ payment: 'paid', fee: 500, state: 'expected' });
     const again = await call(desk, 'post', `/front-desk/arrivals/${id}/payment`, { method: 'cash' });
     expect([400, 409]).toContain(again.status);

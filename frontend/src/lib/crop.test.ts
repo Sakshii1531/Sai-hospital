@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { centredOffset, clampOffset, coverScale, sourceRect, zoomAroundCentre } from './crop';
+import { centredOffset, clampOffset, containScale, coverScale, sourceRect, zoomAroundCentre } from './crop';
 
 const SQUARE = { width: 200, height: 200 };
 const PHOTO = { width: 800, height: 400 };
@@ -50,5 +50,21 @@ describe('crop geometry, portrait viewport', () => {
   it('keeps the frame covered when moved', () => {
     expect(clampOffset({ x: 10, y: -40 }, image, scale, view)).toEqual({ x: 0, y: 0 });
     expect(clampOffset({ x: -90, y: 0 }, image, scale, view)).toEqual({ x: -50, y: 0 });
+  });
+});
+
+describe('zoomed out to fit (logos)', () => {
+  const view = { width: 200, height: 200 };
+  const wide = { width: 800, height: 400 };
+  const fit = containScale(wide, view); // 0.25: 200 × 100 on screen
+
+  it('fits the whole image inside the frame', () => {
+    expect(fit).toBe(0.25);
+    expect(centredOffset(wide, fit, view)).toEqual({ x: 0, y: 50 });
+  });
+
+  it('keeps a smaller side inside the frame instead of covering it', () => {
+    expect(clampOffset({ x: 0, y: -30 }, wide, fit, view)).toEqual({ x: 0, y: 0 });
+    expect(clampOffset({ x: 0, y: 140 }, wide, fit, view)).toEqual({ x: 0, y: 100 });
   });
 });

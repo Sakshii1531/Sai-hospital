@@ -244,12 +244,18 @@ async function releaseUnworkable(tech: Technician, reason: string) {
  */
 labOrderService.onHomeCollectionExpiry(async (order, percent) => {
   const b = order.fromHomeCollection
-    ? await HomeCollectionBookingModel.findById(order.fromHomeCollection.id).lean<HomeCollectionBooking>().exec()
+    ? await HomeCollectionBookingModel.findById(order.fromHomeCollection.id)
+        .lean<HomeCollectionBooking>()
+        .exec()
     : null;
   if (!b) return 0;
   const amount = Math.floor((Math.max(b.paidAmount - b.refundedAmount, 0) * percent) / 100);
   if (amount <= 0) return 0;
-  await refundService.request(b._id, amount, `Lab booking ${order.orderNo} expired unused: ${percent}% refunded`);
+  await refundService.request(
+    b._id,
+    amount,
+    `Lab booking ${order.orderNo} expired unused: ${percent}% refunded`,
+  );
   return amount;
 });
 
@@ -265,8 +271,8 @@ registerPayable('home_collection', {
           : b.status === 'moved_to_lab'
             ? 'These tests moved to a hospital lab visit: pay for them at the lab'
             : b.paymentStatus !== 'unpaid'
-            ? 'This booking is already paid'
-            : undefined;
+              ? 'This booking is already paid'
+              : undefined;
     return {
       patientId: b.patientId.toString(),
       branchId: b.branchId.toString(),
@@ -284,12 +290,21 @@ registerPayable('home_collection', {
       billTo: { name: b.patientDetails.name, phone: b.patientDetails.phone, address: addressLine(b.address) },
       facts: [
         ['Booking no.', b.bookingNo],
-        ['Collection', `${formatHospitalDate(new Date(`${b.date}T06:30:00Z`))}, ${formatSlot(b.slotStart, b.slotEnd)}`],
+        [
+          'Collection',
+          `${formatHospitalDate(new Date(`${b.date}T06:30:00Z`))}, ${formatSlot(b.slotStart, b.slotEnd)}`,
+        ],
       ],
-      items: b.items.map((i) => ({ description: i.name, detail: `${i.code} · ${i.sampleType}`, amount: i.price })),
+      items: b.items.map((i) => ({
+        description: i.name,
+        detail: `${i.code} · ${i.sampleType}`,
+        amount: i.price,
+      })),
       adjustments: [
         ...(pricing.discount ? [{ label: 'Discount', amount: -pricing.discount }] : []),
-        ...(pricing.collectionCharge ? [{ label: 'Home collection charge', amount: pricing.collectionCharge }] : []),
+        ...(pricing.collectionCharge
+          ? [{ label: 'Home collection charge', amount: pricing.collectionCharge }]
+          : []),
         ...(pricing.tax ? [{ label: `Tax (${pricing.taxPercent}%)`, amount: pricing.tax }] : []),
       ],
     };
@@ -352,7 +367,9 @@ export const bookingService = {
 
   async serviceability(pincode: string): Promise<ServiceabilityDto> {
     const settings = await homeCollectionSettingsService.get();
-    const area = settings.enabled ? settings.areas.find((a) => a.pincode === pincode && a.isActive) : undefined;
+    const area = settings.enabled
+      ? settings.areas.find((a) => a.pincode === pincode && a.isActive)
+      : undefined;
     if (!area) {
       return {
         pincode,
@@ -397,7 +414,10 @@ export const bookingService = {
         .filter((t) => t.preparation || t.fastingHours)
         .map((t) => ({
           test: t.name,
-          instruction: [t.fastingHours ? `Fast for ${t.fastingHours} hours before the sample.` : '', t.preparation ?? '']
+          instruction: [
+            t.fastingHours ? `Fast for ${t.fastingHours} hours before the sample.` : '',
+            t.preparation ?? '',
+          ]
             .filter(Boolean)
             .join(' '),
         })),
@@ -443,12 +463,16 @@ export const bookingService = {
     if (input.paymentMode === 'online' && !paymentService.config().onlineEnabled)
       throw AppError.badRequest('Online payment is not available right now. Choose pay on collection.');
 
-    const forPerson = input.familyMemberId ? await familyService.forPerson(actor.id, input.familyMemberId) : undefined;
+    const forPerson = input.familyMemberId
+      ? await familyService.forPerson(actor.id, input.familyMemberId)
+      : undefined;
     // Say "you already have one" rather than "full" when the full window is full because of them.
     // (The unique index still decides races.)
     const startsAt = hospitalDateTime(input.date, input.slotStart);
     const personKey = forPerson ? forPerson.memberId.toString() : 'self';
-    if (await HomeCollectionBookingModel.exists({ patientId: actor.id, personKey, startsAt, holdsSlot: true })) {
+    if (
+      await HomeCollectionBookingModel.exists({ patientId: actor.id, personKey, startsAt, holdsSlot: true })
+    ) {
       throw AppError.conflict(
         `${forPerson ? forPerson.name : 'You'} already ${forPerson ? 'has' : 'have'} a home collection booked at this time.`,
       );
@@ -496,7 +520,10 @@ export const bookingService = {
     } catch (err) {
       await slotService.release(branchId, input.date, input.slotStart);
       if (!isDuplicateKeyError(err)) throw err;
-      const raced = await HomeCollectionBookingModel.findOne({ patientId: actor.id, idempotencyKey: input.idempotencyKey }).exec();
+      const raced = await HomeCollectionBookingModel.findOne({
+        patientId: actor.id,
+        idempotencyKey: input.idempotencyKey,
+      }).exec();
       if (raced) return getDtoFor(raced._id.toString(), actor);
       throw AppError.conflict(
         `${forPerson ? forPerson.name : 'You'} already ${forPerson ? 'has' : 'have'} a home collection booked at this time.`,
@@ -573,7 +600,8 @@ export const bookingService = {
 
   async cancel(id: string, input: CancelBookingInput, actor: AuthUser) {
     const { booking, view } = await loadFor(id, actor);
-    const reason = input.reason ?? (view === 'patient' ? 'Cancelled by the patient' : 'Cancelled by the hospital');
+    const reason =
+      input.reason ?? (view === 'patient' ? 'Cancelled by the patient' : 'Cancelled by the hospital');
     if (view === 'patient') {
       const settings = await homeCollectionSettingsService.get();
       if (!PATIENT_CANCELLABLE.includes(booking.status)) {
@@ -587,7 +615,9 @@ export const bookingService = {
       await closeBooking(booking, 'cancelled', { reason, by: 'patient', refund: cancelRefund, actor });
     } else {
       if (!ADMIN_CANCELLABLE.includes(booking.status))
-        throw AppError.badRequest('Samples are already with the lab: refund the tests that cannot be done instead');
+        throw AppError.badRequest(
+          'Samples are already with the lab: refund the tests that cannot be done instead',
+        );
       const refundable = booking.paidAmount - booking.refundedAmount;
       const refund = input.refundAmount ?? refundable;
       if (refund > refundable) throw AppError.badRequest(`At most ₹${refundable} can be refunded`);
@@ -606,7 +636,8 @@ export const bookingService = {
     const staff = view === 'admin';
     const voluntary = !staff && VOLUNTARY_RESCHEDULE.includes(b.status);
     if (staff) {
-      if (!ADMIN_RESCHEDULABLE.includes(b.status)) throw AppError.badRequest('This booking cannot be rescheduled now');
+      if (!ADMIN_RESCHEDULABLE.includes(b.status))
+        throw AppError.badRequest('This booking cannot be rescheduled now');
     } else if (!patientPolicy(b, settings).canReschedule) {
       throw AppError.badRequest(
         VOLUNTARY_RESCHEDULE.includes(b.status) && b.rescheduleCount >= settings.maxReschedules
@@ -688,13 +719,17 @@ export const bookingService = {
   async visitLab(id: string, input: VisitLabInput, actor: AuthUser) {
     const { booking: b, view } = await loadFor(id, actor);
     if (b.status !== 'collection_failed')
-      throw AppError.badRequest('Only a home collection that could not be done can be moved to the hospital lab');
+      throw AppError.badRequest(
+        'Only a home collection that could not be done can be moved to the hospital lab',
+      );
     if (b.paymentStatus !== 'paid' && b.paymentStatus !== 'unpaid')
       throw AppError.badRequest('A refund is in progress for this booking: please contact the hospital');
     const { validityDays } = await settingsService.labRules();
     const lastDay = labVisitUntil(b, validityDays)!;
     if (input.date < hospitalToday() || input.date > lastDay)
-      throw AppError.badRequest(`Pick a day between today and ${formatHospitalDate(hospitalDateTime(lastDay, '12:00'))}`);
+      throw AppError.badRequest(
+        `Pick a day between today and ${formatHospitalDate(hospitalDateTime(lastDay, '12:00'))}`,
+      );
 
     const order = await labOrderService.createFromHomeCollection({
       patientId: refId(b.patientId),
@@ -737,7 +772,12 @@ export const bookingService = {
     // The hospital couldn't take the sample: the home visit isn't charged.
     const feeBack = labVisitRefundOf(b);
     if (feeBack > 0)
-      await refundService.request(b._id, feeBack, 'Home-visit fee: the hospital could not collect the sample', actor);
+      await refundService.request(
+        b._id,
+        feeBack,
+        'Home-visit fee: the hospital could not collect the sample',
+        actor,
+      );
     await activityService.log({
       bookingId: b._id,
       action: 'moved_to_lab',
@@ -775,7 +815,11 @@ export const bookingService = {
       ...(date && { date }),
       ...(attention && attentionFilter[attention]),
       ...(pattern && {
-        $or: [{ bookingNo: pattern }, { 'patientDetails.name': pattern }, { 'patientDetails.phone': pattern }],
+        $or: [
+          { bookingNo: pattern },
+          { 'patientDetails.name': pattern },
+          { 'patientDetails.phone': pattern },
+        ],
       }),
     };
     const [items, total] = await Promise.all([
@@ -808,7 +852,10 @@ export const bookingService = {
         status: { $nin: CLOSED_STATUSES },
       }).exec(),
       HomeCollectionBookingModel.countDocuments({ paymentStatus: 'refund_pending' }).exec(),
-      HomeCollectionBookingModel.countDocuments({ date: today, status: { $nin: ['cancelled', 'rejected', 'expired'] } }).exec(),
+      HomeCollectionBookingModel.countDocuments({
+        date: today,
+        status: { $nin: ['cancelled', 'rejected', 'expired'] },
+      }).exec(),
     ]);
     const byStatus = Object.fromEntries(BOOKING_STATUSES.map((s) => [s, 0])) as Record<BookingStatus, number>;
     for (const row of byStatusRows) byStatus[row._id] = row.count;
@@ -845,15 +892,24 @@ export const bookingService = {
 
   async reject(id: string, reason: string, actor: AuthUser) {
     const b = await loadBooking(id);
-    if (!REJECTABLE.includes(b.status)) throw AppError.badRequest('Only bookings not yet assigned can be declined');
-    await closeBooking(b, 'rejected', { reason, by: 'admin', refund: b.paidAmount - b.refundedAmount, actor });
+    if (!REJECTABLE.includes(b.status))
+      throw AppError.badRequest('Only bookings not yet assigned can be declined');
+    await closeBooking(b, 'rejected', {
+      reason,
+      by: 'admin',
+      refund: b.paidAmount - b.refundedAmount,
+      actor,
+    });
     return getDtoFor(id, actor);
   },
 
   /** Technicians at the booking's branch, and whether each can take it. */
   async technicianOptions(id: string) {
     const b = await loadBooking(id);
-    const techs = await TechnicianModel.find({ branchId: refId(b.branchId) }).sort({ name: 1 }).lean<Technician[]>().exec();
+    const techs = await TechnicianModel.find({ branchId: refId(b.branchId) })
+      .sort({ name: 1 })
+      .lean<Technician[]>()
+      .exec();
     const sameDay = await HomeCollectionBookingModel.find({
       technicianId: { $in: techs.map((t) => t._id) },
       date: b.date,
@@ -865,7 +921,9 @@ export const bookingService = {
     const slot = { start: b.slotStart, end: b.slotEnd };
     return techs.map((t) => {
       const theirs = sameDay.filter((x) => x.technicianId?.toString() === t._id.toString());
-      const busy = theirs.some((x) => x.startsAt.getTime() === b.startsAt.getTime() && x._id.toString() !== b._id.toString());
+      const busy = theirs.some(
+        (x) => x.startsAt.getTime() === b.startsAt.getTime() && x._id.toString() !== b._id.toString(),
+      );
       const reason = !t.isActive
         ? 'Inactive'
         : t.leaves.some((l) => l.date === b.date)
@@ -889,7 +947,8 @@ export const bookingService = {
   /** Assigns (or reassigns) a technician. One technician can't be in two homes in one window. */
   async assign(id: string, technicianId: string, actor: AuthUser) {
     const b = await loadBooking(id);
-    if (b.status === 'confirmed') throw AppError.badRequest('Approve the booking before assigning a technician');
+    if (b.status === 'confirmed')
+      throw AppError.badRequest('Approve the booking before assigning a technician');
     const tech = await technicianService.getRaw(technicianId);
     if (!tech.isActive) throw AppError.badRequest(`${tech.name} is not active`);
     if (refId(tech.branchId) !== refId(b.branchId))
@@ -924,7 +983,10 @@ export const bookingService = {
       note: `Technician: ${tech.name} (${tech.employeeCode})`,
       visibleToPatient: true,
     });
-    await notifyPatient(updated, 'technician_assigned', { technicianName: tech.name, technicianPhone: tech.phone });
+    await notifyPatient(updated, 'technician_assigned', {
+      technicianName: tech.name,
+      technicianPhone: tech.phone,
+    });
     return bookingDto(updated, 'admin', { timeline: true });
   },
 
@@ -960,7 +1022,10 @@ export const bookingService = {
       if (!revived) await slotService.release(branchId, b.date, b.slotStart);
     }
     if (revived) {
-      await SampleModel.updateMany({ bookingId: b._id, status: 'cancelled' }, { status: 'pending_collection' }).exec();
+      await SampleModel.updateMany(
+        { bookingId: b._id, status: 'cancelled' },
+        { status: 'pending_collection' },
+      ).exec();
       await activityService.log({
         bookingId: b._id,
         action: 'confirmed',
@@ -976,7 +1041,10 @@ export const bookingService = {
       { _id: b._id, status: 'expired' },
       { $set: { status: 'reschedule_required' }, $unset: { cancellation: 1 } },
     ).exec();
-    await SampleModel.updateMany({ bookingId: b._id, status: 'cancelled' }, { status: 'pending_collection' }).exec();
+    await SampleModel.updateMany(
+      { bookingId: b._id, status: 'cancelled' },
+      { status: 'pending_collection' },
+    ).exec();
     await activityService.log({
       bookingId: b._id,
       action: 'reschedule_required',
@@ -985,7 +1053,9 @@ export const bookingService = {
       note: 'Payment arrived after the slot was released and it is now full: please pick a new time',
       visibleToPatient: true,
     });
-    await notifyPatient(b, 'reschedule_required', { reason: 'your slot was taken while the payment was pending' });
+    await notifyPatient(b, 'reschedule_required', {
+      reason: 'your slot was taken while the payment was pending',
+    });
   },
 
   /**
@@ -1039,6 +1109,27 @@ export const bookingService = {
     return { technician: toTechnicianDto(after), unassignedBookings };
   },
 
+  /**
+   * What a doctor's home visit shows about a home sample collection booked with it. Read only: the
+   * two are separate records, so neither one's delay or cancellation touches the other.
+   */
+  async linkSummary(id: string) {
+    const b = await HomeCollectionBookingModel.findById(id).lean<HomeCollectionBooking>().exec();
+    if (!b) return null;
+    return {
+      id: b._id.toString(),
+      bookingNo: b.bookingNo,
+      patientId: b.patientId.toString(),
+      ...(b.forPerson && { memberId: b.forPerson.memberId.toString() }),
+      status: b.status,
+      date: b.date,
+      slotStart: b.slotStart,
+      slotEnd: b.slotEnd,
+      pincode: b.address.pincode,
+      closed: CLOSED_STATUSES.includes(b.status),
+    };
+  },
+
   /** For account deletion: the patient's bookings still in progress. */
   openForPatient(patientId: string) {
     return HomeCollectionBookingModel.find({ patientId, status: { $nin: CLOSED_STATUSES } })
@@ -1048,6 +1139,11 @@ export const bookingService = {
 
   /** Account deletion: unpaid bookings not yet underway are simply cancelled. */
   async cancelForDeletedAccount(b: HomeCollectionBooking, actor: AuthUser) {
-    await closeBooking(b, 'cancelled', { reason: 'Account deleted by the patient', by: 'patient', refund: 0, actor });
+    await closeBooking(b, 'cancelled', {
+      reason: 'Account deleted by the patient',
+      by: 'patient',
+      refund: 0,
+      actor,
+    });
   },
 };

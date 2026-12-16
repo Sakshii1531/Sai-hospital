@@ -1,4 +1,4 @@
-import { Award, Clock, GraduationCap, Stethoscope, type LucideIcon } from 'lucide-react';
+import { Award, Clock, GraduationCap, MapPin, Stethoscope, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import { Avatar } from '@/components/ui';
@@ -10,7 +10,15 @@ import type { Doctor } from '@/types/api';
 import { SpecialitySelect } from './SpecialitySelect';
 
 /** One step of a booking page: a titled card. */
-export function BookingStep({ icon: Icon, title, children }: { icon: LucideIcon; title: string; children: ReactNode }) {
+export function BookingStep({
+  icon: Icon,
+  title,
+  children,
+}: {
+  icon: LucideIcon;
+  title: string;
+  children: ReactNode;
+}) {
   return (
     <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
       <h2 className="flex items-center gap-2 text-[15px] font-semibold text-slate-900">
@@ -37,12 +45,15 @@ export function DoctorOptions({
   value,
   onChange,
   feeNote,
+  showBranch = false,
 }: {
   doctors: Doctor[];
   value: string;
   onChange: (doctorId: string) => void;
   /** Under the fee, e.g. "per visit". */
   feeNote: string;
+  /** Doctors of several branches in one list (home visits): each says which branch it is from. */
+  showBranch?: boolean;
 }) {
   return (
     <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -81,6 +92,12 @@ export function DoctorOptions({
                   <Clock className="size-3.5" aria-hidden="true" />
                   {d.slotMinutes} min consultation
                 </span>
+                {showBranch && (
+                  <span className="inline-flex items-center gap-1">
+                    <MapPin className="size-3.5" aria-hidden="true" />
+                    {d.branch.name}
+                  </span>
+                )}
               </div>
             </div>
             <div className="shrink-0 text-right">

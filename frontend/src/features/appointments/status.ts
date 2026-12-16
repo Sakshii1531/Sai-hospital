@@ -158,7 +158,8 @@ export function appointmentActions(
   today = hospitalToday(),
 ): AppointmentAction[] {
   // Video consultations are run online (Video consultations), not by the front desk.
-  if (a.mode === 'video') return [];
+  // Home visits are run from the Home visits queue.
+  if (a.mode === 'video' || a.mode === 'home_visit') return [];
   const when = `${formatTimeOfDay(a.time)}, ${formatDate(a.date, { day: 'numeric', month: 'short' })}`;
   const day = shortDay(a.date);
   const lastDay = a.checkInUntil ?? a.date;
@@ -204,7 +205,9 @@ export function appointmentActions(
           status: 'checked_in',
           label: 'Check in',
           hint: `Missed their ${when} slot. Checks them in as a walk-in: they join today's queue now, and nobody else's time changes. Valid until ${shortDay(lastDay)}.`,
-          ...(expired && { blockedReason: `This booking expired on ${shortDay(lastDay)}. Book a new appointment.` }),
+          ...(expired && {
+            blockedReason: `This booking expired on ${shortDay(lastDay)}. Book a new appointment.`,
+          }),
         },
         {
           status: 'cancelled',

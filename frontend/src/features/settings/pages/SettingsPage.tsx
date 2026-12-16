@@ -17,6 +17,7 @@ import {
   useSiteSettings,
 } from '../api';
 import { AppointmentRulesCard } from '../components/AppointmentRulesCard';
+import { BrandingCard } from '../components/BrandingCard';
 import { FollowUpRulesCard } from '../components/FollowUpRulesCard';
 import { LabRulesCard } from '../components/LabRulesCard';
 import { ContactsCard } from '../components/ContactsCard';
@@ -29,11 +30,12 @@ export function SettingsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Settings"
-        description="Contacts, chat, appointment and lab rules, and what visitors see on the hospital website."
+        description="Branding, contacts, chat, appointment and lab rules, and what visitors see on the hospital website."
       />
       <QueryState query={query}>
         {(settings) => (
           <div className="space-y-6">
+            <BrandingCard settings={settings} />
             <WebsiteTextCard settings={settings} />
             <ContactsCard settings={settings} />
             <AppointmentRulesCard settings={settings} />

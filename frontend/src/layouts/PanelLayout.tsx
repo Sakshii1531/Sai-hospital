@@ -4,7 +4,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 
 import { PageLoader } from '@/components/feedback';
 import { Avatar, Spinner } from '@/components/ui';
-import { useSiteName } from '@/features/settings';
+import { BrandMark, useSiteLogo, useSiteName } from '@/features/settings';
 import { useAuth, useLogout } from '@/features/auth';
 import { cn } from '@/lib/cn';
 
@@ -141,7 +141,7 @@ export function PanelLayout({
                       <li key={item.to}>
                         <NavLink
                           to={item.to}
-                          end={item.to === rootPath}
+                          end={item.to === rootPath || Boolean(item.children?.length)}
                           onClick={() => setSearch('')}
                           className={({ isActive }) =>
                             cn(
@@ -173,6 +173,39 @@ export function PanelLayout({
                             </>
                           )}
                         </NavLink>
+                        {item.children && item.children.length > 0 && (
+                          <ul className="mt-0.5 ml-4 space-y-px border-l border-slate-200 pl-2">
+                            {item.children.map((child) => (
+                              <li key={child.to}>
+                                <NavLink
+                                  to={child.to}
+                                  onClick={() => setSearch('')}
+                                  className={({ isActive }) =>
+                                    cn(
+                                      'relative flex h-7 items-center gap-2 rounded-md px-2 text-[12.5px] transition-colors',
+                                      isActive
+                                        ? 'bg-slate-100 font-medium text-slate-900 before:absolute before:inset-y-1.5 before:-left-2.5 before:w-0.5 before:rounded-r before:bg-brand-600'
+                                        : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900',
+                                    )
+                                  }
+                                >
+                                  {({ isActive }) => (
+                                    <>
+                                      <child.icon
+                                        className={cn(
+                                          'size-3.5',
+                                          isActive ? 'text-brand-600' : 'text-slate-400',
+                                        )}
+                                        aria-hidden="true"
+                                      />
+                                      <span className="truncate">{child.label}</span>
+                                    </>
+                                  )}
+                                </NavLink>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
                       </li>
                     ))}
                   </ul>
@@ -269,13 +302,15 @@ export function PanelLayout({
 
 function Brand({ subtitle }: { subtitle: string }) {
   const siteName = useSiteName();
+  const logo = useSiteLogo();
   return (
     <div className="flex items-center gap-2.5">
-      <span className="flex size-7 items-center justify-center rounded-md bg-brand-600 text-[13px] font-semibold text-white">
-        {siteName.charAt(0)}
-      </span>
+      <BrandMark
+        className="flex size-7 items-center justify-center rounded-md bg-brand-600 text-[13px] font-semibold text-white"
+        logoClassName="h-10 max-w-48"
+      />
       <div className="leading-tight">
-        <p className="text-sm font-semibold text-slate-900">{siteName}</p>
+        {!logo && <p className="text-sm font-semibold text-slate-900">{siteName}</p>}
         <p className="text-[11px] text-slate-500">{subtitle}</p>
       </div>
     </div>

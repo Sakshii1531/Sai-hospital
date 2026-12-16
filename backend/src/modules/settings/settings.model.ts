@@ -12,6 +12,13 @@ export interface SiteSettings {
   key: 'site';
   /** Name shown across the website, app and emails. */
   hospitalName?: string;
+  /** The hospital's logo, shown beside the name in the website, app and admin panel. */
+  logo?: PublicImage;
+  /**
+   * The brand colour ("#0f6a77") of the website, app and admin panel: buttons, links, highlights.
+   * Missing: the built-in colours.
+   */
+  themeColor?: string;
   /** Home banner heading and the line under it. */
   heroTitle?: string;
   heroText?: string;
@@ -72,6 +79,8 @@ const settingsSchema = new Schema<SiteSettings>(
   {
     key: { type: String, enum: ['site'], required: true, unique: true },
     hospitalName: { type: String, trim: true, maxlength: 80 },
+    logo: { type: publicImageSchema, default: undefined },
+    themeColor: { type: String, trim: true, lowercase: true },
     heroTitle: { type: String, trim: true, maxlength: 80 },
     heroText: { type: String, trim: true, maxlength: 240 },
     supportPhone: { type: String, trim: true },

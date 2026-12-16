@@ -6,9 +6,11 @@ import type { Appointment } from '@/types/api';
 
 import { appointmentKeys, useQueueStatus } from './api';
 
-/** Whether a visit has a live queue to follow: booked or checked in, today. */
-export const isLiveToday = (a: Pick<Appointment, 'date' | 'status'>) =>
-  a.date === hospitalToday() && (a.status === 'booked' || a.status === 'checked_in');
+/** Whether a visit has a live queue to follow: a clinic visit, booked or checked in, today. */
+export const isLiveToday = (a: Pick<Appointment, 'date' | 'status'> & Partial<Pick<Appointment, 'mode'>>) =>
+  a.mode !== 'home_visit' &&
+  a.date === hospitalToday() &&
+  (a.status === 'booked' || a.status === 'checked_in');
 
 /**
  * The visit with what the live queue knows since the list was loaded: called in, finished, or

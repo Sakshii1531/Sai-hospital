@@ -85,10 +85,17 @@ export function FollowUpRulesCard({ settings }: { settings: SiteSettings }) {
                 key={c.value}
                 className={cn(
                   'flex cursor-pointer items-start gap-2.5 rounded-lg border px-3.5 py-3',
-                  charge === c.value ? 'border-brand-600 bg-brand-50' : 'border-slate-200 hover:border-slate-300',
+                  charge === c.value
+                    ? 'border-brand-600 bg-brand-50'
+                    : 'border-slate-200 hover:border-slate-300',
                 )}
               >
-                <input type="radio" value={c.value} className="mt-0.5 size-4 accent-brand-600" {...register('followUpCharge')} />
+                <input
+                  type="radio"
+                  value={c.value}
+                  className="mt-0.5 size-4 accent-brand-600"
+                  {...register('followUpCharge')}
+                />
                 <span>
                   <span className="block text-sm font-medium text-slate-900">{c.label}</span>
                   <span className="block text-xs text-slate-500">{c.text}</span>

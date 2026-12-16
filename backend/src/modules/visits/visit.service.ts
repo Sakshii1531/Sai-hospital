@@ -318,7 +318,8 @@ export const visitService = {
         const a = visits.get(r.appointmentId.toString());
         // Until the visit is over it is the doctor's draft.
         if (a?.status !== 'completed') return [];
-        const load = () => Promise.resolve({ ...toPrescriptionDto(a, r)!, mode: 'in_person' as const });
+        const mode = a.mode === 'home_visit' ? ('home_visit' as const) : ('in_person' as const);
+        const load = () => Promise.resolve({ ...toPrescriptionDto(a, r)!, mode });
         return [{ issuedAt: r.prescription!.issuedAt, load }];
       }),
     ].sort((x, y) => y.issuedAt.getTime() - x.issuedAt.getTime());

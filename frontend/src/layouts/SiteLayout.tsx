@@ -12,7 +12,7 @@ import { NotificationsBell } from '@/features/inbox';
 import { useDepartments } from '@/features/departments';
 import { usePublicFaqs } from '@/features/faqs';
 import { NewsletterForm } from '@/features/newsletter';
-import { useContacts, useSiteName, useSiteSettings } from '@/features/settings';
+import { BrandMark, useContacts, useSiteLogo, useSiteName, useSiteSettings } from '@/features/settings';
 import { ContactBar } from '@/features/support';
 import { useDismiss } from '@/hooks/use-dismiss';
 import { useIsDesktop } from '@/hooks/use-media-query';
@@ -40,19 +40,25 @@ export function ContainedPage() {
 
 export function Logo({ light = false }: { light?: boolean }) {
   const siteName = useSiteName();
+  const logo = useSiteLogo();
   return (
-    <Link to="/" className="flex items-center gap-2.5" aria-label={`${siteName} home`}>
-      <span
+    <Link to="/" className="flex items-center gap-2.5 overflow-hidden" aria-label={`${siteName} home`}>
+      <BrandMark
         className={cn(
           'flex size-8 items-center justify-center rounded-lg text-sm font-bold',
           light ? 'bg-white text-brand-700' : 'bg-brand-600 text-white',
         )}
-      >
-        {siteName.charAt(0)}
-      </span>
-      <span className={cn('text-base font-semibold tracking-tight', light ? 'text-white' : 'text-slate-900')}>
-        {siteName}
-      </span>
+        logoClassName="h-16 max-w-80 origin-left scale-125 object-left"
+        onDark={light}
+      />
+      {/* The logo carries the name. */}
+      {!logo && (
+        <span
+          className={cn('text-base font-semibold tracking-tight', light ? 'text-white' : 'text-slate-900')}
+        >
+          {siteName}
+        </span>
+      )}
     </Link>
   );
 }
@@ -106,7 +112,7 @@ function SiteHeader() {
   return (
     <header className="pointer-events-none sticky top-0 z-30 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-2">
       <Container>
-        <div className="pointer-events-auto flex h-13 items-center gap-6 rounded-full border border-slate-200/80 bg-white/85 pr-2 pl-2.5 shadow-lg shadow-slate-900/5 ring-1 ring-white/60 backdrop-blur-md">
+        <div className="pointer-events-auto flex h-13 items-center gap-4 rounded-full border border-slate-200/80 bg-white/85 pr-2 pl-2.5 shadow-lg shadow-slate-900/5 ring-1 ring-white/60 backdrop-blur-md">
           <div className="flex items-center gap-2">
             {/* Back arrow at the left of the navbar on every page except Home. */}
             {!isHome && (
@@ -117,7 +123,7 @@ function SiteHeader() {
             )}
             <Logo />
           </div>
-          <nav aria-label="Main" className="flex flex-1 items-center justify-center gap-1">
+          <nav aria-label="Main" className="flex flex-1 items-center justify-start gap-1">
             {siteNav.map((item) => (
               <NavLink key={item.to} to={item.to} end={item.to === '/'} className={navLinkClass}>
                 {item.label}

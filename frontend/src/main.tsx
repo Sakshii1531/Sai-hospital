@@ -7,11 +7,14 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { RouterProvider } from 'react-router/dom';
 
+import { restoreBrandTheme } from '@/lib/brand-theme';
 import { registerServiceWorker } from '@/lib/pwa';
 
 import { AppProviders } from './app/providers';
 import { router } from './app/router';
 
+// The hospital's colour from the last visit, before the first paint (settings arrive later).
+restoreBrandTheme();
 registerServiceWorker();
 
 createRoot(document.getElementById('root')!).render(

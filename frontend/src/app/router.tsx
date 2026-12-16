@@ -292,6 +292,20 @@ export const router = createBrowserRouter([
                     }),
                   },
                   {
+                    path: '/my-home-visits',
+                    lazy: async () => ({
+                      Component: (await import('@/features/home-visits/pages/MyHomeVisitsPage'))
+                        .MyHomeVisitsPage,
+                    }),
+                  },
+                  {
+                    path: '/my-home-visits/:id',
+                    lazy: async () => ({
+                      Component: (await import('@/features/home-visits/pages/HomeVisitDetailPage'))
+                        .HomeVisitDetailPage,
+                    }),
+                  },
+                  {
                     path: '/my-consultations',
                     lazy: async () => ({
                       Component: (await import('@/features/teleconsult/pages/MyConsultationsPage'))
@@ -316,14 +330,16 @@ export const router = createBrowserRouter([
                     // After booking a doctor: add lab tests to the same bill?
                     path: '/book-appointment/:appointmentId/tests',
                     lazy: async () => ({
-                      Component: (await import('@/features/combined-booking/pages/AddTestsPage')).AddTestsPage,
+                      Component: (await import('@/features/combined-booking/pages/AddTestsPage'))
+                        .AddTestsPage,
                     }),
                   },
                   {
                     // After ordering lab tests: book a doctor on the same bill?
                     path: '/order-tests/:orderId/doctor',
                     lazy: async () => ({
-                      Component: (await import('@/features/combined-booking/pages/AddDoctorPage')).AddDoctorPage,
+                      Component: (await import('@/features/combined-booking/pages/AddDoctorPage'))
+                        .AddDoctorPage,
                     }),
                   },
                   {
@@ -418,6 +434,27 @@ export const router = createBrowserRouter([
                     }),
                   },
                   {
+                    path: '/admin/home-visits',
+                    lazy: async () => ({
+                      Component: (await import('@/features/home-visits/pages/admin/HomeVisitsQueuePage'))
+                        .HomeVisitsQueuePage,
+                    }),
+                  },
+                  {
+                    path: '/admin/home-visits/settings',
+                    lazy: async () => ({
+                      Component: (await import('@/features/home-visits/pages/admin/HomeVisitSettingsPage'))
+                        .HomeVisitSettingsPage,
+                    }),
+                  },
+                  {
+                    path: '/admin/home-visits/:id',
+                    lazy: async () => ({
+                      Component: (await import('@/features/home-visits/pages/admin/AdminHomeVisitPage'))
+                        .AdminHomeVisitPage,
+                    }),
+                  },
+                  {
                     path: '/admin/consultations',
                     lazy: async () => ({
                       Component: (await import('@/features/teleconsult/pages/admin/AdminConsultationsPage'))
@@ -470,7 +507,8 @@ export const router = createBrowserRouter([
                   {
                     path: '/admin/departments',
                     lazy: async () => ({
-                      Component: (await import('@/features/departments/pages/DepartmentsPage')).DepartmentsPage,
+                      Component: (await import('@/features/departments/pages/DepartmentsPage'))
+                        .DepartmentsPage,
                     }),
                   },
                   {
@@ -482,7 +520,8 @@ export const router = createBrowserRouter([
                   {
                     path: '/admin/diagnostics',
                     lazy: async () => ({
-                      Component: (await import('@/features/diagnostics/pages/DiagnosticsPage')).DiagnosticsPage,
+                      Component: (await import('@/features/diagnostics/pages/DiagnosticsPage'))
+                        .DiagnosticsPage,
                     }),
                   },
                   {
@@ -525,40 +564,46 @@ export const router = createBrowserRouter([
                   {
                     path: '/admin/home-collections',
                     lazy: async () => ({
-                      Component: (await import('@/features/home-collection/pages/admin/HomeCollectionsAdminPage'))
-                        .HomeCollectionsAdminPage,
+                      Component: (
+                        await import('@/features/home-collection/pages/admin/HomeCollectionsAdminPage')
+                      ).HomeCollectionsAdminPage,
                     }),
                   },
                   {
                     path: '/admin/home-collections/technicians',
                     lazy: async () => ({
-                      Component: (await import('@/features/home-collection/pages/admin/TechniciansPage')).TechniciansPage,
+                      Component: (await import('@/features/home-collection/pages/admin/TechniciansPage'))
+                        .TechniciansPage,
                     }),
                   },
                   {
                     path: '/admin/home-collections/refunds',
                     lazy: async () => ({
-                      Component: (await import('@/features/home-collection/pages/admin/RefundsPage')).RefundsPage,
+                      Component: (await import('@/features/home-collection/pages/admin/RefundsPage'))
+                        .RefundsPage,
                     }),
                   },
                   {
                     path: '/admin/home-collections/settings',
                     lazy: async () => ({
-                      Component: (await import('@/features/home-collection/pages/admin/HomeCollectionSettingsPage'))
-                        .HomeCollectionSettingsPage,
+                      Component: (
+                        await import('@/features/home-collection/pages/admin/HomeCollectionSettingsPage')
+                      ).HomeCollectionSettingsPage,
                     }),
                   },
                   {
                     path: '/admin/home-collections/:id',
                     lazy: async () => ({
-                      Component: (await import('@/features/home-collection/pages/admin/AdminBookingDetailPage'))
-                        .AdminBookingDetailPage,
+                      Component: (
+                        await import('@/features/home-collection/pages/admin/AdminBookingDetailPage')
+                      ).AdminBookingDetailPage,
                     }),
                   },
                   {
                     path: '/admin/home-collections/samples',
                     lazy: async () => ({
-                      Component: (await import('@/features/home-collection/pages/admin/SamplesPage')).SamplesPage,
+                      Component: (await import('@/features/home-collection/pages/admin/SamplesPage'))
+                        .SamplesPage,
                     }),
                   },
                   {
@@ -577,7 +622,8 @@ export const router = createBrowserRouter([
                   {
                     path: '/admin/newsletter',
                     lazy: async () => ({
-                      Component: (await import('@/features/newsletter/pages/SubscribersPage')).SubscribersPage,
+                      Component: (await import('@/features/newsletter/pages/SubscribersPage'))
+                        .SubscribersPage,
                     }),
                   },
                   {
@@ -641,7 +687,6 @@ export const router = createBrowserRouter([
           },
         ],
       },
-
     ],
   },
 ]);

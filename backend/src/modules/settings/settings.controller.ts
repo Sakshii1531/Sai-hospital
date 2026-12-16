@@ -21,6 +21,8 @@ export const settingsController = {
   async update(req: Request, res: Response) {
     sendSuccess(res, await settingsService.update(req.body as UpdateSettingsInput));
   },
+  setLogo: imageHandler('logo', 'set'),
+  removeLogo: imageHandler('logo', 'remove'),
   setHeroImage: imageHandler('heroImage', 'set'),
   removeHeroImage: imageHandler('heroImage', 'remove'),
   setFaqImage: imageHandler('faqImage', 'set'),

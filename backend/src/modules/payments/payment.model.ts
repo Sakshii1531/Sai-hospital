@@ -4,7 +4,14 @@ import { Schema, model, type Types } from 'mongoose';
  * What a payment is for. Each purpose registers a payable handler (see payables.ts).
  * `combined`: one bill for a doctor visit and lab tests booked together (see payment.bills.ts).
  */
-export const PAYMENT_PURPOSES = ['appointment', 'membership', 'lab_order', 'home_collection', 'combined'] as const;
+export const PAYMENT_PURPOSES = [
+  'appointment',
+  'membership',
+  'lab_order',
+  'home_collection',
+  'home_visit',
+  'combined',
+] as const;
 export type PaymentPurpose = (typeof PAYMENT_PURPOSES)[number];
 
 /** What a combined bill may hold. Home visits are booked and paid on their own. */
@@ -159,7 +166,10 @@ interface InvoiceCounter {
   _id: string;
   seq: number;
 }
-const invoiceCounterSchema = new Schema<InvoiceCounter>({ _id: { type: String }, seq: { type: Number, default: 0 } });
+const invoiceCounterSchema = new Schema<InvoiceCounter>({
+  _id: { type: String },
+  seq: { type: Number, default: 0 },
+});
 export const InvoiceCounterModel = model<InvoiceCounter>('InvoiceCounter', invoiceCounterSchema);
 
 /**

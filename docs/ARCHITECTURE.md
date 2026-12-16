@@ -53,6 +53,7 @@ backend/src/
     ├── visits/           # finishing a visit, prescription, follow-up, medical history for the visit's doctor
     ├── lab-orders/       # diagnostic orders, status, report files (/diagnostics/orders)
     ├── home-collection/  # home sample collection: areas, slots, bookings, technicians, samples, lab reports, refunds
+    ├── home-visits/      # a doctor's visit at home: coverage, home-visit times, dispatch status, code, fees, refunds
     ├── inbox/            # in-app notifications + email/SMS/WhatsApp delivery log
     ├── payments/         # Razorpay + counter payments, receipts, refunds, revenue
     ├── files/            # signed download links for locally stored files
@@ -154,7 +155,7 @@ maps `ZodError` → 422, Mongo duplicate key → 409, cast errors / malformed JS
     or see another doctor's list. `appointments.manage` is the wider, hospital-wide right.
   - `POST /auth/admin/login` is the admin console's sign-in: it refuses patient accounts.
   - The admin panel shows only the sidebar items whose `permission` the session has (`layouts/navigation.ts`)
-    and `AdminPermissionGate` shows *Access denied* for any page under an item the role lacks.
+    and `AdminPermissionGate` shows _Access denied_ for any page under an item the role lacks.
 
 ### Background jobs
 
@@ -260,6 +261,57 @@ A booked time is never pushed forward for someone who isn't there, so later pati
 - **Report ready**: the first report upload moves the order to report_ready and notifies the patient (in-app, push,
   email) with a link to `/my-reports?order=<id>` (or the combined booking). The invoice is the order's payment
   receipt (`GET /payments/mine?referenceId=`).
+
+### Doctor home visits
+
+A third way to see a doctor, beside the clinic and video. A home visit is an `Appointment` with
+`mode: 'home_visit'` (it holds the doctor's time, the consultation price and, once the doctor is in, the visit
+itself) plus a `HomeVisit` record (`modules/home-visits`) with the address, symptoms, dispatch status, code and
+money. So the prescription, its 24-hour edit window, the lab-test booking from it, the follow-up price and the
+"visit completed" message are the clinic visit's own (`/visits/:appointmentId`), unchanged.
+
+- **Kept apart from the clinic**: `CLINIC_ONLY` (`appointment.model.ts`) is what the front desk, the live queue,
+  the grace rule and the patient's clinic list use, so home visits never appear there; clinic actions (check in,
+  call, counter payment, reschedule) refuse them. They have their own queue: `GET /home-visits` (staff with
+  `home_visits.view`, or a doctor's own with `teleconsult.conduct`).
+- **Who offers them**: doctors the admin enables (`offersHomeVisit`), in their own `homeVisitSchedule`, which may
+  never overlap their OPD hours (refused on save).
+- **Where**: `GET /home-visits/serviceability`. An address is served by a branch through its PIN code (Settings →
+  areas) or, when the patient shares their location, by distance (a radius around the branch's map point). The
+  doctor's branch must serve it; otherwise the patient is told which branch does, or offered a hospital or video
+  visit.
+- **Times** (`computeHomeSlots`): one every visit + travel buffer within the home-visit hours; a time is open when
+  the visit and its travel either side are clear of the clinic hours and of anything booked, after the minimum
+  notice. Clinic slots likewise avoid a booked home visit and its travel (`homeVisitBlocks`). The unique slot
+  index still stops double booking.
+- **Money**: prepaid online only (purpose `home_visit`, held `PREPAY_HOLD_MINUTES`): the consultation (follow-up and
+  membership prices apply) plus the home-visit fee: the doctor's own, else the area's, else the default. The invoice
+  shows both lines. The payable's `worth` is the total, or once called off the one fee kept, so `refunds.excess`
+  gives back the rest.
+- **Status**: pending_payment → booked (4-digit code, patient only) → confirmed (staff, with a route note) →
+  on_the_way → reached (the doctor enters the patient's code at the door; 5 tries; staff may override with a
+  reason; the appointment is checked in) → completed (marked done with the prescription). Or missed / cancelled /
+  expired.
+- **Fair fees** (`home-visit.policy.ts`, one fee at most): the hospital's side (doctor can't come, schedule change,
+  visit not recorded `autoMissAfterMinutes` after its time) is never charged: a free new time or a full refund,
+  the home-visit fee included. Patient not home (or cancelling with the doctor on the way): the missed-visit fee;
+  the rest stays as credit for a new time until `validityDays` after, and cancelling later keeps that same fee
+  only (`missedFeeOwed`). Cancelling inside `freeCancellationHours`: the late-cancellation fee. The patient sees
+  the exact refund and fee (`terms`) before confirming.
+- **Validity**: a missed visit is reminded the day after and on its last valid day (daytime), then expires with the
+  rest refunded. The worker runs `homeVisitService.sweep` every minute; reads apply the same rules.
+- **With a home sample collection**: linked by id only (`homeCollectionBookingId`); each keeps its own status, so a
+  delay or cancellation of one never touches the other.
+
+### Live updates
+
+`GET /live` (`api/live.ts`, `infra/live.ts`) is a Server-Sent Events stream per signed-in user. When something of
+theirs changes, the server sends `invalidate` with the TanStack Query keys to refetch (never the data itself, so every
+read still goes through its own permission checks). The frontend (`lib/live-updates.ts`) reads it with `fetch` (the
+access token goes in the header) and reconnects with backoff; polling stays as the fallback. Publishers:
+`live.publish(userIds, keys)`: home-visit status changes (patient and doctor) and new in-app notifications. With
+Redis it fans out over pub/sub, so changes made by any API process or the worker reach every open stream; without
+Redis only the same process's streams are told.
 
 ### API versioning
 

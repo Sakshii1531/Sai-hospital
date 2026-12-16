@@ -24,9 +24,16 @@ export const APPOINTMENT_STATUSES = [
 ] as const;
 export type AppointmentStatus = (typeof APPOINTMENT_STATUSES)[number];
 
-/** in_person: a clinic visit (front desk, live queue). video: an online video consultation. */
-export const APPOINTMENT_MODES = ['in_person', 'video'] as const;
+/**
+ * in_person: a clinic visit (front desk, live queue). video: an online video consultation.
+ * home_visit: the doctor goes to the patient's home (the home-visits module runs it: its own time
+ * windows, dispatch status and payment; never in the front desk or the live queue).
+ */
+export const APPOINTMENT_MODES = ['in_person', 'video', 'home_visit'] as const;
 export type AppointmentMode = (typeof APPOINTMENT_MODES)[number];
+
+/** Clinic visits only: what the front desk, the live queue and the grace rule work on. Older visits have no mode. */
+export const CLINIC_ONLY = { $nin: ['video', 'home_visit'] } as const;
 
 /** Why a video booking was cancelled when its payment hold ran out (a late payment may revive it). */
 export const HOLD_EXPIRED_REASON = 'Payment not completed in time';
@@ -46,6 +53,11 @@ export interface Appointment {
   /** Booked together with lab tests (see the bookings module). */
   combinedBookingId?: Types.ObjectId;
   mode: AppointmentMode;
+  /**
+   * Home visits: travel time before and after the visit, during which the doctor can't be
+   * booked at the clinic (or at another home).
+   */
+  travelMinutes?: number;
   /** pending_payment only: when the held slot is released if the payment hasn't come in. */
   holdExpiresAt?: Date;
   /** Hospital-local calendar date ("2026-12-09"), for daily queues and tokens. */
@@ -117,6 +129,7 @@ const appointmentSchema = new Schema<Appointment>(
     departmentId: { type: Schema.Types.ObjectId, ref: 'Department', required: true },
     combinedBookingId: { type: Schema.Types.ObjectId, ref: 'CombinedBooking' },
     mode: { type: String, enum: APPOINTMENT_MODES, default: 'in_person' },
+    travelMinutes: { type: Number, min: 0 },
     holdExpiresAt: { type: Date },
     date: { type: String, required: true },
     startsAt: { type: Date, required: true },

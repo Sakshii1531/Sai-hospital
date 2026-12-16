@@ -1,4 +1,4 @@
-import { Building2, ChevronRight, FileText, Video } from 'lucide-react';
+import { BriefcaseMedical, Building2, ChevronRight, FileText, Video } from 'lucide-react';
 import { Link } from 'react-router';
 
 import { Pagination } from '@/components/data';
@@ -33,7 +33,8 @@ export function PrescriptionList() {
         <div className="space-y-3">
           <ul className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white">
             {items.map((p) => {
-              const Mode = p.mode === 'video' ? Video : Building2;
+              const Mode =
+                p.mode === 'video' ? Video : p.mode === 'home_visit' ? BriefcaseMedical : Building2;
               return (
                 <li key={p.id}>
                   <Link to={pathOf(p)} className="flex items-center gap-3.5 px-4 py-3.5 hover:bg-slate-50">
@@ -49,8 +50,12 @@ export function PrescriptionList() {
                       </p>
                       <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-slate-500">
                         <Mode className="size-3.5 shrink-0" aria-hidden="true" />
-                        {p.mode === 'video' ? 'Video consultation' : p.branch.name} ·{' '}
-                        {count(p.medicines.length, 'medicine')} · {count(p.tests.length, 'test')}
+                        {p.mode === 'video'
+                          ? 'Video consultation'
+                          : p.mode === 'home_visit'
+                            ? `Home visit · ${p.branch.name}`
+                            : p.branch.name}{' '}
+                        · {count(p.medicines.length, 'medicine')} · {count(p.tests.length, 'test')}
                       </p>
                     </div>
                     <ChevronRight className="size-5 shrink-0 text-slate-300" aria-hidden="true" />

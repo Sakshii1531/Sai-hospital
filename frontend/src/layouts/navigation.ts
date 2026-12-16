@@ -1,6 +1,7 @@
 import {
   BadgePercent,
   Bell,
+  BriefcaseMedical,
   ClipboardCheck,
   ClipboardList,
   ConciergeBell,
@@ -65,6 +66,8 @@ export interface NavItem {
    */
   doctorOnly?: boolean;
   othersLabel?: string;
+  /** Optional nested subsections under this item (e.g. Home visits → Settings). */
+  children?: NavItem[];
 }
 
 /** Whether a role with these permissions may use the item. */
@@ -83,16 +86,25 @@ export const navForPermissions = (
 ) =>
   nav.flatMap((item) => {
     if (!navItemAllowed(item, permissions)) return [];
-    if (!item.doctorOnly || isDoctor) return [item];
+    const allowedChildren = item.children
+      ? navForPermissions(item.children, permissions, { isDoctor })
+      : undefined;
+    const withChildren = allowedChildren ? { ...item, children: allowedChildren } : item;
+    if (!item.doctorOnly || isDoctor) return [withChildren];
     // Not a doctor: staff who see every appointment open any doctor's day instead.
     return permissions.includes('appointments.view')
-      ? [{ ...item, label: item.othersLabel ?? item.label }]
+      ? [{ ...withChildren, label: item.othersLabel ?? item.label }]
       : [];
   });
 
 /** The nav item for a URL: the longest matching path (so /admin/doctors beats /admin). */
 export function findCurrentItem(nav: NavItem[], pathname: string) {
-  return nav
+  const all = nav.flatMap((item) =>
+    item.children
+      ? [item, ...item.children.map((c) => ({ ...c, section: c.section ?? item.section }))]
+      : [item],
+  );
+  return all
     .filter((item) =>
       item.to === '/' ? pathname === '/' : pathname === item.to || pathname.startsWith(`${item.to}/`),
     )
@@ -106,9 +118,17 @@ export function findCurrentItem(nav: NavItem[], pathname: string) {
 export function filterNav(nav: NavItem[], query: string) {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (words.length === 0) return nav;
-  return nav.filter((item) => {
-    const text = `${item.label} ${item.section ?? ''} ${item.keywords ?? ''}`.toLowerCase();
+  const matches = (item: NavItem, parentSection?: string) => {
+    const text = `${item.label} ${item.section ?? parentSection ?? ''} ${item.keywords ?? ''}`.toLowerCase();
     return words.every((word) => text.includes(word));
+  };
+  return nav.flatMap((item) => {
+    if (matches(item)) return [item];
+    const matchingChildren = item.children?.filter((c) => matches(c, item.section));
+    if (matchingChildren && matchingChildren.length > 0) {
+      return [{ ...item, children: matchingChildren }];
+    }
+    return [];
   });
 }
 
@@ -144,6 +164,7 @@ export const appNav: NavItem[] = [
     section: 'Care',
   },
   { to: '/my-consultations', label: 'Video consultations', icon: Video, section: 'Care' },
+  { to: '/my-home-visits', label: 'Doctor home visits', icon: BriefcaseMedical, section: 'Care' },
   {
     to: '/my-reports',
     label: 'Lab orders & reports',
@@ -167,6 +188,7 @@ export const accountNav: NavItem[] = [
   { to: '/my-profile', label: 'My profile', icon: User },
   { to: '/my-appointments', label: 'My appointments', icon: CalendarDays },
   { to: '/my-consultations', label: 'Video consultations', icon: Video },
+  { to: '/my-home-visits', label: 'Doctor home visits', icon: BriefcaseMedical },
   { to: '/my-reports', label: 'My reports', icon: FileText },
   { to: '/my-home-collections', label: 'Home collections', icon: HousePlus },
   { to: '/my-notifications', label: 'Notifications', icon: Bell },
@@ -248,6 +270,24 @@ export const adminNav: NavItem[] = [
     icon: Video,
     section: 'Doctors & OPD',
     keywords: 'online teleconsultation telemedicine video call waiting room prescription refund',
+  },
+  {
+    to: '/admin/home-visits',
+    // Staff who run them, or a doctor's own account that makes them.
+    permission: ['home_visits.view', 'home_visits.manage', 'teleconsult.conduct'],
+    label: 'Home visits',
+    icon: BriefcaseMedical,
+    section: 'Doctors & OPD',
+    keywords: 'house call at home route maps code dispatch on the way',
+    children: [
+      {
+        to: '/admin/home-visits/settings',
+        permission: 'home_visits.manage',
+        label: 'Settings',
+        icon: Settings,
+        keywords: 'home visit settings fee schedule area slots notice',
+      },
+    ],
   },
 
   {

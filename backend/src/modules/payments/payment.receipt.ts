@@ -12,6 +12,7 @@ const PURPOSE_LABEL: Record<PaymentDto['purpose'], string> = {
   membership: 'Membership plan',
   lab_order: 'Lab tests',
   home_collection: 'Lab tests (home sample collection)',
+  home_visit: 'Doctor home visit',
   combined: 'Doctor consultation and lab tests',
 };
 
@@ -34,7 +35,11 @@ function statusLabel(p: PaymentDto) {
   const refunds = p.refunds ?? [];
   if (p.status !== 'paid' || !refunds.length) return STATUS_LABEL[p.status];
   const back = refunds.filter((r) => r.status === 'done').reduce((sum, r) => sum + r.amount, 0);
-  return back >= p.amount ? 'REFUNDED' : back === (p.refundedAmount ?? 0) ? 'PAID · PART REFUNDED' : 'PAID · REFUND DUE';
+  return back >= p.amount
+    ? 'REFUNDED'
+    : back === (p.refundedAmount ?? 0)
+      ? 'PAID · PART REFUNDED'
+      : 'PAID · REFUND DUE';
 }
 
 /** Only paid payments have a receipt. */
@@ -51,8 +56,26 @@ const SHADE = '#eef4f4';
 const BRAND = '#0f766e';
 
 const ONES = [
-  '', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve',
-  'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen',
+  '',
+  'One',
+  'Two',
+  'Three',
+  'Four',
+  'Five',
+  'Six',
+  'Seven',
+  'Eight',
+  'Nine',
+  'Ten',
+  'Eleven',
+  'Twelve',
+  'Thirteen',
+  'Fourteen',
+  'Fifteen',
+  'Sixteen',
+  'Seventeen',
+  'Eighteen',
+  'Nineteen',
 ];
 const TENS = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
 
@@ -116,7 +139,8 @@ export async function invoiceContext(p: PaymentDto): Promise<InvoiceContext> {
   const itemised =
     details &&
     details.items.length > 0 &&
-    details.items.reduce((sum, i) => sum + i.amount, 0) + details.adjustments.reduce((sum, a) => sum + a.amount, 0) ===
+    details.items.reduce((sum, i) => sum + i.amount, 0) +
+      details.adjustments.reduce((sum, a) => sum + a.amount, 0) ===
       p.amount;
 
   return {
@@ -129,7 +153,9 @@ export async function invoiceContext(p: PaymentDto): Promise<InvoiceContext> {
       ...(p.patient.email && { email: p.patient.email }),
     },
     facts: details?.facts ?? [],
-    items: itemised ? details.items : [{ description: PURPOSE_LABEL[p.purpose], detail: p.description, amount: p.amount }],
+    items: itemised
+      ? details.items
+      : [{ description: PURPOSE_LABEL[p.purpose], detail: p.description, amount: p.amount }],
     adjustments: itemised ? details.adjustments : [],
   };
 }
@@ -295,7 +321,10 @@ export function renderReceiptPdf(p: PaymentDto, inv: InvoiceContext): Promise<Bu
     ['Amount paid', money(p.amount)],
     ...(p.refunds?.length
       ? ([
-          ...p.refunds.map((r) => [`${r.status === 'done' ? 'Refunded' : 'To refund'}: ${r.label}`, money(-r.amount)]),
+          ...p.refunds.map((r) => [
+            `${r.status === 'done' ? 'Refunded' : 'To refund'}: ${r.label}`,
+            money(-r.amount),
+          ]),
           ['Net paid', money(p.amount - (p.refundedAmount ?? 0)), true],
         ] as [string, string, boolean?][])
       : ([['Balance due', money(0)]] as [string, string][])),
@@ -357,7 +386,10 @@ export function renderReceiptPdf(p: PaymentDto, inv: InvoiceContext): Promise<Bu
   ].forEach((term, n) =>
     doc.text(`${n + 1}.  ${term}`, left + PAD, doc.y + 3, { width: width / 2 - 2 * PAD }),
   );
-  bold(9).text(`For ${inv.hospitalName}`, middle + PAD, footTop + 8, { width: width / 2 - 2 * PAD, align: 'right' });
+  bold(9).text(`For ${inv.hospitalName}`, middle + PAD, footTop + 8, {
+    width: width / 2 - 2 * PAD,
+    align: 'right',
+  });
   regular(8.5, MUTED).text('Authorised signatory', middle + PAD, frameBottom - 17, {
     width: width / 2 - 2 * PAD,
     align: 'right',
@@ -367,7 +399,11 @@ export function renderReceiptPdf(p: PaymentDto, inv: InvoiceContext): Promise<Bu
   const { count } = doc.bufferedPageRange();
   for (let i = 0; i < count; i++) {
     doc.switchToPage(i);
-    doc.rect(left, MARGIN, width, frameBottom - MARGIN).strokeColor(BORDER).lineWidth(1).stroke();
+    doc
+      .rect(left, MARGIN, width, frameBottom - MARGIN)
+      .strokeColor(BORDER)
+      .lineWidth(1)
+      .stroke();
     regular(8, MUTED)
       .text(p.receiptNo, left, frameBottom + 5, { width, align: 'left' })
       .text(`Page ${i + 1} of ${count}`, left, frameBottom + 5, { width, align: 'right' });

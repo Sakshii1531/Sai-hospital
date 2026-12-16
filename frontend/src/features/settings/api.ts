@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { site } from '@/config/site';
 import { http } from '@/lib/api-client';
 import { invalidateEverywhere } from '@/lib/content-sync';
+import { mediaUrl } from '@/lib/media';
 import type { Schemas, SiteSettings } from '@/types/api';
 
 const settingsKey = ['settings'] as const;
@@ -22,8 +23,11 @@ export const HERO_IMAGE_MAX_MB = 5;
 export const HERO_IMAGE_SOURCE_MAX_MB = 20;
 export const HERO_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
-/** Upload or replace (file) or remove (null) a website picture: home banner or FAQ section. */
-export function useSetSiteImage(slot: 'hero-image' | 'faq-image') {
+/** Largest logo the server accepts. */
+export const LOGO_MAX_MB = 2;
+
+/** Upload or replace (file) or remove (null) a picture: the logo, the home banner or the FAQ section's. */
+export function useSetSiteImage(slot: 'logo' | 'hero-image' | 'faq-image') {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (file: File | null) => {
@@ -40,6 +44,11 @@ export function useSetSiteImage(slot: 'hero-image' | 'faq-image') {
 }
 
 export const useSetHeroImage = () => useSetSiteImage('hero-image');
+
+/** The hospital's logo from Admin › Settings (a full URL), or undefined: the name's first letter is shown. */
+export function useSiteLogo() {
+  return mediaUrl(useSiteSettings().data?.logoUrl);
+}
 
 /** The hospital's name from Admin › Settings, or the built-in one until settings load. */
 export function useSiteName() {

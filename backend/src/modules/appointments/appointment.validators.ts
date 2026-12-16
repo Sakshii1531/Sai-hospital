@@ -16,7 +16,7 @@ export const AppointmentSchema = z.object({
   doctor: nameRefSchema,
   branch: nameRefSchema,
   department: nameRefSchema,
-  /** in_person: clinic visit · video: online video consultation. */
+  /** in_person: clinic visit · video: online video consultation · home_visit: the doctor visits the patient's home. */
   mode: z.enum(APPOINTMENT_MODES),
   /** pending_payment only: when the held slot is released if the payment hasn't come in. */
   holdExpiresAt: z.string().optional(),

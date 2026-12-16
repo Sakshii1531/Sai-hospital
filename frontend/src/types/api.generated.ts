@@ -2231,6 +2231,7 @@ export interface paths {
                     search?: string;
                     isActive?: string;
                     offersVideo?: string;
+                    offersHomeVisit?: string;
                 };
                 header?: never;
                 path?: never;
@@ -3891,7 +3892,7 @@ export interface paths {
                     date?: string;
                     status?: "pending_payment" | "booked" | "checked_in" | "completed" | "cancelled" | "missed" | "expired" | "no_show";
                     paymentStatus?: "unpaid" | "paid" | "waived" | "refunded";
-                    mode?: "in_person" | "video";
+                    mode?: "in_person" | "video" | "home_visit";
                 };
                 header?: never;
                 path?: never;
@@ -7408,6 +7409,1308 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/home-visits/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Home-visit rules and fees patients see before booking */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["HomeVisitConfig"];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/home-visits/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Home-visit settings: areas (PIN code → branch, fee), radius per branch, fees and rules */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["HomeVisitSettings"];
+                        };
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change the home-visit settings (lists are replaced whole) */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["UpdateHomeVisitSettingsRequest"];
+                };
+            };
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["HomeVisitSettings"];
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/home-visits/serviceability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether doctors visit this address, from which branch, or what to book instead */
+        get: {
+            parameters: {
+                query: {
+                    pincode: string;
+                    latitude?: number | null;
+                    longitude?: number | null;
+                    doctorId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["HomeVisitServiceability"];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/home-visits/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A doctor's home-visit times on a date (own hours, travel buffers and notice applied) */
+        get: {
+            parameters: {
+                query: {
+                    doctorId: string;
+                    date: string;
+                    visitId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["HomeAvailability"];
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/home-visits/quote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The price of a home visit: consultation and home-visit fee, with the cancellation fees */
+        get: {
+            parameters: {
+                query: {
+                    doctorId: string;
+                    date: string;
+                    pincode: string;
+                    latitude?: number | null;
+                    longitude?: number | null;
+                    familyMemberId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["HomeQuote"];
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/home-visits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The Home visits queue (staff: all; a doctor: their own) */
+        get: {
+            parameters: {
+                query?: {
+                    page?: number;
+                    limit?: number;
+                    date?: string;
+                    status?: "pending_payment" | "booked" | "confirmed" | "on_the_way" | "reached" | "completed" | "missed" | "cancelled" | "expired";
+                    view?: "open" | "all";
+                    doctorId?: string;
+                    branchId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["HomeVisit"][];
+                            meta: components["schemas"]["PaginationMeta"];
+                        };
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Book a home visit (held until paid online; purpose home_visit) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["BookHomeVisitRequest"];
+                };
+            };
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["HomeVisit"];
+                        };
+                    };
+                };
+                /** @description Success */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["HomeVisit"];
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/home-visits/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The patient's home visits */
+        get: {
+            parameters: {
+                query?: {
+                    page?: number;
+                    limit?: number;
+                    scope?: "upcoming" | "past";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["HomeVisit"][];
+                            meta: components["schemas"]["PaginationMeta"];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/home-visits/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A home visit (patient: own, with its code and terms; its doctor; staff) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["HomeVisit"];
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/home-visits/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel (patient: one fee at most, shown first; staff: full refund) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["CancelHomeVisitRequest"];
+                };
+            };
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["HomeVisit"];
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/home-visits/{id}/reschedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Move to another home-visit time (free after a miss) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["RescheduleHomeVisitRequest"];
+                };
+            };
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["HomeVisit"];
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/home-visits/{id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Staff: confirm the visit and the route */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["ConfirmHomeVisitRequest"];
+                };
+            };
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["HomeVisit"];
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/home-visits/{id}/on-the-way": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The doctor left for the home */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["HomeVisit"];
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/home-visits/{id}/reached": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The doctor is at the door and checked the patient's 4-digit code */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["HomeVisitReachedRequest"];
+                };
+            };
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["HomeVisit"];
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/home-visits/{id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark done (the prescription is written on the visit, as for a clinic visit) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["HomeVisit"];
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/home-visits/{id}/missed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Did not happen: on the patient's side (not home) or the hospital's */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["HomeVisitMissedRequest"];
+                };
+            };
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["HomeVisit"];
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/home-visits/{id}/home-collection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Keep a home sample collection alongside this visit (each keeps its own status) */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["LinkHomeCollectionRequest"];
+                };
+            };
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["HomeVisit"];
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /** Stop keeping the home sample collection alongside this visit */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["HomeVisit"];
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Event stream (text/event-stream) of the signed-in user's changes: `invalidate` events with the query keys to refetch */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description An open event stream */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/event-stream": string;
+                    };
+                };
+                /** @description Not authenticated */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/visits/prescriptions/mine": {
         parameters: {
             query?: never;
@@ -8672,7 +9975,7 @@ export interface paths {
         get: {
             parameters: {
                 query: {
-                    purpose: "appointment" | "membership" | "lab_order" | "home_collection" | "combined";
+                    purpose: "appointment" | "membership" | "lab_order" | "home_collection" | "home_visit" | "combined";
                     referenceId: string;
                 };
                 header?: never;
@@ -8831,7 +10134,7 @@ export interface paths {
         get: {
             parameters: {
                 query: {
-                    purpose: "appointment" | "membership" | "lab_order" | "home_collection" | "combined";
+                    purpose: "appointment" | "membership" | "lab_order" | "home_collection" | "home_visit" | "combined";
                     referenceId: string;
                 };
                 header?: never;
@@ -9317,7 +10620,7 @@ export interface paths {
                     limit?: number;
                     patientId?: string;
                     branchId?: string;
-                    purpose?: "appointment" | "membership" | "lab_order" | "home_collection" | "combined";
+                    purpose?: "appointment" | "membership" | "lab_order" | "home_collection" | "home_visit" | "combined";
                     method?: "online" | "cash" | "card" | "upi";
                     status?: "pending" | "paid" | "failed" | "refund_due";
                     refunds?: "open";
@@ -9561,6 +10864,122 @@ export interface paths {
                 };
             };
         };
+        trace?: never;
+    };
+    "/settings/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Upload or replace the hospital's logo: JPG, PNG or WebP, up to 2 MB (admin) */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "multipart/form-data": {
+                        /** Format: binary */
+                        image: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["SiteSettings"];
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not authenticated */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /** Remove the hospital's logo (admin) */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["SiteSettings"];
+                        };
+                    };
+                };
+                /** @description Not authenticated */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/settings/hero-image": {
@@ -17611,7 +19030,7 @@ export interface components {
                     name: string;
                     isSuperAdmin: boolean;
                 } | null;
-                permissions: ("dashboard.view" | "front_desk.use" | "appointments.view" | "appointments.manage" | "teleconsult.view" | "teleconsult.manage" | "teleconsult.conduct" | "lab_orders.view" | "lab_orders.manage" | "home_collection.view" | "home_collection.manage" | "diagnostics.manage" | "patients.view" | "memberships.view" | "memberships.manage" | "doctors.manage" | "payments.view" | "payments.manage" | "reports.view" | "support.manage" | "content.manage" | "users.view" | "users.manage" | "roles.manage" | "settings.manage")[];
+                permissions: ("dashboard.view" | "front_desk.use" | "appointments.view" | "appointments.manage" | "teleconsult.view" | "teleconsult.manage" | "teleconsult.conduct" | "home_visits.view" | "home_visits.manage" | "lab_orders.view" | "lab_orders.manage" | "home_collection.view" | "home_collection.manage" | "diagnostics.manage" | "patients.view" | "memberships.view" | "memberships.manage" | "doctors.manage" | "payments.view" | "payments.manage" | "reports.view" | "support.manage" | "content.manage" | "users.view" | "users.manage" | "roles.manage" | "settings.manage")[];
             };
             accessToken: string;
         };
@@ -17663,7 +19082,7 @@ export interface components {
                     name: string;
                     isSuperAdmin: boolean;
                 } | null;
-                permissions: ("dashboard.view" | "front_desk.use" | "appointments.view" | "appointments.manage" | "teleconsult.view" | "teleconsult.manage" | "teleconsult.conduct" | "lab_orders.view" | "lab_orders.manage" | "home_collection.view" | "home_collection.manage" | "diagnostics.manage" | "patients.view" | "memberships.view" | "memberships.manage" | "doctors.manage" | "payments.view" | "payments.manage" | "reports.view" | "support.manage" | "content.manage" | "users.view" | "users.manage" | "roles.manage" | "settings.manage")[];
+                permissions: ("dashboard.view" | "front_desk.use" | "appointments.view" | "appointments.manage" | "teleconsult.view" | "teleconsult.manage" | "teleconsult.conduct" | "home_visits.view" | "home_visits.manage" | "lab_orders.view" | "lab_orders.manage" | "home_collection.view" | "home_collection.manage" | "diagnostics.manage" | "patients.view" | "memberships.view" | "memberships.manage" | "doctors.manage" | "payments.view" | "payments.manage" | "reports.view" | "support.manage" | "content.manage" | "users.view" | "users.manage" | "roles.manage" | "settings.manage")[];
             };
             accessToken: string;
             /** @enum {string} */
@@ -17728,20 +19147,20 @@ export interface components {
             emergencyContactPhone?: string | "";
         };
         /** @enum {string} */
-        Permission: "dashboard.view" | "front_desk.use" | "appointments.view" | "appointments.manage" | "teleconsult.view" | "teleconsult.manage" | "teleconsult.conduct" | "lab_orders.view" | "lab_orders.manage" | "home_collection.view" | "home_collection.manage" | "diagnostics.manage" | "patients.view" | "memberships.view" | "memberships.manage" | "doctors.manage" | "payments.view" | "payments.manage" | "reports.view" | "support.manage" | "content.manage" | "users.view" | "users.manage" | "roles.manage" | "settings.manage";
+        Permission: "dashboard.view" | "front_desk.use" | "appointments.view" | "appointments.manage" | "teleconsult.view" | "teleconsult.manage" | "teleconsult.conduct" | "home_visits.view" | "home_visits.manage" | "lab_orders.view" | "lab_orders.manage" | "home_collection.view" | "home_collection.manage" | "diagnostics.manage" | "patients.view" | "memberships.view" | "memberships.manage" | "doctors.manage" | "payments.view" | "payments.manage" | "reports.view" | "support.manage" | "content.manage" | "users.view" | "users.manage" | "roles.manage" | "settings.manage";
         Access: {
             role: {
                 id: string;
                 name: string;
                 isSuperAdmin: boolean;
             } | null;
-            permissions: ("dashboard.view" | "front_desk.use" | "appointments.view" | "appointments.manage" | "teleconsult.view" | "teleconsult.manage" | "teleconsult.conduct" | "lab_orders.view" | "lab_orders.manage" | "home_collection.view" | "home_collection.manage" | "diagnostics.manage" | "patients.view" | "memberships.view" | "memberships.manage" | "doctors.manage" | "payments.view" | "payments.manage" | "reports.view" | "support.manage" | "content.manage" | "users.view" | "users.manage" | "roles.manage" | "settings.manage")[];
+            permissions: ("dashboard.view" | "front_desk.use" | "appointments.view" | "appointments.manage" | "teleconsult.view" | "teleconsult.manage" | "teleconsult.conduct" | "home_visits.view" | "home_visits.manage" | "lab_orders.view" | "lab_orders.manage" | "home_collection.view" | "home_collection.manage" | "diagnostics.manage" | "patients.view" | "memberships.view" | "memberships.manage" | "doctors.manage" | "payments.view" | "payments.manage" | "reports.view" | "support.manage" | "content.manage" | "users.view" | "users.manage" | "roles.manage" | "settings.manage")[];
         };
         Role: {
             id: string;
             name: string;
             description?: string;
-            permissions: ("dashboard.view" | "front_desk.use" | "appointments.view" | "appointments.manage" | "teleconsult.view" | "teleconsult.manage" | "teleconsult.conduct" | "lab_orders.view" | "lab_orders.manage" | "home_collection.view" | "home_collection.manage" | "diagnostics.manage" | "patients.view" | "memberships.view" | "memberships.manage" | "doctors.manage" | "payments.view" | "payments.manage" | "reports.view" | "support.manage" | "content.manage" | "users.view" | "users.manage" | "roles.manage" | "settings.manage")[];
+            permissions: ("dashboard.view" | "front_desk.use" | "appointments.view" | "appointments.manage" | "teleconsult.view" | "teleconsult.manage" | "teleconsult.conduct" | "home_visits.view" | "home_visits.manage" | "lab_orders.view" | "lab_orders.manage" | "home_collection.view" | "home_collection.manage" | "diagnostics.manage" | "patients.view" | "memberships.view" | "memberships.manage" | "doctors.manage" | "payments.view" | "payments.manage" | "reports.view" | "support.manage" | "content.manage" | "users.view" | "users.manage" | "roles.manage" | "settings.manage")[];
             isSuperAdmin: boolean;
             userCount: number;
             createdAt: string;
@@ -17752,19 +19171,19 @@ export interface components {
             label: string;
             permissions: {
                 /** @enum {string} */
-                key: "dashboard.view" | "front_desk.use" | "appointments.view" | "appointments.manage" | "teleconsult.view" | "teleconsult.manage" | "teleconsult.conduct" | "lab_orders.view" | "lab_orders.manage" | "home_collection.view" | "home_collection.manage" | "diagnostics.manage" | "patients.view" | "memberships.view" | "memberships.manage" | "doctors.manage" | "payments.view" | "payments.manage" | "reports.view" | "support.manage" | "content.manage" | "users.view" | "users.manage" | "roles.manage" | "settings.manage";
+                key: "dashboard.view" | "front_desk.use" | "appointments.view" | "appointments.manage" | "teleconsult.view" | "teleconsult.manage" | "teleconsult.conduct" | "home_visits.view" | "home_visits.manage" | "lab_orders.view" | "lab_orders.manage" | "home_collection.view" | "home_collection.manage" | "diagnostics.manage" | "patients.view" | "memberships.view" | "memberships.manage" | "doctors.manage" | "payments.view" | "payments.manage" | "reports.view" | "support.manage" | "content.manage" | "users.view" | "users.manage" | "roles.manage" | "settings.manage";
                 label: string;
             }[];
         }[];
         CreateRoleRequest: {
             name: string;
             description?: string | "";
-            permissions: ("dashboard.view" | "front_desk.use" | "appointments.view" | "appointments.manage" | "teleconsult.view" | "teleconsult.manage" | "teleconsult.conduct" | "lab_orders.view" | "lab_orders.manage" | "home_collection.view" | "home_collection.manage" | "diagnostics.manage" | "patients.view" | "memberships.view" | "memberships.manage" | "doctors.manage" | "payments.view" | "payments.manage" | "reports.view" | "support.manage" | "content.manage" | "users.view" | "users.manage" | "roles.manage" | "settings.manage")[];
+            permissions: ("dashboard.view" | "front_desk.use" | "appointments.view" | "appointments.manage" | "teleconsult.view" | "teleconsult.manage" | "teleconsult.conduct" | "home_visits.view" | "home_visits.manage" | "lab_orders.view" | "lab_orders.manage" | "home_collection.view" | "home_collection.manage" | "diagnostics.manage" | "patients.view" | "memberships.view" | "memberships.manage" | "doctors.manage" | "payments.view" | "payments.manage" | "reports.view" | "support.manage" | "content.manage" | "users.view" | "users.manage" | "roles.manage" | "settings.manage")[];
         };
         UpdateRoleRequest: {
             name?: string;
             description?: string | "";
-            permissions?: ("dashboard.view" | "front_desk.use" | "appointments.view" | "appointments.manage" | "teleconsult.view" | "teleconsult.manage" | "teleconsult.conduct" | "lab_orders.view" | "lab_orders.manage" | "home_collection.view" | "home_collection.manage" | "diagnostics.manage" | "patients.view" | "memberships.view" | "memberships.manage" | "doctors.manage" | "payments.view" | "payments.manage" | "reports.view" | "support.manage" | "content.manage" | "users.view" | "users.manage" | "roles.manage" | "settings.manage")[];
+            permissions?: ("dashboard.view" | "front_desk.use" | "appointments.view" | "appointments.manage" | "teleconsult.view" | "teleconsult.manage" | "teleconsult.conduct" | "home_visits.view" | "home_visits.manage" | "lab_orders.view" | "lab_orders.manage" | "home_collection.view" | "home_collection.manage" | "diagnostics.manage" | "patients.view" | "memberships.view" | "memberships.manage" | "doctors.manage" | "payments.view" | "payments.manage" | "reports.view" | "support.manage" | "content.manage" | "users.view" | "users.manage" | "roles.manage" | "settings.manage")[];
         };
         CreateStaffRequest: {
             name: string;
@@ -17865,6 +19284,13 @@ export interface components {
             bio?: string;
             photoUrl?: string;
             offersVideo: boolean;
+            offersHomeVisit: boolean;
+            homeVisitSchedule: {
+                day: number;
+                start: string;
+                end: string;
+            }[];
+            homeVisitFee?: number;
             userId?: string;
             isActive: boolean;
             createdAt: string;
@@ -17891,6 +19317,15 @@ export interface components {
             bio?: string;
             /** @default false */
             offersVideo: boolean;
+            /** @default false */
+            offersHomeVisit: boolean;
+            /** @default [] */
+            homeVisitSchedule: {
+                day: number;
+                start: string;
+                end: string;
+            }[];
+            homeVisitFee?: number | null;
             userId?: string | null;
         };
         UpdateDoctorRequest: {
@@ -17911,6 +19346,13 @@ export interface components {
             }[];
             bio?: string;
             offersVideo?: boolean;
+            offersHomeVisit?: boolean;
+            homeVisitSchedule?: {
+                day: number;
+                start: string;
+                end: string;
+            }[];
+            homeVisitFee?: number | null;
             userId?: string | null;
             isActive?: boolean;
         };
@@ -18073,7 +19515,7 @@ export interface components {
                 name: string;
             };
             /** @enum {string} */
-            mode: "in_person" | "video";
+            mode: "in_person" | "video" | "home_visit";
             holdExpiresAt?: string;
             date: string;
             time: string;
@@ -18203,7 +19645,7 @@ export interface components {
                     name: string;
                 };
                 /** @enum {string} */
-                mode: "in_person" | "video";
+                mode: "in_person" | "video" | "home_visit";
                 holdExpiresAt?: string;
                 date: string;
                 time: string;
@@ -18304,7 +19746,7 @@ export interface components {
                         name: string;
                     };
                     /** @enum {string} */
-                    mode: "in_person" | "video";
+                    mode: "in_person" | "video" | "home_visit";
                     holdExpiresAt?: string;
                     date: string;
                     time: string;
@@ -18379,7 +19821,7 @@ export interface components {
                     name: string;
                 };
                 /** @enum {string} */
-                mode: "in_person" | "video";
+                mode: "in_person" | "video" | "home_visit";
                 holdExpiresAt?: string;
                 date: string;
                 time: string;
@@ -18483,7 +19925,7 @@ export interface components {
                     name: string;
                 };
                 /** @enum {string} */
-                mode: "in_person" | "video";
+                mode: "in_person" | "video" | "home_visit";
                 holdExpiresAt?: string;
                 date: string;
                 time: string;
@@ -18629,7 +20071,7 @@ export interface components {
                 refunds: {
                     id: string;
                     /** @enum {string} */
-                    purpose: "appointment" | "membership" | "lab_order" | "home_collection" | "combined";
+                    purpose: "appointment" | "membership" | "lab_order" | "home_collection" | "home_visit" | "combined";
                     referenceId: string;
                     amount: number;
                     label: string;
@@ -19146,7 +20588,7 @@ export interface components {
                     name: string;
                 };
                 /** @enum {string} */
-                mode: "in_person" | "video";
+                mode: "in_person" | "video" | "home_visit";
                 holdExpiresAt?: string;
                 date: string;
                 time: string;
@@ -19430,6 +20872,303 @@ export interface components {
             date: string;
             time: string;
         };
+        HomeVisit: {
+            id: string;
+            visitNo: string;
+            appointmentId: string;
+            /** @enum {string} */
+            status: "pending_payment" | "booked" | "confirmed" | "on_the_way" | "reached" | "completed" | "missed" | "cancelled" | "expired";
+            patient: {
+                id: string;
+                name: string;
+                age?: number;
+                gender?: string;
+            };
+            forMember?: {
+                id: string;
+                name: string;
+                /** @enum {string} */
+                relation: "spouse" | "child" | "parent" | "sibling" | "grandparent" | "other";
+            };
+            contactPhone: string;
+            doctor: {
+                id: string;
+                name: string;
+            };
+            department: {
+                id: string;
+                name: string;
+            };
+            branch: {
+                id: string;
+                name: string;
+            };
+            date: string;
+            time: string;
+            startsAt: string;
+            endsAt: string;
+            holdExpiresAt?: string;
+            address: {
+                label: string;
+                houseNo: string;
+                street: string;
+                locality: string;
+                city: string;
+                state?: string;
+                pincode: string;
+                landmark?: string;
+            };
+            fullAddress: string;
+            location?: {
+                latitude: number;
+                longitude: number;
+            };
+            mapsUrl: string;
+            symptoms: string;
+            notes?: string;
+            pricing: {
+                consultationBase: number;
+                discount: number;
+                consultationFee: number;
+                homeVisitFee: number;
+                /** @enum {string} */
+                feeSource: "doctor" | "area" | "default";
+                total: number;
+            };
+            /** @enum {string} */
+            paymentStatus: "unpaid" | "paid" | "waived" | "refunded";
+            paid: number;
+            refunded: number;
+            invoices: {
+                paymentId: string;
+                receiptNo?: string;
+            }[];
+            verificationCode?: string;
+            codeVerified: boolean;
+            routeNote?: string;
+            confirmedAt?: string;
+            onTheWayAt?: string;
+            reachedAt?: string;
+            completedAt?: string;
+            miss?: {
+                /** @enum {string} */
+                by: "patient" | "hospital";
+                reason: string;
+                at: string;
+                validUntil: string;
+            };
+            cancellation?: {
+                /** @enum {string} */
+                by: "patient" | "doctor" | "staff" | "system";
+                reason: string;
+                fee: number;
+                /** @enum {string} */
+                feeReason?: "late_cancellation" | "missed_visit";
+                refund: number;
+                at: string;
+            };
+            rescheduleCount: number;
+            terms?: {
+                canCancel: boolean;
+                cancelRefund: number;
+                cancelFee: number;
+                /** @enum {string} */
+                cancelFeeReason?: "late_cancellation" | "missed_visit";
+                canReschedule: boolean;
+                rescheduleFree: boolean;
+                reschedulesLeft: number;
+                rescheduleUntil?: string;
+            };
+            actions?: {
+                confirm: boolean;
+                onTheWay: boolean;
+                reached: boolean;
+                complete: boolean;
+                missed: boolean;
+                cancel: boolean;
+                reschedule: boolean;
+                prescribe: boolean;
+            };
+            prescriptionEditableUntil?: string;
+            hasPrescription: boolean;
+            followUpDate?: string;
+            homeCollection?: {
+                id: string;
+                bookingNo: string;
+                status: string;
+                date: string;
+                slotStart: string;
+                slotEnd: string;
+            };
+            timeline: {
+                at: string;
+                type: string;
+                by: string;
+                note?: string;
+            }[];
+            createdAt: string;
+        };
+        HomeVisitSettings: {
+            enabled: boolean;
+            defaultFee: number;
+            visitMinutes: number;
+            travelBufferMinutes: number;
+            minNoticeHours: number;
+            maxDaysAhead: number;
+            freeCancellationHours: number;
+            lateCancellationFee: number;
+            missedVisitFee: number;
+            validityDays: number;
+            rescheduleCutoffHours: number;
+            maxReschedules: number;
+            areas: {
+                pincode: string;
+                area: string;
+                branchId: string;
+                branchName: string;
+                fee: number | null;
+                isActive: boolean;
+            }[];
+            radii: {
+                branchId: string;
+                branchName: string;
+                km: number;
+            }[];
+            autoMissAfterMinutes: number;
+            updatedAt?: string;
+        };
+        HomeVisitConfig: {
+            enabled: boolean;
+            defaultFee: number;
+            visitMinutes: number;
+            travelBufferMinutes: number;
+            minNoticeHours: number;
+            maxDaysAhead: number;
+            freeCancellationHours: number;
+            lateCancellationFee: number;
+            missedVisitFee: number;
+            validityDays: number;
+            rescheduleCutoffHours: number;
+            maxReschedules: number;
+        };
+        UpdateHomeVisitSettingsRequest: {
+            enabled?: boolean;
+            defaultFee?: number;
+            areas?: {
+                pincode: string;
+                area: string;
+                branchId: string;
+                /** @default null */
+                fee: number | null;
+                /** @default true */
+                isActive: boolean;
+            }[];
+            radii?: {
+                branchId: string;
+                km: number;
+            }[];
+            visitMinutes?: number;
+            travelBufferMinutes?: number;
+            minNoticeHours?: number;
+            maxDaysAhead?: number;
+            freeCancellationHours?: number;
+            lateCancellationFee?: number;
+            missedVisitFee?: number;
+            validityDays?: number;
+            rescheduleCutoffHours?: number;
+            maxReschedules?: number;
+            autoMissAfterMinutes?: number;
+        };
+        HomeVisitServiceability: {
+            pincode: string;
+            serviceable: boolean;
+            branches: {
+                id: string;
+                name: string;
+                /** @enum {string} */
+                by: "pincode" | "radius";
+                distanceKm?: number;
+            }[];
+            doctorCovers?: boolean;
+            message: string;
+            alternatives: ("hospital_visit" | "video_consultation")[];
+        };
+        HomeAvailability: {
+            doctorId: string;
+            date: string;
+            visitMinutes: number;
+            travelBufferMinutes: number;
+            minNoticeHours: number;
+            slots: {
+                time: string;
+                startsAt: string;
+                available: boolean;
+            }[];
+        };
+        HomeQuote: {
+            consultationBase: number;
+            discount: number;
+            consultationFee: number;
+            homeVisitFee: number;
+            /** @enum {string} */
+            feeSource: "doctor" | "area" | "default";
+            total: number;
+            discountReason?: string;
+            policy: {
+                freeCancellationHours: number;
+                lateCancellationFee: number;
+                missedVisitFee: number;
+                validityDays: number;
+            };
+        };
+        BookHomeVisitRequest: {
+            doctorId: string;
+            date: string;
+            time: string;
+            familyMemberId?: string;
+            addressId?: string;
+            address?: {
+                /** @default Home */
+                label: string;
+                houseNo: string;
+                street: string;
+                locality: string;
+                city: string;
+                state?: string;
+                pincode: string;
+                landmark?: string;
+            };
+            location?: {
+                latitude: number;
+                longitude: number;
+            };
+            contactPhone: string;
+            symptoms: string;
+            notes?: string;
+            homeCollectionBookingId?: string;
+        };
+        CancelHomeVisitRequest: {
+            reason?: string;
+        };
+        RescheduleHomeVisitRequest: {
+            date: string;
+            time: string;
+        };
+        ConfirmHomeVisitRequest: {
+            routeNote?: string;
+        };
+        HomeVisitReachedRequest: {
+            code?: string;
+            overrideReason?: string;
+        };
+        HomeVisitMissedRequest: {
+            /** @enum {string} */
+            by: "patient" | "hospital";
+            reason: string;
+        };
+        LinkHomeCollectionRequest: {
+            bookingId: string;
+        };
         Visit: {
             appointment: {
                 id: string;
@@ -19459,7 +21198,7 @@ export interface components {
                     name: string;
                 };
                 /** @enum {string} */
-                mode: "in_person" | "video";
+                mode: "in_person" | "video" | "home_visit";
                 holdExpiresAt?: string;
                 date: string;
                 time: string;
@@ -19585,7 +21324,7 @@ export interface components {
             updatedAt: string;
             consultedAt: string;
             /** @enum {string} */
-            mode: "in_person" | "video";
+            mode: "in_person" | "video" | "home_visit";
         };
         VisitHistory: {
             patient: {
@@ -19597,7 +21336,7 @@ export interface components {
             visits: {
                 id: string;
                 /** @enum {string} */
-                mode: "in_person" | "video";
+                mode: "in_person" | "video" | "home_visit";
                 date: string;
                 doctor: {
                     id: string;
@@ -19787,7 +21526,7 @@ export interface components {
                 phone?: string;
             };
             /** @enum {string} */
-            purpose: "appointment" | "membership" | "lab_order" | "home_collection" | "combined";
+            purpose: "appointment" | "membership" | "lab_order" | "home_collection" | "home_visit" | "combined";
             referenceId: string;
             branch?: {
                 id: string;
@@ -19805,7 +21544,7 @@ export interface components {
             refunds?: {
                 id: string;
                 /** @enum {string} */
-                purpose: "appointment" | "membership" | "lab_order" | "home_collection" | "combined";
+                purpose: "appointment" | "membership" | "lab_order" | "home_collection" | "home_visit" | "combined";
                 referenceId: string;
                 amount: number;
                 label: string;
@@ -19867,12 +21606,13 @@ export interface components {
                 membership?: number;
                 lab_order?: number;
                 home_collection?: number;
+                home_visit?: number;
                 combined?: number;
             };
         };
         CheckoutRequest: {
             /** @enum {string} */
-            purpose: "appointment" | "membership" | "lab_order" | "home_collection" | "combined";
+            purpose: "appointment" | "membership" | "lab_order" | "home_collection" | "home_visit" | "combined";
             referenceId: string;
         };
         VerifyPaymentRequest: {
@@ -19882,7 +21622,7 @@ export interface components {
         };
         CounterPaymentRequest: {
             /** @enum {string} */
-            purpose: "appointment" | "membership" | "lab_order" | "home_collection" | "combined";
+            purpose: "appointment" | "membership" | "lab_order" | "home_collection" | "home_visit" | "combined";
             referenceId: string;
             /** @enum {string} */
             method: "cash" | "card" | "upi";
@@ -19890,7 +21630,7 @@ export interface components {
         };
         Payable: {
             /** @enum {string} */
-            purpose: "appointment" | "membership" | "lab_order" | "home_collection" | "combined";
+            purpose: "appointment" | "membership" | "lab_order" | "home_collection" | "home_visit" | "combined";
             referenceId: string;
             description: string;
             amount: number;
@@ -19964,6 +21704,7 @@ export interface components {
                     membership?: number;
                     lab_order?: number;
                     home_collection?: number;
+                    home_visit?: number;
                     combined?: number;
                 };
             };
@@ -19995,7 +21736,7 @@ export interface components {
                     name: string;
                 };
                 /** @enum {string} */
-                mode: "in_person" | "video";
+                mode: "in_person" | "video" | "home_visit";
                 holdExpiresAt?: string;
                 date: string;
                 time: string;
@@ -20050,6 +21791,8 @@ export interface components {
         };
         SiteSettings: {
             hospitalName: string;
+            logoUrl?: string;
+            themeColor?: string;
             heroTitle?: string;
             heroText?: string;
             supportPhone?: string;
@@ -20078,6 +21821,7 @@ export interface components {
         };
         UpdateSettingsRequest: {
             hospitalName?: string | "";
+            themeColor?: string | "";
             heroTitle?: string | "";
             heroText?: string | "";
             supportPhone?: string | "";
@@ -20316,6 +22060,7 @@ export interface components {
                 count: number;
                 byPurpose: {
                     appointment: number;
+                    home_visit: number;
                     lab_order: number;
                     home_collection: number;
                     membership: number;

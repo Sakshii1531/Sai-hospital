@@ -214,6 +214,8 @@
                     "teleconsult.view",
                     "teleconsult.manage",
                     "teleconsult.conduct",
+                    "home_visits.view",
+                    "home_visits.manage",
                     "lab_orders.view",
                     "lab_orders.manage",
                     "home_collection.view",
@@ -451,6 +453,8 @@
                         "teleconsult.view",
                         "teleconsult.manage",
                         "teleconsult.conduct",
+                        "home_visits.view",
+                        "home_visits.manage",
                         "lab_orders.view",
                         "lab_orders.manage",
                         "home_collection.view",
@@ -838,6 +842,8 @@
           "teleconsult.view",
           "teleconsult.manage",
           "teleconsult.conduct",
+          "home_visits.view",
+          "home_visits.manage",
           "lab_orders.view",
           "lab_orders.manage",
           "home_collection.view",
@@ -895,6 +901,8 @@
                 "teleconsult.view",
                 "teleconsult.manage",
                 "teleconsult.conduct",
+                "home_visits.view",
+                "home_visits.manage",
                 "lab_orders.view",
                 "lab_orders.manage",
                 "home_collection.view",
@@ -946,6 +954,8 @@
                 "teleconsult.view",
                 "teleconsult.manage",
                 "teleconsult.conduct",
+                "home_visits.view",
+                "home_visits.manage",
                 "lab_orders.view",
                 "lab_orders.manage",
                 "home_collection.view",
@@ -1016,6 +1026,8 @@
                       "teleconsult.view",
                       "teleconsult.manage",
                       "teleconsult.conduct",
+                      "home_visits.view",
+                      "home_visits.manage",
                       "lab_orders.view",
                       "lab_orders.manage",
                       "home_collection.view",
@@ -1089,6 +1101,8 @@
                 "teleconsult.view",
                 "teleconsult.manage",
                 "teleconsult.conduct",
+                "home_visits.view",
+                "home_visits.manage",
                 "lab_orders.view",
                 "lab_orders.manage",
                 "home_collection.view",
@@ -1109,7 +1123,7 @@
                 "settings.manage"
               ]
             },
-            "maxItems": 25
+            "maxItems": 27
           }
         },
         "required": [
@@ -1152,6 +1166,8 @@
                 "teleconsult.view",
                 "teleconsult.manage",
                 "teleconsult.conduct",
+                "home_visits.view",
+                "home_visits.manage",
                 "lab_orders.view",
                 "lab_orders.manage",
                 "home_collection.view",
@@ -1172,7 +1188,7 @@
                 "settings.manage"
               ]
             },
-            "maxItems": 25
+            "maxItems": 27
           }
         }
       },
@@ -1592,6 +1608,34 @@
           "offersVideo": {
             "type": "boolean"
           },
+          "offersHomeVisit": {
+            "type": "boolean"
+          },
+          "homeVisitSchedule": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "day": {
+                  "type": "integer"
+                },
+                "start": {
+                  "type": "string"
+                },
+                "end": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "day",
+                "start",
+                "end"
+              ]
+            }
+          },
+          "homeVisitFee": {
+            "type": "integer"
+          },
           "userId": {
             "type": "string"
           },
@@ -1616,6 +1660,8 @@
           "slotMinutes",
           "schedule",
           "offersVideo",
+          "offersHomeVisit",
+          "homeVisitSchedule",
           "isActive",
           "createdAt",
           "updatedAt"
@@ -1707,6 +1753,46 @@
           "offersVideo": {
             "type": "boolean",
             "default": false
+          },
+          "offersHomeVisit": {
+            "type": "boolean",
+            "default": false
+          },
+          "homeVisitSchedule": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "day": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 6
+                },
+                "start": {
+                  "type": "string",
+                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                },
+                "end": {
+                  "type": "string",
+                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                }
+              },
+              "required": [
+                "day",
+                "start",
+                "end"
+              ]
+            },
+            "maxItems": 28,
+            "default": []
+          },
+          "homeVisitFee": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 10000000
           },
           "userId": {
             "type": [
@@ -1808,6 +1894,44 @@
           },
           "offersVideo": {
             "type": "boolean"
+          },
+          "offersHomeVisit": {
+            "type": "boolean"
+          },
+          "homeVisitSchedule": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "day": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 6
+                },
+                "start": {
+                  "type": "string",
+                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                },
+                "end": {
+                  "type": "string",
+                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                }
+              },
+              "required": [
+                "day",
+                "start",
+                "end"
+              ]
+            },
+            "maxItems": 28
+          },
+          "homeVisitFee": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 10000000
           },
           "userId": {
             "type": [
@@ -2511,7 +2635,8 @@
             "type": "string",
             "enum": [
               "in_person",
-              "video"
+              "video",
+              "home_visit"
             ]
           },
           "holdExpiresAt": {
@@ -3052,7 +3177,8 @@
                   "type": "string",
                   "enum": [
                     "in_person",
-                    "video"
+                    "video",
+                    "home_visit"
                   ]
                 },
                 "holdExpiresAt": {
@@ -3460,7 +3586,8 @@
                       "type": "string",
                       "enum": [
                         "in_person",
-                        "video"
+                        "video",
+                        "home_visit"
                       ]
                     },
                     "holdExpiresAt": {
@@ -3762,7 +3889,8 @@
                   "type": "string",
                   "enum": [
                     "in_person",
-                    "video"
+                    "video",
+                    "home_visit"
                   ]
                 },
                 "holdExpiresAt": {
@@ -4172,7 +4300,8 @@
                 "type": "string",
                 "enum": [
                   "in_person",
-                  "video"
+                  "video",
+                  "home_visit"
                 ]
               },
               "holdExpiresAt": {
@@ -4736,6 +4865,7 @@
                         "membership",
                         "lab_order",
                         "home_collection",
+                        "home_visit",
                         "combined"
                       ]
                     },
@@ -6892,7 +7022,8 @@
                 "type": "string",
                 "enum": [
                   "in_person",
-                  "video"
+                  "video",
+                  "home_visit"
                 ]
               },
               "holdExpiresAt": {
@@ -8048,6 +8179,1241 @@
           "time"
         ]
       },
+      "HomeVisit": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "visitNo": {
+            "type": "string"
+          },
+          "appointmentId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending_payment",
+              "booked",
+              "confirmed",
+              "on_the_way",
+              "reached",
+              "completed",
+              "missed",
+              "cancelled",
+              "expired"
+            ]
+          },
+          "patient": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "age": {
+                "type": "integer"
+              },
+              "gender": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ]
+          },
+          "forMember": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "relation": {
+                "type": "string",
+                "enum": [
+                  "spouse",
+                  "child",
+                  "parent",
+                  "sibling",
+                  "grandparent",
+                  "other"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "relation"
+            ]
+          },
+          "contactPhone": {
+            "type": "string"
+          },
+          "doctor": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ]
+          },
+          "department": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ]
+          },
+          "branch": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ]
+          },
+          "date": {
+            "type": "string"
+          },
+          "time": {
+            "type": "string"
+          },
+          "startsAt": {
+            "type": "string"
+          },
+          "endsAt": {
+            "type": "string"
+          },
+          "holdExpiresAt": {
+            "type": "string"
+          },
+          "address": {
+            "type": "object",
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "houseNo": {
+                "type": "string"
+              },
+              "street": {
+                "type": "string"
+              },
+              "locality": {
+                "type": "string"
+              },
+              "city": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string"
+              },
+              "pincode": {
+                "type": "string"
+              },
+              "landmark": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "label",
+              "houseNo",
+              "street",
+              "locality",
+              "city",
+              "pincode"
+            ]
+          },
+          "fullAddress": {
+            "type": "string"
+          },
+          "location": {
+            "type": "object",
+            "properties": {
+              "latitude": {
+                "type": "number",
+                "minimum": -90,
+                "maximum": 90
+              },
+              "longitude": {
+                "type": "number",
+                "minimum": -180,
+                "maximum": 180
+              }
+            },
+            "required": [
+              "latitude",
+              "longitude"
+            ]
+          },
+          "mapsUrl": {
+            "type": "string"
+          },
+          "symptoms": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "pricing": {
+            "type": "object",
+            "properties": {
+              "consultationBase": {
+                "type": "integer"
+              },
+              "discount": {
+                "type": "integer"
+              },
+              "consultationFee": {
+                "type": "integer"
+              },
+              "homeVisitFee": {
+                "type": "integer"
+              },
+              "feeSource": {
+                "type": "string",
+                "enum": [
+                  "doctor",
+                  "area",
+                  "default"
+                ]
+              },
+              "total": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "consultationBase",
+              "discount",
+              "consultationFee",
+              "homeVisitFee",
+              "feeSource",
+              "total"
+            ]
+          },
+          "paymentStatus": {
+            "type": "string",
+            "enum": [
+              "unpaid",
+              "paid",
+              "waived",
+              "refunded"
+            ]
+          },
+          "paid": {
+            "type": "integer"
+          },
+          "refunded": {
+            "type": "integer"
+          },
+          "invoices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "paymentId": {
+                  "type": "string"
+                },
+                "receiptNo": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "paymentId"
+              ]
+            }
+          },
+          "verificationCode": {
+            "type": "string"
+          },
+          "codeVerified": {
+            "type": "boolean"
+          },
+          "routeNote": {
+            "type": "string"
+          },
+          "confirmedAt": {
+            "type": "string"
+          },
+          "onTheWayAt": {
+            "type": "string"
+          },
+          "reachedAt": {
+            "type": "string"
+          },
+          "completedAt": {
+            "type": "string"
+          },
+          "miss": {
+            "type": "object",
+            "properties": {
+              "by": {
+                "type": "string",
+                "enum": [
+                  "patient",
+                  "hospital"
+                ]
+              },
+              "reason": {
+                "type": "string"
+              },
+              "at": {
+                "type": "string"
+              },
+              "validUntil": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "by",
+              "reason",
+              "at",
+              "validUntil"
+            ]
+          },
+          "cancellation": {
+            "type": "object",
+            "properties": {
+              "by": {
+                "type": "string",
+                "enum": [
+                  "patient",
+                  "doctor",
+                  "staff",
+                  "system"
+                ]
+              },
+              "reason": {
+                "type": "string"
+              },
+              "fee": {
+                "type": "integer"
+              },
+              "feeReason": {
+                "type": "string",
+                "enum": [
+                  "late_cancellation",
+                  "missed_visit"
+                ]
+              },
+              "refund": {
+                "type": "integer"
+              },
+              "at": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "by",
+              "reason",
+              "fee",
+              "refund",
+              "at"
+            ]
+          },
+          "rescheduleCount": {
+            "type": "integer"
+          },
+          "terms": {
+            "type": "object",
+            "properties": {
+              "canCancel": {
+                "type": "boolean"
+              },
+              "cancelRefund": {
+                "type": "integer"
+              },
+              "cancelFee": {
+                "type": "integer"
+              },
+              "cancelFeeReason": {
+                "type": "string",
+                "enum": [
+                  "late_cancellation",
+                  "missed_visit"
+                ]
+              },
+              "canReschedule": {
+                "type": "boolean"
+              },
+              "rescheduleFree": {
+                "type": "boolean"
+              },
+              "reschedulesLeft": {
+                "type": "integer"
+              },
+              "rescheduleUntil": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "canCancel",
+              "cancelRefund",
+              "cancelFee",
+              "canReschedule",
+              "rescheduleFree",
+              "reschedulesLeft"
+            ]
+          },
+          "actions": {
+            "type": "object",
+            "properties": {
+              "confirm": {
+                "type": "boolean"
+              },
+              "onTheWay": {
+                "type": "boolean"
+              },
+              "reached": {
+                "type": "boolean"
+              },
+              "complete": {
+                "type": "boolean"
+              },
+              "missed": {
+                "type": "boolean"
+              },
+              "cancel": {
+                "type": "boolean"
+              },
+              "reschedule": {
+                "type": "boolean"
+              },
+              "prescribe": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "confirm",
+              "onTheWay",
+              "reached",
+              "complete",
+              "missed",
+              "cancel",
+              "reschedule",
+              "prescribe"
+            ]
+          },
+          "prescriptionEditableUntil": {
+            "type": "string"
+          },
+          "hasPrescription": {
+            "type": "boolean"
+          },
+          "followUpDate": {
+            "type": "string"
+          },
+          "homeCollection": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "bookingNo": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              },
+              "date": {
+                "type": "string"
+              },
+              "slotStart": {
+                "type": "string"
+              },
+              "slotEnd": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "bookingNo",
+              "status",
+              "date",
+              "slotStart",
+              "slotEnd"
+            ]
+          },
+          "timeline": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "at": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "by": {
+                  "type": "string"
+                },
+                "note": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "at",
+                "type",
+                "by"
+              ]
+            }
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "visitNo",
+          "appointmentId",
+          "status",
+          "patient",
+          "contactPhone",
+          "doctor",
+          "department",
+          "branch",
+          "date",
+          "time",
+          "startsAt",
+          "endsAt",
+          "address",
+          "fullAddress",
+          "mapsUrl",
+          "symptoms",
+          "pricing",
+          "paymentStatus",
+          "paid",
+          "refunded",
+          "invoices",
+          "codeVerified",
+          "rescheduleCount",
+          "hasPrescription",
+          "timeline",
+          "createdAt"
+        ]
+      },
+      "HomeVisitSettings": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "defaultFee": {
+            "type": "integer"
+          },
+          "visitMinutes": {
+            "type": "integer"
+          },
+          "travelBufferMinutes": {
+            "type": "integer"
+          },
+          "minNoticeHours": {
+            "type": "number"
+          },
+          "maxDaysAhead": {
+            "type": "integer"
+          },
+          "freeCancellationHours": {
+            "type": "number"
+          },
+          "lateCancellationFee": {
+            "type": "integer"
+          },
+          "missedVisitFee": {
+            "type": "integer"
+          },
+          "validityDays": {
+            "type": "integer"
+          },
+          "rescheduleCutoffHours": {
+            "type": "number"
+          },
+          "maxReschedules": {
+            "type": "integer"
+          },
+          "areas": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "pincode": {
+                  "type": "string"
+                },
+                "area": {
+                  "type": "string"
+                },
+                "branchId": {
+                  "type": "string"
+                },
+                "branchName": {
+                  "type": "string"
+                },
+                "fee": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "isActive": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "pincode",
+                "area",
+                "branchId",
+                "branchName",
+                "fee",
+                "isActive"
+              ]
+            }
+          },
+          "radii": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "branchId": {
+                  "type": "string"
+                },
+                "branchName": {
+                  "type": "string"
+                },
+                "km": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "branchId",
+                "branchName",
+                "km"
+              ]
+            }
+          },
+          "autoMissAfterMinutes": {
+            "type": "integer"
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled",
+          "defaultFee",
+          "visitMinutes",
+          "travelBufferMinutes",
+          "minNoticeHours",
+          "maxDaysAhead",
+          "freeCancellationHours",
+          "lateCancellationFee",
+          "missedVisitFee",
+          "validityDays",
+          "rescheduleCutoffHours",
+          "maxReschedules",
+          "areas",
+          "radii",
+          "autoMissAfterMinutes"
+        ]
+      },
+      "HomeVisitConfig": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "defaultFee": {
+            "type": "integer"
+          },
+          "visitMinutes": {
+            "type": "integer"
+          },
+          "travelBufferMinutes": {
+            "type": "integer"
+          },
+          "minNoticeHours": {
+            "type": "number"
+          },
+          "maxDaysAhead": {
+            "type": "integer"
+          },
+          "freeCancellationHours": {
+            "type": "number"
+          },
+          "lateCancellationFee": {
+            "type": "integer"
+          },
+          "missedVisitFee": {
+            "type": "integer"
+          },
+          "validityDays": {
+            "type": "integer"
+          },
+          "rescheduleCutoffHours": {
+            "type": "number"
+          },
+          "maxReschedules": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "enabled",
+          "defaultFee",
+          "visitMinutes",
+          "travelBufferMinutes",
+          "minNoticeHours",
+          "maxDaysAhead",
+          "freeCancellationHours",
+          "lateCancellationFee",
+          "missedVisitFee",
+          "validityDays",
+          "rescheduleCutoffHours",
+          "maxReschedules"
+        ]
+      },
+      "UpdateHomeVisitSettingsRequest": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "defaultFee": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000000
+          },
+          "areas": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "pincode": {
+                  "type": "string",
+                  "pattern": "^[1-9]\\d{5}$"
+                },
+                "area": {
+                  "type": "string",
+                  "minLength": 2,
+                  "maxLength": 80,
+                  "pattern": "\\p{L}/u"
+                },
+                "branchId": {
+                  "type": "string",
+                  "pattern": "^[a-f\\d]{24}$/i"
+                },
+                "fee": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "maximum": 10000000,
+                  "default": null
+                },
+                "isActive": {
+                  "type": "boolean",
+                  "default": true
+                }
+              },
+              "required": [
+                "pincode",
+                "area",
+                "branchId"
+              ]
+            },
+            "maxItems": 2000
+          },
+          "radii": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "branchId": {
+                  "type": "string",
+                  "pattern": "^[a-f\\d]{24}$/i"
+                },
+                "km": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100
+                }
+              },
+              "required": [
+                "branchId",
+                "km"
+              ]
+            },
+            "maxItems": 50
+          },
+          "visitMinutes": {
+            "type": "integer",
+            "minimum": 10,
+            "maximum": 180
+          },
+          "travelBufferMinutes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 180
+          },
+          "minNoticeHours": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 72
+          },
+          "maxDaysAhead": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 60
+          },
+          "freeCancellationHours": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 72
+          },
+          "lateCancellationFee": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000000
+          },
+          "missedVisitFee": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000000
+          },
+          "validityDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 30
+          },
+          "rescheduleCutoffHours": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 72
+          },
+          "maxReschedules": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10
+          },
+          "autoMissAfterMinutes": {
+            "type": "integer",
+            "minimum": 15,
+            "maximum": 1440
+          }
+        }
+      },
+      "HomeVisitServiceability": {
+        "type": "object",
+        "properties": {
+          "pincode": {
+            "type": "string"
+          },
+          "serviceable": {
+            "type": "boolean"
+          },
+          "branches": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "by": {
+                  "type": "string",
+                  "enum": [
+                    "pincode",
+                    "radius"
+                  ]
+                },
+                "distanceKm": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "by"
+              ]
+            }
+          },
+          "doctorCovers": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": "string"
+          },
+          "alternatives": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "hospital_visit",
+                "video_consultation"
+              ]
+            }
+          }
+        },
+        "required": [
+          "pincode",
+          "serviceable",
+          "branches",
+          "message",
+          "alternatives"
+        ]
+      },
+      "HomeAvailability": {
+        "type": "object",
+        "properties": {
+          "doctorId": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "visitMinutes": {
+            "type": "integer"
+          },
+          "travelBufferMinutes": {
+            "type": "integer"
+          },
+          "minNoticeHours": {
+            "type": "number"
+          },
+          "slots": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "time": {
+                  "type": "string"
+                },
+                "startsAt": {
+                  "type": "string"
+                },
+                "available": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "time",
+                "startsAt",
+                "available"
+              ]
+            }
+          }
+        },
+        "required": [
+          "doctorId",
+          "date",
+          "visitMinutes",
+          "travelBufferMinutes",
+          "minNoticeHours",
+          "slots"
+        ]
+      },
+      "HomeQuote": {
+        "type": "object",
+        "properties": {
+          "consultationBase": {
+            "type": "integer"
+          },
+          "discount": {
+            "type": "integer"
+          },
+          "consultationFee": {
+            "type": "integer"
+          },
+          "homeVisitFee": {
+            "type": "integer"
+          },
+          "feeSource": {
+            "type": "string",
+            "enum": [
+              "doctor",
+              "area",
+              "default"
+            ]
+          },
+          "total": {
+            "type": "integer"
+          },
+          "discountReason": {
+            "type": "string"
+          },
+          "policy": {
+            "type": "object",
+            "properties": {
+              "freeCancellationHours": {
+                "type": "number"
+              },
+              "lateCancellationFee": {
+                "type": "integer"
+              },
+              "missedVisitFee": {
+                "type": "integer"
+              },
+              "validityDays": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "freeCancellationHours",
+              "lateCancellationFee",
+              "missedVisitFee",
+              "validityDays"
+            ]
+          }
+        },
+        "required": [
+          "consultationBase",
+          "discount",
+          "consultationFee",
+          "homeVisitFee",
+          "feeSource",
+          "total",
+          "policy"
+        ]
+      },
+      "BookHomeVisitRequest": {
+        "type": "object",
+        "properties": {
+          "doctorId": {
+            "type": "string",
+            "pattern": "^[a-f\\d]{24}$/i"
+          },
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "time": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+          },
+          "familyMemberId": {
+            "type": "string",
+            "pattern": "^[a-f\\d]{24}$/i"
+          },
+          "addressId": {
+            "type": "string",
+            "pattern": "^[a-f\\d]{24}$/i"
+          },
+          "address": {
+            "type": "object",
+            "properties": {
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 30,
+                "default": "Home"
+              },
+              "houseNo": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60
+              },
+              "street": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "locality": {
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 80,
+                "pattern": "\\p{L}/u"
+              },
+              "city": {
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 60,
+                "pattern": "\\p{L}/u"
+              },
+              "state": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60
+              },
+              "pincode": {
+                "type": "string",
+                "pattern": "^[1-9]\\d{5}$"
+              },
+              "landmark": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              }
+            },
+            "required": [
+              "houseNo",
+              "street",
+              "locality",
+              "city",
+              "pincode"
+            ]
+          },
+          "location": {
+            "type": "object",
+            "properties": {
+              "latitude": {
+                "type": "number",
+                "minimum": -90,
+                "maximum": 90
+              },
+              "longitude": {
+                "type": "number",
+                "minimum": -180,
+                "maximum": 180
+              }
+            },
+            "required": [
+              "latitude",
+              "longitude"
+            ]
+          },
+          "contactPhone": {
+            "type": "string",
+            "pattern": "^\\+?[\\d\\s-]{7,20}$"
+          },
+          "symptoms": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 2000
+          },
+          "notes": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "homeCollectionBookingId": {
+            "type": "string",
+            "pattern": "^[a-f\\d]{24}$/i"
+          }
+        },
+        "required": [
+          "doctorId",
+          "date",
+          "time",
+          "contactPhone",
+          "symptoms"
+        ]
+      },
+      "CancelHomeVisitRequest": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          }
+        }
+      },
+      "RescheduleHomeVisitRequest": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "time": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+          }
+        },
+        "required": [
+          "date",
+          "time"
+        ]
+      },
+      "ConfirmHomeVisitRequest": {
+        "type": "object",
+        "properties": {
+          "routeNote": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        }
+      },
+      "HomeVisitReachedRequest": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^\\d{4}$"
+          },
+          "overrideReason": {
+            "type": "string",
+            "minLength": 5,
+            "maxLength": 300
+          }
+        }
+      },
+      "HomeVisitMissedRequest": {
+        "type": "object",
+        "properties": {
+          "by": {
+            "type": "string",
+            "enum": [
+              "patient",
+              "hospital"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 300
+          }
+        },
+        "required": [
+          "by",
+          "reason"
+        ]
+      },
+      "LinkHomeCollectionRequest": {
+        "type": "object",
+        "properties": {
+          "bookingId": {
+            "type": "string",
+            "pattern": "^[a-f\\d]{24}$/i"
+          }
+        },
+        "required": [
+          "bookingId"
+        ]
+      },
       "Visit": {
         "type": "object",
         "properties": {
@@ -8158,7 +9524,8 @@
                 "type": "string",
                 "enum": [
                   "in_person",
-                  "video"
+                  "video",
+                  "home_visit"
                 ]
               },
               "holdExpiresAt": {
@@ -8679,7 +10046,8 @@
             "type": "string",
             "enum": [
               "in_person",
-              "video"
+              "video",
+              "home_visit"
             ]
           }
         },
@@ -8734,7 +10102,8 @@
                   "type": "string",
                   "enum": [
                     "in_person",
-                    "video"
+                    "video",
+                    "home_visit"
                   ]
                 },
                 "date": {
@@ -9536,6 +10905,7 @@
               "membership",
               "lab_order",
               "home_collection",
+              "home_visit",
               "combined"
             ]
           },
@@ -9607,6 +10977,7 @@
                     "membership",
                     "lab_order",
                     "home_collection",
+                    "home_visit",
                     "combined"
                   ]
                 },
@@ -9848,6 +11219,9 @@
               "home_collection": {
                 "type": "integer"
               },
+              "home_visit": {
+                "type": "integer"
+              },
               "combined": {
                 "type": "integer"
               }
@@ -9871,6 +11245,7 @@
               "membership",
               "lab_order",
               "home_collection",
+              "home_visit",
               "combined"
             ]
           },
@@ -9918,6 +11293,7 @@
               "membership",
               "lab_order",
               "home_collection",
+              "home_visit",
               "combined"
             ]
           },
@@ -9954,6 +11330,7 @@
               "membership",
               "lab_order",
               "home_collection",
+              "home_visit",
               "combined"
             ]
           },
@@ -10236,6 +11613,9 @@
                   "home_collection": {
                     "type": "integer"
                   },
+                  "home_visit": {
+                    "type": "integer"
+                  },
                   "combined": {
                     "type": "integer"
                   }
@@ -10358,7 +11738,8 @@
                   "type": "string",
                   "enum": [
                     "in_person",
-                    "video"
+                    "video",
+                    "home_visit"
                   ]
                 },
                 "holdExpiresAt": {
@@ -10580,6 +11961,12 @@
           "hospitalName": {
             "type": "string"
           },
+          "logoUrl": {
+            "type": "string"
+          },
+          "themeColor": {
+            "type": "string"
+          },
           "heroTitle": {
             "type": "string"
           },
@@ -10682,6 +12069,20 @@
                 "type": "string",
                 "minLength": 2,
                 "maxLength": 80
+              },
+              {
+                "type": "string",
+                "enum": [
+                  ""
+                ]
+              }
+            ]
+          },
+          "themeColor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^#[0-9a-f]{6}$"
               },
               {
                 "type": "string",
@@ -11870,6 +13271,9 @@
                   "appointment": {
                     "type": "integer"
                   },
+                  "home_visit": {
+                    "type": "integer"
+                  },
                   "lab_order": {
                     "type": "integer"
                   },
@@ -11882,6 +13286,7 @@
                 },
                 "required": [
                   "appointment",
+                  "home_visit",
                   "lab_order",
                   "home_collection",
                   "membership"
@@ -19185,6 +20590,14 @@
             "required": false,
             "name": "offersVideo",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "offersHomeVisit",
+            "in": "query"
           }
         ],
         "responses": {
@@ -21622,7 +23035,8 @@
               "type": "string",
               "enum": [
                 "in_person",
-                "video"
+                "video",
+                "home_visit"
               ]
             },
             "required": false,
@@ -26137,6 +27551,1773 @@
         }
       }
     },
+    "/home-visits/config": {
+      "get": {
+        "tags": [
+          "Home visits"
+        ],
+        "summary": "Home-visit rules and fees patients see before booking",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/HomeVisitConfig"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/home-visits/settings": {
+      "get": {
+        "tags": [
+          "Home visits"
+        ],
+        "summary": "Home-visit settings: areas (PIN code → branch, fee), radius per branch, fees and rules",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/HomeVisitSettings"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Home visits"
+        ],
+        "summary": "Change the home-visit settings (lists are replaced whole)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateHomeVisitSettingsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/HomeVisitSettings"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/home-visits/serviceability": {
+      "get": {
+        "tags": [
+          "Home visits"
+        ],
+        "summary": "Whether doctors visit this address, from which branch, or what to book instead",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9]\\d{5}$"
+            },
+            "required": true,
+            "name": "pincode",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": -90,
+              "maximum": 90
+            },
+            "required": false,
+            "name": "latitude",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": -180,
+              "maximum": 180
+            },
+            "required": false,
+            "name": "longitude",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": false,
+            "name": "doctorId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/HomeVisitServiceability"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/home-visits/availability": {
+      "get": {
+        "tags": [
+          "Home visits"
+        ],
+        "summary": "A doctor's home-visit times on a date (own hours, travel buffers and notice applied)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": true,
+            "name": "doctorId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "required": true,
+            "name": "date",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": false,
+            "name": "visitId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/HomeAvailability"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/home-visits/quote": {
+      "get": {
+        "tags": [
+          "Home visits"
+        ],
+        "summary": "The price of a home visit: consultation and home-visit fee, with the cancellation fees",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": true,
+            "name": "doctorId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "required": true,
+            "name": "date",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9]\\d{5}$"
+            },
+            "required": true,
+            "name": "pincode",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": -90,
+              "maximum": 90
+            },
+            "required": false,
+            "name": "latitude",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": -180,
+              "maximum": 180
+            },
+            "required": false,
+            "name": "longitude",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": false,
+            "name": "familyMemberId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/HomeQuote"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/home-visits": {
+      "post": {
+        "tags": [
+          "Home visits"
+        ],
+        "summary": "Book a home visit (held until paid online; purpose home_visit)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookHomeVisitRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/HomeVisit"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/HomeVisit"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Home visits"
+        ],
+        "summary": "The Home visits queue (staff: all; a doctor: their own)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            },
+            "required": false,
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "required": false,
+            "name": "date",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pending_payment",
+                "booked",
+                "confirmed",
+                "on_the_way",
+                "reached",
+                "completed",
+                "missed",
+                "cancelled",
+                "expired"
+              ]
+            },
+            "required": false,
+            "name": "status",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "open",
+                "all"
+              ],
+              "default": "open"
+            },
+            "required": false,
+            "name": "view",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": false,
+            "name": "doctorId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": false,
+            "name": "branchId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/HomeVisit"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PaginationMeta"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/home-visits/mine": {
+      "get": {
+        "tags": [
+          "Home visits"
+        ],
+        "summary": "The patient's home visits",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            },
+            "required": false,
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "upcoming",
+                "past"
+              ],
+              "default": "upcoming"
+            },
+            "required": false,
+            "name": "scope",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/HomeVisit"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PaginationMeta"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/home-visits/{id}": {
+      "get": {
+        "tags": [
+          "Home visits"
+        ],
+        "summary": "A home visit (patient: own, with its code and terms; its doctor; staff)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/HomeVisit"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/home-visits/{id}/cancel": {
+      "post": {
+        "tags": [
+          "Home visits"
+        ],
+        "summary": "Cancel (patient: one fee at most, shown first; staff: full refund)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelHomeVisitRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/HomeVisit"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/home-visits/{id}/reschedule": {
+      "post": {
+        "tags": [
+          "Home visits"
+        ],
+        "summary": "Move to another home-visit time (free after a miss)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RescheduleHomeVisitRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/HomeVisit"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/home-visits/{id}/confirm": {
+      "post": {
+        "tags": [
+          "Home visits"
+        ],
+        "summary": "Staff: confirm the visit and the route",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmHomeVisitRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/HomeVisit"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/home-visits/{id}/on-the-way": {
+      "post": {
+        "tags": [
+          "Home visits"
+        ],
+        "summary": "The doctor left for the home",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/HomeVisit"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/home-visits/{id}/reached": {
+      "post": {
+        "tags": [
+          "Home visits"
+        ],
+        "summary": "The doctor is at the door and checked the patient's 4-digit code",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HomeVisitReachedRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/HomeVisit"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/home-visits/{id}/complete": {
+      "post": {
+        "tags": [
+          "Home visits"
+        ],
+        "summary": "Mark done (the prescription is written on the visit, as for a clinic visit)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/HomeVisit"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/home-visits/{id}/missed": {
+      "post": {
+        "tags": [
+          "Home visits"
+        ],
+        "summary": "Did not happen: on the patient's side (not home) or the hospital's",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HomeVisitMissedRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/HomeVisit"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/home-visits/{id}/home-collection": {
+      "put": {
+        "tags": [
+          "Home visits"
+        ],
+        "summary": "Keep a home sample collection alongside this visit (each keeps its own status)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkHomeCollectionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/HomeVisit"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Home visits"
+        ],
+        "summary": "Stop keeping the home sample collection alongside this visit",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/HomeVisit"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/live": {
+      "get": {
+        "tags": [
+          "Live updates"
+        ],
+        "summary": "Event stream (text/event-stream) of the signed-in user's changes: `invalidate` events with the query keys to refetch",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "An open event stream",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/visits/prescriptions/mine": {
       "get": {
         "tags": [
@@ -27847,6 +31028,7 @@
                 "membership",
                 "lab_order",
                 "home_collection",
+                "home_visit",
                 "combined"
               ]
             },
@@ -28041,6 +31223,7 @@
                 "membership",
                 "lab_order",
                 "home_collection",
+                "home_visit",
                 "combined"
               ]
             },
@@ -28669,6 +31852,7 @@
                 "membership",
                 "lab_order",
                 "home_collection",
+                "home_visit",
                 "combined"
               ]
             },
@@ -29031,6 +32215,152 @@
           },
           "422": {
             "description": "Validation failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/settings/logo": {
+      "put": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Upload or replace the hospital's logo: JPG, PNG or WebP, up to 2 MB (admin)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "image": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                },
+                "required": [
+                  "image"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/SiteSettings"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Remove the hospital's logo (admin)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/SiteSettings"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
             "content": {
               "application/json": {
                 "schema": {

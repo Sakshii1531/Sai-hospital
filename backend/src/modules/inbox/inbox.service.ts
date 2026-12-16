@@ -4,16 +4,18 @@ import { env } from '../../config/env.js';
 import { AppError } from '../../core/errors.js';
 import { buildPaginationMeta, toSkip } from '../../core/http/pagination.js';
 import { logger } from '../../core/logger.js';
+import { live } from '../../infra/live.js';
 import { isMailConfigured, sendMail } from '../../infra/mailer.js';
 import { userService } from '../users/index.js';
-import { InboxModel, type Delivery, type ExternalChannel, type InboxMessage, type RequestedChannel } from './inbox.model.js';
+import {
+  InboxModel,
+  type Delivery,
+  type ExternalChannel,
+  type InboxMessage,
+  type RequestedChannel,
+} from './inbox.model.js';
 import { pushService } from './push.service.js';
-import type {
-  DeliveriesQuery,
-  InboxDeliveryDto,
-  InboxMessageDto,
-  MyInboxQuery,
-} from './inbox.validators.js';
+import type { DeliveriesQuery, InboxDeliveryDto, InboxMessageDto, MyInboxQuery } from './inbox.validators.js';
 
 export interface NotifyInput {
   userId: string;
@@ -54,7 +56,8 @@ const LINK_LABELS: [RegExp, string][] = [
   [/^teleconsult|^consultation/, 'View consultation'],
   [/report/, 'View report'],
 ];
-const linkLabel = (event: string) => LINK_LABELS.find(([pattern]) => pattern.test(event))?.[1] ?? 'Open in the app';
+const linkLabel = (event: string) =>
+  LINK_LABELS.find(([pattern]) => pattern.test(event))?.[1] ?? 'Open in the app';
 
 /** The message as an email, with a button that opens the page it is about. */
 export function messageEmail(m: Pick<InboxMessage, 'event' | 'title' | 'body' | 'link'>) {
@@ -94,7 +97,9 @@ async function deliver(
       ...(link && { link }),
       tag: m._id.toString(),
     });
-    return outcome === 'sent' ? { status: 'sent' } : { status: 'skipped', error: 'Notifications are off on every device' };
+    return outcome === 'sent'
+      ? { status: 'sent' }
+      : { status: 'skipped', error: 'Notifications are off on every device' };
   }
   if (channel === 'email') {
     if (!to.email) return { status: 'skipped', error: 'No email address' };
@@ -145,7 +150,9 @@ export const inboxService = {
    */
   async notify(input: NotifyInput): Promise<void> {
     try {
-      const external: ExternalChannel[] = (['email', 'sms', 'whatsapp'] as const).filter((c) => input.channels?.[c]);
+      const external: ExternalChannel[] = (['email', 'sms', 'whatsapp'] as const).filter(
+        (c) => input.channels?.[c],
+      );
       // Whoever switched notifications on gets every message there, first of all.
       if (await pushService.hasDevices(input.userId)) external.unshift('push');
       const created = await InboxModel.create({
@@ -161,6 +168,8 @@ export const inboxService = {
           ...external.map((channel) => ({ channel, status: 'pending' as const, attempts: 0 })),
         ],
       });
+      // The bell in their open apps shows it at once.
+      live.publish([input.userId], [['inbox']]);
       if (external.length) {
         deliverPending(created._id).catch((err: unknown) =>
           logger.error({ err }, 'Notification delivery crashed'),

@@ -6,6 +6,7 @@ import { cn } from '@/lib/cn';
 import {
   centredOffset,
   clampOffset,
+  containScale,
   coverScale,
   sourceRect,
   zoomAroundCentre,
@@ -42,7 +43,7 @@ interface ImageCropperProps {
   fileName: string;
   /** The crop frame on screen, in px. Its shape is the shape of the result. */
   view: Size;
-  /** Size of the saved image, in px (same shape as `view`). */
+  /** Size of the saved image, in px (same shape as `view`; smaller when zoomed out to fit). */
   output: Size;
   /** A round guide for avatars; otherwise the whole frame is kept. */
   guide?: 'circle' | 'frame';
@@ -59,6 +60,11 @@ interface ImageCropperProps {
   hint: ReactNode;
   applyLabel?: string;
   busy?: boolean;
+  /**
+   * Lets the image be zoomed out until all of it fits inside the frame, e.g. a wide logo in a
+   * square. Opens fitted; zoomed out, only the image is saved, not the empty space around it.
+   */
+  allowFit?: boolean;
   /** Controls under the frame instead of beside it, for wide frames (e.g. banners). */
   stacked?: boolean;
   onCancel: () => void;
@@ -88,6 +94,7 @@ export function ImageCropper({
   onCancel,
   onApply,
   stacked = false,
+  allowFit = false,
 }: ImageCropperProps) {
   const image = useRef<HTMLImageElement>(null);
   const drag = useRef<{ pointer: Point; offset: Point } | null>(null);
@@ -96,10 +103,15 @@ export function ImageCropper({
   const [working, setWorking] = useState(false);
 
   const scaleOf = (l: Layout) => coverScale(l, view) * l.zoom;
+  /** Zoom 1 fills the frame; with allowFit it can go down to the whole image fitting inside. */
+  const minZoomOf = (l: Pick<Layout, 'width' | 'height'>) =>
+    allowFit ? containScale(l, view) / coverScale(l, view) : 1;
+  const minZoom = layout ? minZoomOf(layout) : 1;
 
   const reset = (width: number, height: number) => {
-    const scale = coverScale({ width, height }, view);
-    setLayout({ width, height, zoom: 1, offset: centredOffset({ width, height }, scale, view) });
+    const zoom = minZoomOf({ width, height });
+    const scale = coverScale({ width, height }, view) * zoom;
+    setLayout({ width, height, zoom, offset: centredOffset({ width, height }, scale, view) });
   };
 
   const move = (to: Point) => setLayout((l) => l && { ...l, offset: clampOffset(to, l, scaleOf(l), view) });
@@ -107,7 +119,7 @@ export function ImageCropper({
   const zoomTo = (zoom: number) =>
     setLayout((l) => {
       if (!l) return l;
-      const next = { ...l, zoom: Math.min(MAX_ZOOM, Math.max(1, zoom)) };
+      const next = { ...l, zoom: Math.min(MAX_ZOOM, Math.max(minZoomOf(l), zoom)) };
       const offset = zoomAroundCentre(l.offset, scaleOf(l), scaleOf(next), view);
       return { ...next, offset: clampOffset(offset, l, scaleOf(next), view) };
     });
@@ -144,17 +156,58 @@ export function ImageCropper({
   const apply = async () => {
     if (!layout || !image.current) return;
     const rect = sourceRect(layout.offset, scaleOf(layout), view);
+    // Zoomed out to fit (allowFit): only the part of the frame the image covers is saved, so a
+    // wide logo comes out wide, without empty space around it. Otherwise the whole frame.
+    const scale = scaleOf(layout);
+    const k = output.width / view.width;
+    const shown =
+      layout.zoom >= 1
+        ? { x: 0, y: 0, width: view.width, height: view.height }
+        : (() => {
+            const x = Math.max(0, layout.offset.x);
+            const y = Math.max(0, layout.offset.y);
+            return {
+              x,
+              y,
+              width: Math.min(view.width, layout.offset.x + layout.width * scale) - x,
+              height: Math.min(view.height, layout.offset.y + layout.height * scale) - y,
+            };
+          })();
     const canvas = document.createElement('canvas');
-    canvas.width = output.width;
-    canvas.height = output.height;
+    canvas.width = Math.max(1, Math.round(shown.width * k));
+    canvas.height = Math.max(1, Math.round(shown.height * k));
     const ctx = canvas.getContext('2d');
     if (!ctx) return setError('Your browser could not crop this image.');
     if (!keepTransparency) {
       ctx.fillStyle = '#ffffff'; // transparent PNGs get a white background
-      ctx.fillRect(0, 0, output.width, output.height);
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
     }
     ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(image.current, rect.x, rect.y, rect.width, rect.height, 0, 0, output.width, output.height);
+    if (layout.zoom >= 1) {
+      ctx.drawImage(
+        image.current,
+        rect.x,
+        rect.y,
+        rect.width,
+        rect.height,
+        0,
+        0,
+        canvas.width,
+        canvas.height,
+      );
+    } else {
+      ctx.drawImage(
+        image.current,
+        (shown.x - layout.offset.x) / scale,
+        (shown.y - layout.offset.y) / scale,
+        shown.width / scale,
+        shown.height / scale,
+        0,
+        0,
+        canvas.width,
+        canvas.height,
+      );
+    }
 
     setWorking(true);
     try {
@@ -252,7 +305,7 @@ export function ImageCropper({
           <button
             type="button"
             aria-label="Zoom out"
-            disabled={!layout || layout.zoom <= 1}
+            disabled={!layout || layout.zoom <= minZoom}
             onClick={() => layout && zoomTo(layout.zoom - 0.2)}
             className="rounded p-1 text-slate-500 hover:bg-slate-200 disabled:opacity-40"
           >
@@ -261,7 +314,7 @@ export function ImageCropper({
           <input
             type="range"
             aria-label="Zoom"
-            min={1}
+            min={minZoom}
             max={MAX_ZOOM}
             step={0.01}
             value={layout?.zoom ?? 1}

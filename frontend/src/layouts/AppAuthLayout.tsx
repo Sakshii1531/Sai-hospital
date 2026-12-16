@@ -1,7 +1,7 @@
 import { CalendarCheck, FileText, Globe, Receipt, ShieldCheck, Stethoscope } from 'lucide-react';
 import { Link, Outlet } from 'react-router';
 
-import { useSiteName } from '@/features/settings';
+import { BrandMark, useSiteLogo, useSiteName } from '@/features/settings';
 
 import { BackButton } from './BackButton';
 
@@ -18,6 +18,7 @@ const highlights = [
  */
 export function AppAuthLayout() {
   const siteName = useSiteName();
+  const logo = useSiteLogo();
   return (
     <div className="theme-site relative min-h-dvh bg-gradient-to-b from-brand-50 via-slate-50 to-slate-100 sm:flex sm:items-center sm:justify-center sm:overflow-hidden sm:bg-slate-100 sm:p-6">
       {/* Soft backdrop on larger screens */}
@@ -47,11 +48,13 @@ export function AppAuthLayout() {
               className="ml-0 bg-white/15 ring-1 ring-white/20 backdrop-blur-sm lg:-ml-2 lg:bg-transparent lg:ring-0"
             />
             <div className="flex items-center gap-3 lg:mt-10">
-              <span className="flex size-10 items-center justify-center rounded-xl bg-white font-bold text-brand-700 shadow-lg ring-4 shadow-brand-800/20 ring-white/20 lg:size-12 lg:rounded-2xl lg:text-lg">
-                {siteName.charAt(0)}
-              </span>
+              <BrandMark
+                className="flex size-10 items-center justify-center rounded-xl bg-white font-bold text-brand-700 shadow-lg ring-4 shadow-brand-800/20 ring-white/20 lg:size-12 lg:rounded-2xl lg:text-lg"
+                logoClassName="h-10 lg:h-12"
+                onDark
+              />
               <div>
-                <p className="text-sm font-semibold">{siteName}</p>
+                {!logo && <p className="text-sm font-semibold">{siteName}</p>}
                 <p className="text-xs text-brand-100">Patient account</p>
               </div>
             </div>

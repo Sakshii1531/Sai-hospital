@@ -143,7 +143,11 @@ function Details({
             </Fact>
           )}
           <Fact icon={isVideo ? Video : Building2} label="Type">
-            {isVideo ? 'Video call' : 'Hospital visit'}
+            {isVideo
+              ? 'Video call'
+              : a.mode === 'home_visit'
+                ? "Home visit (at the patient's home)"
+                : 'Hospital visit'}
           </Fact>
         </dl>
       </div>
@@ -169,7 +173,7 @@ function Details({
           {a.validUntil ? ` by ${day(a.validUntil)}` : ''}: the booking expired.
         </Note>
       )}
-      {a.checkInUntil && a.status === 'booked' && !isVideo && (
+      {a.checkInUntil && a.status === 'booked' && !isVideo && a.mode !== 'home_visit' && (
         <Note icon={Clock}>
           Can be checked in until <strong className="font-semibold">{day(a.checkInUntil)}</strong>
         </Note>

@@ -59,8 +59,7 @@ export function AdminLayout() {
     key: 'my-patients',
     count: arrived,
     title: 'Patient checked in',
-    body:
-      arrived === 1 ? '1 patient is waiting for you.' : `${arrived ?? 0} patients are waiting for you.`,
+    body: arrived === 1 ? '1 patient is waiting for you.' : `${arrived ?? 0} patients are waiting for you.`,
     onClick: () => navigate(MY_PATIENTS_PATH),
   });
 
@@ -89,25 +88,30 @@ export function AdminLayout() {
       subtitle="Admin console"
       nav={nav}
       userCaption={role?.name}
-      badges={{ [MY_PATIENTS_PATH]: arrived ?? 0, [SUPPORT_PATH]: count, [APPOINTMENTS_PATH]: missed ?? 0, [CONSULTATIONS_PATH]: inWaitingRoom ?? 0 }}
+      badges={{
+        [MY_PATIENTS_PATH]: arrived ?? 0,
+        [SUPPORT_PATH]: count,
+        [APPOINTMENTS_PATH]: missed ?? 0,
+        [CONSULTATIONS_PATH]: inWaitingRoom ?? 0,
+      }}
       headerActions={
         canSupport && (
-        <Link
-          to={SUPPORT_PATH}
-          title="Support chat"
-          aria-label={count ? `Support chat, ${count} waiting for a reply` : 'Support chat'}
-          className={cn(
-            'relative inline-flex size-8 items-center justify-center rounded-md hover:bg-slate-100 hover:text-slate-900',
-            onSupport ? 'text-brand-600' : 'text-slate-500',
-          )}
-        >
-          <MessagesSquare className="size-4" aria-hidden="true" />
-          {count > 0 && (
-            <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] leading-none font-semibold text-white ring-2 ring-white">
-              {count > 9 ? '9+' : count}
-            </span>
-          )}
-        </Link>
+          <Link
+            to={SUPPORT_PATH}
+            title="Support chat"
+            aria-label={count ? `Support chat, ${count} waiting for a reply` : 'Support chat'}
+            className={cn(
+              'relative inline-flex size-8 items-center justify-center rounded-md hover:bg-slate-100 hover:text-slate-900',
+              onSupport ? 'text-brand-600' : 'text-slate-500',
+            )}
+          >
+            <MessagesSquare className="size-4" aria-hidden="true" />
+            {count > 0 && (
+              <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] leading-none font-semibold text-white ring-2 ring-white">
+                {count > 9 ? '9+' : count}
+              </span>
+            )}
+          </Link>
         )
       }
     />

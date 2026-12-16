@@ -3,7 +3,9 @@ import { Types } from 'mongoose';
 import { crudRepository } from '../../infra/crud-repository.js';
 import {
   AppointmentModel,
+  CLINIC_ONLY,
   HOLD_EXPIRED_REASON,
+  type AppointmentMode,
   type Appointment,
   type AppointmentStatus,
 } from './appointment.model.js';
@@ -19,7 +21,44 @@ export const appointmentRepository = {
   ...crudRepository(AppointmentModel, { populate, sort: { startsAt: 1 } }),
 
   findByIds(ids: string[]) {
-    return AppointmentModel.find({ _id: { $in: ids } }).populate(populate).lean<Appointment[]>().exec();
+    return AppointmentModel.find({ _id: { $in: ids } })
+      .populate(populate)
+      .lean<Appointment[]>()
+      .exec();
+  },
+
+  /**
+   * A doctor's held home visits on a date, with their travel time: the clinic can't book the
+   * doctor while they are away, and home visits keep apart by the travel time.
+   */
+  homeVisitBlocks(doctorId: string, date: string, now = new Date()) {
+    return AppointmentModel.find(
+      {
+        doctorId,
+        date,
+        mode: 'home_visit',
+        holdsSlot: true,
+        $or: [{ status: { $ne: 'pending_payment' } }, { holdExpiresAt: { $gt: now } }],
+      },
+      { startsAt: 1, endsAt: 1, travelMinutes: 1 },
+    )
+      .lean<Pick<Appointment, '_id' | 'startsAt' | 'endsAt' | 'travelMinutes'>[]>()
+      .exec();
+  },
+
+  /** Every slot held on a date, with its end: home visits are placed around all of them. */
+  heldRanges(doctorId: string, date: string, now = new Date()) {
+    return AppointmentModel.find(
+      {
+        doctorId,
+        date,
+        holdsSlot: true,
+        $or: [{ status: { $ne: 'pending_payment' } }, { holdExpiresAt: { $gt: now } }],
+      },
+      { startsAt: 1, endsAt: 1, travelMinutes: 1, mode: 1 },
+    )
+      .lean<Pick<Appointment, '_id' | 'startsAt' | 'endsAt' | 'travelMinutes' | 'mode'>[]>()
+      .exec();
   },
 
   /** Slots held on a date. A video booking's payment hold stops counting once it runs out. */
@@ -44,7 +83,7 @@ export const appointmentRepository = {
       {
         _id: id,
         status: { $in: ['booked', 'pending_payment'] },
-        mode: { $ne: 'video' },
+        mode: CLINIC_ONLY,
         combinedBookingId: { $exists: false },
       },
       { $set: { combinedBookingId } },
@@ -52,11 +91,17 @@ export const appointmentRepository = {
     return res.modifiedCount > 0;
   },
   async leave(id: string, combinedBookingId: Types.ObjectId) {
-    await AppointmentModel.updateOne({ _id: id, combinedBookingId }, { $unset: { combinedBookingId: 1 } }).exec();
+    await AppointmentModel.updateOne(
+      { _id: id, combinedBookingId },
+      { $unset: { combinedBookingId: 1 } },
+    ).exec();
   },
 
   async markRefunded(id: string) {
-    await AppointmentModel.updateOne({ _id: id, paymentStatus: 'paid' }, { paymentStatus: 'refunded' }).exec();
+    await AppointmentModel.updateOne(
+      { _id: id, paymentStatus: 'paid' },
+      { paymentStatus: 'refunded' },
+    ).exec();
   },
 
   async markPaid(id: string) {
@@ -81,7 +126,7 @@ export const appointmentRepository = {
    */
   async releaseExpiredVisitHolds(scope: Record<string, unknown>, now = new Date()) {
     const res = await AppointmentModel.updateMany(
-      { ...scope, status: 'pending_payment', mode: { $ne: 'video' }, holdExpiresAt: { $lte: now } },
+      { ...scope, status: 'pending_payment', mode: CLINIC_ONLY, holdExpiresAt: { $lte: now } },
       { $set: { status: 'cancelled', holdsSlot: false, cancelReason: HOLD_EXPIRED_REASON } },
     ).exec();
     return res.modifiedCount;
@@ -97,18 +142,23 @@ export const appointmentRepository = {
       .exec();
   },
 
-  /** Moves a video booking to another slot, only if it is still at `fromStartsAt` in one of `from`. */
-  moveVideoSlot(
+  /**
+   * Moves a video consultation or home visit to another slot, only if it is still at
+   * `fromStartsAt` in one of `from`. It is booked again (a missed home visit no longer is).
+   */
+  moveModeSlot(
     id: string,
+    mode: AppointmentMode,
     fromStartsAt: Date,
     from: AppointmentStatus[],
     to: { date: string; startsAt: Date; endsAt: Date; token: number; originalStartsAt?: Date },
     countReschedule: boolean,
   ) {
     return AppointmentModel.findOneAndUpdate(
-      { _id: id, mode: 'video', status: { $in: from }, startsAt: fromStartsAt },
+      { _id: id, mode, status: { $in: from }, startsAt: fromStartsAt },
       {
         $set: { ...to, status: 'booked', holdsSlot: true },
+        $unset: { missedAt: 1 },
         ...(countReschedule && { $inc: { rescheduleCount: 1 } }),
       },
       { returnDocument: 'after' },
@@ -162,7 +212,7 @@ export const appointmentRepository = {
   missed({ today, branchId }: { today: string; branchId?: string }) {
     return AppointmentModel.find({
       status: 'missed',
-      mode: { $ne: 'video' }, // video consultations are run online, not by the front desk
+      mode: CLINIC_ONLY, // video consultations and home visits are not the front desk's
       validUntil: { $gte: today },
       followedUpAt: { $exists: false },
       ...(branchId && { branchId }),
@@ -189,7 +239,7 @@ export const appointmentRepository = {
   /** Hospital visits still booked whose time was `cutoff` or earlier: nobody checked in for them. */
   dueToMiss(scope: Record<string, unknown>, cutoff: Date) {
     return AppointmentModel.find(
-      { ...scope, status: 'booked', mode: { $ne: 'video' }, startsAt: { $lte: cutoff } },
+      { ...scope, status: 'booked', mode: CLINIC_ONLY, startsAt: { $lte: cutoff } },
       { startsAt: 1, date: 1, validUntil: 1 },
     )
       .sort({ startsAt: 1 })
@@ -202,9 +252,13 @@ export const appointmentRepository = {
    * Missed: lets go of the slot (nothing else moves). Only if still booked at `fromStartsAt`, so a
    * check-in or a new time at that moment wins.
    */
-  markMissed(id: string, fromStartsAt: Date, { missedAt, validUntil }: { missedAt: Date; validUntil: string }) {
+  markMissed(
+    id: string,
+    fromStartsAt: Date,
+    { missedAt, validUntil }: { missedAt: Date; validUntil: string },
+  ) {
     return AppointmentModel.findOneAndUpdate(
-      { _id: id, status: 'booked', mode: { $ne: 'video' }, startsAt: fromStartsAt },
+      { _id: id, status: 'booked', mode: CLINIC_ONLY, startsAt: fromStartsAt },
       { $set: { status: 'missed', holdsSlot: false, missedAt, validUntil } },
       { returnDocument: 'after' },
     )
@@ -247,7 +301,10 @@ export const appointmentRepository = {
 
   /** The highest token given for a doctor's day (0 if none): a visit moved away doesn't free a number in use. */
   async lastToken(doctorId: string, date: string) {
-    const last = await AppointmentModel.findOne({ doctorId, date }, { token: 1 }).sort({ token: -1 }).lean().exec();
+    const last = await AppointmentModel.findOne({ doctorId, date }, { token: 1 })
+      .sort({ token: -1 })
+      .lean()
+      .exec();
     return last?.token ?? 0;
   },
 
@@ -266,7 +323,7 @@ export const appointmentRepository = {
       doctorId,
       date,
       status: { $nin: ['cancelled', 'pending_payment'] },
-      mode: { $ne: 'video' }, // the clinic queue only
+      mode: CLINIC_ONLY, // the clinic queue only
     })
       .sort({ startsAt: 1 })
       .populate(populate)
@@ -281,7 +338,7 @@ export const appointmentRepository = {
   deskDay(branchId: string, date: string, from: string, expiredSince: string) {
     return AppointmentModel.find({
       branchId,
-      mode: { $ne: 'video' },
+      mode: CLINIC_ONLY,
       $or: [
         { date, status: { $ne: 'pending_payment' } },
         { date: { $lt: date }, status: 'missed', validUntil: { $gte: date } },
@@ -319,7 +376,7 @@ export const appointmentRepository = {
       patientId,
       doctorId,
       date,
-      mode: { $ne: 'video' },
+      mode: CLINIC_ONLY,
       'forPerson.memberId': familyMemberId ?? { $exists: false },
       status: { $in: ['booked', 'checked_in'] },
     });
@@ -331,7 +388,7 @@ export const appointmentRepository = {
       {
         _id: id,
         status: 'checked_in',
-        mode: { $ne: 'video' },
+        mode: CLINIC_ONLY,
         calledAt: { $exists: false },
         missedSlotAt: { $exists: false },
       },
@@ -376,7 +433,7 @@ export const appointmentRepository = {
   /** Back to "with the doctor": only if it was marked done after `since`. */
   reopen(id: string, since: Date) {
     return AppointmentModel.findOneAndUpdate(
-      { _id: id, status: 'completed', mode: { $ne: 'video' }, completedAt: { $gte: since } },
+      { _id: id, status: 'completed', mode: CLINIC_ONLY, completedAt: { $gte: since } },
       { $set: { status: 'checked_in' }, $unset: { completedAt: 1 } },
       { returnDocument: 'after' },
     )
@@ -468,7 +525,7 @@ export const appointmentRepository = {
       completed: number;
     }>([
       {
-        $match: { date, mode: { $ne: 'video' }, ...(branchId && { branchId: new Types.ObjectId(branchId) }) },
+        $match: { date, mode: CLINIC_ONLY, ...(branchId && { branchId: new Types.ObjectId(branchId) }) },
       },
       {
         $group: {

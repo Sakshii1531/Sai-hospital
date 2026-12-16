@@ -25,22 +25,23 @@ export const scheduleWindowSchema = z
     path: ['end'],
   });
 
+type Window = { day: number; start: string; end: string };
+const apart = (a: Window, b: Window) =>
+  a.day !== b.day || toMinutes(a.end) <= toMinutes(b.start) || toMinutes(b.end) <= toMinutes(a.start);
+
 const scheduleSchema = z
   .array(scheduleWindowSchema)
   .max(28)
   .refine(
-    (windows) =>
-      windows.every((a, i) =>
-        windows.every(
-          (b, j) =>
-            i === j ||
-            a.day !== b.day ||
-            toMinutes(a.end) <= toMinutes(b.start) ||
-            toMinutes(b.end) <= toMinutes(a.start),
-        ),
-      ),
+    (windows) => windows.every((a, i) => windows.every((b, j) => i === j || apart(a, b))),
     'Schedule windows on the same day must not overlap',
   );
+
+/** Whether home-visit hours stay clear of the clinic hours (the doctor can't be in both places). */
+export const homeHoursProblem = (clinic: Window[], home: Window[]) =>
+  home.some((h) => clinic.some((c) => !apart(h, c)))
+    ? 'Home-visit hours must not overlap the clinic (OPD) hours on the same day'
+    : undefined;
 
 export const DoctorSchema = z.object({
   id: z.string(),
@@ -60,6 +61,12 @@ export const DoctorSchema = z.object({
   photoUrl: z.string().optional(),
   /** Takes online video consultations. */
   offersVideo: z.boolean(),
+  /** Enabled for house calls by the admin. */
+  offersHomeVisit: z.boolean(),
+  /** Weekly hours for home visits, apart from the clinic hours. */
+  homeVisitSchedule: z.array(z.object({ day: z.number().int(), start: z.string(), end: z.string() })),
+  /** The doctor's own home-visit fee; absent: the area's or the hospital's default applies. */
+  homeVisitFee: z.number().int().optional(),
   /** Staff only: the admin-panel account the doctor signs in with (for video consultations). */
   userId: z.string().optional(),
   isActive: z.boolean(),
@@ -84,15 +91,27 @@ const doctorFields = z.object({
   schedule: scheduleSchema,
   bio: z.string().trim().max(1000).optional(),
   offersVideo: z.boolean(),
+  offersHomeVisit: z.boolean(),
+  homeVisitSchedule: scheduleSchema,
+  /** null: no fee of the doctor's own (the area's or the default applies). */
+  homeVisitFee: amountSchema.nullable(),
   /** Links a staff account (null unlinks). */
   userId: objectIdSchema.nullable(),
 });
-export const createDoctorSchema = doctorFields.extend({
-  slotMinutes: doctorFields.shape.slotMinutes.default(15),
-  schedule: doctorFields.shape.schedule.default([]),
-  offersVideo: doctorFields.shape.offersVideo.default(false),
-  userId: doctorFields.shape.userId.optional(),
-});
+export const createDoctorSchema = doctorFields
+  .extend({
+    slotMinutes: doctorFields.shape.slotMinutes.default(15),
+    schedule: doctorFields.shape.schedule.default([]),
+    offersVideo: doctorFields.shape.offersVideo.default(false),
+    offersHomeVisit: doctorFields.shape.offersHomeVisit.default(false),
+    homeVisitSchedule: doctorFields.shape.homeVisitSchedule.default([]),
+    homeVisitFee: doctorFields.shape.homeVisitFee.optional(),
+    userId: doctorFields.shape.userId.optional(),
+  })
+  .superRefine((d, ctx) => {
+    const problem = homeHoursProblem(d.schedule, d.homeVisitSchedule);
+    if (problem) ctx.addIssue({ code: 'custom', path: ['homeVisitSchedule'], message: problem });
+  });
 export type CreateDoctorInput = z.infer<typeof createDoctorSchema>;
 
 export const updateDoctorSchema = doctorFields
@@ -108,12 +127,21 @@ export const listDoctorsQuerySchema = paginationQuerySchema.extend({
   departmentIds: z
     .string()
     .trim()
-    .transform((v) => [...new Set(v.split(',').map((s) => s.trim()).filter(Boolean))])
+    .transform((v) => [
+      ...new Set(
+        v
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean),
+      ),
+    ])
     .pipe(z.array(objectIdSchema).max(30))
     .optional(),
   search: searchQuerySchema,
   isActive: isActiveQuerySchema,
   /** Only doctors who take online video consultations. */
   offersVideo: z.stringbool().optional(),
+  /** Only doctors enabled for home visits. */
+  offersHomeVisit: z.stringbool().optional(),
 });
 export type ListDoctorsQuery = z.infer<typeof listDoctorsQuerySchema>;

@@ -82,10 +82,10 @@ function toDeskLab(o: LabOrder): DeskLabDto {
         : o.status === 'expired'
           ? 'expired'
           : here
-          ? 'waiting'
-          : o.status === 'ordered'
-            ? 'expected'
-            : 'done',
+            ? 'waiting'
+            : o.status === 'ordered'
+              ? 'expected'
+              : 'done',
     total: o.total,
     payment: o.total === 0 && o.paymentStatus === 'paid' ? 'nothing_to_pay' : o.paymentStatus,
     ...(o.status === 'ordered' && o.validUntil && o.date < today && { validUntil: o.validUntil }),
@@ -194,7 +194,8 @@ export async function findArrival(branchId: string, id: string): Promise<Arrival
     throw AppError.notFound('Booking not found');
   }
   const visit = (await appointmentService.getRecords([id])).get(id);
-  if (visit && visit.mode !== 'video' && at(visit)) return { visit };
+  // Video consultations and home visits are not the front desk's.
+  if (visit && (visit.mode ?? 'in_person') === 'in_person' && at(visit)) return { visit };
   const order = (await labOrderService.getRecords([id])).get(id);
   if (order && at(order)) return { order };
   throw AppError.notFound('Booking not found');

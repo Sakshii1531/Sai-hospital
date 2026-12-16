@@ -5,6 +5,7 @@ import { env } from './config/env.js';
 import { logger } from './core/logger.js';
 import { handleShutdown } from './core/shutdown.js';
 import { connectDatabase, disconnectDatabase } from './infra/database.js';
+import { live } from './infra/live.js';
 import { closeQueues } from './infra/queue.js';
 import { closeRedis } from './infra/redis.js';
 import { ensureUserIndexes } from './modules/users/index.js';
@@ -28,4 +29,11 @@ const server = createApp().listen(env.PORT, () => {
   logger.info(`API listening on http://localhost:${env.PORT} (${env.APP_ENV})`);
 });
 
-handleShutdown([promisify(server.close.bind(server)), closeQueues, closeRedis, disconnectDatabase]);
+// Open live-update streams first: server.close waits for every open connection.
+handleShutdown([
+  live.close,
+  promisify(server.close.bind(server)),
+  closeQueues,
+  closeRedis,
+  disconnectDatabase,
+]);

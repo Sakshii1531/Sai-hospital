@@ -32,15 +32,16 @@ export function registerSettingsDocs() {
       422: errorResponses[422],
     },
   });
-  for (const [slug, label] of [
-    ['hero-image', 'the home banner picture'],
-    ['faq-image', 'the picture beside the FAQ section'],
+  for (const [slug, label, maxMb] of [
+    ['logo', "the hospital's logo", 2],
+    ['hero-image', 'the home banner picture', 5],
+    ['faq-image', 'the picture beside the FAQ section', 5],
   ] as const) {
     registry.registerPath({
       method: 'put',
       path: `/settings/${slug}`,
       tags: ['Settings'],
-      summary: `Upload or replace ${label}: JPG, PNG or WebP, up to 5 MB (admin)`,
+      summary: `Upload or replace ${label}: JPG, PNG or WebP, up to ${maxMb} MB (admin)`,
       security: [{ [bearerAuth.name]: [] }],
       request: {
         body: {

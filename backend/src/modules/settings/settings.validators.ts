@@ -7,6 +7,10 @@ import { FOLLOW_UP_CHARGES } from './settings.model.js';
 export const SiteSettingsSchema = z.object({
   /** The saved name, or the default one. */
   hospitalName: z.string(),
+  /** The hospital's logo: absolute (Cloudinary) or relative to the API base (local). */
+  logoUrl: z.string().optional(),
+  /** The brand colour ("#0f6a77"); missing: the built-in colours. */
+  themeColor: z.string().optional(),
   /** Home banner heading and text; the website uses its own wording when they are missing. */
   heroTitle: z.string().optional(),
   heroText: z.string().optional(),
@@ -67,6 +71,29 @@ const emergencyNumberSchema = z
   .max(20)
   .regex(/^\+?(?:[\s-]*\d){3,15}[\s-]*$/, 'Enter a phone number or short code such as 108');
 
+/** sRGB relative luminance of "#rrggbb" (WCAG). */
+export function luminance(hex: string) {
+  const channel = (i: number) => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
+}
+
+/** Least contrast of white text on the brand colour (buttons): the WCAG AA level for normal text. */
+export const MIN_THEME_CONTRAST = 4.5;
+
+/** A brand colour white text stays readable on. */
+const themeColorSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(/^#[0-9a-f]{6}$/, 'Enter a colour like #0f6a77')
+  .refine(
+    (hex) => 1.05 / (luminance(hex) + 0.05) >= MIN_THEME_CONTRAST,
+    'Too light: white text on buttons would be hard to read. Pick a darker colour.',
+  );
+
 /** A full https:// link to a social profile. */
 const profileUrl = z
   .string()
@@ -77,6 +104,7 @@ const profileUrl = z
 export const updateSettingsSchema = z
   .object({
     hospitalName: clearable(z.string().trim().min(2).max(80)),
+    themeColor: clearable(themeColorSchema),
     heroTitle: clearable(z.string().trim().min(3).max(80)),
     heroText: clearable(z.string().trim().min(3).max(240)),
     supportPhone: clearable(phoneSchema),

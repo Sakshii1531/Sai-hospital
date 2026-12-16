@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
-import { ChevronDown, FileText, History, Video } from 'lucide-react';
+import { ChevronDown, FileText, History, House, Video } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 
 import { Alert, Button, Spinner } from '@/components/ui';
@@ -116,6 +116,7 @@ function PastVisitItem({ visit: v }: { visit: PastVisit }) {
             </p>
             <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-slate-500">
               {v.mode === 'video' && <Video className="size-3.5" aria-label="Video call" />}
+              {v.mode === 'home_visit' && <House className="size-3.5" aria-label="Home visit" />}
               {formatDate(v.date)} · {v.doctor.name} · {v.department.name}
             </p>
           </div>

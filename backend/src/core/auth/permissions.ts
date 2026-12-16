@@ -18,7 +18,8 @@ export const PERMISSION_GROUPS = [
       {
         // Never combined with other permissions (see roleService): those show every branch.
         key: 'front_desk.use',
-        label: "Work at the front desk of one branch: today's arrivals, walk-ins, check-in and counter payments",
+        label:
+          "Work at the front desk of one branch: today's arrivals, walk-ins, check-in and counter payments",
       },
     ],
   },
@@ -43,6 +44,18 @@ export const PERMISSION_GROUPS = [
         key: 'teleconsult.conduct',
         label:
           'See own patients: live queue, medical history, prescriptions and video consultations (accounts linked to a doctor)',
+      },
+    ],
+  },
+  {
+    module: 'home_visits',
+    label: 'Doctor home visits',
+    permissions: [
+      { key: 'home_visits.view', label: 'View the Home visits queue: patients, addresses and visit status' },
+      {
+        key: 'home_visits.manage',
+        label:
+          'Approve routes, update visit status, reschedule, cancel and refund home visits; home-visit settings',
       },
     ],
   },
@@ -106,7 +119,9 @@ export const PERMISSION_GROUPS = [
   {
     module: 'content',
     label: 'Website content',
-    permissions: [{ key: 'content.manage', label: 'FAQs, banners, blogs, about page, reviews and newsletter' }],
+    permissions: [
+      { key: 'content.manage', label: 'FAQs, banners, blogs, about page, reviews and newsletter' },
+    ],
   },
   {
     module: 'users',

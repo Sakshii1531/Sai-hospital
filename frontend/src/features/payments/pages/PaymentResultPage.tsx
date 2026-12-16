@@ -32,9 +32,16 @@ export function PaymentResultPage() {
 function Result({ payment: p }: { payment: Payment }) {
   const payable = usePayable({ purpose: p.purpose, referenceId: p.referenceId });
   // Video consultations live under Video consultations.
+  // Video consultations live under Video consultations; a home visit opens itself (with its code).
   const page = payable.data?.video
     ? { ...PAYABLE_PAGES[p.purpose], listPath: '/my-consultations', listLabel: 'Video consultations' }
-    : PAYABLE_PAGES[p.purpose];
+    : p.purpose === 'home_visit'
+      ? {
+          ...PAYABLE_PAGES.home_visit,
+          listPath: `/my-home-visits/${p.referenceId}`,
+          listLabel: 'Home visit and your code',
+        }
+      : PAYABLE_PAGES[p.purpose];
   // Waiting for this payment to be confirmed: held until `holdUntil`.
   const holdUntil = payable.data?.payable ? payable.data.holdUntil : undefined;
 
@@ -55,7 +62,9 @@ function Result({ payment: p }: { payment: Payment }) {
             value={<span className="text-base font-bold">{formatCurrency(p.amount)}</span>}
           />
           <Row label="For" value={p.description} />
-          {p.receiptNo && <Row label="Invoice no." value={<span className="font-mono text-xs">{p.receiptNo}</span>} />}
+          {p.receiptNo && (
+            <Row label="Invoice no." value={<span className="font-mono text-xs">{p.receiptNo}</span>} />
+          )}
           {p.paidAt && (
             <Row
               label="Paid on"

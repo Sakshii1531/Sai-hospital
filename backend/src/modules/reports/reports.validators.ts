@@ -37,7 +37,7 @@ export const ReportSummarySchema = z.object({
   revenue: z.object({
     total: count,
     count,
-    byPurpose: byKey(['appointment', 'lab_order', 'home_collection', 'membership']),
+    byPurpose: byKey(['appointment', 'home_visit', 'lab_order', 'home_collection', 'membership']),
     byMethod: byKey(['online', 'cash', 'card', 'upi']),
   }),
   /** Doctor visits by appointment date. `total` leaves out cancelled visits. */

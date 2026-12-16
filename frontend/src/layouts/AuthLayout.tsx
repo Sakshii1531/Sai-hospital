@@ -2,7 +2,7 @@ import { CalendarDays, FlaskConical, Receipt, ShieldCheck, Users, type LucideIco
 import { Outlet } from 'react-router';
 
 import { Card } from '@/components/ui';
-import { useSiteName } from '@/features/settings';
+import { BrandMark, useSiteLogo, useSiteName } from '@/features/settings';
 
 const HIGHLIGHTS: Array<{ icon: LucideIcon; title: string; text: string }> = [
   { icon: CalendarDays, title: 'Appointments & live queue', text: 'Bookings and the front-desk queue.' },
@@ -12,19 +12,22 @@ const HIGHLIGHTS: Array<{ icon: LucideIcon; title: string; text: string }> = [
 ];
 
 function Brand({ siteName, light = false }: { siteName: string; light?: boolean }) {
+  const logo = useSiteLogo();
   return (
     <div className="flex items-center gap-3">
-      <span
+      <BrandMark
         className={
           light
             ? 'flex size-11 items-center justify-center rounded-xl bg-white/15 text-lg font-bold text-white ring-1 ring-white/25'
             : 'flex size-11 items-center justify-center rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 text-lg font-bold text-white shadow-md shadow-brand-700/25'
         }
-      >
-        {siteName.charAt(0)}
-      </span>
+        logoClassName="h-11"
+        onDark={light}
+      />
       <div className="leading-tight">
-        <p className={light ? 'font-semibold text-white' : 'font-semibold text-slate-900'}>{siteName}</p>
+        {!logo && (
+          <p className={light ? 'font-semibold text-white' : 'font-semibold text-slate-900'}>{siteName}</p>
+        )}
         <p className={light ? 'text-sm text-brand-100' : 'text-sm text-slate-500'}>Admin console</p>
       </div>
     </div>
@@ -49,7 +52,9 @@ export function AuthLayout() {
         </div>
 
         <div className="relative max-w-md">
-          <h2 className="text-4xl leading-tight font-bold tracking-tight">Run your hospital from one place.</h2>
+          <h2 className="text-4xl leading-tight font-bold tracking-tight">
+            Run your hospital from one place.
+          </h2>
           <p className="mt-3 text-lg text-brand-100">
             Everything the front desk and administrators need, in a single console.
           </p>

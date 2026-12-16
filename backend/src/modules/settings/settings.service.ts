@@ -3,8 +3,8 @@ import { imageExtension, storage } from '../../infra/storage.js';
 import { SettingsModel, type FollowUpCharge, type SiteSettings } from './settings.model.js';
 import type { SiteSettingsDto, UpdateSettingsInput } from './settings.validators.js';
 
-/** Website pictures admins can upload: home banner and FAQ section. */
-export type SiteImageSlot = 'heroImage' | 'faqImage';
+/** Pictures admins can upload: the logo, the home banner and the FAQ section's. */
+export type SiteImageSlot = 'logo' | 'heroImage' | 'faqImage';
 
 /** Minutes a late patient can still check in, until an admin sets another value. */
 export const DEFAULT_MISSED_GRACE_MINUTES = 15;
@@ -26,6 +26,8 @@ export interface FollowUpRule {
 
 const toDto = (s: SiteSettings | null): SiteSettingsDto => ({
   hospitalName: s?.hospitalName || DEFAULT_HOSPITAL_NAME,
+  ...(s?.logo && { logoUrl: s.logo.url }),
+  ...(s?.themeColor && { themeColor: s.themeColor }),
   ...(s?.heroTitle && { heroTitle: s.heroTitle }),
   ...(s?.heroText && { heroText: s.heroText }),
   ...(s?.supportPhone && { supportPhone: s.supportPhone }),

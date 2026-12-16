@@ -2,6 +2,7 @@ export {
   appointmentKeys,
   appointmentsApi,
   useAppointment,
+  useVisit,
   useBookAppointment,
   useCancelAppointment,
   useCallIn,
@@ -24,7 +25,9 @@ export { FollowUpCard } from './components/FollowUpCard';
 export { bookableDate } from './booking-window';
 export { useBookingPrice } from './booking-price';
 export { isLiveToday } from './queue';
-export { TokenTag, VideoTag } from './components/VideoTag';
+export { HomeVisitTag, TokenTag, VideoTag } from './components/VideoTag';
+export { FinishVisitDialog } from './components/FinishVisitDialog';
+export { AppointmentDetailsModal } from './components/AppointmentDetailsModal';
 export {
   Card as DetailCard,
   Fact as DetailFact,

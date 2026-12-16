@@ -76,11 +76,13 @@ export function AppointmentsPage() {
   const rowActions = (a: Appointment) => {
     const who = a.forMember?.name ?? a.patient.name;
     const isVideo = a.mode === 'video';
+    // Home visits are moved, run and paid on the Home visits page.
+    const isClinic = (a.mode ?? 'in_person') === 'in_person';
     const busy = setStatus.isPending && setStatus.variables.id === a.id;
     const actions = appointmentActions(a);
     const more: ActionMenuItem[] = [
       // Video calls are moved, cancelled and refunded on their own page.
-      ...((a.status === 'booked' || a.status === 'missed') && !isVideo
+      ...((a.status === 'booked' || a.status === 'missed') && isClinic
         ? [
             {
               label: a.status === 'missed' ? 'Pick a new time' : 'Reschedule',
@@ -115,27 +117,27 @@ export function AppointmentsPage() {
         </Button>
         {isVideo && <OpenConsultationButton appointmentId={a.id} date={a.date} />}
         {/* App bookings waiting for their online payment are not paid at the counter. */}
-        {!isVideo &&
+        {isClinic &&
           a.paymentStatus === 'unpaid' &&
           !['cancelled', 'no_show', 'expired', 'pending_payment'].includes(a.status) && (
-          <Tooltip
-            content={`Record the ${formatCurrency(a.fee)} fee paid at the counter by cash, card or UPI.`}
-          >
-            <Button
-              size="sm"
-              onClick={() =>
-                setPaying({
-                  purpose: 'appointment',
-                  referenceId: a.id,
-                  amount: a.fee,
-                  title: `Consultation · ${a.patient.name} · ${a.doctor.name}`,
-                })
-              }
+            <Tooltip
+              content={`Record the ${formatCurrency(a.fee)} fee paid at the counter by cash, card or UPI.`}
             >
-              Take payment
-            </Button>
-          </Tooltip>
-        )}
+              <Button
+                size="sm"
+                onClick={() =>
+                  setPaying({
+                    purpose: 'appointment',
+                    referenceId: a.id,
+                    amount: a.fee,
+                    title: `Consultation · ${a.patient.name} · ${a.doctor.name}`,
+                  })
+                }
+              >
+                Take payment
+              </Button>
+            </Tooltip>
+          )}
         {actions
           .filter((action) => !action.quiet)
           .map((action) => (
@@ -297,7 +299,11 @@ export function AppointmentsPage() {
           Showing one patient's appointments.
         </Alert>
       )}
-      <MissedAppointmentsPanel branchId={orUndefined(get('branchId'))} onView={setViewing} onReschedule={setMoving} />
+      <MissedAppointmentsPanel
+        branchId={orUndefined(get('branchId'))}
+        onView={setViewing}
+        onReschedule={setMoving}
+      />
       {setStatus.isError && <Alert tone="error">{getErrorMessage(setStatus.error)}</Alert>}
       {reopen.isError && <Alert tone="error">{getErrorMessage(reopen.error)}</Alert>}
       <QueryState

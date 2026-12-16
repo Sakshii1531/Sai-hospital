@@ -16,6 +16,7 @@ describe('filterNav', () => {
       'Appointments',
       'Live queue',
       'Video consultations',
+      'Home visits',
     ]);
   });
   it('matches section names', () => {
@@ -76,8 +77,12 @@ describe('navForPermissions', () => {
   it("lets any one of an item's permissions open it (video consultations: staff or the doctor)", () => {
     const doctor = navForPermissions(adminNav, ['teleconsult.conduct']).map((i) => i.to);
     const staff = navForPermissions(adminNav, ['teleconsult.view']).map((i) => i.to);
-    expect(doctor).toEqual(['/admin/consultations']);
+    // A doctor's account also runs its own home visits.
+    expect(doctor).toEqual(['/admin/consultations', '/admin/home-visits']);
     expect(staff).toEqual(['/admin/consultations']);
+    expect(navForPermissions(adminNav, ['home_visits.view']).map((i) => i.to)).toEqual([
+      '/admin/home-visits',
+    ]);
     expect(
       navItemAllowed({ permission: ['teleconsult.view', 'teleconsult.conduct'] }, ['payments.view']),
     ).toBe(false);

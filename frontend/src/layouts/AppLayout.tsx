@@ -4,7 +4,7 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router';
 
 import { PageLoader } from '@/components/feedback';
 import { Avatar, Spinner } from '@/components/ui';
-import { useSiteName } from '@/features/settings';
+import { BrandMark, useSiteLogo, useSiteName } from '@/features/settings';
 import { useAuth, useLogout } from '@/features/auth';
 import { NotificationsBell } from '@/features/inbox';
 import { cn } from '@/lib/cn';
@@ -145,13 +145,15 @@ export function AppLayout() {
 
 function AppBrand() {
   const siteName = useSiteName();
+  const logo = useSiteLogo();
   return (
     <Link to="/my-account" className="flex items-center gap-2.5">
-      <span className="flex size-8 items-center justify-center rounded-xl bg-brand-600 text-sm font-bold text-white">
-        {siteName.charAt(0)}
-      </span>
+      <BrandMark
+        className="flex size-8 items-center justify-center rounded-xl bg-brand-600 text-sm font-bold text-white"
+        logoClassName="h-10 max-w-52"
+      />
       <span className="leading-tight">
-        <span className="block text-sm font-semibold text-slate-900">{siteName}</span>
+        {!logo && <span className="block text-sm font-semibold text-slate-900">{siteName}</span>}
         <span className="block text-[11px] text-slate-500">Patient app</span>
       </span>
     </Link>

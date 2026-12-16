@@ -12,9 +12,11 @@ import type { Appointment } from '@/types/api';
 import { useLiveVisit } from '../queue';
 import { AppointmentStatusBadge } from './AppointmentStatusBadge';
 import { LiveQueue } from './LiveQueue';
+import { HomeVisitTag } from './VideoTag';
 
 function savingLabel(a: Appointment) {
-  if (a.followUpPrice) return a.fee === 0 ? 'Free follow-up visit' : `${formatCurrency(a.discount)} follow-up discount`;
+  if (a.followUpPrice)
+    return a.fee === 0 ? 'Free follow-up visit' : `${formatCurrency(a.discount)} follow-up discount`;
   if (a.freeConsultation) return 'Free consultation from your membership';
   return `${formatCurrency(a.discount)} membership saving`;
 }
@@ -63,6 +65,7 @@ export function AppointmentCard({
             <AppointmentStatusBadge appointment={live} forPatient />
           </div>
 
+          {a.mode === 'home_visit' && <HomeVisitTag />}
           {a.forMember && <ForMemberTag member={a.forMember} />}
 
           <dl className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-600">
@@ -73,11 +76,13 @@ export function AppointmentCard({
                 {formatTimeOfDay(a.time)} · {slotLength(a)}
               </dd>
             </div>
-            <div className="flex items-center gap-1.5">
-              <dt className="sr-only">Token</dt>
-              <Hash className="size-4 text-slate-400" aria-hidden="true" />
-              <dd>Token {a.token}</dd>
-            </div>
+            {a.mode !== 'home_visit' && (
+              <div className="flex items-center gap-1.5">
+                <dt className="sr-only">Token</dt>
+                <Hash className="size-4 text-slate-400" aria-hidden="true" />
+                <dd>Token {a.token}</dd>
+              </div>
+            )}
             <div className="flex items-center gap-1.5">
               <dt className="sr-only">Booking ID</dt>
               <Ticket className="size-4 text-slate-400" aria-hidden="true" />
@@ -86,7 +91,8 @@ export function AppointmentCard({
             <div className="flex min-w-0 items-center gap-1.5">
               <dt className="sr-only">Branch</dt>
               <MapPin className="size-4 shrink-0 text-slate-400" aria-hidden="true" />
-              <dd className="truncate">{a.branch.name}</dd>
+              {/* A home visit: the branch whose doctor came. */}
+              <dd className="truncate">{a.mode === 'home_visit' ? `By ${a.branch.name}` : a.branch.name}</dd>
             </div>
           </dl>
 
@@ -98,9 +104,9 @@ export function AppointmentCard({
                 {validUntil ? (
                   <>
                     {' '}
-                    Your booking is valid till <strong className="font-semibold">{validDay(validUntil)}</strong>: pick
-                    a new time at no extra charge, or walk in and check in at the reception to join that day&apos;s
-                    queue.
+                    Your booking is valid till{' '}
+                    <strong className="font-semibold">{validDay(validUntil)}</strong>: pick a new time at no
+                    extra charge, or walk in and check in at the reception to join that day&apos;s queue.
                   </>
                 ) : (
                   ' Your booking details are being updated.'
@@ -111,7 +117,8 @@ export function AppointmentCard({
           {a.status === 'expired' && (
             <p className="flex items-center gap-1.5 text-xs text-slate-500">
               <History className="size-3.5" aria-hidden="true" />
-              Missed, and not used{a.validUntil ? ` by ${validDay(a.validUntil)}` : ''}: this booking has expired.
+              Missed, and not used{a.validUntil ? ` by ${validDay(a.validUntil)}` : ''}: this booking has
+              expired.
             </p>
           )}
 
@@ -149,9 +156,9 @@ export function AppointmentCard({
             )}
             {!inactive && a.fee > 0 && <ItemPaymentBadge status={a.paymentStatus} />}
             {/* One booked with lab tests is checked in with that booking's own code. */}
-            {(a.status === 'booked' || a.status === 'missed') && a.mode !== 'video' && !a.combinedBookingId && (
-              <BookingQrButton bookingNo={a.bookingNo} className="ml-auto" />
-            )}
+            {(a.status === 'booked' || a.status === 'missed') &&
+              (a.mode ?? 'in_person') === 'in_person' &&
+              !a.combinedBookingId && <BookingQrButton bookingNo={a.bookingNo} className="ml-auto" />}
           </div>
         </div>
       </div>

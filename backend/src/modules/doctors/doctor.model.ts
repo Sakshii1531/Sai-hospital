@@ -31,6 +31,12 @@ export interface Doctor {
   photo?: DoctorPhoto;
   /** Takes online video consultations (in the same schedule as clinic visits). */
   offersVideo: boolean;
+  /** Enabled by the admin for house calls: patients can book a home visit with this doctor. */
+  offersHomeVisit: boolean;
+  /** Weekly hours for home visits, apart from the clinic hours (they never overlap). */
+  homeVisitSchedule: ScheduleWindow[];
+  /** This doctor's home-visit fee (rupees); none: the area's or the hospital's default. */
+  homeVisitFee?: number | null;
   /** The admin-panel (staff) account this doctor signs in with, to run video consultations. */
   userId?: Types.ObjectId | null;
   isActive: boolean;
@@ -71,6 +77,16 @@ const doctorSchema = new Schema<Doctor>(
       required: false,
     },
     offersVideo: { type: Boolean, default: false },
+    offersHomeVisit: { type: Boolean, default: false },
+    homeVisitSchedule: [
+      {
+        _id: false,
+        day: { type: Number, required: true, min: 0, max: 6 },
+        start: { type: String, required: true },
+        end: { type: String, required: true },
+      },
+    ],
+    homeVisitFee: { type: Number, min: 0, default: null },
     userId: { type: Schema.Types.ObjectId, ref: 'User', default: undefined },
     isActive: { type: Boolean, default: true, index: true },
   },
@@ -80,7 +96,11 @@ const doctorSchema = new Schema<Doctor>(
 // One staff account is one doctor (null / missing: not linked).
 doctorSchema.index(
   { userId: 1 },
-  { unique: true, partialFilterExpression: { userId: { $type: 'objectId' } }, name: 'one_doctor_per_account' },
+  {
+    unique: true,
+    partialFilterExpression: { userId: { $type: 'objectId' } },
+    name: 'one_doctor_per_account',
+  },
 );
 
 export const DoctorModel = model<Doctor>('Doctor', doctorSchema);

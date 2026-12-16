@@ -18,19 +18,17 @@ const optionalText = (min: number, max: number) =>
     .refine((v) => v === '' || v.length >= min, `At least ${min} characters`);
 
 const schema = z.object({
-  hospitalName: optionalText(2, 80),
   heroTitle: optionalText(3, 80),
   heroText: optionalText(3, 240),
 });
 type Values = z.infer<typeof schema>;
 
 const toValues = (s: SiteSettings): Values => ({
-  hospitalName: s.hospitalName,
   heroTitle: s.heroTitle ?? '',
   heroText: s.heroText ?? '',
 });
 
-/** The hospital's name (website, app, emails) and the home banner's heading and text. */
+/** The home banner's heading and text. (The hospital's name is under Branding.) */
 export function WebsiteTextCard({ settings }: { settings: SiteSettings }) {
   const update = useUpdateSettings();
   const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
@@ -59,20 +57,13 @@ export function WebsiteTextCard({ settings }: { settings: SiteSettings }) {
   return (
     <section className="rounded-lg border border-slate-200 bg-white">
       <div className="border-b border-slate-200 px-4 py-3">
-        <h2 className="text-sm font-semibold text-slate-900">Hospital name & home banner</h2>
+        <h2 className="text-sm font-semibold text-slate-900">Home banner text</h2>
         <p className="mt-0.5 text-sm text-slate-500">
-          The name appears in the website header and footer, the app, the browser tab and emails. Leave a
-          field empty to use the built-in wording.
+          The heading and text on the website&apos;s home banner. Leave a field empty to use the built-in
+          wording.
         </p>
       </div>
       <form onSubmit={onSubmit} noValidate className="space-y-4 p-4">
-        <TextField
-          label="Hospital name"
-          placeholder="Sai Hospital"
-          maxLength={80}
-          error={errors.hospitalName?.message}
-          {...register('hospitalName')}
-        />
         <TextField
           label="Banner heading (optional)"
           placeholder="Your health, in expert hands"

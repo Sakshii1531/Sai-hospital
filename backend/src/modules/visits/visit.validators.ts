@@ -11,7 +11,7 @@ export type VisitPrescriptionDto = z.infer<typeof VisitPrescriptionSchema>;
 
 /** One of the patient's prescriptions: from a hospital visit, or from a video consultation. */
 export const PrescriptionListItemSchema = PrescriptionSchema.partial({ consultationId: true }).extend({
-  mode: z.enum(['in_person', 'video']),
+  mode: z.enum(['in_person', 'video', 'home_visit']),
 });
 export type PrescriptionListItem = z.infer<typeof PrescriptionListItemSchema>;
 
@@ -39,7 +39,7 @@ export const VisitHistorySchema = z.object({
   visits: z.array(
     z.object({
       id: z.string(),
-      mode: z.enum(['in_person', 'video']),
+      mode: z.enum(['in_person', 'video', 'home_visit']),
       date: z.string(),
       doctor: nameRefSchema,
       department: nameRefSchema,

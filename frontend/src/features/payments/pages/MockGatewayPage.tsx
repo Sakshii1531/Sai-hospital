@@ -4,7 +4,7 @@ import { Navigate, useNavigate, useParams } from 'react-router';
 
 import { PageLoader } from '@/components/feedback';
 import { Alert, Button, Spinner } from '@/components/ui';
-import { useSiteName } from '@/features/settings';
+import { BrandMark, useSiteLogo, useSiteName } from '@/features/settings';
 import { getErrorMessage } from '@/lib/api-error';
 import { cn } from '@/lib/cn';
 import { formatCurrency } from '@/lib/format';
@@ -32,6 +32,7 @@ export function MockGatewayPage() {
   const { paymentId = '' } = useParams();
   const navigate = useNavigate();
   const siteName = useSiteName();
+  const logo = useSiteLogo();
   const payment = useMyPayment(paymentId);
   const complete = useCompleteMockPayment();
   const [method, setMethod] = useState<Method>('upi');
@@ -77,11 +78,12 @@ export function MockGatewayPage() {
               <X className="size-5" aria-hidden="true" />
             </button>
             <div className="flex items-center gap-2.5">
-              <span className="flex size-9 items-center justify-center rounded-xl bg-white font-bold text-brand-700">
-                {siteName.charAt(0)}
-              </span>
+              <BrandMark
+                className="flex size-9 items-center justify-center rounded-xl bg-white font-bold text-brand-700"
+                onDark
+              />
               <div>
-                <p className="text-sm font-semibold">{siteName}</p>
+                {!logo && <p className="text-sm font-semibold">{siteName}</p>}
                 <p className="text-[11px] text-brand-100">Test payment gateway</p>
               </div>
             </div>

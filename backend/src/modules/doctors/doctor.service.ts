@@ -10,6 +10,7 @@ import { departmentService } from '../departments/index.js';
 import { userService } from '../users/index.js';
 import type { Doctor } from './doctor.model.js';
 import { doctorRepository } from './doctor.repository.js';
+import { homeHoursProblem } from './doctor.validators.js';
 import type {
   CreateDoctorInput,
   DoctorDto,
@@ -35,6 +36,9 @@ export const toDoctorDto = (d: Doctor): DoctorDto => ({
   ...(d.bio && { bio: d.bio }),
   ...(d.photo && { photoUrl: d.photo.url }),
   offersVideo: d.offersVideo ?? false,
+  offersHomeVisit: d.offersHomeVisit ?? false,
+  homeVisitSchedule: (d.homeVisitSchedule ?? []).map(({ day, start, end }) => ({ day, start, end })),
+  ...(typeof d.homeVisitFee === 'number' && { homeVisitFee: d.homeVisitFee }),
   ...(d.userId && { userId: d.userId.toString() }),
   isActive: d.isActive,
   createdAt: d.createdAt.toISOString(),
@@ -54,7 +58,17 @@ async function assertReferences(input: { branchId?: string; departmentId?: strin
 }
 
 export const doctorService = {
-  async list({ page, limit, search, isActive, branchId, departmentId, departmentIds, offersVideo }: ListDoctorsQuery) {
+  async list({
+    page,
+    limit,
+    search,
+    isActive,
+    branchId,
+    departmentId,
+    departmentIds,
+    offersVideo,
+    offersHomeVisit,
+  }: ListDoctorsQuery) {
     const departments = [...new Set([...(departmentId ? [departmentId] : []), ...(departmentIds ?? [])])];
     const { items, total } = await doctorRepository.list(
       {
@@ -62,6 +76,7 @@ export const doctorService = {
         isActive,
         branchId,
         ...(offersVideo !== undefined && { offersVideo: offersVideo ? true : { $ne: true } }),
+        ...(offersHomeVisit !== undefined && { offersHomeVisit: offersHomeVisit ? true : { $ne: true } }),
         ...(departments.length && { departmentId: { $in: departments } }),
       },
       { page, limit },
@@ -83,6 +98,12 @@ export const doctorService = {
   async update(id: string, input: UpdateDoctorInput) {
     const current = await doctorRepository.findById(id);
     if (!current) throw AppError.notFound('Doctor not found');
+    // Either side may change: checked against what the other one will be.
+    const hoursProblem = homeHoursProblem(
+      input.schedule ?? current.schedule,
+      input.homeVisitSchedule ?? current.homeVisitSchedule ?? [],
+    );
+    if (hoursProblem) throw AppError.badRequest(hoursProblem);
     // Re-linking the same account is not a conflict.
     await assertReferences({
       ...input,

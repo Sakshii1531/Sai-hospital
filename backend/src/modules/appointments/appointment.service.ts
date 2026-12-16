@@ -17,14 +17,17 @@ import {
 } from '../../core/time/hospital-time.js';
 import { doctorService } from '../doctors/index.js';
 import { familyService, toForMemberDto } from '../family/index.js';
-import {
-  hasBenefit,
-  membershipService,
-} from '../memberships/index.js';
+import { hasBenefit, membershipService } from '../memberships/index.js';
 import { paymentService, prepayHoldUntil, registerPayable } from '../payments/index.js';
 import { settingsService } from '../settings/index.js';
 import { userService } from '../users/index.js';
-import { HOLD_EXPIRED_REASON, type Appointment, type AppointmentStatus } from './appointment.model.js';
+import {
+  CLINIC_ONLY,
+  HOLD_EXPIRED_REASON,
+  type Appointment,
+  type AppointmentMode,
+  type AppointmentStatus,
+} from './appointment.model.js';
 import { isWaiting, nextToCall, nowServing, queueStatus } from './appointment.queue.js';
 import { choosePrice, findFollowUp, takePrice } from './appointment.pricing.js';
 import { appointmentRepository } from './appointment.repository.js';
@@ -50,6 +53,16 @@ import type {
 type Ref = Types.ObjectId | { _id: Types.ObjectId; name: string; email?: string; phone?: string };
 
 const VIDEO_MANAGED_ELSEWHERE = 'Video consultations are managed from the video consultation page';
+const HOME_MANAGED_ELSEWHERE = 'Home visits are managed from the Home visits page';
+
+/** Why the clinic's own actions (front desk, patient's clinic list) don't apply to this visit, if they don't. */
+const managedElsewhere = (a: Pick<Appointment, 'mode'> | Pick<AppointmentDto, 'mode'>) =>
+  a.mode === 'video' ? VIDEO_MANAGED_ELSEWHERE : a.mode === 'home_visit' ? HOME_MANAGED_ELSEWHERE : undefined;
+
+function assertClinic(a: Pick<Appointment, 'mode'> | Pick<AppointmentDto, 'mode'>) {
+  const elsewhere = managedElsewhere(a);
+  if (elsewhere) throw AppError.badRequest(elsewhere);
+}
 
 /** Furthest ahead a patient can book. */
 const MAX_DAYS_AHEAD = 60;
@@ -158,14 +171,20 @@ export function toAppointmentDto(a: Appointment, validityDays?: number): Appoint
     bookingNo: bookingNo(a),
     patient:
       'name' in patient
-        ? { id: patient._id.toString(), name: patient.name, email: patient.email ?? '', ...(patient.phone && { phone: patient.phone }) }
+        ? {
+            id: patient._id.toString(),
+            name: patient.name,
+            email: patient.email ?? '',
+            ...(patient.phone && { phone: patient.phone }),
+          }
         : { id: patient.toString(), name: '', email: '' },
     ...(a.forPerson && { forMember: toForMemberDto(a.forPerson) }),
     doctor: toRef(a.doctorId as Ref),
     branch: toRef(a.branchId as Ref),
     department: toRef(a.departmentId as Ref),
     mode: a.mode ?? 'in_person',
-    ...(a.status === 'pending_payment' && a.holdExpiresAt && { holdExpiresAt: a.holdExpiresAt.toISOString() }),
+    ...(a.status === 'pending_payment' &&
+      a.holdExpiresAt && { holdExpiresAt: a.holdExpiresAt.toISOString() }),
     date: a.date,
     time: hospitalTimeOf(a.startsAt),
     startsAt,
@@ -196,8 +215,10 @@ export function toAppointmentDto(a: Appointment, validityDays?: number): Appoint
     ...(a.followedUpAt && { followedUpAt: a.followedUpAt.toISOString() }),
     ...(a.completedAt && { completedAt: a.completedAt.toISOString() }),
     ...(a.status === 'completed' &&
-      a.mode !== 'video' &&
-      a.completedAt && { undoUntil: new Date(a.completedAt.getTime() + UNDO_MINUTES * 60_000).toISOString() }),
+      (a.mode ?? 'in_person') === 'in_person' &&
+      a.completedAt && {
+        undoUntil: new Date(a.completedAt.getTime() + UNDO_MINUTES * 60_000).toISOString(),
+      }),
     ...(a.hasPrescription && { hasPrescription: true }),
     ...(a.followUpDate && { followUpDate: a.followUpDate }),
     ...(a.feedback && {
@@ -221,7 +242,17 @@ function daysBetween(from: string, to: string) {
 async function computeSlots(doctorId: string, date: string, now = new Date(), noticeMinutes = 0) {
   const doctor = await doctorService.getBookable(doctorId);
   const weekday = hospitalWeekday(date);
-  const taken = await appointmentRepository.takenSlots(doctorId, date, now);
+  const [taken, away] = await Promise.all([
+    appointmentRepository.takenSlots(doctorId, date, now),
+    appointmentRepository.homeVisitBlocks(doctorId, date, now),
+  ]);
+  // Away on a home visit, travel included: those clinic slots can't be booked.
+  const blocked = away.map((b) => blockOf(b));
+  const clashes = (start: Date) => {
+    const from = start.getTime();
+    const to = from + doctor.slotMinutes * 60_000;
+    return blocked.some(([bFrom, bTo]) => from < bTo && bFrom < to);
+  };
 
   const earliest = now.getTime() + noticeMinutes * 60_000;
 
@@ -240,10 +271,77 @@ async function computeSlots(doctorId: string, date: string, now = new Date(), no
       return {
         time,
         startsAt: startsAt.toISOString(),
-        available: startsAt > now && startsAt.getTime() >= earliest && !taken.has(startsAt.getTime()),
+        available:
+          startsAt > now &&
+          startsAt.getTime() >= earliest &&
+          !taken.has(startsAt.getTime()) &&
+          !clashes(startsAt),
       };
     });
 
+  return { doctor, slots };
+}
+
+/** When a held visit keeps the doctor busy, in ms: a home visit with its travel before and after. */
+function blockOf(a: Pick<Appointment, 'startsAt' | 'endsAt' | 'travelMinutes'>): [number, number] {
+  const travel = (a.travelMinutes ?? 0) * 60_000;
+  return [a.startsAt.getTime() - travel, a.endsAt.getTime() + travel];
+}
+
+/** How a home visit is placed: its length at the home, the travel either side, and the notice needed. */
+export interface HomeSlotRules {
+  visitMinutes: number;
+  travelMinutes: number;
+  noticeMinutes: number;
+}
+
+/**
+ * A doctor's home-visit times on a date: from their own home-visit hours (never the clinic's), one
+ * every visit + travel, so two visits always have the travel time between them. A time is open when
+ * the visit and its travel either side are clear of the clinic hours and of anything already
+ * booked (any kind), and it starts after the notice.
+ */
+async function computeHomeSlots(
+  doctorId: string,
+  date: string,
+  rules: HomeSlotRules,
+  now = new Date(),
+  /** A visit being moved: its own current time doesn't stand in its way. */
+  exceptId?: string,
+) {
+  const doctor = await doctorService.getBookable(doctorId);
+  const weekday = hospitalWeekday(date);
+  const held = await appointmentRepository.heldRanges(doctorId, date, now);
+  const busy = held.filter((h) => h._id.toString() !== exceptId).map((h) => blockOf(h));
+  const clinic = doctor.schedule
+    .filter((w) => w.day === weekday)
+    .map(
+      (w) => [hospitalDateTime(date, w.start).getTime(), hospitalDateTime(date, w.end).getTime()] as const,
+    );
+  const travel = rules.travelMinutes * 60_000;
+  const length = rules.visitMinutes * 60_000;
+  const earliest = now.getTime() + rules.noticeMinutes * 60_000;
+  const step = rules.visitMinutes + rules.travelMinutes;
+  const slots = doctor.homeVisitSchedule
+    .filter((w) => w.day === weekday)
+    .flatMap((w) => {
+      const times: string[] = [];
+      for (let m = toMinutes(w.start); m + rules.visitMinutes <= toMinutes(w.end); m += step)
+        times.push(fromMinutes(m));
+      return times;
+    })
+    .sort()
+    .map((time) => {
+      const startsAt = hospitalDateTime(date, time);
+      const from = startsAt.getTime() - travel;
+      const to = startsAt.getTime() + length + travel;
+      const overlaps = ([bFrom, bTo]: readonly [number, number]) => from < bTo && bFrom < to;
+      return {
+        time,
+        startsAt: startsAt.toISOString(),
+        available: startsAt.getTime() >= earliest && !clinic.some(overlaps) && !busy.some(overlaps),
+      };
+    });
   return { doctor, slots };
 }
 
@@ -326,7 +424,10 @@ async function applyVideoPayment(a: Appointment, now: Date): Promise<VideoPaymen
     if (a.cancelReason === HOLD_EXPIRED_REASON && a.startsAt > now) {
       try {
         // Another patient's run-out hold must not stand in the way.
-        await appointmentRepository.releaseExpiredHolds({ doctorId: idOf(a.doctorId as Ref), startsAt: a.startsAt }, now);
+        await appointmentRepository.releaseExpiredHolds(
+          { doctorId: idOf(a.doctorId as Ref), startsAt: a.startsAt },
+          now,
+        );
         const revived = await appointmentRepository.transition(id, ['cancelled'], {
           $set: { status: 'booked', paymentStatus: 'paid', holdsSlot: true },
           $unset: { holdExpiresAt: 1, cancelReason: 1 },
@@ -336,7 +437,9 @@ async function applyVideoPayment(a: Appointment, now: Date): Promise<VideoPaymen
         if (!isDuplicateKeyError(err)) throw err; // someone else has the slot now
       }
     }
-    const lost = await appointmentRepository.transition(id, ['cancelled'], { $set: { paymentStatus: 'paid' } });
+    const lost = await appointmentRepository.transition(id, ['cancelled'], {
+      $set: { paymentStatus: 'paid' },
+    });
     return lost && 'slot_lost';
   }
   await appointmentRepository.markPaid(id);
@@ -420,7 +523,10 @@ async function createVisit({
       ...price,
       priority: hasBenefit(membership?.benefits, 'priority_appointments'),
       paymentStatus: price.fee === 0 ? 'waived' : 'unpaid',
-      ...(waitForPayment && { status: 'pending_payment', holdExpiresAt: prepayHoldUntil(new Date(), startsAt) }),
+      ...(waitForPayment && {
+        status: 'pending_payment',
+        holdExpiresAt: prepayHoldUntil(new Date(), startsAt),
+      }),
       holdsSlot,
       ...(notes && { notes }),
       bookedBy,
@@ -439,6 +545,18 @@ registerPayable('appointment', {
     if (!a) return null;
     const dto = toAppointmentDto(a);
     const video = a.mode === 'video';
+    if (a.mode === 'home_visit')
+      // One payment for the consultation and the home-visit fee, taken by the home-visits module.
+      return {
+        patientId: dto.patient.id,
+        branchId: dto.branch.id,
+        amount: a.fee,
+        description: `Home visit · ${dto.doctor.name}`,
+        settled: a.paymentStatus === 'paid',
+        onlineOnly: true,
+        notPayableReason:
+          'A home visit is paid together with its home-visit fee: pay it from the Home visits page',
+      };
     const pending = a.status === 'pending_payment';
     const holdOver = pending && (!a.holdExpiresAt || a.holdExpiresAt <= new Date());
     const reason =
@@ -487,7 +605,10 @@ registerPayable('appointment', {
     if (!a) return null;
     const dto = toAppointmentDto(a);
     return {
-      billTo: { name: a.forPerson?.name ?? dto.patient.name, ...(dto.patient.phone && { phone: dto.patient.phone }) },
+      billTo: {
+        name: a.forPerson?.name ?? dto.patient.name,
+        ...(dto.patient.phone && { phone: dto.patient.phone }),
+      },
       facts: [
         ['Booking ID', dto.bookingNo],
         [
@@ -535,7 +656,10 @@ export const appointmentService = {
       findFollowUp({ patientId: forId, doctorId, familyMemberId }),
     ]);
     const applies = followUp && date <= followUp.validUntil ? followUp : null;
-    const { reason, baseFee, discount, fee } = choosePrice(doctor.consultationFee, { membership, followUp: applies });
+    const { reason, baseFee, discount, fee } = choosePrice(doctor.consultationFee, {
+      membership,
+      followUp: applies,
+    });
     return {
       reason,
       baseFee,
@@ -628,7 +752,15 @@ export const appointmentService = {
     );
     const end = Math.max(now.getTime(), ...open.map((a) => a.endsAt.getTime()));
     const startsAt = new Date(Math.min(end, hospitalDateTime(date, '23:59').getTime()));
-    return createVisit({ patientId, familyMemberId, doctor, date, startsAt, holdsSlot: false, bookedBy: 'admin' });
+    return createVisit({
+      patientId,
+      familyMemberId,
+      doctor,
+      date,
+      startsAt,
+      holdsSlot: false,
+      bookedBy: 'admin',
+    });
   },
 
   /**
@@ -655,7 +787,9 @@ export const appointmentService = {
   async undoCheckIn(id: string) {
     const updated = await appointmentRepository.undoCheckIn(id);
     if (!updated)
-      throw AppError.badRequest('A check-in can only be undone before the patient is called in to the doctor');
+      throw AppError.badRequest(
+        'A check-in can only be undone before the patient is called in to the doctor',
+      );
     return toAppointmentDto(updated, await settingsService.appointmentValidityDays());
   },
 
@@ -705,12 +839,18 @@ export const appointmentService = {
       cancelled: { $or: [closed, lapsed] },
       past: { $or: [{ status: 'completed' }, closed, lapsed] },
     };
-    // Video consultations have their own list (My consultations).
+    // Video consultations have their own list. Home visits too while under way (code, doctor on
+    // the way, missed, cancelled); once done they sit with the completed visits and prescriptions.
+    const withDoneHomeVisits = scope === 'completed' || scope === 'past';
     const filter = {
       patientId,
-      mode: { $ne: 'video' },
       ...(standalone && { combinedBookingId: { $exists: false } }),
-      ...byScope[scope],
+      $and: [
+        withDoneHomeVisits
+          ? { $or: [{ mode: CLINIC_ONLY }, { mode: 'home_visit', status: 'completed' }] }
+          : { mode: CLINIC_ONLY },
+        byScope[scope],
+      ],
     };
     const { items, total } = await appointmentRepository.list(
       filter,
@@ -725,7 +865,7 @@ export const appointmentService = {
 
   async list({ page, limit, mode, ...rest }: ListAppointmentsQuery) {
     // Visits booked before video consultations existed have no mode: they are hospital visits.
-    const filter = { ...rest, mode: mode === 'in_person' ? { $ne: 'video' } : mode };
+    const filter = { ...rest, mode: mode === 'in_person' ? CLINIC_ONLY : mode };
     await settle();
     const [{ items, total }, validityDays] = await Promise.all([
       appointmentRepository.list(filter, { page, limit }),
@@ -760,13 +900,14 @@ export const appointmentService = {
   /** Patients cancel their own future bookings. */
   async cancelOwn(id: string, actor: AuthUser, reason?: string) {
     const appointment = await this.getById(id, actor);
-    if (appointment.mode === 'video') throw AppError.badRequest(VIDEO_MANAGED_ELSEWHERE);
+    assertClinic(appointment);
     if (appointment.status === 'missed')
       throw AppError.badRequest(
         'This appointment was missed: pick a new time while the booking is valid, or contact the hospital',
       );
     // Not paid yet: cancelling just lets the held slot go.
-    if (appointment.status === 'pending_payment') return this.applyStatus(id, 'cancelled', reason, ['pending_payment']);
+    if (appointment.status === 'pending_payment')
+      return this.applyStatus(id, 'cancelled', reason, ['pending_payment']);
     if (appointment.status !== 'booked')
       throw AppError.badRequest('Only booked appointments can be cancelled');
     if (new Date(appointment.startsAt) <= new Date())
@@ -796,13 +937,15 @@ export const appointmentService = {
     const doctorId = current.doctor.id;
     const missed = appointment.status === 'missed';
     const lastDay = appointment.validUntil;
-    if (appointment.mode === 'video') throw AppError.badRequest(VIDEO_MANAGED_ELSEWHERE);
+    assertClinic(appointment);
     if (appointment.status === 'expired')
       throw AppError.badRequest(
         `This booking expired on ${dayLabel(lastDay ?? appointment.date)}: please book a new appointment`,
       );
     if (appointment.status === 'pending_payment')
-      throw AppError.badRequest('Pay for this booking first to confirm it, or cancel it and book another time');
+      throw AppError.badRequest(
+        'Pay for this booking first to confirm it, or cancel it and book another time',
+      );
     if (appointment.status !== 'booked' && !missed)
       throw AppError.badRequest('Only booked appointments can be rescheduled');
     if (!isAdmin) {
@@ -848,7 +991,8 @@ export const appointmentService = {
         ? await appointmentRepository.rebookMissed(id, appointment.startsAt, to, options)
         : await appointmentRepository.moveSlot(id, appointment.startsAt, to, options);
     } catch (err) {
-      if (isDuplicateKeyError(err)) throw AppError.conflict('This slot is no longer available, please pick another');
+      if (isDuplicateKeyError(err))
+        throw AppError.conflict('This slot is no longer available, please pick another');
       throw err;
     }
     if (!updated) throw AppError.conflict('This appointment was changed meanwhile, please try again');
@@ -860,7 +1004,9 @@ export const appointmentService = {
     await settle({ _id: { $in: asIds([id]) } });
     const appointment = await appointmentRepository.findById(id);
     if (!appointment) throw AppError.notFound('Appointment not found');
-    if (appointment.mode === 'video') throw AppError.badRequest(VIDEO_MANAGED_ELSEWHERE);
+    // A home visit is marked done here too (by its doctor, with the prescription): the rest of its
+    // way is the home-visits module's.
+    if (!(appointment.mode === 'home_visit' && wanted === 'completed')) assertClinic(appointment);
     // "Did not come" for a hospital visit is a missed visit: the booking stays usable for the
     // validity days. (no_show is its older name; video consultations keep it.)
     const status = wanted === 'no_show' && appointment.status === 'booked' ? 'missed' : wanted;
@@ -909,12 +1055,16 @@ export const appointmentService = {
     const now = new Date();
     const today = hospitalToday(now);
     const doctor = await doctorService.getById(doctorId);
-    const updated = await appointmentRepository.checkInLate(appointment._id.toString(), appointment.startsAt, {
-      date: today,
-      startsAt: now,
-      endsAt: new Date(now.getTime() + doctor.slotMinutes * 60_000),
-      token: (await appointmentRepository.lastToken(doctorId, today)) + 1,
-    });
+    const updated = await appointmentRepository.checkInLate(
+      appointment._id.toString(),
+      appointment.startsAt,
+      {
+        date: today,
+        startsAt: now,
+        endsAt: new Date(now.getTime() + doctor.slotMinutes * 60_000),
+        token: (await appointmentRepository.lastToken(doctorId, today)) + 1,
+      },
+    );
     if (!updated) throw AppError.conflict('This appointment was changed meanwhile, please try again');
     return toAppointmentDto(updated);
   },
@@ -935,7 +1085,9 @@ export const appointmentService = {
   async reopen(id: string) {
     const updated = await appointmentRepository.reopen(id, new Date(Date.now() - UNDO_MINUTES * 60_000));
     if (!updated)
-      throw AppError.badRequest(`A visit can only be reopened within ${UNDO_MINUTES} minutes of marking it done`);
+      throw AppError.badRequest(
+        `A visit can only be reopened within ${UNDO_MINUTES} minutes of marking it done`,
+      );
     return toAppointmentDto(updated);
   },
 
@@ -949,7 +1101,7 @@ export const appointmentService = {
   async followUp(id: string) {
     const appointment = await appointmentRepository.findById(id);
     if (!appointment) throw AppError.notFound('Appointment not found');
-    if (appointment.mode === 'video') throw AppError.badRequest(VIDEO_MANAGED_ELSEWHERE);
+    assertClinic(appointment);
     if (appointment.status !== 'booked' && appointment.status !== 'missed')
       throw AppError.badRequest('Only missed appointments need a call back');
     const updated = await appointmentRepository.markFollowedUp(id);
@@ -1056,7 +1208,7 @@ export const appointmentService = {
     await settle({ _id: { $in: asIds([id]) } });
     const appointment = await appointmentRepository.findById(id);
     if (!appointment) throw AppError.notFound('Appointment not found');
-    if (appointment.mode === 'video') throw AppError.badRequest(VIDEO_MANAGED_ELSEWHERE);
+    assertClinic(appointment);
     if (appointment.status === 'missed')
       throw AppError.badRequest('This patient missed their time: check them in first, then call them in');
     if (appointment.status !== 'booked' && appointment.status !== 'checked_in')
@@ -1076,7 +1228,14 @@ export const appointmentService = {
    * (membership) are booked at once.
    */
   async bookVideo(
-    input: { patientId: string; doctorId: string; date: string; time: string; familyMemberId?: string; notes?: string },
+    input: {
+      patientId: string;
+      doctorId: string;
+      date: string;
+      time: string;
+      familyMemberId?: string;
+      notes?: string;
+    },
     { holdMinutes, noticeMinutes = 0 }: { holdMinutes: number; noticeMinutes?: number },
     now = new Date(),
   ) {
@@ -1119,7 +1278,9 @@ export const appointmentService = {
         priority: hasBenefit(membership?.benefits, 'priority_appointments'),
         paymentStatus: free ? 'waived' : 'unpaid',
         status: free ? 'booked' : 'pending_payment',
-        ...(!free && { holdExpiresAt: new Date(Math.min(now.getTime() + holdMinutes * 60_000, startsAt.getTime())) }),
+        ...(!free && {
+          holdExpiresAt: new Date(Math.min(now.getTime() + holdMinutes * 60_000, startsAt.getTime())),
+        }),
         ...(input.notes && { notes: input.notes }),
         bookedBy: 'patient',
       })
@@ -1156,15 +1317,39 @@ export const appointmentService = {
   },
 
   /** Moves a video booking through its lifecycle, only from the given statuses. Null if it moved meanwhile. */
-  async transitionVideo(id: string, from: AppointmentStatus[], to: AppointmentStatus, extra: Record<string, unknown> = {}) {
+  transitionVideo(
+    id: string,
+    from: AppointmentStatus[],
+    to: AppointmentStatus,
+    extra: Record<string, unknown> = {},
+  ) {
+    return this.transitionMode(id, 'video', from, to, extra);
+  },
+
+  /**
+   * Moves a video consultation or a home visit (their own modules run them) through its lifecycle,
+   * only from the given statuses. Cancelling lets the slot go and gives a free consultation back.
+   * Null if it moved meanwhile.
+   */
+  async transitionMode(
+    id: string,
+    mode: Exclude<AppointmentMode, 'in_person'>,
+    from: AppointmentStatus[],
+    to: AppointmentStatus,
+    extra: Record<string, unknown> = {},
+  ) {
     const before = await appointmentRepository.findById(id);
-    if (!before || before.mode !== 'video' || !from.includes(before.status)) return null;
+    if (!before || before.mode !== mode || !from.includes(before.status)) return null;
     const cancelling = to === 'cancelled';
+    // Missed (a home visit), or over: the slot is free for others.
+    const letGo = cancelling || to === 'missed' || to === 'expired';
     const updated = await appointmentRepository.transition(id, from, {
       $set: {
         status: to,
         ...extra,
-        ...(cancelling && { holdsSlot: false, ...(before.usedFreeConsultation && { usedFreeConsultation: false }) }),
+        ...(to === 'completed' && { completedAt: new Date() }),
+        ...(letGo && { holdsSlot: false }),
+        ...(cancelling && before.usedFreeConsultation && { usedFreeConsultation: false }),
       },
       ...(cancelling && { $unset: { holdExpiresAt: 1 } }),
     });
@@ -1209,8 +1394,9 @@ export const appointmentService = {
     await appointmentRepository.releaseExpiredHolds({ doctorId, startsAt });
     let updated: Appointment | null;
     try {
-      updated = await appointmentRepository.moveVideoSlot(
+      updated = await appointmentRepository.moveModeSlot(
         id,
+        'video',
         appointment.startsAt,
         from,
         {
@@ -1226,10 +1412,147 @@ export const appointmentService = {
         countReschedule,
       );
     } catch (err) {
-      if (isDuplicateKeyError(err)) throw AppError.conflict('This slot is no longer available, please pick another');
+      if (isDuplicateKeyError(err))
+        throw AppError.conflict('This slot is no longer available, please pick another');
       throw err;
     }
     if (!updated) throw AppError.conflict('This appointment was changed meanwhile, please try again');
+    return updated;
+  },
+
+  // --- Home visits (used by the home-visits module) ------------------------------------------
+
+  /** A doctor's home-visit times on a date (see computeHomeSlots). */
+  async homeAvailability(
+    doctorId: string,
+    date: string,
+    rules: HomeSlotRules,
+    exceptId?: string,
+    now = new Date(),
+  ) {
+    checkBookingWindow(date);
+    const { doctor, slots } = await computeHomeSlots(doctorId, date, rules, now, exceptId);
+    return { doctor, slots };
+  },
+
+  /**
+   * Books a home visit at one of the doctor's home-visit times. The consultation is priced like a
+   * clinic visit (follow-up price, membership benefits); the home-visit fee is the home-visits
+   * module's. `waitForPayment`: held (pending_payment) until `holdExpiresAt`, else booked at once.
+   */
+  async bookHomeVisit(
+    input: {
+      patientId: string;
+      doctorId: string;
+      date: string;
+      time: string;
+      familyMemberId?: string;
+      notes?: string;
+    },
+    rules: HomeSlotRules,
+    { holdUntil, bookedBy }: { holdUntil: (startsAt: Date) => Date; bookedBy: 'patient' | 'admin' },
+    now = new Date(),
+  ) {
+    checkBookingWindow(input.date);
+    const { doctor, slots } = await computeHomeSlots(input.doctorId, input.date, rules, now);
+    if (!doctor.offersHomeVisit) throw AppError.badRequest('This doctor does not make home visits');
+    const slot = slots.find((s) => s.time === input.time);
+    if (!slot) throw AppError.badRequest('The doctor does not make home visits at this time');
+    if (!slot.available)
+      throw AppError.conflict(
+        'This time is no longer available (or too soon for a home visit), please pick another',
+      );
+    const startsAt = new Date(slot.startsAt);
+    await appointmentRepository.releaseExpiredHolds({ doctorId: input.doctorId, startsAt }, now);
+    const forPerson = input.familyMemberId
+      ? await familyService.forPerson(input.patientId, input.familyMemberId)
+      : undefined;
+    const membership = forPerson ? null : await membershipService.activeFor(input.patientId);
+    const followUp = await findFollowUp({
+      patientId: input.patientId,
+      doctorId: doctor.id,
+      familyMemberId: input.familyMemberId,
+    });
+    const price = await takePrice(doctor.consultationFee, input.date, { membership, followUp });
+    return appointmentRepository
+      .create({
+        patientId: input.patientId as unknown as Types.ObjectId,
+        ...(forPerson && { forPerson }),
+        doctorId: doctor.id as unknown as Types.ObjectId,
+        branchId: doctor.branch.id as unknown as Types.ObjectId,
+        departmentId: doctor.department.id as unknown as Types.ObjectId,
+        mode: 'home_visit',
+        travelMinutes: rules.travelMinutes,
+        date: input.date,
+        startsAt,
+        endsAt: new Date(startsAt.getTime() + rules.visitMinutes * 60_000),
+        token: (await appointmentRepository.lastToken(doctor.id, input.date)) + 1,
+        ...price,
+        priority: false,
+        // The home visit as a whole is paid (or not); this follows it.
+        paymentStatus: 'unpaid',
+        status: 'pending_payment',
+        holdExpiresAt: holdUntil(startsAt),
+        ...(input.notes && { notes: input.notes }),
+        bookedBy,
+      })
+      .catch(async (err: unknown) => {
+        if (price.usedFreeConsultation) await membershipService.releaseFreeConsultation(price.membershipId!);
+        if (isDuplicateKeyError(err))
+          throw AppError.conflict('This time is no longer available, please pick another');
+        throw err;
+      });
+  },
+
+  /**
+   * Moves a home visit to another of the doctor's home-visit times (booked again). `from`: the
+   * statuses it may be moved from; `countReschedule`: whether it counts toward the patient's limit.
+   */
+  async moveHomeVisit(
+    id: string,
+    { date, time }: { date: string; time: string },
+    rules: HomeSlotRules,
+    { from, countReschedule }: { from: AppointmentStatus[]; countReschedule: boolean },
+  ) {
+    const appointment = await this.getRecord(id);
+    if (appointment.mode !== 'home_visit' || !from.includes(appointment.status))
+      throw AppError.badRequest('This home visit cannot be moved now');
+    checkBookingWindow(date);
+    if (countReschedule) checkFollowUpWindow(appointment, date);
+    const doctorId = toAppointmentDto(appointment).doctor.id;
+    const { slots } = await computeHomeSlots(doctorId, date, rules, new Date(), id);
+    const slot = slots.find((s) => s.time === time);
+    if (!slot) throw AppError.badRequest('The doctor does not make home visits at this time');
+    const startsAt = new Date(slot.startsAt);
+    if (startsAt.getTime() === appointment.startsAt.getTime() && appointment.status !== 'missed')
+      throw AppError.badRequest('Pick a different time from the current one');
+    if (!slot.available) throw AppError.conflict('This time is no longer available, please pick another');
+    await appointmentRepository.releaseExpiredHolds({ doctorId, startsAt });
+    let updated: Appointment | null;
+    try {
+      updated = await appointmentRepository.moveModeSlot(
+        id,
+        'home_visit',
+        appointment.startsAt,
+        from,
+        {
+          date,
+          startsAt,
+          endsAt: new Date(startsAt.getTime() + rules.visitMinutes * 60_000),
+          token:
+            date === appointment.date
+              ? appointment.token
+              : (await appointmentRepository.lastToken(doctorId, date)) + 1,
+          ...(!appointment.originalStartsAt && { originalStartsAt: appointment.startsAt }),
+        },
+        countReschedule,
+      );
+    } catch (err) {
+      if (isDuplicateKeyError(err))
+        throw AppError.conflict('This time is no longer available, please pick another');
+      throw err;
+    }
+    if (!updated) throw AppError.conflict('This home visit was changed meanwhile, please try again');
     return updated;
   },
 

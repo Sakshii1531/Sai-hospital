@@ -11,7 +11,7 @@ import { env } from '../../src/config/env.js';
 export async function payInApp(
   app: Express,
   token: string,
-  purpose: 'appointment' | 'lab_order' | 'combined',
+  purpose: 'appointment' | 'lab_order' | 'combined' | 'home_visit',
   referenceId: string,
 ) {
   const keys = { id: env.RAZORPAY_KEY_ID, secret: env.RAZORPAY_KEY_SECRET };

@@ -25,6 +25,7 @@ const PURPOSE_STYLE: Record<PaymentPurpose, { icon: LucideIcon; tone: string }> 
   lab_order: { icon: FlaskConical, tone: 'bg-violet-50 text-violet-700' },
   membership: { icon: BadgePercent, tone: 'bg-amber-50 text-amber-700' },
   home_collection: { icon: House, tone: 'bg-sky-50 text-sky-700' },
+  home_visit: { icon: Stethoscope, tone: 'bg-teal-50 text-teal-700' },
   combined: { icon: ClipboardPlus, tone: 'bg-emerald-50 text-emerald-700' },
 };
 

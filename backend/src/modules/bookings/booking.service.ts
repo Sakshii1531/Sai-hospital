@@ -74,7 +74,8 @@ async function ungroup(booking: CombinedBooking) {
 async function existingVisit(id: string, actor: AuthUser) {
   await appointmentService.getById(id, actor); // 404 unless it is theirs
   const a = await appointmentService.getRecord(id);
-  if (a.mode === 'video') throw AppError.badRequest('Lab tests can only be added to a hospital visit');
+  if (a.mode === 'video' || a.mode === 'home_visit')
+    throw AppError.badRequest('Lab tests can only be added to a hospital visit');
   // Just booked in the app, its payment still to come: the tests join it and are paid together.
   const waiting = a.status === 'pending_payment' && (a.holdExpiresAt?.getTime() ?? 0) > Date.now();
   if ((a.status !== 'booked' && !waiting) || a.startsAt <= new Date())
@@ -154,8 +155,8 @@ async function toDto({ booking, visit, order }: LoadedBooking, validityDays: num
       : o.status === 'expired'
         ? no('These lab tests expired')
         : o.status !== 'ordered' && o.status !== 'pending_payment'
-        ? no('The sample is already taken')
-        : null;
+          ? no('The sample is already taken')
+          : null;
   const labHeld = held(labMoney);
   const lastTest = activeItems(order).length === 1; // it takes the whole order with it
   const testCancel = (i: LabOrder['items'][number]): CancelDto => {

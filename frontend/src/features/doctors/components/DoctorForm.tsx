@@ -33,6 +33,9 @@ const toValues = (d?: Doctor): DoctorFormValues => ({
   ],
   bio: d?.bio ?? '',
   offersVideo: d?.offersVideo ?? false,
+  offersHomeVisit: d?.offersHomeVisit ?? false,
+  homeVisitSchedule: d?.homeVisitSchedule.map(({ day, start, end }) => ({ day, start, end })) ?? [],
+  homeVisitFee: d?.homeVisitFee === undefined ? '' : String(d.homeVisitFee),
   userId: d?.userId ?? '',
 });
 
@@ -56,6 +59,7 @@ export function DoctorForm({ doctor, onDone }: { doctor?: Doctor; onDone: () => 
     formState: { errors },
   } = useForm({ resolver: zodResolver(doctorFormSchema), defaultValues: toValues(doctor) });
   const name = useWatch({ control, name: 'name' });
+  const homeVisits = useWatch({ control, name: 'offersHomeVisit' });
 
   const onSubmit = handleSubmit(async (values) => {
     if (photo.kind === 'cropping') {
@@ -156,7 +160,13 @@ export function DoctorForm({ doctor, onDone }: { doctor?: Doctor; onDone: () => 
           error={errors.email?.message}
           {...register('email')}
         />
-        <TextField label="Phone (optional)" type="tel" maxLength={20} error={errors.phone?.message} {...register('phone')} />
+        <TextField
+          label="Phone (optional)"
+          type="tel"
+          maxLength={20}
+          error={errors.phone?.message}
+          {...register('phone')}
+        />
       </div>
       <ScheduleEditor control={control} register={register} errors={errors} />
       <fieldset className="space-y-3 rounded-lg border border-slate-200 p-4">
@@ -201,7 +211,51 @@ export function DoctorForm({ doctor, onDone }: { doctor?: Doctor; onDone: () => 
           )}
         />
       </fieldset>
-      <TextAreaField label="Bio (optional)" maxLength={1000} error={errors.bio?.message} {...register('bio')} />
+      <fieldset className="space-y-3 rounded-lg border border-slate-200 p-4">
+        <legend className="px-1 text-sm font-semibold text-slate-900">Home visits (house calls)</legend>
+        <Controller
+          control={control}
+          name="offersHomeVisit"
+          render={({ field }) => (
+            <label className="flex items-center justify-between gap-3 text-sm text-slate-700">
+              <span>
+                Makes home visits
+                <span className="block text-xs text-slate-500">
+                  Patients whose address the branch serves can book a home visit with this doctor, in the
+                  hours below.
+                </span>
+              </span>
+              <Switch checked={field.value ?? false} onChange={field.onChange} label="Makes home visits" />
+            </label>
+          )}
+        />
+        {homeVisits && (
+          <>
+            <ScheduleEditor
+              control={control}
+              register={register}
+              errors={errors}
+              name="homeVisitSchedule"
+              legend="Weekly home-visit hours (apart from the OPD hours)"
+              empty="No home-visit hours yet: patients can't book a home visit with this doctor."
+            />
+            <TextField
+              label="Doctor's home-visit fee (₹, optional)"
+              inputMode="numeric"
+              placeholder="Area or standard fee"
+              hint="Charged on top of the consultation fee. Leave empty to use the area's or the hospital's fee (Home visits › Settings)."
+              error={errors.homeVisitFee?.message}
+              {...register('homeVisitFee')}
+            />
+          </>
+        )}
+      </fieldset>
+      <TextAreaField
+        label="Bio (optional)"
+        maxLength={1000}
+        error={errors.bio?.message}
+        {...register('bio')}
+      />
       <FormActions
         onCancel={onDone}
         isPending={create.isPending || update.isPending || setPhoto.isPending}

@@ -1,4 +1,4 @@
-import { Video } from 'lucide-react';
+import { House, Video } from 'lucide-react';
 
 import { Badge } from '@/components/ui';
 import type { Appointment } from '@/types/api';
@@ -12,8 +12,26 @@ export function VideoTag({ className }: { className?: string }) {
   );
 }
 
-/** A visit's queue token. Video calls have no place in the clinic's queue: a camera instead. */
+/** Marks a doctor's home visit among the hospital visits. */
+export function HomeVisitTag({ className }: { className?: string }) {
+  return (
+    <Badge tone="info" icon={House} className={className}>
+      Home visit
+    </Badge>
+  );
+}
+
+/** A visit's queue token. Video calls and home visits have no place in the clinic's queue: an icon instead. */
 export function TokenTag({ appointment: a }: { appointment: Pick<Appointment, 'token' | 'mode'> }) {
+  if (a.mode === 'home_visit')
+    return (
+      <span
+        title="Home visit: no queue token"
+        className="inline-flex h-7 min-w-9 shrink-0 items-center justify-center rounded border border-sky-200 bg-sky-50 px-1.5 text-sky-700"
+      >
+        <House className="size-4" role="img" aria-label="Home visit" />
+      </span>
+    );
   const isVideo = a.mode === 'video';
   return (
     <span

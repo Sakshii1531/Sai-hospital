@@ -1,6 +1,7 @@
 import { Types } from 'mongoose';
 import { describe, expect, it } from 'vitest';
 
+import type { Permission } from '../../src/core/auth/permissions.js';
 import { InboxModel } from '../../src/modules/inbox/inbox.model.js';
 import { notifyStaff } from '../../src/modules/inbox/staff-alerts.js';
 import { RoleModel } from '../../src/modules/roles/role.model.js';
@@ -13,7 +14,7 @@ const branchA = new Types.ObjectId();
 const branchB = new Types.ObjectId();
 
 async function staff() {
-  const role = async (name: string, permissions: string[], isSuperAdmin = false) =>
+  const role = async (name: string, permissions: Permission[], isSuperAdmin = false) =>
     (await RoleModel.create({ name, permissions, isSuperAdmin }))._id;
   const superAdmin = await role('Super Admin', [], true);
   const reception = await role('Reception', ['front_desk.use']);

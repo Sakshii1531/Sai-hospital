@@ -3,6 +3,7 @@ import type { Types } from 'mongoose';
 import { AppError } from '../../core/errors.js';
 import { buildPaginationMeta } from '../../core/http/pagination.js';
 import { toRef } from '../../core/http/refs.js';
+import { hospitalWeekday } from '../../core/time/hospital-time.js';
 import { searchFilter } from '../../infra/crud-repository.js';
 import { imageExtension, storage } from '../../infra/storage.js';
 import { branchService } from '../branches/index.js';
@@ -68,6 +69,7 @@ export const doctorService = {
     departmentIds,
     offersVideo,
     offersHomeVisit,
+    availableOn,
   }: ListDoctorsQuery) {
     const departments = [...new Set([...(departmentId ? [departmentId] : []), ...(departmentIds ?? [])])];
     const { items, total } = await doctorRepository.list(
@@ -78,6 +80,7 @@ export const doctorService = {
         ...(offersVideo !== undefined && { offersVideo: offersVideo ? true : { $ne: true } }),
         ...(offersHomeVisit !== undefined && { offersHomeVisit: offersHomeVisit ? true : { $ne: true } }),
         ...(departments.length && { departmentId: { $in: departments } }),
+        ...(availableOn && { 'schedule.day': hospitalWeekday(availableOn) }),
       },
       { page, limit },
     );

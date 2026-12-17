@@ -1,20 +1,19 @@
 import { ClipboardList, Receipt, Star } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 
 import { QueryState } from '@/components/feedback';
-import { Alert, Button, PageHeader, TextAreaField } from '@/components/ui';
+import { PageHeader } from '@/components/ui';
 import { bookingPath } from '@/features/combined-booking';
 import { AwaitingPayment, ItemInvoiceButton, PayOnlineButton } from '@/features/payments';
+import { ReviewAction } from '@/features/reviews';
 import { PrescriptionView } from '@/features/teleconsult';
-import { getErrorMessage } from '@/lib/api-error';
 import { formatCurrency } from '@/lib/format';
 import type { Appointment, Visit } from '@/types/api';
 
-import { appointmentsApi, useRateVisit, useVisit } from '../api';
+import { appointmentsApi, useVisit } from '../api';
 import { AppointmentCard } from '../components/AppointmentCard';
 import { FollowUpCard } from '../components/FollowUpCard';
-import { StarPicker, Stars } from '../components/Stars';
 
 /** A patient's hospital visit: afterwards the prescription, the follow-up, the bill and a rating. */
 export function VisitPage() {
@@ -119,61 +118,18 @@ function VisitDetails({ visit }: { visit: Visit }) {
   );
 }
 
+/** The patient's review of the visit: the same one as on their visits list (one per visit). */
 function Feedback({ appointment: a }: { appointment: Appointment }) {
-  const rate = useRateVisit();
-  const [rating, setRating] = useState(0);
-  const [comment, setComment] = useState('');
-  const [problem, setProblem] = useState<string>();
-
-  if (a.feedback)
-    return (
-      <Card icon={Star} title="Your rating">
-        <Stars rating={a.feedback.rating} />
-        {a.feedback.comment && (
-          <p className="mt-1.5 text-sm break-words whitespace-pre-wrap text-slate-700">
-            {a.feedback.comment}
-          </p>
-        )}
-        <p className="mt-1.5 text-xs text-slate-500">Thank you. It helps the hospital improve.</p>
-      </Card>
-    );
-
   return (
     <Card icon={Star} title={`How was your visit to ${a.doctor.name}?`}>
-      <form
-        noValidate
-        className="space-y-3"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!rating) return setProblem('Choose 1 to 5 stars');
-          rate.mutate({ id: a.id, rating, ...(comment.trim() && { comment: comment.trim() }) });
-        }}
-      >
-        <StarPicker
-          value={rating}
-          onChange={(value) => {
-            setRating(value);
-            setProblem(undefined);
-          }}
-        />
-        {problem && (
-          <p role="alert" className="text-sm text-red-600">
-            {problem}
-          </p>
-        )}
-        <TextAreaField
-          label="Anything to add? (optional)"
-          hint="Only the hospital sees your rating. It is not published."
-          rows={2}
-          maxLength={500}
-          value={comment}
-          onChange={(e) => setComment(e.target.value)}
-        />
-        {rate.isError && <Alert tone="error">{getErrorMessage(rate.error)}</Alert>}
-        <Button type="submit" variant="secondary" isLoading={rate.isPending}>
-          Send rating
-        </Button>
-      </form>
+      <ReviewAction
+        kind="appointment"
+        bookingId={a.id}
+        about={a.doctor.name}
+        completedAt={a.completedAt}
+        earlier={a.feedback}
+        className="border-t-0 pt-0"
+      />
     </Card>
   );
 }

@@ -17,3 +17,23 @@ export function consultationPrice(fee: number, membership?: Membership) {
   const what = benefit.type === 'percent' ? `${benefit.value}%` : `₹${benefit.value}`;
   return { fee: fee - discount, note: `${what} ${membership.plan.name} discount` };
 }
+
+/**
+ * Said at checkout when booking for a family member: membership benefits are the account holder's
+ * only. Undefined when the membership has nothing that would have applied to this kind of booking.
+ */
+export function familyNotCovered(
+  membership: Membership | undefined,
+  kind: 'consultation' | 'tests',
+): string | undefined {
+  if (!membership) return undefined;
+  const applies =
+    kind === 'consultation'
+      ? membership.freeConsultationsLeft > 0 ||
+        Boolean(findBenefit(membership.benefits, 'consultation_discount'))
+      : Boolean(findBenefit(membership.benefits, 'diagnostics_discount'));
+  if (!applies) return undefined;
+  return `Your ${membership.plan.name} membership covers only you, so family members pay the full ${
+    kind === 'consultation' ? 'fee' : 'price'
+  }.`;
+}

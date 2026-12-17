@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 
 import { useAuth } from '@/features/auth';
-import { consultationPrice, useActiveMembership } from '@/features/memberships';
+import { consultationPrice, familyNotCovered, useActiveMembership } from '@/features/memberships';
 import { formatDate } from '@/lib/format';
 import type { AppointmentQuote, Doctor, QueryOf } from '@/types/api';
 
@@ -54,18 +54,25 @@ export function useBookingPrice(
       : undefined,
   ).data;
   if (!doctor) return undefined;
+  // Membership benefits are the account holder's, not their family's: say so rather than leave
+  // the patient wondering where their discount went.
+  const notCovered =
+    familyMemberId && doctor.consultationFee > 0 ? familyNotCovered(membership, 'consultation') : undefined;
   if (!quote)
-    // Until the server answers. Membership benefits are the account holder's, not their family's.
+    // Until the server answers.
     return familyMemberId
-      ? { fee: doctor.consultationFee, note: undefined, hint: undefined }
+      ? { fee: doctor.consultationFee, note: undefined, hint: notCovered }
       : { ...consultationPrice(doctor.consultationFee, membership), hint: undefined };
   const offer = followUpOffer(quote);
+  const followUpHint =
+    offer && quote.followUp && date > quote.followUp.validUntil
+      ? `Your follow-up is ${offer.what} on dates up to ${offer.until}.`
+      : undefined;
   return {
     fee: quote.fee,
     note: priceNote(quote, membership?.plan.name),
     hint:
-      offer && quote.followUp && date > quote.followUp.validUntil
-        ? `Your follow-up is ${offer.what} on dates up to ${offer.until}.`
-        : undefined,
+      [followUpHint, quote.reason === 'follow_up' ? undefined : notCovered].filter(Boolean).join(' ') ||
+      undefined,
   };
 }

@@ -244,6 +244,11 @@ function CardBody({
                         </>
                       )}
                     </p>
+                    {t.includes && (
+                      <p className="text-xs text-slate-500">
+                        Includes: {t.includes.map((i) => i.name).join(', ')}
+                      </p>
+                    )}
                   </div>
                 </div>
                 <Pill tone={s.tone} icon={s.icon}>

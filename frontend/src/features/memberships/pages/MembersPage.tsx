@@ -2,7 +2,14 @@ import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { z } from 'zod';
 
-import { DataTable, FilterSelect, FormActions, Pagination, type Column } from '@/components/data';
+import {
+  DataTable,
+  FilterSelect,
+  FormActions,
+  Pagination,
+  SearchInput,
+  type Column,
+} from '@/components/data';
 import { EmptyState, QueryState } from '@/components/feedback';
 import {
   Alert,
@@ -24,10 +31,12 @@ import type { Membership } from '@/types/api';
 
 import { usePlans } from '../api';
 import { BENEFIT_KEYS, BENEFITS } from '../benefits';
+import { CancelMembershipDialog } from '../components/CancelMembershipDialog';
 import { useMemberships, useRedeemCheckup, useSellMembership } from '../memberships.api';
 
 const STATUS: Record<Membership['status'], { label: string; tone: BadgeTone }> = {
   active: { label: 'Active', tone: 'success' },
+  upcoming: { label: 'Renewal, starts later', tone: 'info' },
   pending: { label: 'Awaiting payment', tone: 'neutral' },
   expired: { label: 'Expired', tone: 'warning' },
   cancelled: { label: 'Cancelled', tone: 'danger' },
@@ -64,7 +73,11 @@ function SellMembershipForm({ onDone }: { onDone: () => void }) {
       }}
     >
       {sell.isError && <Alert tone="error">{getErrorMessage(sell.error)}</Alert>}
-      <PatientPicker value={form.patientId} onChange={(patientId) => update({ patientId })} error={errors.patientId} />
+      <PatientPicker
+        value={form.patientId}
+        onChange={(patientId) => update({ patientId })}
+        error={errors.patientId}
+      />
       <SelectField
         label="Plan"
         placeholder="Choose plan"
@@ -90,6 +103,9 @@ function SellMembershipForm({ onDone }: { onDone: () => void }) {
           onChange={(e) => update({ note: e.target.value })}
         />
       </div>
+      <p className="text-xs text-slate-500">
+        A patient with a running membership is renewed: the new one starts when the current one ends.
+      </p>
       <FormActions
         onCancel={onDone}
         isPending={sell.isPending}
@@ -103,16 +119,27 @@ function SellMembershipForm({ onDone }: { onDone: () => void }) {
 export function MembersPage() {
   const { page, get, set } = useListParams();
   const plans = usePlans({ page: 1, limit: 100 });
+  const memberNo = orUndefined(get('memberNo'));
   const query = useMemberships({
     page,
     limit: 25,
     planId: orUndefined(get('planId')),
-    status: (orUndefined(get('status')) as Membership['status'] | undefined) ?? 'active',
+    memberNo,
+    // Looking up a member ID finds it whatever its status.
+    status:
+      (orUndefined(get('status')) as Membership['status'] | undefined) ?? (memberNo ? undefined : 'active'),
   });
   const [selling, setSelling] = useState(false);
+  const [cancelling, setCancelling] = useState<Membership>();
   const redeem = useRedeemCheckup();
 
   const columns: Column<Membership>[] = [
+    {
+      header: 'Member ID',
+      cell: (m) => (
+        <span className="font-mono text-xs font-semibold whitespace-nowrap">{m.memberNo ?? '—'}</span>
+      ),
+    },
     {
       header: 'Patient',
       cell: (m) => (
@@ -179,7 +206,28 @@ export function MembersPage() {
         ),
     },
     { header: 'Sold', cell: (m) => (m.soldBy === 'admin' ? 'At counter' : 'Online') },
-    { header: 'Status', cell: (m) => <Badge tone={STATUS[m.status].tone}>{STATUS[m.status].label}</Badge> },
+    {
+      header: 'Status',
+      cell: (m) => (
+        <>
+          <Badge tone={STATUS[m.status].tone}>{STATUS[m.status].label}</Badge>
+          {m.status === 'cancelled' && m.refundAmount !== undefined && (
+            <p className="mt-1 text-xs whitespace-nowrap text-slate-500">
+              {m.refundAmount > 0 ? `${formatCurrency(m.refundAmount)} refunded` : 'No refund'}
+            </p>
+          )}
+        </>
+      ),
+    },
+    {
+      header: '',
+      cell: (m) =>
+        (m.status === 'active' || m.status === 'upcoming' || m.status === 'pending') && (
+          <Button size="sm" variant="ghost" className="text-red-700" onClick={() => setCancelling(m)}>
+            Cancel
+          </Button>
+        ),
+    },
   ];
 
   return (
@@ -196,11 +244,19 @@ export function MembersPage() {
       />
       {redeem.isError && <Alert tone="error">{getErrorMessage(redeem.error)}</Alert>}
       <div className="flex flex-wrap gap-2">
+        <div className="w-full sm:w-64">
+          <SearchInput
+            value={get('memberNo')}
+            onChange={(value) => set({ memberNo: value.trim() })}
+            placeholder="Member ID, e.g. MEM-7K2P-9XQ4"
+            maxLength={40}
+          />
+        </div>
         <FilterSelect
           label="Active"
           value={get('status') === 'active' ? '' : get('status')}
           onChange={(status) => set({ status })}
-          options={(['expired', 'pending', 'cancelled'] as const).map((s) => ({
+          options={(['upcoming', 'expired', 'pending', 'cancelled'] as const).map((s) => ({
             value: s,
             label: STATUS[s].label,
           }))}
@@ -228,6 +284,7 @@ export function MembersPage() {
           />
         )}
       </QueryState>
+      <CancelMembershipDialog membership={cancelling} onClose={() => setCancelling(undefined)} />
       <Modal open={selling} onClose={() => setSelling(false)} title="Sell membership">
         <SellMembershipForm onDone={() => setSelling(false)} />
       </Modal>

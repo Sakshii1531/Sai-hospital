@@ -96,6 +96,11 @@ export function registerInboxDocs() {
     summary: 'Retry the failed channels of a notification (admin)',
     security,
     request: { params: idParamsSchema },
-    responses: { 200: successResponse(Message), 400: errorResponses[400], 404: errorResponses[404] },
+    responses: {
+      200: successResponse(Message),
+      400: errorResponses[400],
+      403: errorResponses[403],
+      404: errorResponses[404],
+    },
   });
 }

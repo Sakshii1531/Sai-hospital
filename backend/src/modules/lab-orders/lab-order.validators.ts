@@ -30,6 +30,10 @@ export const LabOrderSchema = z.object({
       price: z.number(),
       sampleType: z.string().optional(),
       fastingHours: z.number().optional(),
+      /** A package: the tests it is made of, for the lab. */
+      includes: z
+        .array(z.object({ name: z.string(), code: z.string(), sampleType: z.string().optional() }))
+        .optional(),
       /** Hours from sample to report. */
       turnaroundHours: z.number().optional(),
       /** When the report should be ready: once the sample is taken, until it is. */

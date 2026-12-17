@@ -1,4 +1,4 @@
-import { Minus, Plus, RotateCcw } from 'lucide-react';
+import { Maximize2, Minus, Plus, RotateCcw } from 'lucide-react';
 import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 
 import { Button } from '@/components/ui';
@@ -65,10 +65,43 @@ interface ImageCropperProps {
    * square. Opens fitted; zoomed out, only the image is saved, not the empty space around it.
    */
   allowFit?: boolean;
+  /**
+   * Lets the image be zoomed out until all of it fits, keeping the frame's shape: the empty space
+   * is filled with a blurred copy of the image or a colour (chosen under the frame) and saved as
+   * part of it. Opens fitted, so nothing is cut unless the user zooms in. For banners, whose
+   * shape is fixed wherever they are shown.
+   */
+  allowPad?: boolean;
   /** Controls under the frame instead of beside it, for wide frames (e.g. banners). */
   stacked?: boolean;
   onCancel: () => void;
   onApply: (image: CroppedImage) => void;
+}
+
+/** What fills the frame around a picture zoomed out to fit (allowPad). */
+type Backdrop = { kind: 'blur' } | { kind: 'colour'; colour: string };
+
+/**
+ * A soft, blurred copy of the image covering `width` × `height`: drawn tiny, then stretched back
+ * with smoothing (works in every browser, unlike canvas filters).
+ */
+function drawBlurred(ctx: CanvasRenderingContext2D, img: HTMLImageElement, width: number, height: number) {
+  const small = document.createElement('canvas');
+  small.width = 32;
+  small.height = Math.max(1, Math.round((32 * height) / width));
+  const sctx = small.getContext('2d');
+  if (!sctx) return;
+  const s = coverScale({ width: img.naturalWidth, height: img.naturalHeight }, small);
+  sctx.drawImage(
+    img,
+    (small.width - img.naturalWidth * s) / 2,
+    (small.height - img.naturalHeight * s) / 2,
+    img.naturalWidth * s,
+    img.naturalHeight * s,
+  );
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(small, 0, 0, width, height);
 }
 
 const toBlob = (canvas: HTMLCanvasElement, type: string, quality?: number) =>
@@ -95,7 +128,9 @@ export function ImageCropper({
   onApply,
   stacked = false,
   allowFit = false,
+  allowPad = false,
 }: ImageCropperProps) {
+  const [backdrop, setBackdrop] = useState<Backdrop>({ kind: 'blur' });
   const image = useRef<HTMLImageElement>(null);
   const drag = useRef<{ pointer: Point; offset: Point } | null>(null);
   const [layout, setLayout] = useState<Layout | null>(null);
@@ -105,7 +140,7 @@ export function ImageCropper({
   const scaleOf = (l: Layout) => coverScale(l, view) * l.zoom;
   /** Zoom 1 fills the frame; with allowFit it can go down to the whole image fitting inside. */
   const minZoomOf = (l: Pick<Layout, 'width' | 'height'>) =>
-    allowFit ? containScale(l, view) / coverScale(l, view) : 1;
+    allowFit || allowPad ? containScale(l, view) / coverScale(l, view) : 1;
   const minZoom = layout ? minZoomOf(layout) : 1;
 
   const reset = (width: number, height: number) => {
@@ -161,7 +196,7 @@ export function ImageCropper({
     const scale = scaleOf(layout);
     const k = output.width / view.width;
     const shown =
-      layout.zoom >= 1
+      layout.zoom >= 1 || allowPad
         ? { x: 0, y: 0, width: view.width, height: view.height }
         : (() => {
             const x = Math.max(0, layout.offset.x);
@@ -183,7 +218,21 @@ export function ImageCropper({
       ctx.fillRect(0, 0, canvas.width, canvas.height);
     }
     ctx.imageSmoothingQuality = 'high';
-    if (layout.zoom >= 1) {
+    if (allowPad && layout.zoom < 1) {
+      // The whole frame is kept: the space around the picture gets the chosen backdrop.
+      if (backdrop.kind === 'blur') drawBlurred(ctx, image.current, canvas.width, canvas.height);
+      else {
+        ctx.fillStyle = backdrop.colour;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      }
+      ctx.drawImage(
+        image.current,
+        layout.offset.x * k,
+        layout.offset.y * k,
+        layout.width * scale * k,
+        layout.height * scale * k,
+      );
+    } else if (layout.zoom >= 1) {
       ctx.drawImage(
         image.current,
         rect.x,
@@ -260,8 +309,22 @@ export function ImageCropper({
           stacked ? 'self-center' : 'self-start',
           viewportClassName,
         )}
-        style={{ width: view.width, height: view.height }}
+        style={{
+          width: view.width,
+          height: view.height,
+          ...(allowPad && backdrop.kind === 'colour' && { backgroundColor: backdrop.colour }),
+        }}
       >
+        {allowPad && backdrop.kind === 'blur' && layout && layout.zoom < 1 && (
+          // What fills the space around the picture when it is saved.
+          <img
+            src={src}
+            alt=""
+            aria-hidden="true"
+            draggable={false}
+            className="pointer-events-none absolute inset-0 size-full scale-110 object-cover blur-xl"
+          />
+        )}
         <img
           ref={image}
           src={src}
@@ -332,6 +395,70 @@ export function ImageCropper({
             <Plus className="size-4" aria-hidden="true" />
           </button>
         </div>
+        {allowPad && layout && (
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              disabled={layout.zoom <= minZoom}
+              onClick={() => reset(layout.width, layout.height)}
+            >
+              <Maximize2 className="size-3.5" aria-hidden="true" />
+              Fit whole picture
+            </Button>
+            {layout.zoom < 1 && (
+              <>
+                <span className="ml-1 text-slate-500">Fill the space with</span>
+                <div
+                  className="inline-flex rounded-md border border-slate-200 bg-white p-0.5"
+                  role="radiogroup"
+                  aria-label="Fill the space with"
+                >
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={backdrop.kind === 'blur'}
+                    onClick={() => setBackdrop({ kind: 'blur' })}
+                    className={cn(
+                      'rounded px-2 py-1 font-medium',
+                      backdrop.kind === 'blur'
+                        ? 'bg-brand-600 text-white'
+                        : 'text-slate-600 hover:bg-slate-100',
+                    )}
+                  >
+                    Blurred picture
+                  </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={backdrop.kind === 'colour'}
+                    onClick={() =>
+                      setBackdrop((b) => (b.kind === 'colour' ? b : { kind: 'colour', colour: '#ffffff' }))
+                    }
+                    className={cn(
+                      'rounded px-2 py-1 font-medium',
+                      backdrop.kind === 'colour'
+                        ? 'bg-brand-600 text-white'
+                        : 'text-slate-600 hover:bg-slate-100',
+                    )}
+                  >
+                    Colour
+                  </button>
+                </div>
+                {backdrop.kind === 'colour' && (
+                  <input
+                    type="color"
+                    aria-label="Fill colour"
+                    value={backdrop.colour}
+                    onChange={(e) => setBackdrop({ kind: 'colour', colour: e.target.value })}
+                    className="h-7 w-9 cursor-pointer rounded border border-slate-200 bg-white p-0.5"
+                  />
+                )}
+              </>
+            )}
+          </div>
+        )}
         {error && <p className="text-xs text-red-600">{error}</p>}
         <div className="mt-auto flex flex-wrap gap-2">
           <Button type="button" size="sm" onClick={() => void apply()} disabled={!layout} isLoading={pending}>

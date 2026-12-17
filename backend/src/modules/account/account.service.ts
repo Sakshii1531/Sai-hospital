@@ -10,6 +10,7 @@ import { pushService } from '../inbox/index.js';
 import { labOrderService } from '../lab-orders/index.js';
 import { membershipService } from '../memberships/index.js';
 import { newsletterService } from '../newsletter/index.js';
+import { patientReviewService } from '../reviews/index.js';
 import { userService } from '../users/index.js';
 import type { DeleteAccountInput, DeletionCheckDto } from './account.validators.js';
 
@@ -107,12 +108,14 @@ export const accountService = {
     await otpService.verify(user.mobile, 'delete_account', code);
 
     for (const v of cancelVisits)
-      await appointmentService.applyStatus(v._id.toString(), 'cancelled', CANCEL_REASON);
+      await appointmentService.applyStatus(v._id.toString(), 'cancelled', CANCEL_REASON, undefined, 'none');
     for (const o of cancelOrders)
       await labOrderService.applyStatus(o._id.toString(), 'cancelled', CANCEL_REASON);
     for (const c of cancelCollections)
       await homeCollectionService.cancelForDeletedAccount(c, { id: patientId, role: 'patient', permissions: [] });
     await familyService.removeAllFor(patientId);
+    // Their reviews carry their name.
+    await patientReviewService.removeAllFor(patientId);
     await patientAddressService.removeAllFor(patientId);
 
     await pushService.forgetUser(patientId);

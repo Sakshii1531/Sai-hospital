@@ -10,8 +10,12 @@ import {
   successResponse,
 } from '../../core/openapi/registry.js';
 import {
+  cancelMembershipSchema,
   listMembershipsQuerySchema,
+  MembershipDetailsSchema,
   MembershipSchema,
+  memberNoParamsSchema,
+  MemberVerificationSchema,
   purchaseMembershipSchema,
   sellMembershipSchema,
 } from './membership.validators.js';
@@ -48,6 +52,18 @@ export function registerMembershipsDocs() {
   });
   registry.registerPath({
     method: 'get',
+    path: '/memberships/verify/{memberNo}',
+    tags,
+    summary: "Check a member ID (public; the membership card's QR link): status, tier and dates only",
+    request: { params: memberNoParamsSchema },
+    responses: {
+      200: successResponse(registry.register('MemberVerification', MemberVerificationSchema)),
+      404: errorResponses[404],
+      422: errorResponses[422],
+    },
+  });
+  registry.registerPath({
+    method: 'get',
     path: '/memberships/mine',
     tags,
     summary: "The signed-in patient's memberships, newest first",
@@ -80,5 +96,34 @@ export function registerMembershipsDocs() {
     security,
     request: { params: idParamsSchema },
     responses: { 200: successResponse(Membership), 400: errorResponses[400], 404: errorResponses[404] },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/memberships/{id}',
+    tags,
+    summary: 'A membership with the benefits used so far and what can be refunded (admin)',
+    security,
+    request: { params: idParamsSchema },
+    responses: {
+      200: successResponse(registry.register('MembershipDetails', MembershipDetailsSchema)),
+      404: errorResponses[404],
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/memberships/{id}/cancel',
+    tags,
+    summary: 'Cancel a membership, refunding the amount given (admin)',
+    security,
+    request: {
+      params: idParamsSchema,
+      body: json(registry.register('CancelMembershipRequest', cancelMembershipSchema)),
+    },
+    responses: {
+      200: successResponse(Membership),
+      400: errorResponses[400],
+      404: errorResponses[404],
+      409: errorResponses[409],
+    },
   });
 }

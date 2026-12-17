@@ -5,6 +5,7 @@ import { AppointmentModel } from '../appointments/appointment.model.js';
 import { DepartmentModel } from '../departments/department.model.js';
 import { DoctorModel } from '../doctors/doctor.model.js';
 import { LabOrderModel } from '../lab-orders/lab-order.model.js';
+import { MembershipModel } from '../memberships/membership.model.js';
 import { PaymentModel } from '../payments/payment.model.js';
 import { splitByPart } from '../payments/payment.repository.js';
 import { UserModel } from '../users/user.model.js';
@@ -200,6 +201,31 @@ export const reportsRepository = {
       ])
       .lean()
       .exec();
+  },
+
+  /**
+   * Memberships sold in the range: each payment for one (online or at the counter), with the
+   * membership it bought. Memberships are hospital-wide, so the branch filter doesn't apply.
+   */
+  async membershipSales(r: Range, limit: number) {
+    const payments = await PaymentModel.find({
+      purpose: 'membership',
+      paidAt: { $gte: r.start, $lt: r.end },
+      status: { $in: ['paid', 'refund_due'] },
+    })
+      .sort({ paidAt: 1 })
+      .limit(limit)
+      .populate([
+        { path: 'patientId', select: 'name email phone' },
+        { path: 'recordedBy', select: 'name' },
+      ])
+      .lean()
+      .exec();
+    const memberships = await MembershipModel.find({ _id: { $in: payments.map((p) => p.referenceId) } })
+      .lean()
+      .exec();
+    const byId = new Map(memberships.map((m) => [m._id.toString(), m]));
+    return payments.map((payment) => ({ payment, membership: byId.get(payment.referenceId.toString()) }));
   },
 
   patients(r: Range, limit: number) {

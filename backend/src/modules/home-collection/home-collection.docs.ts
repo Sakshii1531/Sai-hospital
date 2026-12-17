@@ -97,7 +97,11 @@ export function registerHomeCollectionDocs() {
         }),
       },
       responses: {
-        [method === 'post' && /\/(bookings|addresses|technicians)$/.test(url) ? 201 : 200]: response,
+        [method === 'delete'
+          ? 204
+          : method === 'post' && /\/(bookings|addresses|technicians)$/.test(url)
+            ? 201
+            : 200]: response,
         400: errorResponses[400],
         401: errorResponses[401],
         403: errorResponses[403],

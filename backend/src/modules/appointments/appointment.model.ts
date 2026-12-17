@@ -107,6 +107,10 @@ export interface Appointment {
   completedAt?: Date;
   /** When the patient was told that it is complete. */
   completionNotifiedAt?: Date;
+  /** When the patient was told the visit is booked (once: payment confirmations can repeat). */
+  confirmationSentAt?: Date;
+  /** When the reminder before the visit went out (cleared when it moves to another time). */
+  reminderSentAt?: Date;
   /** The visit's doctor wrote a prescription (kept by the visits module), advising this follow-up. */
   hasPrescription?: boolean;
   followUpDate?: string;
@@ -155,6 +159,8 @@ const appointmentSchema = new Schema<Appointment>(
     validUntil: { type: String },
     completedAt: { type: Date },
     completionNotifiedAt: { type: Date },
+    confirmationSentAt: { type: Date },
+    reminderSentAt: { type: Date },
     hasPrescription: { type: Boolean },
     followUpDate: { type: String },
     followUpOf: { type: Schema.Types.ObjectId, ref: 'Appointment' },

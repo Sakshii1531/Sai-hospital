@@ -125,6 +125,8 @@ export const LabTicketSchema = z.object({
       code: z.string(),
       sampleType: z.string().optional(),
       fastingHours: z.number().optional(),
+      /** A package: the tests it is made of, for the lab. */
+      includes: z.array(z.object({ name: z.string(), code: z.string(), sampleType: z.string().optional() })).optional(),
     }),
   ),
   notes: z.string().optional(),
@@ -189,6 +191,8 @@ export const SampleCardSchema = z.object({
       sampleType: z.string().optional(),
       fastingHours: z.number().optional(),
       preparation: z.string().optional(),
+      /** A package: the tests it is made of, for the lab. */
+      includes: z.array(z.object({ name: z.string(), code: z.string(), sampleType: z.string().optional() })).optional(),
       status: z.enum(['to_collect', 'collected', 'processing', 'report_ready', 'cancelled']),
     }),
   ),

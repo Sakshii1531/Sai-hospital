@@ -1,9 +1,9 @@
 @import 'tailwindcss';
 
 @theme {
-  /* Inter everywhere (self-hosted via @fontsource-variable/inter); system fonts only as a fallback. */
+  /* Montserrat everywhere (self-hosted via @fontsource-variable/montserrat); system fonts only as a fallback. */
   --font-sans:
-    'Inter Variable', Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+    'Montserrat Variable', Montserrat, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
     sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji';
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
 

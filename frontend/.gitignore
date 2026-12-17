@@ -3,4 +3,7 @@ dist
 coverage
 *.log
 *.local
+# Playwright (npm run e2e)
+playwright-report
+test-results
 .env

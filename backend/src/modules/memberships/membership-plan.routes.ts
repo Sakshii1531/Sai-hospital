@@ -2,10 +2,13 @@ import { Router } from 'express';
 
 import { idParamsSchema } from '../../core/http/schemas.js';
 import { authorize, optionalAuthenticate, requirePermission } from '../../core/middleware/authenticate.js';
+import { memberVerifyRateLimiter } from '../../core/middleware/security.js';
 import { validate } from '../../core/middleware/validate.js';
 import { membershipController } from './membership.controller.js';
 import {
+  cancelMembershipSchema,
   listMembershipsQuerySchema,
+  memberNoParamsSchema,
   purchaseMembershipSchema,
   sellMembershipSchema,
 } from './membership.validators.js';
@@ -48,6 +51,13 @@ membershipsRouter.post(
   membershipController.purchase,
 );
 membershipsRouter.get('/mine', authorize('patient'), membershipController.listMine);
+// Public: what a scanned membership card links to. Status, tier and dates only.
+membershipsRouter.get(
+  '/verify/:memberNo',
+  memberVerifyRateLimiter,
+  validate({ params: memberNoParamsSchema }),
+  membershipController.verify,
+);
 membershipsRouter.get(
   '/',
   requirePermission('memberships.view'),
@@ -65,4 +75,16 @@ membershipsRouter.post(
   requirePermission('memberships.manage'),
   validate({ params: idParamsSchema }),
   membershipController.useCheckup,
+);
+membershipsRouter.get(
+  '/:id',
+  requirePermission('memberships.view'),
+  validate({ params: idParamsSchema }),
+  membershipController.details,
+);
+membershipsRouter.post(
+  '/:id/cancel',
+  requirePermission('memberships.manage'),
+  validate({ params: idParamsSchema, body: cancelMembershipSchema }),
+  membershipController.cancel,
 );

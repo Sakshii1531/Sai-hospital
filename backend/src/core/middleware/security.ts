@@ -55,6 +55,16 @@ export const authRateLimiter = rateLimit({
   handler: (_req, _res, next) => next(rateLimitError()),
 });
 
+/** Checking a member ID from a scanned card: enough for a busy counter, too few to guess IDs. */
+export const memberVerifyRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 60,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  skip: () => isTest,
+  handler: (_req, _res, next) => next(rateLimitError()),
+});
+
 /** Public forms that need no account (newsletter sign-up): stops one visitor flooding them. */
 export const publicFormRateLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,

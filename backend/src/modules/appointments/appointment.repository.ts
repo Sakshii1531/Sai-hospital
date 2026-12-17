@@ -299,6 +299,66 @@ export const appointmentRepository = {
       .exec();
   },
 
+  /**
+   * Claims the "booked" message for a hospital visit: the visit, if it is booked and nobody was
+   * told yet (null otherwise), so a repeated payment confirmation never sends it twice.
+   */
+  claimConfirmation(id: string, now = new Date()) {
+    return AppointmentModel.findOneAndUpdate(
+      { _id: id, status: 'booked', mode: CLINIC_ONLY, confirmationSentAt: { $exists: false } },
+      { $set: { confirmationSentAt: now } },
+      { returnDocument: 'after' },
+    )
+      .populate(populate)
+      .lean<Appointment>()
+      .exec();
+  },
+
+  /**
+   * Booked hospital visits starting within (now, until] with no reminder yet, booked at least
+   * `minLeadMs` before their time (someone who booked an hour ahead needs no reminder).
+   */
+  dueForReminder(now: Date, until: Date, minLeadMs: number) {
+    return AppointmentModel.find(
+      {
+        mode: CLINIC_ONLY,
+        status: 'booked',
+        reminderSentAt: { $exists: false },
+        startsAt: { $gt: now, $lte: until },
+        $expr: { $gte: [{ $subtract: ['$startsAt', '$createdAt'] }, minLeadMs] },
+      },
+      { _id: 1 },
+    )
+      .limit(500)
+      .lean<Pick<Appointment, '_id'>[]>()
+      .exec();
+  },
+
+  /** Claims one visit's reminder: the visit if it is still due (null if someone else took it). */
+  claimReminder(id: Types.ObjectId, now = new Date()) {
+    return AppointmentModel.findOneAndUpdate(
+      { _id: id, status: 'booked', reminderSentAt: { $exists: false }, startsAt: { $gt: now } },
+      { $set: { reminderSentAt: now } },
+      { returnDocument: 'after' },
+    )
+      .populate(populate)
+      .lean<Appointment>()
+      .exec();
+  },
+
+  /**
+   * After a visit moved: a fresh reminder for the new time, unless it is too soon for one (the
+   * "rescheduled" message just told them).
+   */
+  async resetReminder(id: string, startsAt: Date, minLeadMs: number, now = new Date()) {
+    await AppointmentModel.updateOne(
+      { _id: id },
+      startsAt.getTime() - now.getTime() < minLeadMs
+        ? { $set: { reminderSentAt: now } }
+        : { $unset: { reminderSentAt: 1 } },
+    ).exec();
+  },
+
   /** The highest token given for a doctor's day (0 if none): a visit moved away doesn't free a number in use. */
   async lastToken(doctorId: string, date: string) {
     const last = await AppointmentModel.findOne({ doctorId, date }, { token: 1 })
@@ -516,6 +576,11 @@ export const appointmentRepository = {
     return res.modifiedCount > 0;
   },
 
+  /** Sets (or replaces) a completed visit's rating: the patient's review of it, kept in step. */
+  async writeFeedback(id: string, feedback: NonNullable<Appointment['feedback']>) {
+    await AppointmentModel.updateOne({ _id: id, status: 'completed' }, { $set: { feedback } }).exec();
+  },
+
   async setCompletionNotified(id: string) {
     await AppointmentModel.updateOne({ _id: id }, { $set: { completionNotifiedAt: new Date() } }).exec();
   },
@@ -554,5 +619,14 @@ export const appointmentRepository = {
       },
     ]).exec();
     return new Map(rows.map((r) => [r._id.toString(), { waiting: r.waiting, completed: r.completed }]));
+  },
+
+  /** Bookings that took a membership benefit (unpaid holds and cancelled ones left out). */
+  async membershipUsage(membershipId: Types.ObjectId) {
+    const [row] = await AppointmentModel.aggregate<{ count: number; saved: number }>([
+      { $match: { membershipId, status: { $nin: ['pending_payment', 'cancelled'] } } },
+      { $group: { _id: null, count: { $sum: 1 }, saved: { $sum: '$discount' } } },
+    ]).exec();
+    return { count: row?.count ?? 0, saved: row?.saved ?? 0 };
   },
 };

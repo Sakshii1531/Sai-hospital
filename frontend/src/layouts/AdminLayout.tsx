@@ -3,11 +3,12 @@ import { Link, useLocation, useNavigate } from 'react-router';
 
 import { useMissedAppointments, useMyDay } from '@/features/appointments';
 import { usePermissions } from '@/features/auth';
+import { NotificationsBell } from '@/features/inbox';
 import { useNewMessageAlert, useSupportUnread } from '@/features/support';
 import { useConsultations, useMyDoctor } from '@/features/teleconsult';
 import { cn } from '@/lib/cn';
 
-import { adminNav, navForPermissions } from './navigation';
+import { ADMIN_NOTIFICATIONS_PATH, adminNav, navForPermissions } from './navigation';
 import { PanelLayout } from './PanelLayout';
 
 const SUPPORT_PATH = '/admin/support';
@@ -95,24 +96,27 @@ export function AdminLayout() {
         [CONSULTATIONS_PATH]: inWaitingRoom ?? 0,
       }}
       headerActions={
-        canSupport && (
-          <Link
-            to={SUPPORT_PATH}
-            title="Support chat"
-            aria-label={count ? `Support chat, ${count} waiting for a reply` : 'Support chat'}
-            className={cn(
-              'relative inline-flex size-8 items-center justify-center rounded-md hover:bg-slate-100 hover:text-slate-900',
-              onSupport ? 'text-brand-600' : 'text-slate-500',
-            )}
-          >
-            <MessagesSquare className="size-4" aria-hidden="true" />
-            {count > 0 && (
-              <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] leading-none font-semibold text-white ring-2 ring-white">
-                {count > 9 ? '9+' : count}
-              </span>
-            )}
-          </Link>
-        )
+        <>
+          <NotificationsBell allPath={ADMIN_NOTIFICATIONS_PATH} />
+          {canSupport && (
+            <Link
+              to={SUPPORT_PATH}
+              title="Support chat"
+              aria-label={count ? `Support chat, ${count} waiting for a reply` : 'Support chat'}
+              className={cn(
+                'relative inline-flex size-8 items-center justify-center rounded-md hover:bg-slate-100 hover:text-slate-900',
+                onSupport ? 'text-brand-600' : 'text-slate-500',
+              )}
+            >
+              <MessagesSquare className="size-4" aria-hidden="true" />
+              {count > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] leading-none font-semibold text-white ring-2 ring-white">
+                  {count > 9 ? '9+' : count}
+                </span>
+              )}
+            </Link>
+          )}
+        </>
       }
     />
   );

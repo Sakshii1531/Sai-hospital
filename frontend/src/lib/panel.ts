@@ -4,8 +4,11 @@
  */
 export type Panel = 'patient' | 'admin';
 
-/** Password reset is for staff only (patients sign in with a code), so it belongs to the admin panel. */
-const ADMIN_PATH = /^\/(admin|forgot-password|reset-password)(\/|$)/;
+/**
+ * Password reset is for staff only (patients sign in with a code), so it belongs to the admin panel.
+ * So does the membership check a card's QR code opens: staff signed in there see the full record.
+ */
+const ADMIN_PATH = /^\/(admin|forgot-password|reset-password|verify)(\/|$)/;
 
 export const panelForPath = (pathname: string): Panel => (ADMIN_PATH.test(pathname) ? 'admin' : 'patient');
 

@@ -2,7 +2,7 @@ import { logger } from '../../core/logger.js';
 import { formatHospitalDate, hospitalTimeOf } from '../../core/time/hospital-time.js';
 import { sendMail } from '../../infra/mailer.js';
 import { doctorService } from '../doctors/index.js';
-import { inboxService } from '../inbox/index.js';
+import { inboxService, notifyStaff } from '../inbox/index.js';
 import type { Consultation } from './teleconsult.model.js';
 
 /** Where each side opens a consultation in the app. */
@@ -75,8 +75,26 @@ const refundLine = (c: C) => {
   return ` ${rupees(r.amount)} has been refunded to your original payment method (it may take 5–7 working days to show).`;
 };
 
+/** Staff who run video consultations (the doctor hears separately). */
+async function toStaff(c: C, event: string, title: string, body: string) {
+  await notifyStaff({
+    permissions: ['teleconsult.manage'],
+    event: `staff.teleconsult_${event}`,
+    title,
+    body,
+    link: doctorLink(c._id.toString()),
+    refId: c._id.toString(),
+  });
+}
+
 export const teleconsultNotify = {
   async confirmed(c: C, n: Names) {
+    await toStaff(
+      c,
+      'booked',
+      'New video consultation',
+      `${n.patientName} booked a video consultation with ${n.doctorName} for ${when(c)}.`,
+    );
     await toPatient(
       c,
       'confirmed',
@@ -153,6 +171,13 @@ export const teleconsultNotify = {
       'Video consultation cancelled',
       `Your video consultation with ${n.doctorName} of ${when(c)} was cancelled${by === 'staff' ? ' by the hospital' : ''}.${refundLine(c)}`,
     );
+    if (by === 'patient')
+      await toStaff(
+        c,
+        'cancelled',
+        'Video consultation cancelled by patient',
+        `${n.patientName} cancelled their video consultation with ${n.doctorName} of ${when(c)}.`,
+      );
     await toDoctor(
       c,
       'cancelled',

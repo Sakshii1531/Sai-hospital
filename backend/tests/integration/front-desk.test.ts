@@ -216,6 +216,7 @@ describe('front desk and doctor OPD', () => {
         'get /diagnostics/tests',
         'get /diagnostics/tests/categories',
         'get /memberships/plans',
+        'get /memberships/verify/{memberNo}',
         'get /teleconsult/settings',
         'get /home-collection/config',
         'get /home-collection/serviceability',
@@ -226,10 +227,12 @@ describe('front desk and doctor OPD', () => {
         'get /settings',
         'get /about',
         'get /faqs',
+        'get /announcements',
         'get /banners',
         'get /blogs',
         'get /blogs/categories',
         'get /reviews',
+        'get /seo/sitemap.xml',
         'post /newsletter/subscribers',
         'post /support/conversations',
         'post /support/conversations/{id}/messages',
@@ -245,6 +248,24 @@ describe('front desk and doctor OPD', () => {
     await call(desk, 'get', `/visits/${visitId}/history`).expect(404);
     await call(desk, 'get', '/users?role=patient').expect(403);
   }, 60_000);
+
+  it("quotes a doctor's fee at the desk, for someone new or a known patient", async () => {
+    const quote = (query: string) => call(desk, 'get', `/front-desk/quote?${query}`);
+
+    const stranger = await quote(`doctorId=${doctorId}`).expect(200);
+    expect(stranger.body).toEqual({ success: true, data: { baseFee: 500, fee: 500 } });
+
+    const known = await quote(`doctorId=${doctorId}&patientId=${patient.id}`).expect(200);
+    expect(known.body.data).toEqual({ baseFee: 500, fee: expect.any(Number) });
+    expect(known.body.data.fee).toBeLessThanOrEqual(500);
+
+    // Only this branch's doctors, a real id, and desk staff only.
+    await quote(`doctorId=${otherDoctorId}`).expect(404);
+    await quote('doctorId=nope').expect(422);
+    await quote('').expect(422);
+    await call(patient, 'get', `/front-desk/quote?doctorId=${doctorId}`).expect(403);
+    await request(app).get(`/api/v1/front-desk/quote?doctorId=${doctorId}`).expect(401);
+  });
 
   it('only knows its own branch', async () => {
     const mine = await booking(doctorId, 60);

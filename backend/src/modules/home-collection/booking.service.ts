@@ -12,7 +12,12 @@ import { branchService } from '../branches/index.js';
 import { diagnosticTestService, type DiagnosticTest } from '../diagnostics/index.js';
 import { familyService } from '../family/index.js';
 import { labOrderService } from '../lab-orders/index.js';
-import { discountFor, findBenefit, membershipService } from '../memberships/index.js';
+import {
+  discountFor,
+  findBenefit,
+  membershipService,
+  registerMembershipUsage,
+} from '../memberships/index.js';
 import { paymentService, registerPayable } from '../payments/index.js';
 import { settingsService } from '../settings/index.js';
 import { activityService, toActivityDto } from './activity.service.js';
@@ -52,7 +57,7 @@ import { homeCollectionSettingsService, type ResolvedSettings } from './settings
 import { slotService } from './slot.service.js';
 import { TechnicianModel, type Technician } from './technician.model.js';
 import { technicianService, toTechnicianDto } from './technician.service.js';
-import { addressLine, formatSlot, notifyPatient } from './notify.js';
+import { addressLine, formatSlot, notifyPatient, notifyStaffOf } from './notify.js';
 import type {
   ATTENTION_FILTERS,
   CancelBookingInput,
@@ -159,6 +164,7 @@ const toItem = (t: DiagnosticTest) => ({
   ...(t.fastingHours && { fastingHours: t.fastingHours }),
   turnaroundHours: t.turnaroundHours,
   price: t.price,
+  ...(t.isPackage && t.includes?.length && { includes: t.includes }),
 });
 
 async function getDtoFor(id: string, actor: AuthUser, { timeline = true } = {}) {
@@ -198,6 +204,9 @@ async function closeBooking(
   await notifyPatient(b, status === 'cancelled' ? 'booking_cancelled' : 'booking_rejected', {
     reason: input.refund > 0 ? `₹${input.refund} will be refunded.` : input.reason,
   });
+  // Staff only heard of it once it was confirmed (not an unpaid hold the patient dropped).
+  if (status === 'cancelled' && input.by === 'patient' && b.status !== 'pending_payment')
+    await notifyStaffOf(b, 'cancelled');
   return updated;
 }
 
@@ -257,6 +266,14 @@ labOrderService.onHomeCollectionExpiry(async (order, percent) => {
     `Lab booking ${order.orderNo} expired unused: ${percent}% refunded`,
   );
   return amount;
+});
+
+registerMembershipUsage('home_collection', async (membershipId) => {
+  const [row] = await HomeCollectionBookingModel.aggregate<{ count: number; saved: number }>([
+    { $match: { membershipId, status: { $nin: ['pending_payment', 'cancelled', 'rejected'] } } },
+    { $group: { _id: null, count: { $sum: 1 }, saved: { $sum: '$pricing.discount' } } },
+  ]).exec();
+  return { label: 'Home sample collections', count: row?.count ?? 0, saved: row?.saved ?? 0 };
 });
 
 registerPayable('home_collection', {
@@ -744,6 +761,7 @@ export const bookingService = {
         turnaroundHours: i.turnaroundHours,
         sampleType: i.sampleType,
         ...(i.fastingHours && { fastingHours: i.fastingHours }),
+        ...(i.includes?.length && { includes: i.includes }),
       })),
       discount: b.pricing.discount,
       prepaid: b.paymentStatus === 'paid',

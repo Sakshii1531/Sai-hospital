@@ -178,6 +178,8 @@ export const BookingItemSchema = z.object({
   fastingHours: z.number().int().optional(),
   turnaroundHours: z.number().int(),
   price: z.number().int(),
+  /** A package: the tests it is made of. */
+  includes: z.array(z.object({ name: z.string(), code: z.string(), sampleType: z.string().optional() })).optional(),
 });
 
 export const QuoteSchema = z.object({
@@ -351,6 +353,8 @@ export const BookingSchema = z.object({
   reports: z.array(CollectionReportSchema),
   reportsLocked: z.boolean(),
   expectedReportAt: z.string().optional(),
+  /** When every report was ready (completed bookings). */
+  completedAt: z.string().optional(),
   reportDelayed: z.boolean(),
   visit: z.number().int(),
   rescheduleCount: z.number().int(),

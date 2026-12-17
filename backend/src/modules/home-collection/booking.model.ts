@@ -1,5 +1,6 @@
 import { Schema, model, type Types } from 'mongoose';
 
+import { includedTestSchema, type IncludedTest } from '../diagnostics/index.js';
 import { forPersonSchema, type ForPerson } from '../family/index.js';
 import { addressFieldDefinitions, type AddressFields } from './address.model.js';
 
@@ -73,6 +74,8 @@ export interface BookingItem {
   fastingHours?: number;
   turnaroundHours: number;
   price: number;
+  /** A package: the tests it is made of, as they were when it was booked. */
+  includes?: IncludedTest[];
 }
 
 export interface PatientDetails {
@@ -152,6 +155,8 @@ export interface HomeCollectionBooking {
   cancellation?: { reason: string; by: 'patient' | 'admin' | 'system'; at: Date };
   /** When every report should be ready (latest turnaround after collection). */
   expectedReportAt?: Date;
+  /** When every report was approved (status completed). */
+  completedAt?: Date;
   notes?: string;
   createdAt: Date;
   updatedAt: Date;
@@ -168,6 +173,7 @@ const itemSchema = new Schema<BookingItem>(
     fastingHours: { type: Number },
     turnaroundHours: { type: Number, required: true },
     price: { type: Number, required: true, min: 0 },
+    includes: { type: [includedTestSchema], default: undefined },
   },
   { _id: false },
 );
@@ -253,6 +259,7 @@ const bookingSchema = new Schema<HomeCollectionBooking>(
       ),
     },
     expectedReportAt: { type: Date },
+    completedAt: { type: Date },
     collectionOtp: { type: String },
     labOrderId: { type: Schema.Types.ObjectId, ref: 'LabOrder' },
     labOrderNo: { type: String },

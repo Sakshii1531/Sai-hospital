@@ -1040,4 +1040,103 @@ describe('a doctor visit and lab tests booked together', () => {
       });
     });
   });
+
+  describe('lists, history and refunds by hand', () => {
+    it('lists lab orders: the patient their own, the lab every one with filters', async () => {
+      const b = await bookedForToday();
+      const own = (
+        await call(stranger, 'post', '/diagnostics/orders', {
+          branchId,
+          testIds: [sugar],
+          date: today,
+        }).expect(201)
+      ).body.data;
+
+      const mine = await call(patient, 'get', '/diagnostics/orders/mine').expect(200);
+      expect(mine.body.meta).toMatchObject({ page: 1, total: 1 });
+      expect(mine.body.data[0]).toMatchObject({
+        id: b.orderId,
+        status: 'ordered',
+        total: 1000,
+        branch: expect.objectContaining({ id: branchId }),
+      });
+      expect(mine.body.data[0].items.map((i: { code: string }) => i.code).sort()).toEqual(['CBC', 'FBS']);
+      await call(admin, 'get', '/diagnostics/orders/mine').expect(403);
+      await call(patient, 'get', '/diagnostics/orders/mine?page=0').expect(422);
+
+      const all = await call(lab, 'get', '/diagnostics/orders').expect(200);
+      expect(all.body.meta.total).toBe(2);
+      const byPatient = await call(lab, 'get', `/diagnostics/orders?patientId=${patient.id}`).expect(200);
+      expect(byPatient.body.data.map((o: { id: string }) => o.id)).toEqual([b.orderId]);
+      const search = await call(lab, 'get', `/diagnostics/orders?search=${own.orderNo}`).expect(200);
+      expect(search.body.data.map((o: { id: string }) => o.id)).toEqual([own.id]);
+      expect(
+        (await call(lab, 'get', `/diagnostics/orders?date=${today}&status=report_ready`).expect(200)).body
+          .meta.total,
+      ).toBe(0);
+      await call(lab, 'get', '/diagnostics/orders?status=nope').expect(422);
+      await call(patient, 'get', '/diagnostics/orders').expect(403);
+      await call(desk, 'get', '/diagnostics/orders').expect(403);
+    });
+
+    it("opens a report from the patient's history for the doctor seeing them", async () => {
+      const b = await bookedForToday();
+      const report = (await upload(b.orderId).expect(201)).body.data.reports[0] as { id: string };
+      await call(admin, 'patch', `/appointments/${b.visitId}/status`, { status: 'checked_in' }).expect(200);
+
+      const path = `/visits/${b.visitId}/history/reports/${b.orderId}/${report.id}/link`;
+      const link = await call(doctor, 'get', path).expect(200);
+      expect(link.body).toEqual({
+        success: true,
+        // A signed, short-lived download of the stored file.
+        data: {
+          url: expect.stringMatching(/\/api\/v1\/files\/reports\/.+\.pdf\?.*sig=/),
+          expiresAt: expect.any(String),
+        },
+      });
+      expect(Date.parse(link.body.data.expiresAt)).toBeGreaterThan(Date.now());
+
+      // Only the doctor of this visit, only this patient's orders.
+      await call(patient, 'get', path).expect(403);
+      // Other staff are not told the visit exists.
+      await call(lab, 'get', path).expect(404);
+      const theirs = (
+        await call(stranger, 'post', '/diagnostics/orders', {
+          branchId,
+          testIds: [sugar],
+          date: today,
+        }).expect(201)
+      ).body.data;
+      await call(doctor, 'get', `/visits/${b.visitId}/history/reports/${theirs.id}/${report.id}/link`).expect(
+        404,
+      );
+      await call(doctor, 'get', `/visits/${b.visitId}/history/reports/nope/${report.id}/link`).expect(422);
+    });
+
+    it('marks a refund handed back at the counter as done', async () => {
+      const b = await bookedForToday();
+      await atDesk(b.id, 'payment', { method: 'cash' }).expect(200);
+      await call(patient, 'post', `/diagnostics/orders/${b.orderId}/tests/${sugar}/cancel`, {}).expect(200);
+      const [open] = (await call(admin, 'get', '/payments?refunds=open').expect(200)).body.data;
+      // Cash goes back by hand: it waits for staff to confirm it.
+      expect(open.refunds).toEqual([expect.objectContaining({ amount: 400, status: 'manual' })]);
+      const path = `/payments/${open.id}/refunds/${open.refunds[0].id}/complete`;
+
+      await call(lab, 'post', path, {}).expect(403);
+      const done = await call(admin, 'post', path, { reference: 'Cash voucher 17' }).expect(200);
+      expect(done.body.data).toMatchObject({ id: open.id, refundedAmount: 400 });
+      expect(done.body.data.refunds[0]).toMatchObject({
+        amount: 400,
+        status: 'done',
+        reference: 'Cash voucher 17',
+      });
+      expect((await booking(b.id)).money).toMatchObject({ refunded: 400, refundPending: 0 });
+      expect((await call(admin, 'get', '/payments?refunds=open').expect(200)).body.data).toEqual([]);
+
+      await call(admin, 'post', path, {}).expect(409);
+      await call(admin, 'post', `/payments/${open.id}/refunds/000000000000000000000000/complete`, {}).expect(
+        404,
+      );
+    });
+  });
 });

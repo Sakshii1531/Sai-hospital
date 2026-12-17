@@ -188,10 +188,32 @@ export async function transition(
   );
 }
 
+/**
+ * A package needs a container for each sample type among its tests: one entry per type, under the
+ * package (its reports cover the package), named with the tests that sample is for.
+ */
+function expandPackages(items: Pick<BookingItem, 'testId' | 'name' | 'sampleType' | 'includes'>[]) {
+  return items.flatMap((item) => {
+    if (!item.includes?.length) return [item];
+    const byType = new Map<string, { sampleType: string; names: string[] }>();
+    for (const t of item.includes) {
+      const type = t.sampleType?.trim() || 'Blood';
+      const entry = byType.get(type.toLowerCase()) ?? { sampleType: type, names: [] };
+      entry.names.push(t.name);
+      byType.set(type.toLowerCase(), entry);
+    }
+    return [...byType.values()].map(({ sampleType, names }) => ({
+      testId: item.testId,
+      name: `${item.name} (${names.join(', ')})`,
+      sampleType,
+    }));
+  });
+}
+
 /** Groups tests by sample type: tests sharing a type share one container. */
-export function sampleGroups(items: Pick<BookingItem, 'testId' | 'name' | 'sampleType'>[]) {
+export function sampleGroups(items: Pick<BookingItem, 'testId' | 'name' | 'sampleType' | 'includes'>[]) {
   const groups = new Map<string, { sampleType: string; testIds: Types.ObjectId[]; testNames: string[] }>();
-  for (const item of items) {
+  for (const item of expandPackages(items)) {
     const key = item.sampleType.trim().toLowerCase();
     const group = groups.get(key) ?? { sampleType: item.sampleType.trim(), testIds: [], testNames: [] };
     group.testIds.push(item.testId);
@@ -305,7 +327,7 @@ export async function syncLabStatus(bookingId: Types.ObjectId | string, actor?: 
   if (next === booking.status) return booking;
   const updated = await HomeCollectionBookingModel.findOneAndUpdate(
     { _id: bookingId, status: booking.status },
-    { status: next },
+    { status: next, ...(next === 'completed' && { completedAt: new Date() }) },
     { returnDocument: 'after' },
   )
     .lean<HomeCollectionBooking>()

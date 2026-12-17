@@ -72,16 +72,23 @@ export function registerLabOrderDocs() {
     method: 'post',
     path: `${base}/{id}/cancel`,
     tags,
-    summary: 'Cancel own order before sample collection; a paid one only when booked with a doctor visit (patient)',
+    summary:
+      'Cancel own order before sample collection; a paid one only when booked with a doctor visit (patient)',
     security,
     request: { params: idParamsSchema, body: json(cancelLabOrderSchema) },
-    responses: { 200: successResponse(LabOrder), 400: errorResponses[400] },
+    responses: {
+      200: successResponse(LabOrder),
+      400: errorResponses[400],
+      404: errorResponses[404],
+      409: errorResponses[409],
+    },
   });
   registry.registerPath({
     method: 'post',
     path: `${base}/{id}/tests/{testId}/cancel`,
     tags,
-    summary: 'Cancel one test of an own order before sample collection; what was paid for it is refunded (patient)',
+    summary:
+      'Cancel one test of an own order before sample collection; what was paid for it is refunded (patient)',
     security,
     request: { params: testParamsSchema, body: json(cancelLabOrderSchema) },
     responses: { 200: successResponse(LabOrder), 400: errorResponses[400], 404: errorResponses[404] },
@@ -93,7 +100,12 @@ export function registerLabOrderDocs() {
     summary: 'Sample collected / processing / report ready / cancel (admin)',
     security,
     request: { params: idParamsSchema, body: json(StatusRequest) },
-    responses: { 200: successResponse(LabOrder), 400: errorResponses[400] },
+    responses: {
+      200: successResponse(LabOrder),
+      400: errorResponses[400],
+      404: errorResponses[404],
+      409: errorResponses[409],
+    },
   });
   registry.registerPath({
     method: 'post',

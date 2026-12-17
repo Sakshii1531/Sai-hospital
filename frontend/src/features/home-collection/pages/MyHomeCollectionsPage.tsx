@@ -8,6 +8,7 @@ import { ForMemberTag } from '@/features/family';
 import { useListParams } from '@/hooks/use-list-params';
 import { cn } from '@/lib/cn';
 import { formatCurrency, formatDate } from '@/lib/format';
+import { ReviewAction } from '@/features/reviews';
 
 import { useMyHomeCollections } from '../api';
 import { BookingStatusBadge, HcPaymentBadge } from '../components/parts';
@@ -106,6 +107,15 @@ export function MyHomeCollectionsPage() {
                     </span>
                     <ChevronRight className="size-4 shrink-0 self-center text-slate-400" aria-hidden="true" />
                   </Link>
+                  {b.status === 'completed' && (
+                    <ReviewAction
+                      variant="below"
+                      kind="home_collection"
+                      bookingId={b.id}
+                      about={b.items.map((i) => i.name).join(', ')}
+                      completedAt={b.completedAt}
+                    />
+                  )}
                 </li>
               ))}
             </ul>

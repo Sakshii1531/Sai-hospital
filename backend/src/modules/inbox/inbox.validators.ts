@@ -35,6 +35,14 @@ export type MyInboxQuery = z.infer<typeof myInboxQuerySchema>;
 
 export const deliveriesQuerySchema = paginationQuerySchema.extend({
   status: z.enum(DELIVERY_STATUSES).optional(),
+  /** Only this outside channel (in-app copies are the messages themselves, so never listed). */
+  channel: z.enum(CHANNELS).exclude(['in_app']).optional(),
+  /** What the message was about: the start of its event, e.g. "appointment" or "lab_order". */
+  topic: z
+    .string()
+    .regex(/^[a-z_]+$/, 'A topic is lowercase letters and underscores')
+    .max(40)
+    .optional(),
 });
 export type DeliveriesQuery = z.infer<typeof deliveriesQuerySchema>;
 

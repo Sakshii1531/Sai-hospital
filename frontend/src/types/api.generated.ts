@@ -61,6 +61,15 @@ export interface paths {
                         "application/json": components["schemas"]["ApiError"];
                     };
                 };
+                /** @description Service unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -732,6 +741,15 @@ export interface paths {
                 };
                 /** @description Not authenticated */
                 401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -2232,6 +2250,7 @@ export interface paths {
                     isActive?: string;
                     offersVideo?: string;
                     offersHomeVisit?: string;
+                    availableOn?: string;
                 };
                 header?: never;
                 path?: never;
@@ -2585,6 +2604,8 @@ export interface paths {
                     search?: string;
                     isActive?: string;
                     homeCollection?: string;
+                    kind?: "test" | "package";
+                    featured?: string;
                     ids?: string;
                 };
                 header?: never;
@@ -3166,6 +3187,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/memberships/verify/{memberNo}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Check a member ID (public; the membership card's QR link): status, tier and dates only */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    memberNo: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["MemberVerification"];
+                        };
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Validation failed */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/memberships/mine": {
         parameters: {
             query?: never;
@@ -3221,7 +3302,8 @@ export interface paths {
                     limit?: number;
                     patientId?: string;
                     planId?: string;
-                    status?: "pending" | "active" | "expired" | "cancelled";
+                    status?: "pending" | "upcoming" | "active" | "expired" | "cancelled";
+                    memberNo?: string;
                 };
                 header?: never;
                 path?: never;
@@ -3368,6 +3450,130 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/memberships/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A membership with the benefits used so far and what can be refunded (admin) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["MembershipDetails"];
+                        };
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/memberships/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel a membership, refunding the amount given (admin) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["CancelMembershipRequest"];
+                };
+            };
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["Membership"];
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/appointments/queue": {
         parameters: {
             query?: never;
@@ -3454,6 +3660,15 @@ export interface paths {
                             success: true;
                             data: components["schemas"]["MyDay"];
                         };
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
                     };
                 };
             };
@@ -4042,6 +4257,15 @@ export interface paths {
                 };
                 /** @description Bad request */
                 400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -9526,6 +9750,24 @@ export interface paths {
                         "application/json": components["schemas"]["ApiError"];
                     };
                 };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -9645,6 +9887,24 @@ export interface paths {
                 };
                 /** @description Bad request */
                 400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -12961,7 +13221,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Appointments, payments, lab orders or new patients in a date range, as CSV (admin) */
+        /** Appointments, payments, lab orders, membership sales or new patients in a date range, as CSV (admin) */
         get: {
             parameters: {
                 query?: {
@@ -12971,7 +13231,7 @@ export interface paths {
                 };
                 header?: never;
                 path: {
-                    dataset: "appointments" | "payments" | "lab_orders" | "patients";
+                    dataset: "appointments" | "payments" | "lab_orders" | "patients" | "memberships";
                 };
                 cookie?: never;
             };
@@ -13419,6 +13679,458 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/announcements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List announcements and offers
+         * @description Visitors get what is live now (active, within its dates) for every branch and the `branchId` given, in display order. Staff with content.manage can ask for `scope=all`.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: number;
+                    limit?: number;
+                    kind?: "announcement" | "offer";
+                    isActive?: string;
+                    branchId?: string;
+                    scope?: "live" | "all";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["Announcement"][];
+                            meta: components["schemas"]["PaginationMeta"];
+                        };
+                    };
+                };
+                /** @description Validation failed */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Add an announcement or offer (admin); add a picture with PUT /{id}/image */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["CreateAnnouncementRequest"];
+                };
+            };
+            responses: {
+                /** @description Success */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["Announcement"];
+                        };
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Validation failed */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/announcements/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get one (visitors: only while live) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["Announcement"];
+                        };
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        /** Delete, with its picture (admin) */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Deleted */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /** Edit, or show/hide it; "" clears an optional field (admin) */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["UpdateAnnouncementRequest"];
+                };
+            };
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["Announcement"];
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Validation failed */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/announcements/{id}/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Add or replace its picture: JPG, PNG or WebP, up to 5 MB (admin) */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "multipart/form-data": {
+                        /** Format: binary */
+                        image: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["Announcement"];
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /** Remove its picture (admin) */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["Announcement"];
+                        };
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/announcements/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set the display order of one kind: every id of that kind, first to last (admin) */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["ReorderAnnouncementsRequest"];
+                };
+            };
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["Announcement"][];
+                        };
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Validation failed */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/blogs": {
         parameters: {
             query?: never;
@@ -13811,6 +14523,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/seo/sitemap.xml": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The website's sitemap: public pages and published blog articles
+         * @description Addresses are on the website (APP_URL). robots.txt on the website points here.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Sitemap XML (sitemaps.org protocol) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/xml": string;
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/reviews": {
         parameters: {
             query?: never;
@@ -13820,7 +14571,7 @@ export interface paths {
         };
         /**
          * List reviews
-         * @description Sorted by display order. Non-admins only receive active reviews.
+         * @description The website gets the shown reviews in display order. Staff who manage content get every review, with who wrote it and about which booking; patients' reviews come newest first.
          */
         get: {
             parameters: {
@@ -13829,6 +14580,12 @@ export interface paths {
                     limit?: number;
                     search?: string;
                     isActive?: string;
+                    source?: "admin" | "patient";
+                    pending?: string;
+                    service?: "hospital_visit" | "video_consultation" | "home_visit" | "lab_test" | "home_collection";
+                    rating?: number;
+                    doctorId?: string;
+                    branchId?: string;
                 };
                 header?: never;
                 path?: never;
@@ -14105,7 +14862,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Set the display order: every review id, first to last (admin) */
+        /** Set the display order: every review shown on the website, first to last (admin) */
         put: {
             parameters: {
                 query?: never;
@@ -14166,6 +14923,207 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/reviews/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The patient's reviews of their completed bookings (patient) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["MyReview"][];
+                        };
+                    };
+                };
+                /** @description Not authenticated */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Review a completed visit, video consultation, home visit, lab booking or home collection, once (patient)
+         * @description The doctor, branch and tests come from the booking. Up to 30 days after it was completed. Shown on the website only if the patient agrees and staff publish it.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["WriteReviewRequest"];
+                };
+            };
+            responses: {
+                /** @description Success */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["MyReview"];
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Validation failed */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reviews/mine/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change your review, up to 30 days after the booking (patient)
+         * @description A changed review comes off the website until staff look at it again.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["EditReviewRequest"];
+                };
+            };
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["MyReview"];
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Validation failed */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
         trace?: never;
     };
     "/newsletter/subscribers": {
@@ -14711,7 +15669,7 @@ export interface paths {
             requestBody?: never;
             responses: {
                 /** @description Deleted */
-                200: {
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -18962,6 +19920,8 @@ export interface paths {
                     page?: number;
                     limit?: number;
                     status?: "pending" | "sent" | "failed" | "skipped";
+                    channel?: "push" | "email" | "sms" | "whatsapp";
+                    topic?: string;
                 };
                 header?: never;
                 path?: never;
@@ -19038,6 +19998,15 @@ export interface paths {
                 };
                 /** @description Bad request */
                 400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not allowed */
+                403: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -19456,6 +20425,15 @@ export interface components {
                 id: string;
                 name: string;
             }[];
+            isPackage: boolean;
+            includes?: {
+                id: string;
+                name: string;
+                code: string;
+                sampleType?: string;
+                fastingHours?: number;
+            }[];
+            featured: boolean;
             isActive: boolean;
             createdAt: string;
             updatedAt: string;
@@ -19469,9 +20447,12 @@ export interface components {
             preparation?: string;
             fastingHours?: number;
             homeCollection?: boolean;
-            turnaroundHours: number;
+            featured?: boolean;
+            turnaroundHours?: number;
             price: number;
             branchIds: string[];
+            includedTestIds?: string[];
+            isPackage?: boolean;
         };
         UpdateDiagnosticTestRequest: {
             name?: string;
@@ -19482,9 +20463,11 @@ export interface components {
             preparation?: string;
             fastingHours?: number;
             homeCollection?: boolean;
+            featured?: boolean;
             turnaroundHours?: number;
             price?: number;
             branchIds?: string[];
+            includedTestIds?: string[];
             isActive?: boolean;
         };
         MembershipPlan: {
@@ -19530,6 +20513,7 @@ export interface components {
         };
         Membership: {
             id: string;
+            memberNo?: string;
             patient: {
                 id: string;
                 name: string;
@@ -19554,15 +20538,28 @@ export interface components {
             freeCheckups: number;
             freeCheckupsLeft: number;
             /** @enum {string} */
-            status: "pending" | "active" | "expired" | "cancelled";
+            status: "pending" | "upcoming" | "active" | "expired" | "cancelled";
             startsAt?: string;
             endsAt?: string;
+            renewalOf?: string;
             /** @enum {string} */
             soldBy: "patient" | "admin";
+            cancelledAt?: string;
+            cancelReason?: string;
+            refundAmount?: number;
             createdAt: string;
         };
         PurchaseMembershipRequest: {
             planId: string;
+        };
+        MemberVerification: {
+            memberNo: string;
+            /** @enum {string} */
+            status: "active" | "upcoming" | "expired" | "cancelled";
+            plan: string;
+            validFrom?: string;
+            validUntil?: string;
+            renewedUntil?: string;
         };
         SellMembershipRequest: {
             patientId: string;
@@ -19570,6 +20567,60 @@ export interface components {
             /** @enum {string} */
             method: "cash" | "card" | "upi";
             note?: string;
+        };
+        MembershipDetails: {
+            membership: {
+                id: string;
+                memberNo?: string;
+                patient: {
+                    id: string;
+                    name: string;
+                    email: string;
+                    phone?: string;
+                };
+                plan: {
+                    id: string;
+                    name: string;
+                };
+                price: number;
+                validityDays: number;
+                benefits: {
+                    /** @enum {string} */
+                    key: "consultation_discount" | "diagnostics_discount" | "hospitalisation_discount" | "pharmacy_discount" | "free_consultations" | "free_health_checkups" | "priority_appointments" | "emergency_support";
+                    /** @enum {string} */
+                    type?: "percent" | "flat";
+                    value?: number;
+                }[];
+                freeConsultations: number;
+                freeConsultationsLeft: number;
+                freeCheckups: number;
+                freeCheckupsLeft: number;
+                /** @enum {string} */
+                status: "pending" | "upcoming" | "active" | "expired" | "cancelled";
+                startsAt?: string;
+                endsAt?: string;
+                renewalOf?: string;
+                /** @enum {string} */
+                soldBy: "patient" | "admin";
+                cancelledAt?: string;
+                cancelReason?: string;
+                refundAmount?: number;
+                createdAt: string;
+            };
+            usage: {
+                label: string;
+                count: number;
+                saved: number;
+            }[];
+            freeConsultationsUsed: number;
+            freeCheckupsUsed: number;
+            totalSaved: number;
+            refundable: number;
+            suggestedRefund: number;
+        };
+        CancelMembershipRequest: {
+            reason: string;
+            refundAmount: number;
         };
         Appointment: {
             id: string;
@@ -20163,6 +21214,11 @@ export interface components {
                     price: number;
                     sampleType?: string;
                     fastingHours?: number;
+                    includes?: {
+                        name: string;
+                        code: string;
+                        sampleType?: string;
+                    }[];
                     turnaroundHours?: number;
                     reportExpectedAt?: string;
                     cancelledAt?: string;
@@ -20305,6 +21361,11 @@ export interface components {
                     code: string;
                     sampleType?: string;
                     fastingHours?: number;
+                    includes?: {
+                        name: string;
+                        code: string;
+                        sampleType?: string;
+                    }[];
                 }[];
                 notes?: string;
                 /** @enum {string} */
@@ -20346,6 +21407,11 @@ export interface components {
                 sampleType?: string;
                 fastingHours?: number;
                 preparation?: string;
+                includes?: {
+                    name: string;
+                    code: string;
+                    sampleType?: string;
+                }[];
                 /** @enum {string} */
                 status: "to_collect" | "collected" | "processing" | "report_ready" | "cancelled";
             }[];
@@ -21626,6 +22692,11 @@ export interface components {
                 price: number;
                 sampleType?: string;
                 fastingHours?: number;
+                includes?: {
+                    name: string;
+                    code: string;
+                    sampleType?: string;
+                }[];
                 turnaroundHours?: number;
                 reportExpectedAt?: string;
                 cancelledAt?: string;
@@ -22312,6 +23383,60 @@ export interface components {
         ReorderBannersRequest: {
             ids: string[];
         };
+        Announcement: {
+            id: string;
+            /** @enum {string} */
+            kind: "announcement" | "offer";
+            title: string;
+            description?: string;
+            imageUrl?: string;
+            badge?: string;
+            ctaLink?: string;
+            ctaLabel?: string;
+            branch?: {
+                id: string;
+                name: string;
+            };
+            startDate?: string;
+            endDate?: string;
+            order: number;
+            isActive: boolean;
+            /** @enum {string} */
+            state: "live" | "scheduled" | "ended" | "hidden";
+            createdAt: string;
+            updatedAt: string;
+        };
+        CreateAnnouncementRequest: {
+            /** @enum {string} */
+            kind: "announcement" | "offer";
+            title: string;
+            description?: string;
+            badge?: string;
+            ctaLink?: string;
+            ctaLabel?: string;
+            branchId?: string | "";
+            startDate?: string | "";
+            endDate?: string | "";
+            isActive?: boolean;
+        };
+        UpdateAnnouncementRequest: {
+            /** @enum {string} */
+            kind?: "announcement" | "offer";
+            title?: string;
+            description?: string;
+            badge?: string;
+            ctaLink?: string;
+            ctaLabel?: string;
+            branchId?: string | "";
+            startDate?: string | "";
+            endDate?: string | "";
+            isActive?: boolean;
+        };
+        ReorderAnnouncementsRequest: {
+            /** @enum {string} */
+            kind: "announcement" | "offer";
+            ids: string[];
+        };
         Blog: {
             id: string;
             slug: string;
@@ -22376,11 +23501,39 @@ export interface components {
             name: string;
             topic?: string;
             rating: number;
-            text: string;
+            text?: string;
             order: number;
             isActive: boolean;
             createdAt: string;
             updatedAt: string;
+            /** @enum {string} */
+            source?: "admin" | "patient";
+            pending?: boolean;
+            showOnWebsite?: boolean;
+            patient?: {
+                id: string;
+                name: string;
+            };
+            booking?: {
+                /** @enum {string} */
+                kind: "appointment" | "lab_order" | "home_collection";
+                id: string;
+                ref: string;
+                completedAt: string;
+            };
+            /** @enum {string} */
+            service?: "hospital_visit" | "video_consultation" | "home_visit" | "lab_test" | "home_collection";
+            doctor?: {
+                id: string;
+                name: string;
+            };
+            branch?: {
+                id: string;
+                name: string;
+            };
+            department?: string;
+            tests?: string[];
+            moderatedAt?: string;
         };
         CreateReviewRequest: {
             name: string;
@@ -22397,6 +23550,39 @@ export interface components {
         };
         ReorderReviewsRequest: {
             ids: string[];
+        };
+        MyReview: {
+            id: string;
+            /** @enum {string} */
+            kind: "appointment" | "lab_order" | "home_collection";
+            bookingId: string;
+            bookingRef: string;
+            /** @enum {string} */
+            service: "hospital_visit" | "video_consultation" | "home_visit" | "lab_test" | "home_collection";
+            about: string;
+            branch?: string;
+            rating: number;
+            comment?: string;
+            showOnWebsite: boolean;
+            /** @enum {string} */
+            status: "pending" | "published" | "private";
+            editableUntil?: string;
+            createdAt: string;
+            updatedAt: string;
+        };
+        WriteReviewRequest: {
+            /** @enum {string} */
+            kind: "appointment" | "lab_order" | "home_collection";
+            bookingId: string;
+            rating: number;
+            comment?: string;
+            /** @default true */
+            showOnWebsite: boolean;
+        };
+        EditReviewRequest: {
+            rating?: number;
+            comment?: string;
+            showOnWebsite?: boolean;
         };
         NewsletterSubscriber: {
             id: string;
@@ -22460,6 +23646,11 @@ export interface components {
                 fastingHours?: number;
                 turnaroundHours: number;
                 price: number;
+                includes?: {
+                    name: string;
+                    code: string;
+                    sampleType?: string;
+                }[];
             }[];
             pricing: {
                 subtotal: number;
@@ -22558,6 +23749,7 @@ export interface components {
             }[];
             reportsLocked: boolean;
             expectedReportAt?: string;
+            completedAt?: string;
             reportDelayed: boolean;
             visit: number;
             rescheduleCount: number;
@@ -22812,6 +24004,11 @@ export interface components {
                 fastingHours?: number;
                 turnaroundHours: number;
                 price: number;
+                includes?: {
+                    name: string;
+                    code: string;
+                    sampleType?: string;
+                }[];
             }[];
             pricing: {
                 subtotal: number;

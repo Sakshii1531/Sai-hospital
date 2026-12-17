@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { paginationQuerySchema } from '../../core/http/pagination.js';
 import {
   amountSchema,
+  dateOnlySchema,
   emailSchema,
   isActiveQuerySchema,
   nameRefSchema,
@@ -143,5 +144,7 @@ export const listDoctorsQuerySchema = paginationQuerySchema.extend({
   offersVideo: z.stringbool().optional(),
   /** Only doctors enabled for home visits. */
   offersHomeVisit: z.stringbool().optional(),
+  /** Only doctors who consult on this day of the week (from their weekly schedule), e.g. today's date. */
+  availableOn: dateOnlySchema.optional(),
 });
 export type ListDoctorsQuery = z.infer<typeof listDoctorsQuerySchema>;

@@ -10,6 +10,14 @@ import {
   titleSchema,
 } from '../../core/http/schemas.js';
 
+export const IncludedTestSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  code: z.string(),
+  sampleType: z.string().optional(),
+  fastingHours: z.number().int().optional(),
+});
+
 export const DiagnosticTestSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -24,13 +32,25 @@ export const DiagnosticTestSchema = z.object({
   turnaroundHours: z.number().int(),
   price: z.number().int(),
   branches: z.array(nameRefSchema),
+  /** A package: booked like one test, at one price; `includes` are its tests. */
+  isPackage: z.boolean(),
+  includes: z.array(IncludedTestSchema).optional(),
+  /** Shown on the website's home page. */
+  featured: z.boolean(),
   isActive: z.boolean(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
 export type DiagnosticTestDto = z.infer<typeof DiagnosticTestSchema>;
 
-export const createDiagnosticTestSchema = z.object({
+/** The tests of a package: two or more single tests, each once. */
+const includedTestIdsSchema = z
+  .array(objectIdSchema)
+  .min(2, 'Pick at least two tests for a package')
+  .max(40)
+  .refine((ids) => new Set(ids).size === ids.length, 'Each test may be included only once');
+
+const testFieldsSchema = z.object({
   name: titleSchema(2, 150),
   code: z
     .string()
@@ -44,17 +64,41 @@ export const createDiagnosticTestSchema = z.object({
   fastingHours: z.number().int().min(0).max(24).optional(),
   // No .default(): the update schema is this one made partial (see ARCHITECTURE.md).
   homeCollection: z.boolean().optional(),
+  /** Show it in "Popular tests & packages" on the website's home page. */
+  featured: z.boolean().optional(),
+  /** Packages: worked out from their tests when left out (the longest of them). */
   turnaroundHours: z
     .number()
     .int()
     .min(0)
-    .max(24 * 30),
+    .max(24 * 30)
+    .optional(),
   price: amountSchema,
   branchIds: z.array(objectIdSchema).min(1, 'Select at least one branch'),
+  /** Packages only: the single tests it is made of. */
+  includedTestIds: includedTestIdsSchema.optional(),
 });
+
+export const createDiagnosticTestSchema = testFieldsSchema
+  .extend({
+    /** A package of `includedTestIds`, booked like one test at its own price. Fixed once created. */
+    isPackage: z.boolean().optional(),
+  })
+  .superRefine((v, ctx) => {
+    if (v.isPackage && !v.includedTestIds)
+      ctx.addIssue({ code: 'custom', path: ['includedTestIds'], message: 'Pick the tests in this package' });
+    if (!v.isPackage && v.includedTestIds)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['includedTestIds'],
+        message: 'Only packages include other tests',
+      });
+    if (!v.isPackage && v.turnaroundHours === undefined)
+      ctx.addIssue({ code: 'custom', path: ['turnaroundHours'], message: 'Enter the report time in hours' });
+  });
 export type CreateDiagnosticTestInput = z.infer<typeof createDiagnosticTestSchema>;
 
-export const updateDiagnosticTestSchema = createDiagnosticTestSchema
+export const updateDiagnosticTestSchema = testFieldsSchema
   .partial()
   .extend({ isActive: z.boolean().optional() })
   .refine((v) => Object.keys(v).length > 0, 'Nothing to update');
@@ -67,6 +111,10 @@ export const listDiagnosticTestsQuerySchema = paginationQuerySchema.extend({
   isActive: isActiveQuerySchema,
   /** Only tests that can (true) or cannot (false) be collected at home. */
   homeCollection: z.stringbool().optional(),
+  /** test: single tests only. package: packages only. Missing: both. */
+  kind: z.enum(['test', 'package']).optional(),
+  /** Only those picked for the website's home page (true), or the others (false). */
+  featured: z.stringbool().optional(),
   /** Only these tests (comma-separated ids), e.g. the ones on a prescription. */
   ids: z
     .string()

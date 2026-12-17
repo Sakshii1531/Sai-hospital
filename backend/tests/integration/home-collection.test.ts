@@ -617,4 +617,272 @@ describe('home sample collection', () => {
     expect(pending).toHaveLength(2);
     expect(pending.every((s: { attempt: number }) => s.attempt === 2)).toBe(true);
   });
+
+  /** An online booking paid through the (mocked) gateway. */
+  const paidOnline = async (slotStart = '08:00') => {
+    const id = (await book(patient.token, { paymentMode: 'online', slotStart })).body.data.id as string;
+    const checkout = await request(app)
+      .post('/api/v1/payments/checkout')
+      .set(as(patient.token))
+      .send({ purpose: 'home_collection', referenceId: id })
+      .expect(201);
+    const orderId = checkout.body.data.razorpayOrderId as string;
+    const paymentId = `pay_${randomUUID().slice(0, 8)}`;
+    await request(app)
+      .post('/api/v1/payments/verify')
+      .set(as(patient.token))
+      .send({ razorpayOrderId: orderId, razorpayPaymentId: paymentId, razorpaySignature: signature(orderId, paymentId) })
+      .expect(200);
+    return id;
+  };
+
+  it("keeps a patient's saved addresses: add, change the default, remove", async () => {
+    const path = '/api/v1/home-collection/addresses';
+    const home = await request(app).post(path).set(as(patient.token)).send({ ...address, isDefault: true }).expect(201);
+    expect(home.body.data).toMatchObject({
+      id: expect.any(String),
+      label: 'Home',
+      houseNo: 'Flat 4B',
+      pincode: PIN,
+      isDefault: true,
+      serviceable: true,
+    });
+    const office = await request(app)
+      .post(path)
+      .set(as(patient.token))
+      .send({ ...address, label: 'Office', pincode: '560001' })
+      .expect(201);
+    expect(office.body.data).toMatchObject({ label: 'Office', isDefault: false, serviceable: false });
+
+    const moved = await request(app)
+      .patch(`${path}/${office.body.data.id}`)
+      .set(as(patient.token))
+      .send({ isDefault: true, pincode: PIN })
+      .expect(200);
+    expect(moved.body.data).toMatchObject({ id: office.body.data.id, isDefault: true, serviceable: true });
+    const listed = (await request(app).get(path).set(as(patient.token)).expect(200)).body.data as {
+      id: string;
+      isDefault: boolean;
+    }[];
+    expect(listed.filter((a) => a.isDefault).map((a) => a.id)).toEqual([office.body.data.id]);
+
+    await request(app).patch(`${path}/${home.body.data.id}`).set(as(patient.token)).send({}).expect(422);
+    await request(app).post(path).set(as(patient.token)).send({ ...address, pincode: '12' }).expect(422);
+    // Only their own.
+    const other = await account('patient', 'other@example.com');
+    await request(app).patch(`${path}/${home.body.data.id}`).set(as(other.token)).send({ label: 'Mine' }).expect(404);
+    await request(app).delete(`${path}/${home.body.data.id}`).set(as(other.token)).expect(404);
+    await request(app).post(path).set(as(admin.token)).send(address).expect(403);
+
+    const removed = await request(app).delete(`${path}/${home.body.data.id}`).set(as(patient.token));
+    expect(removed.status).toBe(204);
+    expect((await request(app).get(path).set(as(patient.token))).body.data).toHaveLength(1);
+  });
+
+  it('lists bookings: the patient their own, the admin all with filters', async () => {
+    const first = (await book(patient.token)).body.data;
+    const other = await account('patient', 'other@example.com');
+    await book(other.token, { slotStart: '09:00' });
+
+    const mine = await request(app).get('/api/v1/home-collection/bookings/mine').set(as(patient.token)).expect(200);
+    expect(mine.body.meta).toMatchObject({ page: 1, total: 1 });
+    expect(mine.body.data[0]).toMatchObject({ id: first.id, bookingNo: first.bookingNo, status: 'confirmed' });
+    await request(app).get('/api/v1/home-collection/bookings/mine').set(as(admin.token)).expect(403);
+    await request(app).get('/api/v1/home-collection/bookings/mine?view=nope').set(as(patient.token)).expect(422);
+
+    const all = await request(app).get('/api/v1/home-collection/bookings').set(as(admin.token)).expect(200);
+    expect(all.body.meta.total).toBe(2);
+    const byPatient = await request(app)
+      .get(`/api/v1/home-collection/bookings?patientId=${patient.id}&status=confirmed`)
+      .set(as(admin.token))
+      .expect(200);
+    expect(byPatient.body.data.map((b: { id: string }) => b.id)).toEqual([first.id]);
+    const search = await request(app)
+      .get(`/api/v1/home-collection/bookings?search=${first.bookingNo}`)
+      .set(as(admin.token))
+      .expect(200);
+    expect(search.body.meta.total).toBe(1);
+    const approval = await request(app)
+      .get('/api/v1/home-collection/bookings?attention=needs_approval')
+      .set(as(admin.token))
+      .expect(200);
+    expect(approval.body.meta.total).toBe(2);
+    await request(app).get('/api/v1/home-collection/bookings?status=nope').set(as(admin.token)).expect(422);
+  });
+
+  it('shows the settings and technicians to staff', async () => {
+    const settings = await request(app).get('/api/v1/home-collection/settings').set(as(admin.token)).expect(200);
+    expect(settings.body.data).toMatchObject({
+      collectionCharge: 100,
+      freeCollectionAbove: 5000,
+      taxPercent: 5,
+      slotCapacity: 2,
+      areas: [{ pincode: PIN, area: 'Camp', city: 'Pune', branchId, branchName: 'Main', extraCharge: 50, isActive: true }],
+    });
+    await request(app).get('/api/v1/home-collection/settings').set(as(patient.token)).expect(403);
+
+    const list = await request(app).get('/api/v1/home-collection/technicians').set(as(admin.token)).expect(200);
+    expect(list.body.meta.total).toBe(1);
+    expect(list.body.data[0]).toMatchObject({
+      id: tech.profileId,
+      name: 'Suresh Patil',
+      employeeCode: 'PHL-01',
+      branch: { id: branchId, name: 'Main' },
+      isActive: true,
+    });
+    expect(
+      (await request(app).get('/api/v1/home-collection/technicians?search=nobody').set(as(admin.token))).body.meta.total,
+    ).toBe(0);
+    const one = await request(app).get(`/api/v1/home-collection/technicians/${tech.profileId}`).set(as(admin.token)).expect(200);
+    expect(one.body.data).toMatchObject({ id: tech.profileId, phone: '+91 90000 00001', leaves: [] });
+    expect(one.body.data.schedule).toHaveLength(7);
+    await request(app).get(`/api/v1/home-collection/technicians/${patient.id}`).set(as(admin.token)).expect(404);
+    await request(app).get('/api/v1/home-collection/technicians').set(as(patient.token)).expect(403);
+  });
+
+  it('lets a patient switch an unpaid online booking to paying at collection', async () => {
+    const created = (await book(patient.token, { paymentMode: 'online' })).body.data;
+    expect(created.status).toBe('pending_payment');
+    const switched = await request(app)
+      .post(`/api/v1/home-collection/bookings/${created.id}/pay-on-collection`)
+      .set(as(patient.token))
+      .expect(200);
+    expect(switched.body.data).toMatchObject({
+      id: created.id,
+      status: 'confirmed',
+      paymentMode: 'cash_on_collection',
+      paymentStatus: 'unpaid',
+    });
+    // Once only, and only theirs.
+    await request(app).post(`/api/v1/home-collection/bookings/${created.id}/pay-on-collection`).set(as(patient.token)).expect(409);
+    const other = await account('patient', 'other@example.com');
+    await request(app).post(`/api/v1/home-collection/bookings/${created.id}/pay-on-collection`).set(as(other.token)).expect(404);
+  });
+
+  it('declines a booking with a reason and refunds what was paid', async () => {
+    const id = await paidOnline();
+    await request(app).post(`/api/v1/home-collection/bookings/${id}/reject`).set(as(admin.token)).send({ reason: 'x' }).expect(422);
+    await request(app).post(`/api/v1/home-collection/bookings/${id}/reject`).set(as(patient.token)).send({ reason: 'No staff' }).expect(403);
+
+    const rejected = await request(app)
+      .post(`/api/v1/home-collection/bookings/${id}/reject`)
+      .set(as(admin.token))
+      .send({ reason: 'No technician that day' })
+      .expect(200);
+    expect(rejected.body.data).toMatchObject({ id, status: 'rejected', refundedAmount: 1208 });
+    const refunds = (await request(app).get(`/api/v1/home-collection/refunds?bookingId=${id}`).set(as(admin.token))).body.data;
+    expect(refunds).toEqual([expect.objectContaining({ amount: 1208, status: 'processed', bookingId: id })]);
+    // Too late to decline twice.
+    await request(app)
+      .post(`/api/v1/home-collection/bookings/${id}/reject`)
+      .set(as(admin.token))
+      .send({ reason: 'No technician that day' })
+      .expect(400);
+  });
+
+  it('refunds part of a payment by hand, and records a failed refund paid outside the gateway', async () => {
+    const id = await paidOnline();
+    const partial = await request(app)
+      .post(`/api/v1/home-collection/bookings/${id}/refunds`)
+      .set(as(admin.token))
+      .send({ amount: 100, reason: 'Goodwill discount' })
+      .expect(200);
+    // The booking comes back with what has been refunded; the refund itself is on the refunds list.
+    expect(partial.body.data).toMatchObject({ id, status: 'confirmed', paymentStatus: 'partially_refunded', refundedAmount: 100 });
+    const byHand = (await request(app).get(`/api/v1/home-collection/refunds?bookingId=${id}`).set(as(admin.token))).body.data;
+    expect(byHand).toEqual([
+      expect.objectContaining({
+        bookingId: id,
+        amount: 100,
+        reason: 'Goodwill discount',
+        status: 'processed',
+        provider: 'razorpay',
+        refundNo: expect.any(String),
+      }),
+    ]);
+    await request(app).post(`/api/v1/home-collection/bookings/${id}/refunds`).set(as(admin.token)).send({ amount: 0, reason: 'Zero' }).expect(422);
+
+    vi.restoreAllMocks();
+    mockRazorpay({ refundFails: true });
+    await request(app).post(`/api/v1/home-collection/bookings/${id}/cancel`).set(as(patient.token)).send({}).expect(200);
+    const failed = (await request(app).get('/api/v1/home-collection/refunds?status=failed').set(as(admin.token))).body.data;
+    expect(failed).toHaveLength(1);
+
+    await request(app).post(`/api/v1/home-collection/refunds/${failed[0].id}/processed`).set(as(admin.token)).send({ reference: 'x' }).expect(422);
+    const done = await request(app)
+      .post(`/api/v1/home-collection/refunds/${failed[0].id}/processed`)
+      .set(as(admin.token))
+      .send({ reference: 'NEFT UTR 1234567' })
+      .expect(200);
+    expect(done.body.data).toMatchObject({ id: failed[0].id, status: 'processed', reference: 'NEFT UTR 1234567', processedAt: expect.any(String) });
+    expect(done.body.data.failureReason).toBeUndefined();
+    await request(app)
+      .post(`/api/v1/home-collection/refunds/${failed[0].id}/processed`)
+      .set(as(admin.token))
+      .send({ reference: 'NEFT UTR 1234567' })
+      .expect(400);
+    const booking = (await request(app).get(`/api/v1/home-collection/bookings/${id}`).set(as(patient.token))).body.data;
+    expect(booking).toMatchObject({ status: 'cancelled', paymentStatus: 'refunded' });
+  });
+
+  it('tells the patient when the technician is running late', async () => {
+    const booking = (await book(patient.token)).body.data;
+    const id = booking.id as string;
+    // Not before a technician is on it.
+    await techPost(id, 'delay', { etaMinutes: 20 }).expect(409);
+    await request(app).post(`/api/v1/home-collection/bookings/${id}/approve`).set(as(admin.token)).expect(200);
+    await request(app).post(`/api/v1/home-collection/bookings/${id}/assign`).set(as(admin.token)).send({ technicianId: tech.profileId }).expect(200);
+
+    await techPost(id, 'delay', { etaMinutes: 2 }).expect(422);
+    const late = await techPost(id, 'delay', { etaMinutes: 20, note: 'Traffic' }).expect(200);
+    expect(late.body.data).toMatchObject({ id, status: 'assigned', delay: { etaMinutes: 20, note: 'Traffic', at: expect.any(String) } });
+
+    const seen = (await request(app).get(`/api/v1/home-collection/bookings/${id}`).set(as(patient.token))).body.data;
+    expect(seen.delay).toMatchObject({ etaMinutes: 20, note: 'Traffic' });
+    const inbox = (await request(app).get('/api/v1/inbox').set(as(patient.token))).body.data;
+    expect(inbox.map((m: { event: string }) => m.event)).toContain('home_collection.technician_delayed');
+  });
+
+  it('sends a report back to the lab instead of releasing it', async () => {
+    const booking = await atTheDoor();
+    await techPost(booking.id, 'collect', {
+      identityVerified: true,
+      preparationFollowed: true,
+      samples: booking.samples.map((s) => ({ sampleId: s.id, collected: true, labelled: true })),
+    }).expect(200);
+    await techPost(booking.id, 'handover', {}).expect(200);
+    for (const s of booking.samples) {
+      for (const status of ['received', 'processing', 'processing_completed']) {
+        await request(app).post(`/api/v1/home-collection/samples/${s.id}/status`).set(as(admin.token)).send({ status }).expect(200);
+      }
+    }
+    const upload = await request(app)
+      .post(`/api/v1/home-collection/bookings/${booking.id}/reports`)
+      .set(as(admin.token))
+      .field('testIds', `${cbc},${lipid}`)
+      .attach('file', PDF, 'report.pdf')
+      .expect(201);
+    const reportId = upload.body.data.reports[0].id as string;
+
+    await request(app).post(`/api/v1/home-collection/reports/${reportId}/reject`).set(as(admin.token)).send({ note: 'no' }).expect(422);
+    await request(app).post(`/api/v1/home-collection/reports/${reportId}/reject`).set(as(patient.token)).send({ note: 'Wrong patient name' }).expect(403);
+    const rejected = await request(app)
+      .post(`/api/v1/home-collection/reports/${reportId}/reject`)
+      .set(as(admin.token))
+      .send({ note: 'Wrong patient name' })
+      .expect(200);
+    expect(rejected.body.data).toMatchObject({
+      id: reportId,
+      status: 'rejected',
+      rejectionNote: 'Wrong patient name',
+      fileName: 'report.pdf',
+      mimeType: 'application/pdf',
+    });
+    // Off the release queue, never shown to the patient, and not released afterwards.
+    expect((await request(app).get('/api/v1/home-collection/reports').set(as(admin.token))).body.data).toEqual([]);
+    await request(app).post(`/api/v1/home-collection/reports/${reportId}/release`).set(as(admin.token)).expect(409);
+    await request(app).post(`/api/v1/home-collection/reports/${reportId}/reject`).set(as(admin.token)).send({ note: 'Again please' }).expect(409);
+    const seen = (await request(app).get(`/api/v1/home-collection/bookings/${booking.id}`).set(as(patient.token))).body.data;
+    expect(seen.reports).toEqual([]);
+  });
 });

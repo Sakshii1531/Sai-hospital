@@ -15,6 +15,7 @@ import { formatCurrency, formatDate } from '@/lib/format';
 import { hospitalToday } from '@/lib/hospital-date';
 import type { LabOrder } from '@/types/api';
 import { ForMemberTag } from '@/features/family';
+import { ReviewAction } from '@/features/reviews';
 
 import { useCancelLabOrder, useMyLabOrders } from '../api';
 import { CollectionWindowTag } from '../components/CollectionWindow';
@@ -132,6 +133,11 @@ function OrderCard({
                 <span className={cn('min-w-0', i.cancelledAt ? 'text-slate-400' : 'text-slate-800')}>
                   <span className={cn(i.cancelledAt && 'line-through')}>{i.name}</span>
                   {i.cancelledAt && <span className="ml-1.5 text-xs">Cancelled</span>}
+                  {i.includes && (
+                    <span className="block text-xs text-slate-500">
+                      Includes: {i.includes.map((x) => x.name).join(', ')}
+                    </span>
+                  )}
                 </span>
                 <span
                   className={cn(
@@ -210,6 +216,15 @@ function OrderCard({
             )}
           </div>
         </footer>
+      )}
+      {o.status === 'report_ready' && (
+        <ReviewAction
+          kind="lab_order"
+          bookingId={o.id}
+          about={o.items.filter((i) => !i.cancelledAt).map((i) => i.name).join(', ')}
+          completedAt={o.reportReadyAt}
+          className="px-4 pb-3 sm:px-5"
+        />
       )}
     </article>
   );

@@ -138,11 +138,18 @@ describe('the patient’s visit page', () => {
       expect.stringContaining(`date=${followUpDate}`),
     );
 
-    await userEvent.click(screen.getByRole('button', { name: 'Send rating' }));
+    // The visit's review: the same one as on the visits list, tagged with the visit by the app.
+    await userEvent.click(await screen.findByRole('button', { name: 'Rate your experience' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Submit review' }));
     expect(screen.getByText('Choose 1 to 5 stars')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('radio', { name: '4: Very good' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Send rating' }));
-    expect(post).toHaveBeenCalledWith('/visits/a6/feedback', { rating: 4 });
+    await userEvent.click(screen.getByRole('button', { name: 'Submit review' }));
+    expect(post).toHaveBeenCalledWith('/reviews/mine', {
+      kind: 'appointment',
+      bookingId: 'a6',
+      rating: 4,
+      showOnWebsite: true,
+    });
   });
 
   it('offers neither a rating nor a prescription before the visit is over', async () => {

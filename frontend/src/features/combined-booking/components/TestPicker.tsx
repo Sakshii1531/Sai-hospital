@@ -114,7 +114,19 @@ export function TestPicker({
                         )}
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block font-medium leading-snug text-slate-900">{t.name}</span>
+                        <span className="block font-medium leading-snug text-slate-900">
+                          {t.name}
+                          {t.isPackage && (
+                          <span className="ml-1.5 rounded-full bg-violet-100 px-1.5 py-px text-[11px] font-semibold text-violet-700">
+                            Package · {t.includes?.length ?? 0} tests
+                          </span>
+                      )}
+                        </span>
+                        {t.includes && (
+                          <span className="mt-0.5 block text-xs text-slate-500">
+                            {t.includes.map((i) => i.name).join(', ')}
+                          </span>
+                        )}
                         <span className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-slate-500">
                           <span>{t.category}</span>
                           <span className="inline-flex items-center gap-1">

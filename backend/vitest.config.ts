@@ -4,6 +4,8 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['tests/**/*.test.ts'],
+    // Every response a test gets must match the documented API (status code and body schema).
+    setupFiles: ['tests/setup/api-contract.ts'],
     // Integration tests share one in-memory MongoDB per file; run files sequentially.
     fileParallelism: false,
     testTimeout: 30_000,

@@ -4,6 +4,7 @@ export {
   useCancelLabTest,
   useCreateLabOrder,
   useLabOrder,
+  useLabOrders,
   useLabsOfMyPatients,
   useMyLabOrders,
   useDownloadReport,

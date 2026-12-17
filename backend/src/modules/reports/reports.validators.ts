@@ -21,7 +21,7 @@ export const reportQuerySchema = z
   });
 export type ReportQuery = z.infer<typeof reportQuerySchema>;
 
-export const EXPORT_DATASETS = ['appointments', 'payments', 'lab_orders', 'patients'] as const;
+export const EXPORT_DATASETS = ['appointments', 'payments', 'lab_orders', 'patients', 'memberships'] as const;
 export type ExportDataset = (typeof EXPORT_DATASETS)[number];
 export const exportParamsSchema = z.object({ dataset: z.enum(EXPORT_DATASETS) });
 

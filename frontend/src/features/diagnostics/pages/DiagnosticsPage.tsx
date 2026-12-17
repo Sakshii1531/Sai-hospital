@@ -1,4 +1,4 @@
-import { Plus } from 'lucide-react';
+import { FlaskConical, Package, Plus } from 'lucide-react';
 
 import {
   ActiveToggle,
@@ -9,7 +9,7 @@ import {
   type Column,
 } from '@/components/data';
 import { EmptyState, QueryState } from '@/components/feedback';
-import { Badge, Button, Modal, PageHeader } from '@/components/ui';
+import { Badge, Button, Modal, PageHeader, SegmentedTabs } from '@/components/ui';
 import { useBranchOptions } from '@/features/branches';
 import { useEditor } from '@/hooks/use-editor';
 import { orUndefined, useListParams } from '@/hooks/use-list-params';
@@ -18,10 +18,13 @@ import type { DiagnosticTest } from '@/types/api';
 
 import { useDiagnosticCategories, useDiagnosticTests, useUpdateDiagnosticTest } from '../api';
 import { DiagnosticTestForm } from '../components/DiagnosticTestForm';
+import { PackageForm } from '../components/PackageForm';
 import { formatTurnaround } from '../turnaround';
 
 export function DiagnosticsPage() {
   const { page, get, set } = useListParams();
+  // Single tests, or packages of them (e.g. a full body check-up).
+  const kind = get('kind') === 'package' ? 'package' : 'test';
   const branches = useBranchOptions();
   const categories = useDiagnosticCategories();
   const query = useDiagnosticTests({
@@ -30,20 +33,28 @@ export function DiagnosticsPage() {
     search: orUndefined(get('search')),
     category: orUndefined(get('category')),
     branchId: orUndefined(get('branchId')),
+    kind,
   });
   const update = useUpdateDiagnosticTest();
   const editor = useEditor<DiagnosticTest>();
 
   const columns: Column<DiagnosticTest>[] = [
     {
-      header: 'Test',
+      header: kind === 'package' ? 'Package' : 'Test',
       cell: (t) => (
         <>
           <p className="font-medium">{t.name}</p>
           <p className="text-xs text-slate-500">
             {t.code}
             {t.sampleType && ` · ${t.sampleType}`}
+            {t.homeCollection && ' · home collection'}
+            {t.featured && ' · on home page'}
           </p>
+          {t.includes && (
+            <p className="mt-0.5 max-w-xs text-xs text-slate-500">
+              {t.includes.length} tests: {t.includes.map((i) => i.name).join(', ')}
+            </p>
+          )}
         </>
       ),
     },
@@ -76,13 +87,22 @@ export function DiagnosticsPage() {
     <div className="space-y-5">
       <PageHeader
         title="Diagnostics"
-        description="Pathology, radiology and other tests in one catalogue, offered per branch."
+        description="Pathology, radiology and other tests in one catalogue, offered per branch, and packages of them that patients book like one test."
         actions={
           <Button onClick={editor.openNew}>
             <Plus className="size-4" aria-hidden="true" />
-            Add test
+            {kind === 'package' ? 'Add package' : 'Add test'}
           </Button>
         }
+      />
+      <SegmentedTabs
+        label="Catalogue"
+        tabs={[
+          { value: 'test', label: 'Tests', icon: FlaskConical },
+          { value: 'package', label: 'Packages', icon: Package },
+        ]}
+        value={kind}
+        onChange={(value) => set({ kind: value === 'package' ? value : undefined })}
       />
       <div className="flex flex-wrap gap-2">
         <SearchInput
@@ -106,7 +126,16 @@ export function DiagnosticsPage() {
       <QueryState
         query={query}
         isEmpty={(d) => d.items.length === 0}
-        empty={<EmptyState title="No tests found" description="Add a test, or clear the filters." />}
+        empty={
+          kind === 'package' ? (
+            <EmptyState
+              title="No packages yet"
+              description="Bundle tests into a package, like a full body check-up, with its own price."
+            />
+          ) : (
+            <EmptyState title="No tests found" description="Add a test, or clear the filters." />
+          )
+        }
       >
         {({ items, meta }) => (
           <DataTable
@@ -122,10 +151,22 @@ export function DiagnosticsPage() {
       <Modal
         open={editor.isOpen}
         onClose={editor.close}
-        title={editor.item ? 'Edit test' : 'Add test'}
+        title={
+          (editor.item ? editor.item.isPackage : kind === 'package')
+            ? editor.item
+              ? 'Edit package'
+              : 'Add package'
+            : editor.item
+              ? 'Edit test'
+              : 'Add test'
+        }
         size="lg"
       >
-        <DiagnosticTestForm test={editor.item} onDone={editor.close} />
+        {(editor.item ? editor.item.isPackage : kind === 'package') ? (
+          <PackageForm key={editor.item?.id ?? 'new'} pkg={editor.item} onDone={editor.close} />
+        ) : (
+          <DiagnosticTestForm test={editor.item} onDone={editor.close} />
+        )}
       </Modal>
     </div>
   );

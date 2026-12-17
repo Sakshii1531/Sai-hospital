@@ -17,7 +17,7 @@ import {
 } from '../../core/time/hospital-time.js';
 import { doctorService } from '../doctors/index.js';
 import { familyService, toForMemberDto } from '../family/index.js';
-import { hasBenefit, membershipService } from '../memberships/index.js';
+import { hasBenefit, membershipService, registerMembershipUsage } from '../memberships/index.js';
 import { paymentService, prepayHoldUntil, registerPayable } from '../payments/index.js';
 import { settingsService } from '../settings/index.js';
 import { userService } from '../users/index.js';
@@ -28,6 +28,7 @@ import {
   type AppointmentMode,
   type AppointmentStatus,
 } from './appointment.model.js';
+import { appointmentNotify, type ChangedBy } from './appointment.notify.js';
 import { isWaiting, nextToCall, nowServing, queueStatus } from './appointment.queue.js';
 import { choosePrice, findFollowUp, takePrice } from './appointment.pricing.js';
 import { appointmentRepository } from './appointment.repository.js';
@@ -138,6 +139,38 @@ async function settle(scope: Record<string, unknown> = {}, now = new Date()) {
   }
   const expired = await appointmentRepository.expireMissed(scope, hospitalToday(now));
   return { released, missed, expired };
+}
+
+/** The reminder goes out up to a day before the visit, in the daytime only. */
+const REMIND_HOURS_BEFORE = 24;
+const REMIND_FROM = '08:00';
+const REMIND_UNTIL = '21:00';
+/** Booked (or moved) closer to its time than this, a visit gets no reminder: they just heard. */
+const REMIND_MIN_LEAD_MS = 2 * 60 * 60_000;
+
+/** Tells the patient their hospital visit is booked: once, and only once it really is. */
+async function announceBooked(id: string) {
+  const claimed = await appointmentRepository.claimConfirmation(id);
+  if (claimed) await appointmentNotify.booked(claimed);
+}
+
+/** The worker's run: reminders for hospital visits coming up (see REMIND_HOURS_BEFORE). */
+async function sendReminders(now = new Date()) {
+  const time = hospitalTimeOf(now);
+  if (time < REMIND_FROM || time >= REMIND_UNTIL) return 0;
+  const due = await appointmentRepository.dueForReminder(
+    now,
+    new Date(now.getTime() + REMIND_HOURS_BEFORE * 60 * 60_000),
+    REMIND_MIN_LEAD_MS,
+  );
+  let sent = 0;
+  for (const { _id } of due) {
+    const claimed = await appointmentRepository.claimReminder(_id, now);
+    if (!claimed) continue;
+    await appointmentNotify.reminder(claimed, now);
+    sent++;
+  }
+  return sent;
 }
 
 const dayLabel = (date: string) => formatHospitalDate(hospitalDateTime(date, '12:00'));
@@ -466,6 +499,8 @@ async function confirmHeldPayment(id: string) {
     else return; // free, or already refunded
     if (!outcome) continue;
     if (a.mode === 'video') for (const listener of videoPaidListeners) await listener(id, outcome);
+    // A hospital visit (not with lab tests still being booked: that announces itself).
+    else if (outcome !== 'slot_lost' && a.mode !== 'home_visit') await announceBooked(id);
     return;
   }
   // The gateway sends the webhook again when it gets an error.
@@ -492,6 +527,7 @@ async function createVisit({
   bookedBy,
   grouped,
   prepay = false,
+  announce = true,
 }: {
   patientId: string;
   familyMemberId?: string;
@@ -503,6 +539,8 @@ async function createVisit({
   bookedBy: 'patient' | 'admin';
   grouped?: Grouped;
   prepay?: boolean;
+  /** Tell the patient once it is booked (not walk-ins at the desk, nor visits booked with lab tests: the bookings module does once all is booked). */
+  announce?: boolean;
 }) {
   const forPerson = familyMemberId ? await familyService.forPerson(patientId, familyMemberId) : undefined;
   // Membership benefits belong to the account holder: family members' visits are full price.
@@ -539,8 +577,15 @@ async function createVisit({
       if (price.usedFreeConsultation) await membershipService.releaseFreeConsultation(price.membershipId!);
       throw err;
     });
+  // Waiting for its online payment, it is announced when the payment comes in.
+  if (announce && created.status === 'booked') await announceBooked(created._id.toString());
   return toAppointmentDto(created, await settingsService.appointmentValidityDays());
 }
+
+registerMembershipUsage('appointments', async (membershipId) => ({
+  label: 'Doctor consultations (hospital, video, home)',
+  ...(await appointmentRepository.membershipUsage(membershipId)),
+}));
 
 registerPayable('appointment', {
   async describe(id) {
@@ -711,6 +756,7 @@ export const appointmentService = {
       grouped,
       // Booked in the app: confirmed by the online payment (or at once when there is nothing to pay).
       prepay: !isAdmin,
+      announce: !grouped,
     });
   },
 
@@ -745,7 +791,15 @@ export const appointmentService = {
       if (!slot.available) throw AppError.conflict('This slot is no longer available, please pick another');
       const startsAt = new Date(slot.startsAt);
       await appointmentRepository.releaseExpiredHolds({ doctorId, startsAt });
-      return createVisit({ patientId, familyMemberId, doctor, date, startsAt, bookedBy: 'admin' });
+      return createVisit({
+        patientId,
+        familyMemberId,
+        doctor,
+        date,
+        startsAt,
+        bookedBy: 'admin',
+        announce: false,
+      });
     }
     const doctor = await doctorService.getBookable(doctorId);
     if (!doctor.schedule.some((w) => w.day === hospitalWeekday(date)))
@@ -763,6 +817,7 @@ export const appointmentService = {
       startsAt,
       holdsSlot: false,
       bookedBy: 'admin',
+      announce: false,
     });
   },
 
@@ -921,7 +976,7 @@ export const appointmentService = {
         'This appointment is paid: reschedule it instead, or contact the hospital to cancel',
       );
     }
-    return this.applyStatus(id, 'cancelled', reason, ['booked']);
+    return this.applyStatus(id, 'cancelled', reason, ['booked'], 'patient');
   },
 
   /**
@@ -999,6 +1054,8 @@ export const appointmentService = {
       throw err;
     }
     if (!updated) throw AppError.conflict('This appointment was changed meanwhile, please try again');
+    await appointmentRepository.resetReminder(id, startsAt, REMIND_MIN_LEAD_MS);
+    await appointmentNotify.rescheduled(updated, isAdmin ? 'hospital' : 'patient', appointment.startsAt);
     return toAppointmentDto(updated, await settingsService.appointmentValidityDays());
   },
 
@@ -1124,6 +1181,9 @@ export const appointmentService = {
   setPrescribed: (id: string, followUpDate?: string) => appointmentRepository.setPrescribed(id, followUpDate),
   setFeedback: (id: string, { rating, comment }: { rating: number; comment?: string }) =>
     appointmentRepository.setFeedback(id, { rating, ...(comment && { comment }), at: new Date() }),
+  /** The patient's review of a completed visit, as its rating (reviews module keeps them in step). */
+  writeFeedback: (id: string, { rating, comment }: { rating: number; comment?: string }) =>
+    appointmentRepository.writeFeedback(id, { rating, ...(comment && { comment }), at: new Date() }),
   setCompletionNotified: (id: string) => appointmentRepository.setCompletionNotified(id),
 
   /** Front desk: the patient was called about their missed visit (takes it off the call list). */
@@ -1143,7 +1203,14 @@ export const appointmentService = {
    * other. Cancelling gives a membership's free consultation back and, for a visit booked with lab
    * tests, what was paid for it.
    */
-  async applyStatus(id: string, status: AppointmentStatus, reason?: string, from?: AppointmentStatus[]) {
+  /** `by`: who cancelled, for the patient's message (`none`: no message). */
+  async applyStatus(
+    id: string,
+    status: AppointmentStatus,
+    reason?: string,
+    from?: AppointmentStatus[],
+    by: ChangedBy = 'hospital',
+  ) {
     const before = await this.getRecord(id);
     const updated = await appointmentRepository.transition(id, from ?? [before.status], {
       $set: {
@@ -1166,6 +1233,13 @@ export const appointmentService = {
           label: `Consultation · ${toAppointmentDto(updated).doctor.name}`,
           ...(reason && { reason }),
         });
+      // Hospital visits the patient was told about (never a payment hold that just ran out, nor a
+      // visit booked with lab tests that never went through).
+      const told =
+        before.status !== 'pending_payment' &&
+        (before.mode ?? 'in_person') === 'in_person' &&
+        (!before.combinedBookingId || before.confirmationSentAt);
+      if (by !== 'none' && told) await appointmentNotify.cancelled(await this.getRecord(id), by, reason);
     }
     return toAppointmentDto(await this.getRecord(id), await settingsService.appointmentValidityDays());
   },
@@ -1337,8 +1411,14 @@ export const appointmentService = {
 
   toDto: (a: Appointment, validityDays?: number) => toAppointmentDto(a, validityDays),
 
-  /** The worker's minute-by-minute run of the grace rule, over every branch. */
-  sweep: (now = new Date()) => settle({}, now),
+  /** The worker's minute-by-minute run of the grace rule, over every branch, and the reminders. */
+  async sweep(now = new Date()) {
+    const settled = await settle({}, now);
+    return { ...settled, reminded: await sendReminders(now) };
+  },
+
+  /** Tells the patient a hospital visit is booked, if it is and they weren't told yet. */
+  announceBooked: (id: string) => announceBooked(id),
 
   /** Releases one video booking's run-out payment hold. True if it was released now. */
   async expireHold(id: string, now = new Date()) {

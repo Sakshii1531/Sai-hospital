@@ -14,7 +14,14 @@ import { Link } from 'react-router';
 
 import { EmptyState, QueryState } from '@/components/feedback';
 import { buttonStyles } from '@/components/ui';
-import { describeBenefits, formatValidity, usePlans } from '@/features/memberships';
+import { useAuth } from '@/features/auth';
+import {
+  describeBenefits,
+  formatValidity,
+  joinPlanPath,
+  useMyMemberships,
+  usePlans,
+} from '@/features/memberships';
 import { cn } from '@/lib/cn';
 import { formatCurrency } from '@/lib/format';
 import type { MembershipPlan } from '@/types/api';
@@ -32,7 +39,7 @@ const STEPS: Array<{ icon: LucideIcon; title: string; text: string }> = [
   {
     icon: ListChecks,
     title: 'Choose a plan',
-    text: 'Compare the benefits and pick the plan that suits your family.',
+    text: 'Compare the benefits and pick the plan that suits you.',
   },
   { icon: CreditCard, title: 'Pay online', text: 'Sign in to your account and pay for the plan online.' },
   {
@@ -45,6 +52,10 @@ const STEPS: Array<{ icon: LucideIcon; title: string; text: string }> = [
 /** Public: membership plans and their benefits. Joining happens in the patient's account. */
 export function SiteMembershipPage() {
   const plans = usePlans({ page: 1, limit: 20, isActive: 'true' });
+  // A signed-in member sees their plan marked, and "Renew" instead of "Join".
+  const isPatient = useAuth().user?.role === 'patient';
+  const mine = useMyMemberships({ enabled: isPatient });
+  const current = mine.data?.find((m) => m.status === 'active');
 
   return (
     <div className="space-y-8 sm:space-y-12">
@@ -82,7 +93,13 @@ export function SiteMembershipPage() {
             return (
               <div className="grid gap-4 sm:gap-6 md:grid-cols-2 xl:grid-cols-3">
                 {items.map((plan) => (
-                  <SitePlanCard key={plan.id} plan={plan} featured={plan.id === bestValueId} />
+                  <SitePlanCard
+                    key={plan.id}
+                    plan={plan}
+                    featured={plan.id === bestValueId}
+                    isCurrent={current?.plan.id === plan.id}
+                    renewing={Boolean(current)}
+                  />
                 ))}
               </div>
             );
@@ -134,7 +151,19 @@ function cheapestPerDay(plans: MembershipPlan[]) {
 }
 
 /** A pricing card: name and validity, price (with a per-month figure), benefits, join button. */
-function SitePlanCard({ plan, featured }: { plan: MembershipPlan; featured: boolean }) {
+function SitePlanCard({
+  plan,
+  featured,
+  isCurrent,
+  renewing,
+}: {
+  plan: MembershipPlan;
+  featured: boolean;
+  /** The signed-in patient's running plan. */
+  isCurrent: boolean;
+  /** The patient has a running membership: buying is renewing. */
+  renewing: boolean;
+}) {
   const benefits = describeBenefits(plan.benefits);
   const months = plan.validityDays / 30;
   const perMonth = months > 1 ? Math.round(plan.price / months) : undefined;
@@ -167,8 +196,13 @@ function SitePlanCard({ plan, featured }: { plan: MembershipPlan; featured: bool
           </span>
           <h3 className="text-lg font-semibold text-slate-900">{plan.name}</h3>
         </div>
-        <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">
-          {formatValidity(plan.validityDays)}
+        <span
+          className={cn(
+            'rounded-full px-2.5 py-1 text-xs font-medium',
+            isCurrent ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600',
+          )}
+        >
+          {isCurrent ? 'Your plan' : formatValidity(plan.validityDays)}
         </span>
       </div>
 
@@ -196,13 +230,13 @@ function SitePlanCard({ plan, featured }: { plan: MembershipPlan; featured: bool
       </ul>
 
       <Link
-        to="/my-membership"
+        to={joinPlanPath(plan.id)}
         className={cn(
           buttonStyles({ variant: featured ? 'primary' : 'secondary', size: 'lg' }),
           'mt-6 h-11 w-full rounded-xl lg:h-11',
         )}
       >
-        Join {plan.name}
+        {renewing ? `Renew with ${plan.name}` : `Join ${plan.name}`}
         <ArrowRight className="size-4" aria-hidden="true" />
       </Link>
     </article>

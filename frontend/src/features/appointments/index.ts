@@ -2,6 +2,7 @@ export {
   appointmentKeys,
   appointmentsApi,
   useAppointment,
+  useAppointments,
   useVisit,
   useBookAppointment,
   useCancelAppointment,
@@ -37,6 +38,6 @@ export {
   Row as DetailRow,
   Timeline,
 } from './components/DetailParts';
-export { Stars } from './components/Stars';
+export { Stars } from '@/components/ui';
 export { PriorityBadge } from './components/PriorityBadge';
 export { APPOINTMENT_STATUS, appointmentActions, appointmentStatus } from './status';

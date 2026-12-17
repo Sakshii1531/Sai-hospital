@@ -1,6 +1,7 @@
 import {
   BadgePercent,
   Bell,
+  BellRing,
   BriefcaseMedical,
   ClipboardCheck,
   ClipboardList,
@@ -22,6 +23,7 @@ import {
   Layers,
   LayoutDashboard,
   Mail,
+  Megaphone,
   MessageCircleQuestion,
   Star,
   MessagesSquare,
@@ -416,6 +418,14 @@ export const adminNav: NavItem[] = [
   },
 
   {
+    to: '/admin/announcements',
+    permission: 'content.manage',
+    label: 'Announcements & offers',
+    icon: Megaphone,
+    section: 'Website & Content',
+    keywords: 'notices alerts offers promotions health camps discounts strip home page website',
+  },
+  {
     to: '/admin/banners',
     permission: 'content.manage',
     label: 'Home banners',
@@ -489,6 +499,14 @@ export const adminNav: NavItem[] = [
     keywords: 'access rbac rights privileges super admin',
   },
   {
+    to: '/admin/notification-log',
+    permission: 'settings.manage',
+    label: 'Notification log',
+    icon: BellRing,
+    section: 'Administration & Setup',
+    keywords: 'notifications email push sms whatsapp failed sent delivery retry resend log',
+  },
+  {
     to: '/admin/settings',
     permission: 'settings.manage',
     label: 'Settings',
@@ -496,4 +514,13 @@ export const adminNav: NavItem[] = [
     section: 'Administration & Setup',
     keywords: 'configuration preferences appointment validity days missed check in',
   },
+];
+
+/**
+ * Admin pages every staff account may open whatever its role, reached from the header rather
+ * than the sidebar: their own notifications (new bookings, cancellations, reviews…).
+ */
+export const ADMIN_NOTIFICATIONS_PATH = '/admin/notifications';
+export const OPEN_ADMIN_PAGES: NavItem[] = [
+  { to: ADMIN_NOTIFICATIONS_PATH, label: 'Notifications', icon: Bell },
 ];

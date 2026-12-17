@@ -4,10 +4,10 @@ import { PageLoader } from '@/components/feedback';
 import { useMyDay } from '@/features/appointments';
 import { AccessDenied, usePermissions } from '@/features/auth';
 
-import { adminNav, findCurrentItem, navForPermissions, navItemAllowed } from './navigation';
+import { adminNav, findCurrentItem, navForPermissions, navItemAllowed, OPEN_ADMIN_PAGES } from './navigation';
 
 /**
- * Guards every admin page by the permission of its sidebar item (pages below an item's path, such
+ * Guards every admin page (except OPEN_ADMIN_PAGES) by the permission of its sidebar item (pages below an item's path, such
  * as /admin/home-collections/refunds, need the same one). The server checks every request as well;
  * this keeps staff from opening pages their role can't use.
  */
@@ -18,7 +18,8 @@ export function AdminPermissionGate() {
   const myDay = useMyDay(undefined, { enabled: mayBeDoctor });
   const allowed = navForPermissions(adminNav, permissions, { isDoctor: Boolean(myDay.data?.doctor) });
   const first = allowed[0]?.to;
-  const item = findCurrentItem(adminNav, pathname);
+  // Pages open to every staff account (their notifications) need no permission.
+  const item = findCurrentItem([...adminNav, ...OPEN_ADMIN_PAGES], pathname);
 
   if (item && !navItemAllowed(item, permissions)) {
     // A doctor's first section is their own patients: wait to know whether this is a doctor.

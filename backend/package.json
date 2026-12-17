@@ -4,6 +4,8 @@
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:api-coverage": "tsx scripts/api-coverage.ts",
+    "e2e:server": "tsx scripts/e2e-server.ts",
     "dev": "tsx watch src/server.ts",
     "dev:worker": "tsx watch src/worker.ts",
     "build": "tsc -p tsconfig.build.json",

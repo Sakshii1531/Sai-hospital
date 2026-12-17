@@ -1,4 +1,4 @@
-import { Award, CalendarDays, CalendarPlus, MapPin, Phone } from 'lucide-react';
+import { Award, CalendarDays, CalendarPlus, MapPin, Phone, Video } from 'lucide-react';
 import { Link } from 'react-router';
 
 import { Avatar } from '@/components/ui';
@@ -8,9 +8,20 @@ import { formatCurrency } from '@/lib/format';
 import { mediaUrl } from '@/lib/media';
 import type { Doctor } from '@/types/api';
 
-/** Booking link that opens the booking page with this doctor already chosen. */
-const bookDoctorPath = (d: Doctor) =>
-  `/book-appointment?${new URLSearchParams({ branchId: d.branch.id, departmentId: d.department.id, doctorId: d.id })}`;
+/**
+ * Booking link that opens the booking page with this doctor already chosen, and the day and
+ * consultation type picked in the search filters, if any.
+ */
+const bookDoctorPath = (d: Doctor, opts: { date?: string; online?: boolean }) => {
+  const params = new URLSearchParams({
+    branchId: d.branch.id,
+    departmentId: d.department.id,
+    doctorId: d.id,
+  });
+  if (opts.online && d.offersVideo) params.set('type', 'online');
+  if (opts.date) params.set('date', opts.date);
+  return `/book-appointment?${params}`;
+};
 
 const circleButton =
   'flex size-11 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500';
@@ -20,7 +31,17 @@ const circleButton =
  * top-left corner, the name and tags beside it, a short description, and a wide "Book visit"
  * button next to round call and directions buttons.
  */
-export function DoctorCard({ doctor: d }: { doctor: Doctor }) {
+export function DoctorCard({
+  doctor: d,
+  date,
+  online = false,
+}: {
+  doctor: Doctor;
+  /** The day searched for, "YYYY-MM-DD": the booking page opens on it. */
+  date?: string;
+  /** Searched for video consultations: the booking page opens on the online side. */
+  online?: boolean;
+}) {
   const { supportPhone } = useContacts();
   return (
     <article className="pt-8 sm:pt-10">
@@ -43,6 +64,12 @@ export function DoctorCard({ doctor: d }: { doctor: Doctor }) {
                 <Award className="size-3" aria-hidden="true" />
                 {d.experienceYears} yrs exp
               </span>
+              {d.offersVideo && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2.5 py-0.5 text-[11px] font-medium text-sky-800">
+                  <Video className="size-3" aria-hidden="true" />
+                  Video
+                </span>
+              )}
             </div>
           </div>
         </div>
@@ -64,12 +91,12 @@ export function DoctorCard({ doctor: d }: { doctor: Doctor }) {
 
         <div className="mt-auto flex items-center gap-2 pt-4 sm:pt-5">
           <Link
-            to={bookDoctorPath(d)}
-            aria-label={`Book a visit with ${d.name}`}
+            to={bookDoctorPath(d, { date, online })}
+            aria-label={`${online && d.offersVideo ? 'Book a video consultation' : 'Book a visit'} with ${d.name}`}
             className="flex h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-full bg-brand-700 text-sm font-semibold text-white shadow-md shadow-brand-900/20 transition-colors hover:bg-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
           >
             <CalendarPlus className="size-4" aria-hidden="true" />
-            Book visit
+            {online && d.offersVideo ? 'Book video call' : 'Book visit'}
           </Link>
           <a
             href={`tel:${supportPhone}`}

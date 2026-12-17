@@ -8,6 +8,7 @@ import {
   Info,
   Layers,
   MapPin,
+  Package,
   Plus,
   ShoppingBasket,
   X,
@@ -17,8 +18,14 @@ import { useLocation, useNavigate } from 'react-router';
 
 import { Pagination, SearchInput } from '@/components/data';
 import { EmptyState, QueryState } from '@/components/feedback';
-import { Button, Modal, PageHeader, StickyActionBar } from '@/components/ui';
-import { formatTurnaround, useDiagnosticCategories, useDiagnosticTests } from '@/features/diagnostics';
+import { Alert, Button, Modal, PageHeader, StickyActionBar } from '@/components/ui';
+import {
+  IncludedTests,
+  formatTurnaround,
+  packageClash,
+  useDiagnosticCategories,
+  useDiagnosticTests,
+} from '@/features/diagnostics';
 import { useAuth } from '@/features/auth';
 import { BranchBar, useBranchPicked, useSelectedBranch } from '@/features/branches';
 import { addDoctorPath } from '@/features/combined-booking';
@@ -87,16 +94,26 @@ function TestCard({
     >
       <div className="flex items-start gap-3">
         <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-violet-50 text-violet-700">
-          <FlaskConical className="size-5" aria-hidden="true" />
+          {t.isPackage ? (
+            <Package className="size-5" aria-hidden="true" />
+          ) : (
+            <FlaskConical className="size-5" aria-hidden="true" />
+          )}
         </span>
         <div className="min-w-0 flex-1">
           <h3 className="font-semibold leading-snug text-slate-900">{t.name}</h3>
           <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500">
             <Layers className="size-3.5" aria-hidden="true" />
             {t.category}
+            {t.isPackage && (
+              <span className="ml-1 rounded-full bg-violet-100 px-1.5 py-px text-[11px] font-semibold text-violet-700">
+                Package
+              </span>
+            )}
           </p>
         </div>
       </div>
+      {t.includes && <IncludedTests includes={t.includes} />}
       <ul className="space-y-1.5 text-sm text-slate-600">
         <li className="flex items-center gap-2">
           <Clock className="size-4 shrink-0 text-slate-400" aria-hidden="true" />
@@ -139,7 +156,7 @@ function TestCard({
           ) : (
             <Plus className="size-4" aria-hidden="true" />
           )}
-          {added ? 'Added' : 'Add test'}
+          {added ? 'Added' : t.isPackage ? 'Add package' : 'Add test'}
         </Button>
       </div>
     </article>
@@ -177,8 +194,17 @@ export function LabTestsPage() {
   const atHome = basket.filter((t) => t.homeCollection);
   const notAtHome = basket.filter((t) => !t.homeCollection);
   const inBasket = (id: string) => basket.some((t) => t.id === id);
-  const toggle = (test: DiagnosticTest) =>
-    setBasket((list) => (inBasket(test.id) ? list.filter((t) => t.id !== test.id) : [...list, test]));
+  // A package and a test it already has can't both be chosen: said here, not at checkout.
+  const [clash, setClash] = useState<string>();
+  const toggle = (test: DiagnosticTest) => {
+    if (inBasket(test.id)) {
+      setClash(undefined);
+      return setBasket((list) => list.filter((t) => t.id !== test.id));
+    }
+    const problem = packageClash(basket, test);
+    setClash(problem);
+    if (!problem) setBasket((list) => [...list, test]);
+  };
   const total = basket.reduce((sum, t) => sum + t.price, 0);
 
   return (
@@ -194,6 +220,7 @@ export function LabTestsPage() {
         value={get('category')}
         onChange={(category) => set({ category })}
       />
+      {clash && <Alert tone="info">{clash}.</Alert>}
       <QueryState
         query={query}
         isEmpty={(d) => d.items.length === 0}

@@ -88,6 +88,16 @@ export const blogService = {
   },
 
   /** Categories in use, A to Z (published blogs only, unless `all`). */
+  /** Every published article's address and last change, for the sitemap. */
+  async publishedPages() {
+    const blogs = await BlogModel.find({ isPublished: true })
+      .select('slug updatedAt')
+      .sort({ publishedAt: -1 })
+      .lean<Pick<Blog, 'slug' | 'updatedAt'>[]>()
+      .exec();
+    return blogs.map((b) => ({ path: `/blogs/${b.slug}`, updatedAt: b.updatedAt }));
+  },
+
   async categories({ all = false } = {}) {
     const names = await BlogModel.distinct('category', all ? {} : { isPublished: true }).exec();
     return (names as string[]).sort((a, b) => a.localeCompare(b));

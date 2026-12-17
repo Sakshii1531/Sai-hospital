@@ -68,19 +68,18 @@ export const appointmentsApi = {
     http.post<Visit>(`/visits/${id}/finish`, body),
   updateVisit: ({ id, ...body }: { id: string } & Schemas['UpdateVisitRequest']) =>
     http.patch<Visit>(`/visits/${id}`, body),
-  rateVisit: ({ id, ...body }: { id: string } & Schemas['VisitFeedbackRequest']) =>
-    http.post<Visit>(`/visits/${id}/feedback`, body),
   downloadPrescription: (id: string) => downloadFile(`/visits/${id}/prescription.pdf`, 'prescription.pdf'),
   setStatus: ({ id, ...body }: { id: string } & Schemas['UpdateAppointmentStatusRequest']) =>
     http.patch<Appointment>(`/appointments/${id}/status`, body),
 };
 
 /** Admin: all appointments, filtered. */
-export function useAppointments(params: ListParams) {
+export function useAppointments(params: ListParams, options: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: appointmentKeys.list(params),
     queryFn: () => appointmentsApi.list(params),
     placeholderData: keepPreviousData,
+    ...options,
   });
 }
 
@@ -201,5 +200,4 @@ export const useCallIn = () => useAppointmentMutation(appointmentsApi.callIn);
 export const useReopen = () => useAppointmentMutation(appointmentsApi.reopen);
 export const useFinishVisit = () => useAppointmentMutation(appointmentsApi.finishVisit);
 export const useUpdateVisit = () => useAppointmentMutation(appointmentsApi.updateVisit);
-export const useRateVisit = () => useAppointmentMutation(appointmentsApi.rateVisit);
 export const useFollowUp = () => useAppointmentMutation(appointmentsApi.followUp);

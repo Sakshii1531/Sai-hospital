@@ -6,6 +6,7 @@ import { Alert, SelectField, Spinner, TextAreaField, TextField } from '@/compone
 import { ForWhomPicker } from '@/features/family';
 import { BranchBar, useBranchOptions, useSelectedBranch } from '@/features/branches';
 import { useDiagnosticTests } from '@/features/diagnostics';
+import { familyNotCovered, useActiveMembership } from '@/features/memberships';
 import { PatientPicker } from '@/features/users';
 import { useFieldErrors } from '@/hooks/use-field-errors';
 import { getErrorMessage } from '@/lib/api-error';
@@ -62,6 +63,8 @@ export function LabOrderForm({
   const [date, setDate] = useState(today);
   const [notes, setNotes] = useState('');
   const [familyMemberId, setFamilyMemberId] = useState(initialFamilyMemberId);
+  const membership = useActiveMembership({ enabled: forPatient });
+  const notCovered = forPatient && familyMemberId ? familyNotCovered(membership, 'tests') : undefined;
   // Until the patient chooses, it follows the tests: the fasting morning if one needs it.
   const [windowChoice, setWindowChoice] = useState<CollectionWindow | null>(null);
   const create = useCreateLabOrder();
@@ -167,6 +170,16 @@ export function LabOrderForm({
                     />
                     <span className="flex-1">
                       {t.name} <span className="text-xs text-slate-500">· {t.category}</span>
+                      {t.isPackage && (
+                        <span className="ml-1.5 rounded-full bg-violet-100 px-1.5 py-px text-[11px] font-semibold text-violet-700">
+                          Package · {t.includes?.length ?? 0} tests
+                        </span>
+                      )}
+                      {t.includes && (
+                        <span className="mt-0.5 block text-xs text-slate-500">
+                          {t.includes.map((i) => i.name).join(', ')}
+                        </span>
+                      )}
                     </span>
                     <span className="font-medium">{formatCurrency(t.price)}</span>
                   </label>
@@ -184,7 +197,11 @@ export function LabOrderForm({
       )}
 
       {chosen.length > 0 && (
-        <CollectionWindowPicker value={collectionWindow} onChange={setWindowChoice} needsFasting={needsFasting} />
+        <CollectionWindowPicker
+          value={collectionWindow}
+          onChange={setWindowChoice}
+          needsFasting={needsFasting}
+        />
       )}
 
       <TextAreaField
@@ -202,6 +219,7 @@ export function LabOrderForm({
         </span>
         <span className="tabular text-lg font-semibold">{formatCurrency(subtotal)}</span>
       </div>
+      {notCovered && chosen.length > 0 && <p className="text-sm text-amber-800">{notCovered}</p>}
       <FormActions
         onCancel={onCancel}
         isPending={create.isPending}

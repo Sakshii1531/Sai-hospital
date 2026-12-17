@@ -216,8 +216,11 @@ export const inboxService = {
   },
 
   /** Admin: messages with a delivery in the given state (default: failed), newest first. */
-  async deliveries({ page, limit, status = 'failed' }: DeliveriesQuery) {
-    const filter = { deliveries: { $elemMatch: { channel: { $ne: 'in_app' }, status } } };
+  async deliveries({ page, limit, status = 'failed', channel, topic }: DeliveriesQuery) {
+    const filter = {
+      deliveries: { $elemMatch: { channel: channel ?? { $ne: 'in_app' }, status } },
+      ...(topic && { event: new RegExp(`^${topic}\\.`) }),
+    };
     const [items, total] = await Promise.all([
       InboxModel.find(filter)
         .populate('userId', 'name email')

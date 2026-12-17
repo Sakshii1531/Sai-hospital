@@ -178,8 +178,16 @@ export const useHomeCollection = (id: string | undefined, options: { refetchInte
     ...options,
   });
 
-export const useHomeCollections = (params: QueryOf<'/home-collection/bookings'>) =>
-  useQuery({ queryKey: hcKeys.list(params), queryFn: () => hcApi.list(params), placeholderData: keepPreviousData });
+export const useHomeCollections = (
+  params: QueryOf<'/home-collection/bookings'>,
+  options: { enabled?: boolean } = {},
+) =>
+  useQuery({
+    queryKey: hcKeys.list(params),
+    queryFn: () => hcApi.list(params),
+    placeholderData: keepPreviousData,
+    ...options,
+  });
 
 export const useHomeCollectionSummary = () =>
   useQuery({ queryKey: hcKeys.summary, queryFn: hcApi.summary, refetchInterval: 60_000 });

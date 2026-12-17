@@ -104,7 +104,14 @@ export function PriceBreakdown({
     <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200 text-sm">
       {items.map((i) => (
         <li key={i.testId} className={row}>
-          <span className="text-slate-700">{i.name}</span>
+          <span className="text-slate-700">
+            {i.name}
+            {i.includes && (
+              <span className="block text-xs text-slate-500">
+                Includes: {i.includes.map((x) => x.name).join(', ')}
+              </span>
+            )}
+          </span>
           <span className="text-slate-700 tabular-nums">{formatCurrency(i.price)}</span>
         </li>
       ))}
@@ -248,7 +255,8 @@ export function Timeline({ entries }: { entries: TimelineEntry[] }) {
           <p className="text-sm font-medium text-slate-800">{activityLabel(e.action)}</p>
           <p className="text-xs text-slate-500">
             {formatDate(e.at, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
-            {e.actor && ` · ${e.actor.name}${e.actor.role !== 'patient' ? ` (${e.actor.role.replace('_', ' ')})` : ''}`}
+            {/* Patients get no staff names (the API sends an empty one): show nothing, not "· (admin)". */}
+            {e.actor?.name && ` · ${e.actor.name}${e.actor.role !== 'patient' ? ` (${e.actor.role.replace('_', ' ')})` : ''}`}
           </p>
           {e.note && <p className="mt-0.5 text-xs text-slate-600">{e.note}</p>}
         </li>

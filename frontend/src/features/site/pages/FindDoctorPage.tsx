@@ -8,13 +8,46 @@ import { useDepartmentOptions } from '@/features/departments';
 import { useDoctors } from '@/features/doctors';
 import { orUndefined, useListParams } from '@/hooks/use-list-params';
 import { cn } from '@/lib/cn';
+import { WEEKDAYS } from '@/lib/format';
+import { addDays, dateToInstant, HOSPITAL_TIME_ZONE, hospitalToday } from '@/lib/hospital-date';
 
 import { DoctorCard } from '../components/DoctorCard';
 import { BannerChip, PageBanner } from '../components/PageBanner';
 
-/** Public: browse the nearest branch's doctors by speciality, then book one. */
+/**
+ * The next week of days to search for: "Today", "Tomorrow", then "Mon, 21 Dec"; `phrase` reads
+ * in a sentence ("today", "on Mon, 21 Dec").
+ */
+function dayOptions() {
+  const today = hospitalToday();
+  return Array.from({ length: 7 }, (_, i) => {
+    const value = addDays(today, i);
+    if (i < 2) return { value, label: i ? 'Tomorrow' : 'Today', phrase: i ? 'tomorrow' : 'today' };
+    const weekday = WEEKDAYS[new Date(`${value}T00:00:00Z`).getUTCDay()]!.slice(0, 3);
+    const date = dateToInstant(value).toLocaleDateString('en-IN', {
+      day: 'numeric',
+      month: 'short',
+      timeZone: HOSPITAL_TIME_ZONE,
+    });
+    return { value, label: `${weekday}, ${date}`, phrase: `on ${weekday}, ${date}` };
+  });
+}
+
+const CONSULT_TYPES = [
+  { value: 'hospital', label: 'Hospital visit' },
+  { value: 'online', label: 'Video consultation' },
+];
+
+/**
+ * Public: browse the nearest branch's doctors by speciality, the day they consult and whether
+ * they take video consultations, then book one.
+ */
 export function FindDoctorPage() {
   const { page, get, set } = useListParams();
+  const days = dayOptions();
+  // A day saved in an old link that has since passed is ignored.
+  const day = days.find((d) => d.value === get('day'));
+  const online = get('type') === 'online';
   const departments = useDepartmentOptions();
   const selection = useSelectedBranch();
   useBranchPicked(() => set({ page: 1 }));
@@ -25,12 +58,15 @@ export function FindDoctorPage() {
       search: orUndefined(get('search')),
       departmentId: orUndefined(get('departmentId')),
       branchId: orUndefined(selection.branchId),
+      availableOn: day?.value,
+      offersVideo: online ? 'true' : undefined,
     },
     { enabled: selection.ready },
   );
   const department = departments.find((d) => d.value === get('departmentId'));
-  const filtered = Boolean(get('search') || get('departmentId'));
-  const clearFilters = () => set({ search: undefined, departmentId: undefined });
+  const filtered = Boolean(get('search') || get('departmentId') || day || get('type'));
+  const clearFilters = () =>
+    set({ search: undefined, departmentId: undefined, day: undefined, type: undefined });
 
   return (
     <div className="space-y-6 sm:space-y-8">
@@ -54,12 +90,24 @@ export function FindDoctorPage() {
             placeholder="Search by doctor name or speciality"
           />
         </div>
-        <div className="sm:flex sm:gap-3">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:gap-3 [&>:first-child]:col-span-2">
           <FilterSelect
             label="All specialities"
             value={get('departmentId')}
             onChange={(departmentId) => set({ departmentId })}
             options={departments}
+          />
+          <FilterSelect
+            label="Any day"
+            value={day?.value ?? ''}
+            onChange={(value) => set({ day: value })}
+            options={days}
+          />
+          <FilterSelect
+            label="Any consultation"
+            value={get('type')}
+            onChange={(type) => set({ type })}
+            options={CONSULT_TYPES}
           />
         </div>
       </div>
@@ -75,7 +123,9 @@ export function FindDoctorPage() {
             </span>
             <p className="mt-4 text-base font-semibold text-slate-900">No doctors found at this branch</p>
             <p className="mt-1 text-sm text-slate-500">
-              Try another speciality, clear the search or change the branch above.
+              {day || online
+                ? `No doctor here ${online ? 'takes video consultations' : 'consults'}${day ? ` ${day.phrase}` : ''}${department ? ` in ${department.label}` : ''}. Try another day, clear the filters or change the branch above.`
+                : 'Try another speciality, clear the search or change the branch above.'}
             </p>
             {filtered && (
               <button
@@ -99,6 +149,8 @@ export function FindDoctorPage() {
                   <span className="font-semibold text-slate-900">{meta.total}</span> doctor
                   {meta.total === 1 ? '' : 's'}
                   {department && <> in {department.label}</>}
+                  {online && <> for video consultations</>}
+                  {day && <> consulting {day.phrase}</>}
                 </span>
               </p>
               {filtered && (
@@ -114,7 +166,7 @@ export function FindDoctorPage() {
             </div>
             <div className="grid grid-cols-1 gap-x-5 gap-y-2 sm:gap-y-4 md:grid-cols-2 xl:grid-cols-3">
               {items.map((d) => (
-                <DoctorCard key={d.id} doctor={d} />
+                <DoctorCard key={d.id} doctor={d} date={day?.value} online={online} />
               ))}
             </div>
             {meta.totalPages > 1 && (

@@ -331,7 +331,12 @@ function TicketRow({
                 className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-sm text-slate-800"
               >
                 <TestTube className="size-3.5 shrink-0 text-violet-500" aria-hidden="true" />
-                <span className="min-w-0 truncate">{x.name}</span>
+                <span className="min-w-0 truncate">
+                  {x.name}
+                  {x.includes && (
+                    <span className="text-xs text-slate-500"> ({x.includes.map((i) => i.name).join(', ')})</span>
+                  )}
+                </span>
                 {x.sampleType && <span className="shrink-0 text-xs text-slate-500">{x.sampleType}</span>}
               </li>
             ))}

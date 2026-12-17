@@ -9,7 +9,7 @@ import { useAuth, useLogout } from '@/features/auth';
 import { cn } from '@/lib/cn';
 
 import { BackButton } from './BackButton';
-import { filterNav, findCurrentItem, type NavItem } from './navigation';
+import { filterNav, findCurrentItem, OPEN_ADMIN_PAGES, type NavItem } from './navigation';
 import { SidebarSearch } from './SidebarSearch';
 
 interface PanelLayoutProps {
@@ -55,8 +55,9 @@ export function PanelLayout({
   const { user } = useAuth();
   const logout = useLogout();
   const rootPath = nav[0]?.to;
-  const current = useCurrentItem(nav);
   const isAdmin = variant === 'admin';
+  // Pages outside the sidebar (opened from the header) still get their breadcrumb.
+  const current = useCurrentItem(isAdmin ? [...nav, ...OPEN_ADMIN_PAGES] : nav);
   const { pathname } = useLocation();
   const isRoot = pathname === rootPath;
   const navigate = useNavigate();

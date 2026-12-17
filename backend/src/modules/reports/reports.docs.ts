@@ -19,7 +19,7 @@ export function registerReportsDocs() {
     method: 'get',
     path: '/reports/export/{dataset}.csv',
     tags,
-    summary: 'Appointments, payments, lab orders or new patients in a date range, as CSV (admin)',
+    summary: 'Appointments, payments, lab orders, membership sales or new patients in a date range, as CSV (admin)',
     security,
     request: { params: exportParamsSchema, query: reportQuerySchema },
     responses: {

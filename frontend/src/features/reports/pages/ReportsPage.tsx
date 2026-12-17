@@ -42,6 +42,11 @@ const EXPORTS = [
   },
   { dataset: 'payments', label: 'Payments', hint: 'Money received, with receipt numbers and methods' },
   { dataset: 'lab_orders', label: 'Lab orders', hint: 'Orders by visit date, with tests and totals' },
+  {
+    dataset: 'memberships',
+    label: 'Membership sales',
+    hint: 'Plans sold online and at the counter, with member IDs and validity',
+  },
   { dataset: 'patients', label: 'New patients', hint: 'Patients who signed up, with contact details' },
 ] as const;
 

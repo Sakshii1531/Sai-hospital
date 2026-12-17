@@ -53,7 +53,10 @@ beforeEach(() => {
         meta: { page: 1, limit: 10, total: orders.length, totalPages: 1 },
       }) as never,
   );
-  vi.spyOn(http, 'get').mockResolvedValue({ onlineEnabled: true } as never);
+  // The patient's reviews (none yet), and the payment config.
+  vi.spyOn(http, 'get').mockImplementation((url) =>
+    Promise.resolve((url === '/reviews/mine' ? [] : { onlineEnabled: true }) as never),
+  );
 });
 
 describe('my lab orders', () => {

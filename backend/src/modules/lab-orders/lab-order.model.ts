@@ -1,5 +1,6 @@
 import { Schema, model, type Types } from 'mongoose';
 
+import { includedTestSchema, type IncludedTest } from '../diagnostics/index.js';
 import { forPersonSchema, type ForPerson } from '../family/index.js';
 
 /**
@@ -44,6 +45,8 @@ export interface LabOrderItem {
   turnaroundHours?: number;
   fastingHours?: number;
   sampleType?: string;
+  /** A package: the tests it is made of, as they were when it was ordered. */
+  includes?: IncludedTest[];
   /** Taken off the order on its own; the other tests go ahead. */
   cancelledAt?: Date;
   /** What was given back for it, when the order was already paid. */
@@ -120,6 +123,7 @@ const itemSchema = new Schema<LabOrderItem>(
     turnaroundHours: { type: Number, min: 0 },
     fastingHours: { type: Number, min: 0 },
     sampleType: { type: String },
+    includes: { type: [includedTestSchema], default: undefined },
     cancelledAt: { type: Date },
     refundAmount: { type: Number, min: 0 },
   },

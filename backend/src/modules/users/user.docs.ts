@@ -36,7 +36,12 @@ export function registerUserDocs() {
         },
       },
     },
-    responses: { 200: successResponse(User), 401: errorResponses[401], 422: errorResponses[422] },
+    responses: {
+      200: successResponse(User),
+      401: errorResponses[401],
+      409: errorResponses[409],
+      422: errorResponses[422],
+    },
   });
 
   registry.registerPath({

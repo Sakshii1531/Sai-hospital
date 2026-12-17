@@ -294,14 +294,14 @@ describe('missed appointments', () => {
     const video = await visitAt(-120);
     await AppointmentModel.updateOne({ _id: video.id }, { mode: 'video' });
 
-    expect(await appointmentService.sweep()).toEqual({ released: 0, missed: 2, expired: 0 });
-    expect(await appointmentService.sweep()).toEqual({ released: 0, missed: 0, expired: 0 });
+    expect(await appointmentService.sweep()).toMatchObject({ released: 0, missed: 2, expired: 0 });
+    expect(await appointmentService.sweep()).toMatchObject({ released: 0, missed: 0, expired: 0 });
     expect(await stored(notYet.id)).toMatchObject({ status: 'booked', holdsSlot: true });
     expect(await stored(video.id)).toMatchObject({ status: 'booked' });
 
     // Two days on: past the last valid day.
     const later = new Date(Date.now() + 2 * 86_400_000);
-    expect(await appointmentService.sweep(later)).toEqual({ released: 0, missed: 1, expired: 3 });
+    expect(await appointmentService.sweep(later)).toMatchObject({ released: 0, missed: 1, expired: 3 });
     for (const id of [a.id, b.id, notYet.id]) expect(await stored(id)).toMatchObject({ status: 'expired' });
   });
 

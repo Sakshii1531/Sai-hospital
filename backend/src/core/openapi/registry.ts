@@ -71,6 +71,7 @@ export const errorResponses = {
   409: errorResponse('Conflict'),
   422: errorResponse('Validation failed'),
   429: errorResponse('Too many requests'),
+  503: errorResponse('Service unavailable'),
 } satisfies Record<number, ResponseConfig>;
 
 /**

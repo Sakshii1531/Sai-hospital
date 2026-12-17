@@ -1,5 +1,5 @@
 import { formatHospitalDate } from '../../core/time/hospital-time.js';
-import { inboxService } from '../inbox/index.js';
+import { inboxService, notifyStaff } from '../inbox/index.js';
 import { settingsService } from '../settings/index.js';
 import type { HomeCollectionBooking } from './booking.model.js';
 import type { NotificationEvent } from './settings.model.js';
@@ -22,7 +22,8 @@ export const addressLine = (a: HomeCollectionBooking['address']) =>
 type BookingLike = Pick<
   HomeCollectionBooking,
   '_id' | 'bookingNo' | 'patientId' | 'patientDetails' | 'date' | 'slotStart' | 'slotEnd' | 'items' | 'address'
->;
+> &
+  Partial<Pick<HomeCollectionBooking, 'branchId'>>;
 
 const idOf = (ref: unknown) =>
   typeof ref === 'object' && ref !== null && '_id' in ref ? String(ref._id) : String(ref);
@@ -62,6 +63,30 @@ async function send(
   });
 }
 
+/**
+ * Home collection staff: a booking is confirmed (paid, or pay at collection) and waits for their
+ * approval, or the patient cancelled one.
+ */
+export async function notifyStaffOf(b: BookingLike, what: 'to_approve' | 'cancelled') {
+  const when = `${formatHospitalDate(new Date(`${b.date}T06:30:00Z`))}, ${formatSlot(b.slotStart, b.slotEnd)}`;
+  const tests = b.items.map((i) => i.name).join(', ');
+  await notifyStaff({
+    permissions: ['home_collection.manage'],
+    ...(b.branchId && { branchId: b.branchId }),
+    event: `staff.home_collection_${what}`,
+    title: what === 'to_approve' ? 'New home collection to approve' : 'Home collection cancelled by patient',
+    body:
+      what === 'to_approve'
+        ? `${b.bookingNo}: ${b.patientDetails.name}, ${when} at ${b.address.locality}. Tests: ${tests}. Approve it and assign a technician.`
+        : `${b.bookingNo}: ${b.patientDetails.name} cancelled the collection of ${when}.`,
+    link: '/admin/home-collections',
+    refId: b._id.toString(),
+  });
+}
+
 /** Messages never fail the action that caused them (the inbox records delivery problems). */
-export const notifyPatient = (b: BookingLike, event: NotificationEvent, extra: TemplateVariables = {}) =>
-  send(idOf(b.patientId), b, event, extra, `/my-home-collections/${b._id.toString()}`).catch(() => undefined);
+export const notifyPatient = async (b: BookingLike, event: NotificationEvent, extra: TemplateVariables = {}) => {
+  await send(idOf(b.patientId), b, event, extra, `/my-home-collections/${b._id.toString()}`).catch(() => undefined);
+  // Every confirmation (new, paid late, paid at collection) waits for staff to approve it.
+  if (event === 'booking_confirmed') await notifyStaffOf(b, 'to_approve');
+};

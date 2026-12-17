@@ -165,4 +165,52 @@ describe('admin reports', () => {
     await request(app).get('/api/v1/reports/export/doctors.csv').set(as(admin)).expect(422);
     await request(app).get('/api/v1/reports/summary').set(as(patient.token)).expect(403);
   });
+
+  it('exports membership sales: each plan sold in the range, online or at the counter', async () => {
+    const admin = (await tokenFor('admin', 'admin@example.com')).token;
+    const patient = await tokenFor('patient', 'ravi@example.com', 'Ravi Kumar');
+    const planId = (
+      await request(app)
+        .post('/api/v1/memberships/plans')
+        .set(as(admin))
+        .send({
+          name: 'Gold',
+          price: 1999,
+          validityDays: 365,
+          benefits: [{ key: 'consultation_discount', type: 'percent', value: 20 }],
+        })
+        .expect(201)
+    ).body.data.id;
+    await request(app)
+      .post('/api/v1/memberships')
+      .set(as(admin))
+      .send({ planId, patientId: patient.id, method: 'upi' })
+      .expect(201);
+
+    const csv = await request(app)
+      .get('/api/v1/reports/export/memberships.csv')
+      .query({ from: today, to: today })
+      .set(as(admin))
+      .expect(200);
+    const lines = csv.text.slice(1).trim().split('\r\n');
+    expect(lines[0]).toMatch(/^Sold on,Receipt no\.,Member ID,Patient,/);
+    expect(lines).toHaveLength(2);
+    expect(lines[1]).toContain('Ravi Kumar,ravi@example.com');
+    expect(lines[1]).toMatch(/,Gold,no,1999,1999,upi,At counter,/);
+    expect(lines[1]).toContain(`,${today},`);
+    expect(lines[1]).toMatch(/,active,0$/);
+
+    // Nothing was sold the day before
+    const before = (() => {
+      const d = new Date(`${today}T00:00:00Z`);
+      d.setUTCDate(d.getUTCDate() - 1);
+      return d.toISOString().slice(0, 10);
+    })();
+    const none = await request(app)
+      .get('/api/v1/reports/export/memberships.csv')
+      .query({ from: before, to: before })
+      .set(as(admin))
+      .expect(200);
+    expect(none.text.trim().split('\r\n')).toHaveLength(1);
+  });
 });

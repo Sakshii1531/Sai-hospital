@@ -33,6 +33,7 @@ export function registerAuthDocs() {
       200: successResponse(registry.register('OtpSent', OtpSentSchema)),
       422: errorResponses[422],
       429: errorResponses[429],
+      503: errorResponses[503],
     },
   });
 

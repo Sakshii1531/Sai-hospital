@@ -8,7 +8,14 @@ export function useTestDatabase() {
 
   beforeAll(async () => {
     mongo = await MongoMemoryServer.create();
-    await mongoose.connect(mongo.getUri());
+    // One local test server: nothing to fail over to. Under a busy CPU (whole suite, browsers
+    // running) the driver's heartbeat could miss its default deadline, mark the server dead and
+    // abort queries in flight (PoolClearedOnNetworkError). Check rarely, and wait long.
+    await mongoose.connect(mongo.getUri(), {
+      heartbeatFrequencyMS: 60_000,
+      connectTimeoutMS: 120_000,
+      serverSelectionTimeoutMS: 60_000,
+    });
     await mongoose.connection.syncIndexes();
   });
 

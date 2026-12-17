@@ -1,5 +1,6 @@
 import { AppError } from '../../core/errors.js';
 import { hospitalDayRange, hospitalTimeOf, hospitalToday } from '../../core/time/hospital-time.js';
+import { membershipStatus } from '../memberships/index.js';
 import { toCsv } from './csv.js';
 import { reportsRepository, type Range } from './reports.repository.js';
 import type { ExportDataset, ReportQuery, ReportSummaryDto } from './reports.validators.js';
@@ -224,6 +225,48 @@ export const reportsService = {
           label(o.status),
           o.paymentStatus,
           o.createdAt,
+        ]);
+        break;
+      }
+      case 'memberships': {
+        const items = await reportsRepository.membershipSales(r, limit);
+        header = [
+          'Sold on',
+          'Receipt no.',
+          'Member ID',
+          'Patient',
+          'Patient email',
+          'Patient phone',
+          'Plan',
+          'Renewal',
+          'Price (INR)',
+          'Paid (INR)',
+          'Method',
+          'Sold',
+          'Sold by',
+          'Valid from',
+          'Valid until',
+          'Status',
+          'Refunded (INR)',
+        ];
+        rows = items.map(({ payment: p, membership: m }) => [
+          p.paidAt,
+          p.receiptNo,
+          m?.memberNo ?? '',
+          name(p.patientId),
+          email(p.patientId),
+          (p.patientId as Named)?.phone ?? '',
+          m?.name ?? p.description,
+          m?.renewalOf ? 'yes' : 'no',
+          m?.price ?? '',
+          p.amount,
+          p.method,
+          m?.soldBy === 'admin' ? 'At counter' : 'Online',
+          name(p.recordedBy),
+          m?.startsAt ? hospitalToday(m.startsAt) : '',
+          m?.endsAt ? hospitalToday(m.endsAt) : '',
+          m ? label(membershipStatus(m)) : '',
+          m?.refundAmount ?? 0,
         ]);
         break;
       }

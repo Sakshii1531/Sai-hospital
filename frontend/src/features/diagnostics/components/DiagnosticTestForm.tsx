@@ -28,6 +28,7 @@ const schema = z.object({
   price: requiredNumber(0, 1000000),
   fastingHours: requiredNumber(0, 24),
   homeCollection: z.boolean(),
+  featured: z.boolean(),
   branchIds: z.array(z.string()).min(1, 'Offer it at one branch at least'),
 });
 
@@ -57,6 +58,7 @@ export function DiagnosticTestForm({ test, onDone }: { test?: DiagnosticTest; on
       price: test?.price ?? 0,
       fastingHours: test?.fastingHours ?? 0,
       homeCollection: test?.homeCollection ?? false,
+      featured: test?.featured ?? false,
       branchIds: test?.branches.map((b) => b.id) ?? [],
     },
   });
@@ -81,7 +83,13 @@ export function DiagnosticTestForm({ test, onDone }: { test?: DiagnosticTest; on
           error={errors.name?.message}
           {...register('name')}
         />
-        <TextField label="Code" placeholder="CBC" maxLength={20} error={errors.code?.message} {...register('code')} />
+        <TextField
+          label="Code"
+          placeholder="CBC"
+          maxLength={20}
+          error={errors.code?.message}
+          {...register('code')}
+        />
         <TextField
           label="Category"
           maxLength={60}
@@ -129,6 +137,10 @@ export function DiagnosticTestForm({ test, onDone }: { test?: DiagnosticTest; on
         <label className="flex items-center gap-2 self-center text-sm font-medium text-slate-700">
           <input type="checkbox" className="size-4 accent-brand-600" {...register('homeCollection')} />
           Can be collected at home
+        </label>
+        <label className="flex items-center gap-2 self-center text-sm font-medium text-slate-700">
+          <input type="checkbox" className="size-4 accent-brand-600" {...register('featured')} />
+          Show on the home page
         </label>
       </div>
       <Controller

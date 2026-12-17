@@ -149,10 +149,12 @@ export function BannerForm({ banner, onDone }: { banner?: Banner; onDone: () => 
             view={cropView}
             output={BANNER_OUTPUT}
             stacked
+            // Nothing of the picture is cut unless the admin zooms in: the space around it is filled.
+            allowPad
             keepTransparency={picture.type !== 'image/jpeg'}
             maxBytes={BANNER_IMAGE_MAX_MB * 1024 * 1024}
             title="Crop banner"
-            hint="Drag and zoom to frame it. Keep text away from the edges."
+            hint="The whole picture fits by default. Zoom in to fill the frame instead (the edges are then cut). Keep text away from the edges."
             applyLabel="Use this crop"
             onCancel={() => setPicture(picture.before)}
             onApply={({ file, preview }) => setPicture({ kind: 'new', file, preview })}

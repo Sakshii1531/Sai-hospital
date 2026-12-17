@@ -62,11 +62,12 @@ export function useReportFile(ids: { id: string; reportId: string } | null) {
   });
 }
 
-export function useLabOrders(params: QueryOf<'/diagnostics/orders'>) {
+export function useLabOrders(params: QueryOf<'/diagnostics/orders'>, options: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: labOrderKeys.list(params),
     queryFn: () => labOrdersApi.list(params),
     placeholderData: keepPreviousData,
+    ...options,
   });
 }
 

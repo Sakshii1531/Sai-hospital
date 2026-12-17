@@ -63,7 +63,7 @@ export function registerAppointmentDocs() {
       "With it: that doctor's day, for accounts with appointments.view (403 otherwise).",
     security,
     request: { query: myDayQuerySchema },
-    responses: { 200: successResponse(registry.register('MyDay', MyDaySchema)) },
+    responses: { 200: successResponse(registry.register('MyDay', MyDaySchema)), 404: errorResponses[404] },
   });
   registry.registerPath({
     method: 'get',
@@ -176,6 +176,7 @@ export function registerAppointmentDocs() {
     responses: {
       201: successResponse(Appointment, 'Booked'),
       400: errorResponses[400],
+      404: errorResponses[404],
       409: errorResponses[409],
       422: errorResponses[422],
     },

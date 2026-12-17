@@ -52,7 +52,7 @@ import { AppointmentStatusBadge } from './AppointmentStatusBadge';
 import { Card, Fact, Note, Row, Timeline } from './DetailParts';
 import { PatientHistory } from './PatientHistory';
 import { PriorityBadge } from './PriorityBadge';
-import { Stars } from './Stars';
+import { Stars } from '@/components/ui';
 import { VisitEditor } from './VisitEditor';
 
 const day = (value: string) =>

@@ -15,6 +15,7 @@ import { cn } from '@/lib/cn';
 import { formatDate, formatTimeOfDay } from '@/lib/format';
 import { hospitalToday } from '@/lib/hospital-date';
 import type { Appointment } from '@/types/api';
+import { ReviewAction } from '@/features/reviews';
 
 import { useCancelAppointment, useMyAppointments } from '../api';
 import { followUpPath, rebookPath } from '../follow-up';
@@ -267,7 +268,7 @@ function AppointmentList({ scope }: { scope: Scope }) {
   );
 }
 
-/** A finished visit: its page (prescription, bill, rating), and the follow-up if one is advised. */
+/** A finished visit: its page (prescription, bill), the follow-up if one is advised, and its review. */
 function CompletedVisitActions({
   appointment: a,
   onViewPrescription,
@@ -276,44 +277,53 @@ function CompletedVisitActions({
   onViewPrescription: () => void;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <p className="text-xs text-slate-600">
-        {a.followUpDate
-          ? `Follow-up advised on ${formatDate(a.followUpDate, { weekday: 'short', day: 'numeric', month: 'short' })}`
-          : a.hasPrescription
-            ? 'Your prescription is ready.'
-            : ''}
-      </p>
-      {/* On a phone: the prescription on its own row, the rest side by side below it. */}
-      <div className="flex items-start gap-1.5 max-sm:w-full max-sm:flex-wrap">
-        {a.fee > 0 && a.paymentStatus === 'paid' && (
-          <ItemInvoiceButton purpose="appointment" referenceId={a.id} wrapperClassName="max-sm:flex-1" variant="ghost" className="max-sm:w-full" />
-        )}
-        {a.followUpDate && (
-          <Link to={followUpPath(a)} className={cn(buttonStyles({ variant: 'ghost', size: 'sm' }), 'max-sm:flex-1')}>
-            <CalendarPlus className="size-3.5" aria-hidden="true" />
-            Book follow-up
-          </Link>
-        )}
-        {a.hasPrescription ? (
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={onViewPrescription}
-            className="max-sm:order-first max-sm:w-full"
-          >
-            <FileText className="size-3.5" aria-hidden="true" />
-            View prescription
-          </Button>
-        ) : (
-          <Link
-            to={`/my-appointments/${a.id}`}
-            className={cn(buttonStyles({ variant: 'secondary', size: 'sm' }), 'max-sm:order-first max-sm:w-full')}
-          >
-            View visit
-          </Link>
-        )}
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs text-slate-600">
+          {a.followUpDate
+            ? `Follow-up advised on ${formatDate(a.followUpDate, { weekday: 'short', day: 'numeric', month: 'short' })}`
+            : a.hasPrescription
+              ? 'Your prescription is ready.'
+              : ''}
+        </p>
+        {/* On a phone: the prescription on its own row, the rest side by side below it. */}
+        <div className="flex items-start gap-1.5 max-sm:w-full max-sm:flex-wrap">
+          {a.fee > 0 && a.paymentStatus === 'paid' && (
+            <ItemInvoiceButton purpose="appointment" referenceId={a.id} wrapperClassName="max-sm:flex-1" variant="ghost" className="max-sm:w-full" />
+          )}
+          {a.followUpDate && (
+            <Link to={followUpPath(a)} className={cn(buttonStyles({ variant: 'ghost', size: 'sm' }), 'max-sm:flex-1')}>
+              <CalendarPlus className="size-3.5" aria-hidden="true" />
+              Book follow-up
+            </Link>
+          )}
+          {a.hasPrescription ? (
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={onViewPrescription}
+              className="max-sm:order-first max-sm:w-full"
+            >
+              <FileText className="size-3.5" aria-hidden="true" />
+              View prescription
+            </Button>
+          ) : (
+            <Link
+              to={`/my-appointments/${a.id}`}
+              className={cn(buttonStyles({ variant: 'secondary', size: 'sm' }), 'max-sm:order-first max-sm:w-full')}
+            >
+              View visit
+            </Link>
+          )}
+        </div>
       </div>
+      <ReviewAction
+        kind="appointment"
+        bookingId={a.id}
+        about={a.doctor.name}
+        completedAt={a.completedAt}
+        earlier={a.feedback}
+      />
     </div>
   );
 }

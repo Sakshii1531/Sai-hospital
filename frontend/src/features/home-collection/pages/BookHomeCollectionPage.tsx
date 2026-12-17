@@ -15,10 +15,20 @@ import { Link, useNavigate, useSearchParams } from 'react-router';
 import { z } from 'zod';
 
 import { SearchInput } from '@/components/data';
-import { Alert, BirthDateField, Button, PageHeader, SelectField, Spinner, TextAreaField, TextField } from '@/components/ui';
+import {
+  Alert,
+  BirthDateField,
+  Button,
+  PageHeader,
+  SelectField,
+  Spinner,
+  TextAreaField,
+  TextField,
+} from '@/components/ui';
 import { useAuth } from '@/features/auth';
 import { formatTurnaround, useDiagnosticTests } from '@/features/diagnostics';
 import { ForWhomPicker, useFamily } from '@/features/family';
+import { familyNotCovered, useActiveMembership } from '@/features/memberships';
 import { payPath, usePaymentConfig } from '@/features/payments';
 import { useFieldErrors } from '@/hooks/use-field-errors';
 import { getErrorMessage } from '@/lib/api-error';
@@ -75,7 +85,15 @@ const STEP_HINTS: Partial<Record<number, string>> = {
   5: 'Choose how to pay',
 };
 
-const EMPTY_ADDRESS: AddressInput = { label: 'Home', houseNo: '', street: '', locality: '', city: '', pincode: '', landmark: '' };
+const EMPTY_ADDRESS: AddressInput = {
+  label: 'Home',
+  houseNo: '',
+  street: '',
+  locality: '',
+  city: '',
+  pincode: '',
+  landmark: '',
+};
 
 type Details = { name: string; phone: string; gender: '' | 'male' | 'female' | 'other'; dateOfBirth: string };
 
@@ -93,7 +111,9 @@ export function BookHomeCollectionPage() {
   const idempotencyKey = useRef(newEventId());
 
   const [step, setStep] = useState(0);
-  const [selected, setSelected] = useState<string[]>(() => params.get('tests')?.split(',').filter(Boolean) ?? []);
+  const [selected, setSelected] = useState<string[]>(
+    () => params.get('tests')?.split(',').filter(Boolean) ?? [],
+  );
   const [picked, setPicked] = useState<Record<string, DiagnosticTest>>({});
   const [search, setSearch] = useState('');
   const [memberId, setMemberId] = useState('');
@@ -130,9 +150,21 @@ export function BookHomeCollectionPage() {
 
   // Patient details default to the account holder's or the family member's profile.
   const member = family.data?.find((m) => m.id === memberId);
+  const membership = useActiveMembership();
+  const notCovered = memberId ? familyNotCovered(membership, 'tests') : undefined;
   const profile: Details = member
-    ? { name: member.name, phone: member.phone ?? user?.phone ?? '', gender: member.gender ?? '', dateOfBirth: member.dateOfBirth ?? '' }
-    : { name: user?.name ?? '', phone: user?.phone ?? '', gender: user?.gender ?? '', dateOfBirth: user?.dateOfBirth?.slice(0, 10) ?? '' };
+    ? {
+        name: member.name,
+        phone: member.phone ?? user?.phone ?? '',
+        gender: member.gender ?? '',
+        dateOfBirth: member.dateOfBirth ?? '',
+      }
+    : {
+        name: user?.name ?? '',
+        phone: user?.phone ?? '',
+        gender: user?.gender ?? '',
+        dateOfBirth: user?.dateOfBirth?.slice(0, 10) ?? '',
+      };
   const d = details ?? profile;
   const setDetail = (patch: Partial<Details>) => setDetails({ ...d, ...patch });
 
@@ -142,7 +174,11 @@ export function BookHomeCollectionPage() {
     if (c?.allowOnlinePayment && paymentConfig.data?.onlineEnabled)
       options.push({ value: 'online', label: 'Pay online now', hint: 'UPI, cards, net banking or wallets' });
     if (c?.allowCashOnCollection)
-      options.push({ value: 'cash_on_collection', label: 'Pay on collection', hint: 'Cash, UPI or card to the technician' });
+      options.push({
+        value: 'cash_on_collection',
+        label: 'Pay on collection',
+        hint: 'Cash, UPI or card to the technician',
+      });
     return options;
   }, [config.data, paymentConfig.data]);
   const mode = paymentMode || paymentOptions[0]?.value || '';
@@ -163,7 +199,9 @@ export function BookHomeCollectionPage() {
     return (
       <div className="space-y-4">
         <PageHeader title="Home sample collection" />
-        <Alert tone="info">Home sample collection is paused for now. Please visit the lab, or check back later.</Alert>
+        <Alert tone="info">
+          Home sample collection is paused for now. Please visit the lab, or check back later.
+        </Alert>
       </div>
     );
   }
@@ -256,7 +294,11 @@ export function BookHomeCollectionPage() {
           <>
             <h2 className="font-semibold text-slate-900">Choose your tests</h2>
             <p className="text-sm text-slate-500">Only tests that can be collected at home are listed.</p>
-            <SearchInput value={search} onChange={setSearch} placeholder="Search tests (CBC, thyroid, lipid…)" />
+            <SearchInput
+              value={search}
+              onChange={setSearch}
+              placeholder="Search tests (CBC, thyroid, lipid…)"
+            />
             <div className="max-h-[26rem] divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-200">
               {tests.isPending ? (
                 <div className="p-4">
@@ -280,10 +322,24 @@ export function BookHomeCollectionPage() {
                       />
                       <span className="min-w-0 flex-1">
                         <span className="flex justify-between gap-3">
-                          <span className="font-medium text-slate-900">{t.name}</span>
+                          <span className="font-medium text-slate-900">
+                            {t.name}
+                            {t.isPackage && (
+                            <span className="ml-1.5 rounded-full bg-violet-100 px-1.5 py-px text-[11px] font-semibold text-violet-700">
+                              Package · {t.includes?.length ?? 0} tests
+                            </span>
+                      )}
+                          </span>
                           <span className="font-semibold tabular-nums">{formatCurrency(t.price)}</span>
                         </span>
-                        {t.description && <span className="mt-0.5 block text-xs text-slate-500">{t.description}</span>}
+                        {t.includes && (
+                          <span className="mt-0.5 block text-xs text-slate-600">
+                            Includes: {t.includes.map((i) => i.name).join(', ')}
+                          </span>
+                        )}
+                        {t.description && (
+                          <span className="mt-0.5 block text-xs text-slate-500">{t.description}</span>
+                        )}
                         <span className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-slate-500">
                           {t.sampleType && (
                             <span className="inline-flex items-center gap-1">
@@ -302,7 +358,9 @@ export function BookHomeCollectionPage() {
                             </span>
                           ) : null}
                         </span>
-                        {t.preparation && <span className="mt-1 block text-xs text-amber-800">{t.preparation}</span>}
+                        {t.preparation && (
+                          <span className="mt-1 block text-xs text-amber-800">{t.preparation}</span>
+                        )}
                       </span>
                     </label>
                   );
@@ -314,7 +372,8 @@ export function BookHomeCollectionPage() {
               {selected.length > 0 && Object.keys(picked).length > 0 && (
                 <>
                   {' · '}
-                  {formatCurrency(selected.reduce((sum, id) => sum + (picked[id]?.price ?? 0), 0))} before charges
+                  {formatCurrency(selected.reduce((sum, id) => sum + (picked[id]?.price ?? 0), 0))} before
+                  charges
                 </>
               )}
             </p>
@@ -332,7 +391,13 @@ export function BookHomeCollectionPage() {
               noun="collection"
             />
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <TextField label="Patient name" maxLength={100} error={detailsForm.errors.name} value={d.name} onChange={(e) => setDetail({ name: e.target.value })} />
+              <TextField
+                label="Patient name"
+                maxLength={100}
+                error={detailsForm.errors.name}
+                value={d.name}
+                onChange={(e) => setDetail({ name: e.target.value })}
+              />
               <TextField
                 label="Phone"
                 type="tel"
@@ -404,8 +469,7 @@ export function BookHomeCollectionPage() {
                   checked={chosenAddressId === 'new'}
                   onChange={() => setAddressId('new')}
                 />
-                <Plus className="size-4 text-slate-500" aria-hidden="true" />
-                A new address
+                <Plus className="size-4 text-slate-500" aria-hidden="true" />A new address
               </label>
             </div>
 
@@ -417,7 +481,9 @@ export function BookHomeCollectionPage() {
                     inputMode="numeric"
                     maxLength={6}
                     value={newAddress.pincode}
-                    onChange={(e) => setNewAddress({ ...newAddress, pincode: e.target.value.replace(/\D/g, '') })}
+                    onChange={(e) =>
+                      setNewAddress({ ...newAddress, pincode: e.target.value.replace(/\D/g, '') })
+                    }
                     error={
                       addressForm.errors.pincode ??
                       (area.data && !area.data.serviceable
@@ -426,7 +492,11 @@ export function BookHomeCollectionPage() {
                           ? getErrorMessage(area.error)
                           : undefined)
                     }
-                    hint={area.data?.serviceable ? `We collect in ${area.data.area}, ${area.data.city}` : 'We check if we collect there'}
+                    hint={
+                      area.data?.serviceable
+                        ? `We collect in ${area.data.area}, ${area.data.city}`
+                        : 'We check if we collect there'
+                    }
                   />
                   <TextField
                     label="Save as"
@@ -484,7 +554,9 @@ export function BookHomeCollectionPage() {
               </div>
             )}
             {config.data?.cities.length ? (
-              <p className="text-xs text-slate-500">We currently collect in {config.data.cities.join(', ')}.</p>
+              <p className="text-xs text-slate-500">
+                We currently collect in {config.data.cities.join(', ')}.
+              </p>
             ) : null}
           </>
         )}
@@ -501,8 +573,8 @@ export function BookHomeCollectionPage() {
                 <div className="space-y-3">
                   {quote.data.fastingHours > 0 && (
                     <Alert tone="info" title={`Fast for ${quote.data.fastingHours} hours`}>
-                      Nothing to eat or drink except plain water for {quote.data.fastingHours} hours before your
-                      collection time. Pick an early morning slot to make this easier.
+                      Nothing to eat or drink except plain water for {quote.data.fastingHours} hours before
+                      your collection time. Pick an early morning slot to make this easier.
                     </Alert>
                   )}
                   {quote.data.preparation.length > 0 && (
@@ -578,6 +650,7 @@ export function BookHomeCollectionPage() {
               </div>
             </dl>
             <PriceBreakdown items={quote.data.items} pricing={quote.data.pricing} />
+            {notCovered && <p className="text-sm text-amber-800">{notCovered}</p>}
 
             <fieldset className="space-y-2">
               <legend className="text-sm font-medium text-slate-700">How would you like to pay?</legend>
@@ -670,7 +743,11 @@ export function BookHomeCollectionPage() {
       {step === 0 && (
         <p className="flex items-center gap-1.5 text-xs text-slate-500">
           <House className="size-3.5" aria-hidden="true" />
-          Prefer to come in? <Link className="font-medium text-brand-700" to="/order-tests">Book a lab visit instead</Link>.
+          Prefer to come in?{' '}
+          <Link className="font-medium text-brand-700" to="/order-tests">
+            Book a lab visit instead
+          </Link>
+          .
         </p>
       )}
     </div>

@@ -9,5 +9,6 @@ export const plansResource = createResource<
 >('/memberships/plans');
 
 export const usePlans = plansResource.useList;
+export const usePlan = plansResource.useOne;
 export const useCreatePlan = plansResource.useCreate;
 export const useUpdatePlan = plansResource.useUpdate;

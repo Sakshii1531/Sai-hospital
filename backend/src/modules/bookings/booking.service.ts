@@ -260,6 +260,13 @@ function toTicket(order: LabOrder, date: string, group?: LoadedBooking): LabTick
       code: i.code,
       ...(i.sampleType && { sampleType: i.sampleType }),
       ...(i.fastingHours && { fastingHours: i.fastingHours }),
+      ...(i.includes?.length && {
+        includes: i.includes.map((x) => ({
+          name: x.name,
+          code: x.code,
+          ...(x.sampleType && { sampleType: x.sampleType }),
+        })),
+      }),
     })),
     ...(o.notes && { notes: o.notes }),
     paymentStatus: o.paymentStatus,
@@ -335,11 +342,19 @@ export const bookingService = {
       // All or nothing: what was there before stays as it was, on its own.
       if (bookedVisit)
         await appointmentService
-          .applyStatus(appointmentId, 'cancelled', 'The lab tests could not be booked with it')
+          .applyStatus(
+            appointmentId,
+            'cancelled',
+            'The lab tests could not be booked with it',
+            undefined,
+            'none',
+          )
           .catch((e: unknown) => logger.error({ err: e, appointmentId }, 'Half-made booking not undone'));
       await ungroup(booking);
       throw err;
     }
+    // Everything went through: a visit already booked (nothing to pay) can be announced now.
+    if (input.appointment) await appointmentService.announceBooked(appointmentId);
     return this.get(booking._id.toString(), actor);
   },
 
@@ -474,6 +489,13 @@ export const bookingService = {
           ...(i.sampleType && { sampleType: i.sampleType }),
           ...(i.fastingHours && { fastingHours: i.fastingHours }),
           ...(preparation && { preparation }),
+          ...(i.includes?.length && {
+            includes: i.includes.map((x) => ({
+              name: x.name,
+              code: x.code,
+              ...(x.sampleType && { sampleType: x.sampleType }),
+            })),
+          }),
           status: i.cancelledAt ? 'cancelled' : TEST_STATUS[order.status],
         };
       }),

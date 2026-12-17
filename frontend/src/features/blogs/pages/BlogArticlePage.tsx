@@ -8,6 +8,7 @@ import { ApiError } from '@/lib/api-error';
 import { cn } from '@/lib/cn';
 import { initials } from '@/lib/format';
 import { mediaUrl } from '@/lib/media';
+import { usePageMeta } from '@/lib/page-meta';
 import type { Blog } from '@/types/api';
 
 import { useBlog, usePublishedBlogs } from '../api';
@@ -41,6 +42,7 @@ export function BlogArticlePage() {
 }
 
 function Article({ blog }: { blog: Blog }) {
+  usePageMeta({ title: blog.title, description: blog.excerpt });
   const active = useActiveSection(blog.sections.length);
   const cover = mediaUrl(blog.coverImageUrl);
 

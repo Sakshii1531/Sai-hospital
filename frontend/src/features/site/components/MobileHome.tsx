@@ -18,6 +18,7 @@ import { Link, useNavigate } from 'react-router';
 
 import { InstallAppCard } from '@/components/pwa/InstallApp';
 import { Avatar } from '@/components/ui';
+import { NoticeStrip, OffersSection } from '@/features/announcements';
 import { LiveQueueLine, useMyAppointments } from '@/features/appointments';
 import { useAuth } from '@/features/auth';
 import { BannerCarousel } from '@/features/banners';
@@ -233,6 +234,11 @@ export function MobileHome() {
       </div>
 
       <div className="mx-auto max-w-2xl space-y-7">
+        {/* Notices, managed in Admin › Announcements & offers. Hidden when none is live. */}
+        <NoticeStrip
+          branchId={selection.branchId || undefined}
+          className="mx-4 -mt-2 overflow-hidden rounded-xl"
+        />
         {/* Offers and updates, managed in Admin › Home banners. Hidden when there are none. */}
         <BannerCarousel className="-mt-2" />
         <NextVisit />
@@ -255,6 +261,8 @@ export function MobileHome() {
         <div className="px-4 empty:hidden">
           <InstallAppCard />
         </div>
+
+        <OffersSection variant="slider" branchId={selection.branchId || undefined} />
 
         {(departments.data?.items.length ?? 0) > 0 && (
           <Block title="Specialities" to="/doctors">

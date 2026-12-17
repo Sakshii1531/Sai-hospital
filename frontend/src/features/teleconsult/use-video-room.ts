@@ -1,9 +1,10 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { getErrorMessage, toApiError } from '@/lib/api-error';
 import type { JoinRoom, RoomSignal, RoomState } from '@/types/api';
 
-import { teleconsultApi } from './api';
+import { teleconsultApi, teleconsultKeys } from './api';
 import {
   decideSignal,
   OFFER_RETRY_MS,
@@ -72,6 +73,14 @@ export function useVideoRoom({
   const lastReadyAt = useRef(0);
   const sendChain = useRef<Promise<unknown>>(Promise.resolve());
   const stopped = useRef(false);
+
+  // The room learns of status changes first (the doctor started, the call ended): the page around
+  // it refreshes at once rather than at its next poll, so its banners and buttons follow.
+  const queryClient = useQueryClient();
+  const status = room?.status;
+  useEffect(() => {
+    if (status) void queryClient.invalidateQueries({ queryKey: teleconsultKeys.one(consultationId) });
+  }, [status, consultationId, queryClient]);
 
   const setLink = (next: LinkState) => {
     linkRef.current = next;

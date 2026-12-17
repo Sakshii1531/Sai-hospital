@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import { adminNav, filterNav, findCurrentItem, navForPermissions, navItemAllowed } from './navigation';
+import {
+  ADMIN_NOTIFICATIONS_PATH,
+  adminNav,
+  filterNav,
+  findCurrentItem,
+  navForPermissions,
+  navItemAllowed,
+  OPEN_ADMIN_PAGES,
+} from './navigation';
 
 const labels = (query: string) => filterNav(adminNav, query).map((i) => i.label);
 
@@ -94,5 +102,14 @@ describe('navForPermissions', () => {
       'home_collection.view',
     );
     expect(findCurrentItem(adminNav, '/admin/roles')?.permission).toBe('users.view');
+  });
+});
+
+describe('pages open to every staff account', () => {
+  it('notifications: outside the sidebar, needing no permission', () => {
+    expect(adminNav.some((i) => i.to === ADMIN_NOTIFICATIONS_PATH)).toBe(false);
+    const item = findCurrentItem([...adminNav, ...OPEN_ADMIN_PAGES], ADMIN_NOTIFICATIONS_PATH);
+    expect(item?.to).toBe(ADMIN_NOTIFICATIONS_PATH);
+    expect(navItemAllowed(item!, [])).toBe(true);
   });
 });

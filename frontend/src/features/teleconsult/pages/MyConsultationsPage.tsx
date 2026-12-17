@@ -6,6 +6,7 @@ import { QueryState } from '@/components/feedback';
 import { buttonStyles, PageHeader, SegmentedTabs } from '@/components/ui';
 import { useListParams } from '@/hooks/use-list-params';
 import { cn } from '@/lib/cn';
+import { ReviewAction } from '@/features/reviews';
 
 import { useMyConsultations } from '../api';
 import { ConsultationCard } from '../components/ConsultationCard';
@@ -83,7 +84,19 @@ function ConsultationList({ scope }: { scope: Exclude<Tab, 'prescriptions'> }) {
         <div className="space-y-3">
           <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
             {items.map((c) => (
-              <ConsultationCard key={c.id} consultation={c} to={`/my-consultations/${c.id}`} />
+              <div key={c.id}>
+                <ConsultationCard consultation={c} to={`/my-consultations/${c.id}`} />
+                {c.status === 'completed' && (
+                  <ReviewAction
+                    variant="below"
+                    kind="appointment"
+                    bookingId={c.appointment.id}
+                    about={c.doctor.name}
+                    completedAt={c.completedAt}
+                    earlier={c.appointment.feedback}
+                  />
+                )}
+              </div>
             ))}
           </div>
           <Pagination meta={meta} onPageChange={(p) => set({ page: p })} />

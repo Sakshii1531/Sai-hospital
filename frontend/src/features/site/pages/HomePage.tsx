@@ -26,10 +26,12 @@ import stethoscopeHeartImg from '@/assets/hero/stethoscope-heart.png';
 import vitaminCPillsImg from '@/assets/hero/vitamin-c-pills.png';
 import { buttonStyles } from '@/components/ui';
 import { useMyAppointments } from '@/features/appointments';
+import { NoticeStrip, OffersSection } from '@/features/announcements';
 import { useAuth } from '@/features/auth';
 import { LatestBlogs } from '@/features/blogs';
-import { useBranches, useSelectedBranch } from '@/features/branches';
+import { useBranchSelection, useBranches, useSelectedBranch } from '@/features/branches';
 import { useDepartments } from '@/features/departments';
+import { useDiagnosticTests } from '@/features/diagnostics';
 import { useDoctors } from '@/features/doctors';
 import { FaqSection } from '@/features/faqs';
 import { describeBenefits, formatValidity, usePlans } from '@/features/memberships';
@@ -45,6 +47,7 @@ import type { MembershipPlan, Review } from '@/types/api';
 
 import { DoctorCard } from '../components/DoctorCard';
 import { MobileHome } from '../components/MobileHome';
+import { TestCard } from '../components/TestCard';
 
 const linkArrow = 'inline-flex items-center gap-1 text-sm font-semibold text-brand-700 hover:text-brand-800';
 
@@ -490,6 +493,45 @@ function FeaturedDoctors() {
   );
 }
 
+/**
+ * Popular tests and packages, with prices and a button that books them: the ones picked in
+ * Admin › Diagnostics ("Show on the home page"), or, until any are, the branch's packages.
+ */
+function FeaturedTests() {
+  const selection = useSelectedBranch();
+  const base = { page: 1, limit: 6, branchId: selection.branchId || undefined };
+  const featured = useDiagnosticTests({ ...base, featured: 'true' }, { enabled: selection.ready });
+  const noneFeatured = featured.isSuccess && featured.data.items.length === 0;
+  const packages = useDiagnosticTests({ ...base, kind: 'package' }, { enabled: noneFeatured });
+  const items = (noneFeatured ? packages.data?.items : featured.data?.items) ?? [];
+  if (items.length === 0) return null;
+  return (
+    <section className="py-8 sm:py-20">
+      <Container className="space-y-5 sm:space-y-8">
+        <div className="relative flex flex-col items-center gap-3 text-center">
+          <div>
+            <h2 className="text-xl font-semibold tracking-tight text-slate-900 sm:text-4xl">
+              Popular tests &amp; health packages
+            </h2>
+            <p className="mt-2 text-sm text-slate-500 sm:text-base">
+              Book at the lab or have a technician collect your sample at home.
+            </p>
+          </div>
+          <Link to="/tests" className={cn(linkArrow, 'md:absolute md:right-0 md:bottom-1')}>
+            View all tests
+            <ArrowRight className="size-4" aria-hidden="true" />
+          </Link>
+        </div>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {items.map((t) => (
+            <TestCard key={t.id} test={t} />
+          ))}
+        </div>
+      </Container>
+    </section>
+  );
+}
+
 const SERVICES: Array<{ icon: LucideIcon; title: string; text: string; to: string; cta: string }> = [
   {
     icon: CalendarCheck,
@@ -906,14 +948,20 @@ function ReviewsCarousel({ reviews }: { reviews: Review[] }) {
  */
 export function HomePage() {
   const isDesktop = useIsDesktop();
+  // The branch the visitor picked (or the nearest), for branch-only notices and offers.
+  const branchId = useBranchSelection((s) => s.branchId) ?? undefined;
   if (!isDesktop) return <MobileHome />;
   return (
     <>
+      {/* Admin › Announcements & offers; hidden while none is live. */}
+      <NoticeStrip branchId={branchId} />
       <WelcomeStrip />
       <Hero />
+      <OffersSection branchId={branchId} />
       <FeaturedDoctors />
       <CallToAction />
       <Specialities />
+      <FeaturedTests />
       <Services />
       <Plans />
       <WhyUs />

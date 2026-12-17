@@ -45,6 +45,9 @@ export type DeskDoctor = Schemas['DeskDoctor'];
 export type VisitHistory = Schemas['VisitHistory'];
 export type MissedAppointments = Schemas['MissedAppointments'];
 export type Membership = Schemas['Membership'];
+/** A membership with the benefits it has given so far, for staff about to cancel it. */
+export type MembershipDetails = Schemas['MembershipDetails'];
+export type MemberVerification = Schemas['MemberVerification'];
 export type LabOrder = Schemas['LabOrder'];
 export type LabOrderStatus = LabOrder['status'];
 export type CombinedBooking = Schemas['CombinedBooking'];
@@ -60,6 +63,7 @@ export type SiteSettings = Schemas['SiteSettings'];
 export type AboutPage = Schemas['AboutPage'];
 export type Faq = Schemas['Faq'];
 export type Banner = Schemas['Banner'];
+export type Announcement = Schemas['Announcement'];
 export type Blog = Schemas['Blog'];
 export type BlogSummary = Schemas['BlogSummary'];
 export type Review = Schemas['Review'];

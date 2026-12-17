@@ -1213,4 +1213,54 @@ describe('online video consultations', () => {
     const notLinked = await request(app).get(`${api}/me/doctor`).set(as(desk.token)).expect(200);
     expect(notLinked.body.data.doctor).toBeNull();
   });
+
+  it("shows the doctor the patient's earlier consultations, never the patient", async () => {
+    const earlier = await bookAndPay('10:00', daysAhead(1));
+    vi.restoreAllMocks();
+    const later = await bookAndPay('10:00', daysAhead(2));
+
+    const history = await request(app).get(`${api}/consultations/${later.id}/history`).set(as(doctor.token)).expect(200);
+    expect(history.body).toEqual({
+      success: true,
+      data: {
+        items: [
+          expect.objectContaining({
+            consultationId: earlier.id,
+            date: daysAhead(1),
+            doctor: expect.objectContaining({ id: doctorId }),
+            status: 'scheduled',
+            symptoms: 'Fever and sore throat for 3 days',
+          }),
+        ],
+      },
+    });
+    // Nothing came before the first one.
+    const first = await request(app).get(`${api}/consultations/${earlier.id}/history`).set(as(doctor.token)).expect(200);
+    expect(first.body.data).toEqual({ items: [] });
+
+    await request(app).get(`${api}/consultations/${later.id}/history`).set(as(patient.token)).expect(403);
+    await request(app).get(`${api}/consultations/000000000000000000000000/history`).set(as(doctor.token)).expect(404);
+  });
+
+  it('lets staff confirm a refund handed back outside the gateway', async () => {
+    const c = await bookAndPay('10:00', daysAhead(3));
+    // Paid at the counter rather than online: the hospital hands the money back itself.
+    await PaymentModel.updateOne({ _id: payment!.id }, { $set: { method: 'cash' }, $unset: { razorpayPaymentId: 1 } });
+
+    // Nothing to confirm yet.
+    await request(app).post(`${api}/consultations/${c.id}/refund/confirm`).set(as(admin.token)).expect(400);
+    const cancelled = await request(app).post(`${api}/consultations/${c.id}/cancel`).set(as(patient.token)).send({}).expect(200);
+    expect(cancelled.body.data.refund).toMatchObject({ amount: 800, status: 'manual' });
+    const waiting = await request(app).get(`${api}/consultations?refund=manual`).set(as(admin.token)).expect(200);
+    expect(waiting.body.data.map((x: Consultation) => x.id)).toEqual([c.id]);
+
+    await request(app).post(`${api}/consultations/${c.id}/refund/confirm`).set(as(doctor.token)).expect(403);
+    await request(app).post(`${api}/consultations/${c.id}/refund/confirm`).set(as(patient.token)).expect(403);
+    const confirmed = await request(app).post(`${api}/consultations/${c.id}/refund/confirm`).set(as(admin.token)).expect(200);
+    expect(confirmed.body.data).toMatchObject({ id: c.id, status: 'cancelled', refund: { amount: 800, status: 'processed' } });
+    expect(confirmed.body.data.refund.processedAt).toEqual(expect.any(String));
+    // Once only.
+    await request(app).post(`${api}/consultations/${c.id}/refund/confirm`).set(as(admin.token)).expect(400);
+    expect((await request(app).get(`${api}/consultations?refund=manual`).set(as(admin.token))).body.data).toEqual([]);
+  });
 });

@@ -1,5 +1,6 @@
 import { Bell } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router';
 
 import { Button, Spinner } from '@/components/ui';
 import { cn } from '@/lib/cn';
@@ -29,8 +30,17 @@ export function MessageItem({ m, onOpen }: { m: InboxMessage; onOpen: (m: InboxM
   );
 }
 
-/** Header bell: unread count, and the latest messages in a dropdown. */
-export function NotificationsBell({ className }: { className?: string }) {
+/**
+ * Header bell: unread count, and the latest messages in a dropdown. `allPath`: the page with all of
+ * them (the patient's, or the admin panel's).
+ */
+export function NotificationsBell({
+  className,
+  allPath = '/my-notifications',
+}: {
+  className?: string;
+  allPath?: string;
+}) {
   const [open, setOpen] = useState(false);
   const unread = useUnreadCount().data ?? 0;
   const list = useInbox({ page: 1, limit: 8 }, open);
@@ -78,12 +88,27 @@ export function NotificationsBell({ className }: { className?: string }) {
               <div className="p-4">
                 <Spinner className="size-5 text-brand-600" />
               </div>
-            ) : list.data?.items.length === 0 ? (
+            ) : list.isError && !list.data ? (
+              // Never an empty box: say it didn't load, and let them try again.
+              <div className="space-y-2 p-4 text-sm" role="alert">
+                <p className="text-slate-600">Couldn't load your notifications.</p>
+                <Button size="sm" variant="secondary" isLoading={list.isFetching} onClick={() => void list.refetch()}>
+                  Try again
+                </Button>
+              </div>
+            ) : !list.data?.items.length ? (
               <p className="p-4 text-sm text-slate-500">No notifications yet.</p>
             ) : (
-              list.data?.items.map((m) => <MessageItem key={m.id} m={m} onOpen={openMessage} />)
+              list.data.items.map((m) => <MessageItem key={m.id} m={m} onOpen={openMessage} />)
             )}
           </div>
+          <Link
+            to={allPath}
+            onClick={() => setOpen(false)}
+            className="block border-t border-slate-100 px-4 py-2.5 text-center text-sm font-medium text-brand-700 hover:bg-slate-50"
+          >
+            See all notifications
+          </Link>
         </div>
       )}
     </div>

@@ -194,12 +194,14 @@ describe('payments, memberships and lab orders', () => {
     const mine = await request(app).get('/api/v1/memberships/mine').set(as(patient.token)).expect(200);
     expect(mine.body.data[0]).toMatchObject({ status: 'active', freeConsultationsLeft: 1 });
 
-    // Buying a second plan while one is active is refused
-    await request(app)
+    // Buying again while one is active is an early renewal: it waits for payment, and once paid
+    // starts when this one ends (memberships.test.ts); the running one keeps applying meanwhile.
+    const renewal = await request(app)
       .post('/api/v1/memberships/purchase')
       .set(as(patient.token))
       .send({ planId })
-      .expect(409);
+      .expect(201);
+    expect(renewal.body.data.status).toBe('pending');
 
     // 1st booking uses the free consultation; cancelling gives it back
     const free = await book('09:00').expect(201);

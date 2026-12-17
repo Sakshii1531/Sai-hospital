@@ -612,4 +612,124 @@ describe('doctor home visits', () => {
       bookingId: '64b7f0c2a1b2c3d4e5f60718',
     }).expect(403);
   });
+
+  it('shows the house-call settings to staff and their own visits to the patient', async () => {
+    const settings = (await call(admin, 'get', '/home-visits/settings').expect(200)).body.data;
+    expect(settings).toMatchObject({
+      defaultFee: 500,
+      visitMinutes: 30,
+      travelBufferMinutes: 30,
+      minNoticeHours: 3,
+      freeCancellationHours: 6,
+      lateCancellationFee: 200,
+      missedVisitFee: 300,
+      validityDays: 2,
+    });
+    expect(settings.areas).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ pincode: '411001', area: 'Koregaon Park', branchId }),
+        expect.objectContaining({ pincode: '411028', area: 'Hadapsar', branchId: otherBranchId, fee: 350 }),
+      ]),
+    );
+    await call(patient, 'get', '/home-visits/settings').expect(403);
+    await call(desk, 'get', '/home-visits/settings').expect(403);
+
+    expect((await call(patient, 'get', '/home-visits/mine').expect(200)).body).toMatchObject({
+      data: [],
+      meta: { total: 0 },
+    });
+    const id = await bookPaid();
+    const mine = await call(patient, 'get', '/home-visits/mine').expect(200);
+    expect(mine.body.meta).toMatchObject({ page: 1, total: 1 });
+    expect(mine.body.data[0]).toMatchObject({
+      id,
+      status: 'booked',
+      date: tomorrow,
+      time: '14:00',
+      doctor: expect.objectContaining({ id: doctorId }),
+    });
+    await call(admin, 'get', '/home-visits/mine').expect(403);
+    await call(patient, 'get', '/home-visits/mine?scope=nope').expect(422);
+  });
+
+  it('is marked done by its doctor once they are at the door', async () => {
+    const id = await bookPaid();
+    // Not before the doctor has reached the patient.
+    await call(doctor, 'post', `/home-visits/${id}/complete`).expect(400);
+    await confirmAndGo(id);
+    const { verificationCode } = await get(id);
+    await call(doctor, 'post', `/home-visits/${id}/reached`, { code: verificationCode }).expect(200);
+
+    await call(patient, 'post', `/home-visits/${id}/complete`).expect(403);
+    const done = await call(doctor, 'post', `/home-visits/${id}/complete`).expect(200);
+    expect(done.body.data).toMatchObject({ id, status: 'completed' });
+    expect(await get(id)).toMatchObject({ status: 'completed' });
+    const again = await call(doctor, 'post', `/home-visits/${id}/complete`).expect(400);
+    expect(again.body.error.message).toMatch(/already marked done/);
+  });
+
+  it("links the patient's own home sample collection, and unlinks it", async () => {
+    const id = await bookPaid();
+    // A home collection booking of theirs, at the same address.
+    const testId = await make('/diagnostics/tests', {
+      name: 'Complete blood count',
+      code: 'CBC',
+      category: 'Pathology',
+      price: 400,
+      sampleType: 'Blood (EDTA)',
+      turnaroundHours: 12,
+      branchIds: [branchId],
+      homeCollection: true,
+    });
+    await call(admin, 'patch', '/home-collection/settings', {
+      areas: [
+        { pincode: '411001', area: 'Koregaon Park', city: 'Pune', branchId, extraCharge: 0, isActive: true },
+      ],
+    }).expect(200);
+    await make('/home-collection/technicians', {
+      name: 'Suresh Patil',
+      phone: '+91 90000 00001',
+      employeeCode: 'PHL-01',
+      branchId,
+      schedule: [0, 1, 2, 3, 4, 5, 6].map((day) => ({ day, start: '06:00', end: '20:00' })),
+    });
+    const booked = await call(patient, 'post', '/home-collection/bookings', {
+      idempotencyKey: crypto.randomUUID(),
+      testIds: [testId],
+      patientDetails: {
+        name: 'Asha Rao',
+        phone: '+91 98765 43210',
+        gender: 'female',
+        dateOfBirth: '1960-05-01',
+      },
+      address,
+      date: tomorrow,
+      slotStart: '08:00',
+      paymentMode: 'cash_on_collection',
+      preparationAcknowledged: true,
+    });
+    expect(booked.body).toMatchObject({ success: true, data: { status: 'confirmed' } });
+    const collection = booked.body.data;
+
+    const linked = await call(patient, 'put', `/home-visits/${id}/home-collection`, {
+      bookingId: collection.id,
+    }).expect(200);
+    expect(linked.body.data.homeCollection).toMatchObject({
+      id: collection.id,
+      bookingNo: collection.bookingNo,
+      date: tomorrow,
+      slotStart: '08:00',
+    });
+    expect((await get(id)).homeCollection).toMatchObject({ id: collection.id });
+    await call(patient, 'put', `/home-visits/${id}/home-collection`, { bookingId: 'nope' }).expect(422);
+
+    await call(admin, 'delete', `/home-visits/${id}/home-collection`).expect(403);
+    const unlinked = await call(patient, 'delete', `/home-visits/${id}/home-collection`).expect(200);
+    expect(unlinked.body.data).toMatchObject({ id });
+    expect(unlinked.body.data.homeCollection).toBeUndefined();
+    // Nothing cascades: the collection itself is untouched.
+    expect(
+      (await call(patient, 'get', `/home-collection/bookings/${collection.id}`).expect(200)).body.data.status,
+    ).toBe('confirmed');
+  });
 });

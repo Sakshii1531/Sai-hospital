@@ -14,6 +14,7 @@ export { Panel } from './Panel';
 export { SegmentedTabs } from './SegmentedTabs';
 export { Spinner } from './Spinner';
 export { Stat, StatGroup } from './Stat';
+export { StarPicker, Stars } from './Stars';
 export { StickyActionBar } from './StickyActionBar';
 export { TextField } from './TextField';
 export { Tooltip } from './Tooltip';

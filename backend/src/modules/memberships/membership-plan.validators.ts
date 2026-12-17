@@ -1,7 +1,12 @@
 import { z } from 'zod';
 
 import { paginationQuerySchema } from '../../core/http/pagination.js';
-import { amountSchema, isActiveQuerySchema, searchQuerySchema, titleSchema } from '../../core/http/schemas.js';
+import {
+  amountSchema,
+  isActiveQuerySchema,
+  searchQuerySchema,
+  titleSchema,
+} from '../../core/http/schemas.js';
 import { benefitsInputSchema, PlanBenefitSchema } from './benefits.js';
 
 export const MembershipPlanSchema = z.object({

@@ -6,6 +6,7 @@ import { QueryState } from '@/components/feedback';
 import { buttonStyles, PageHeader, SegmentedTabs } from '@/components/ui';
 import { useListParams } from '@/hooks/use-list-params';
 import { cn } from '@/lib/cn';
+import { ReviewAction } from '@/features/reviews';
 
 import { useMyHomeVisits } from '../api';
 import { HomeVisitCard } from '../components/HomeVisitCard';
@@ -65,7 +66,19 @@ export function MyHomeVisitsPage() {
           <div className="space-y-3">
             <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
               {items.map((v) => (
-                <HomeVisitCard key={v.id} visit={v} to={`/my-home-visits/${v.id}`} />
+                <div key={v.id}>
+                  <HomeVisitCard visit={v} to={`/my-home-visits/${v.id}`} />
+                  {v.status === 'completed' && (
+                    <ReviewAction
+                      variant="below"
+                      kind="appointment"
+                      bookingId={v.appointmentId}
+                      about={v.doctor.name}
+                      completedAt={v.completedAt}
+                      earlier={v.feedback}
+                    />
+                  )}
+                </div>
               ))}
             </div>
             <Pagination meta={meta} onPageChange={(p) => set({ page: p })} />

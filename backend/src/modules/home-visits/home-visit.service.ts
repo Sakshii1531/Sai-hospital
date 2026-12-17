@@ -27,7 +27,7 @@ import { branchService } from '../branches/index.js';
 import { doctorService } from '../doctors/index.js';
 import { familyService, toForMemberDto } from '../family/index.js';
 import { homeCollectionService, patientAddressService } from '../home-collection/index.js';
-import { inboxService } from '../inbox/index.js';
+import { inboxService, notifyStaff } from '../inbox/index.js';
 import { PRESCRIPTION_EDIT_HOURS } from '../teleconsult/index.js';
 import { paymentService, prepayHoldUntil, registerPayable } from '../payments/index.js';
 import { userService } from '../users/index.js';
@@ -207,6 +207,19 @@ async function tellDoctor(v: HomeVisit, type: string, title: string, body: strin
   await inboxService.notify({
     userId: doctor.userId,
     event: `home_visit.${type}`,
+    title,
+    body,
+    link: `/admin/home-visits/${v._id.toString()}`,
+    refId: v._id.toString(),
+  });
+}
+
+/** Staff who run home visits (confirm the doctor's route): what patients did. */
+async function tellStaff(v: HomeVisit, type: string, title: string, body: string) {
+  await notifyStaff({
+    permissions: ['home_visits.manage'],
+    branchId: v.branchId,
+    event: `staff.home_visit_${type}`,
     title,
     body,
     link: `/admin/home-visits/${v._id.toString()}`,
@@ -767,6 +780,12 @@ async function announceBooked(v: HomeVisit) {
     'booked',
     'New home visit',
     `${v.visitNo} on ${when(v)} at ${v.address.locality}, ${v.address.city}.`,
+  );
+  await tellStaff(
+    v,
+    'booked',
+    'New home visit to confirm',
+    `${v.visitNo} with ${doctor} on ${when(v)} at ${v.address.locality}, ${v.address.city}. Confirm the doctor's route.`,
   );
 }
 
@@ -1334,6 +1353,12 @@ export const homeVisitService = {
         [v.status],
       );
       if (!closed) throw changedMeanwhile();
+      await tellStaff(
+        closed,
+        'cancelled',
+        'Home visit cancelled by patient',
+        `${closed.visitNo} on ${when(closed)} at ${closed.address.locality} was cancelled by the patient.`,
+      );
       if (held > 0)
         await tell(
           closed,
@@ -1411,6 +1436,13 @@ export const homeVisitService = {
         'rescheduled',
         'Home visit moved',
         `${whose(updated)} is now on ${when(updated)}, free of charge.`,
+      );
+    else
+      await tellStaff(
+        updated,
+        'rescheduled',
+        'Home visit moved by patient',
+        `${updated.visitNo} is now on ${when(updated)}. Confirm the doctor's route again.`,
       );
     await tellDoctor(
       updated,

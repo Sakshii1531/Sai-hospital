@@ -1,4 +1,3 @@
-/// <reference types="vitest/config" />
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -6,6 +5,7 @@ import path from 'node:path';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
+import { configDefaults } from 'vitest/config';
 
 /** Every file under a folder, as site paths (/icons/icon-192.png). */
 function listFiles(dir: string, base = ''): string[] {
@@ -62,19 +62,64 @@ function pwaServiceWorker(): Plugin {
   };
 }
 
+/**
+ * robots.txt: crawl the public website, not the patient and admin panels, and find the sitemap
+ * (served by the API, with the published blog articles). The sitemap address needs a full URL:
+ * VITE_API_URL when it is one, or else VITE_SITE_URL in front of it (the API on the same host).
+ */
+function robotsTxt(apiUrl = '/api/v1', siteUrl?: string) {
+  const api = /^https?:\/\//.test(apiUrl) ? apiUrl : siteUrl && `${siteUrl.replace(/\/$/, '')}${apiUrl}`;
+  return [
+    'User-agent: *',
+    'Allow: /',
+    'Disallow: /admin',
+    'Disallow: /my-',
+    'Disallow: /me',
+    'Disallow: /pay/',
+    'Disallow: /reset-password',
+    'Disallow: /verify/',
+    ...(api ? ['', `Sitemap: ${api.replace(/\/$/, '')}/seo/sitemap.xml`] : []),
+    '',
+  ].join('\n');
+}
+
+function robots(): Plugin {
+  let source = '';
+  return {
+    name: 'sai-robots-txt',
+    configResolved(config) {
+      source = robotsTxt(config.env.VITE_API_URL, config.env.VITE_SITE_URL);
+    },
+    configureServer(server) {
+      server.middlewares.use('/robots.txt', (_req, res) => {
+        res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+        res.end(source);
+      });
+    },
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'robots.txt', source });
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), tailwindcss(), pwaServiceWorker(), devPushWorker()],
+  plugins: [react(), tailwindcss(), robots(), pwaServiceWorker(), devPushWorker()],
+  // The end-to-end tests' dev server keeps its own cache, beside a developer's running one.
+  cacheDir: process.env.VITE_CACHE_DIR ?? 'node_modules/.vite',
   resolve: {
     alias: { '@': path.resolve(import.meta.dirname, 'src') },
   },
   server: {
     port: 5173,
-    // Same-origin in development: no CORS, and the refresh cookie just works.
-    proxy: { '/api': 'http://localhost:5000' },
+    // Same-origin in development: no CORS, and the refresh cookie just works. The end-to-end tests
+    // point it at their own throwaway API (VITE_API_PROXY).
+    proxy: { '/api': process.env.VITE_API_PROXY ?? 'http://localhost:5000' },
   },
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
+    // e2e/ is Playwright's (npm run e2e), in a real browser.
+    exclude: [...configDefaults.exclude, 'e2e/**'],
     css: false,
   },
 });

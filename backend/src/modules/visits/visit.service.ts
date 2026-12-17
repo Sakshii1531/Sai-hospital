@@ -18,6 +18,7 @@ import {
   renderPrescriptionPdf,
   type SavePrescriptionInput,
 } from '../teleconsult/index.js';
+import { patientReviewService } from '../reviews/index.js';
 import { userService } from '../users/index.js';
 import { VisitRecordModel, type VisitRecord } from './visit.model.js';
 import type {
@@ -30,10 +31,6 @@ import type {
   VisitHistoryDto,
   VisitPrescriptionDto,
 } from './visit.validators.js';
-
-/** The patient can rate a visit for this many days. */
-const FEEDBACK_DAYS = 30;
-const DAY_MS = 24 * 3_600_000;
 
 const patientLink = (id: string) => `/my-appointments/${id}`;
 
@@ -339,14 +336,19 @@ export const visitService = {
     };
   },
 
-  /** The patient rates their completed visit, once. Seen by staff, never published. */
+  /**
+   * The patient rates their completed visit, once: the same record as reviewing it from their
+   * visits list (POST /reviews/mine), kept private (not offered for the website).
+   */
   async feedback(id: string, actor: AuthUser, input: VisitFeedbackInput) {
-    const { a } = await load(id, actor);
-    if (a.status !== 'completed') throw AppError.badRequest('You can rate a visit once it is complete');
-    if (Date.now() - a.startsAt.getTime() > FEEDBACK_DAYS * DAY_MS)
-      throw AppError.badRequest(`A visit can be rated for ${FEEDBACK_DAYS} days`);
-    if (!(await appointmentService.setFeedback(id, input)))
-      throw AppError.conflict('You have already rated this visit');
+    await load(id, actor);
+    await patientReviewService.write(actor.id, {
+      kind: 'appointment',
+      bookingId: id,
+      rating: input.rating,
+      ...(input.comment && { comment: input.comment }),
+      showOnWebsite: false,
+    });
     return this.get(id, actor);
   },
 };

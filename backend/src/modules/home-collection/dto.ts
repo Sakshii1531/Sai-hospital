@@ -156,6 +156,9 @@ export function toBookingDto(
       ...(i.fastingHours && { fastingHours: i.fastingHours }),
       turnaroundHours: i.turnaroundHours,
       price: i.price,
+      ...(i.includes?.length && {
+        includes: i.includes.map((x) => ({ name: x.name, code: x.code, ...(x.sampleType && { sampleType: x.sampleType }) })),
+      }),
     })),
     pricing: { ...b.pricing },
     date: b.date,
@@ -206,6 +209,8 @@ export function toBookingDto(
     reports: locked ? [] : reports.map((r) => toReportDto(r, { staff })),
     reportsLocked: locked && reports.length > 0,
     ...(b.expectedReportAt && { expectedReportAt: b.expectedReportAt.toISOString() }),
+    // Completed bookings from before this was recorded: their last change.
+    ...(b.status === 'completed' && { completedAt: (b.completedAt ?? b.updatedAt).toISOString() }),
     reportDelayed: Boolean(b.expectedReportAt && now > b.expectedReportAt && !CLOSED.includes(b.status)),
     visit: b.visit,
     rescheduleCount: b.rescheduleCount,

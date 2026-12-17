@@ -5,6 +5,7 @@ import { Link, Navigate, useParams } from 'react-router';
 import { QueryState } from '@/components/feedback';
 import { Alert, Button, buttonStyles, PageHeader, StickyActionBar, TextField } from '@/components/ui';
 import { useAppointment } from '@/features/appointments';
+import { familyNotCovered, useActiveMembership } from '@/features/memberships';
 import { getErrorMessage } from '@/lib/api-error';
 import { cn } from '@/lib/cn';
 import { formatCurrency, formatDate, formatTimeOfDay } from '@/lib/format';
@@ -53,6 +54,8 @@ function AddTests({ appointment: a }: { appointment: Appointment }) {
   const visit: BillItem = { purpose: 'appointment', referenceId: a.id, due: isDue(a, a.fee) };
   const testsTotal = tests.reduce((sum, t) => sum + t.price, 0);
   const forWhom = a.forMember ? ` for ${a.forMember.name}` : '';
+  const membership = useActiveMembership();
+  const notCovered = a.forMember ? familyNotCovered(membership, 'tests') : undefined;
   const awaitingPayment = a.status === 'pending_payment';
   // If they miss it, the booking stays usable this many days after the visit date (Settings).
   const validDays = a.checkInUntil
@@ -60,7 +63,9 @@ function AddTests({ appointment: a }: { appointment: Appointment }) {
     : 0;
 
   const toggle = (test: DiagnosticTest) =>
-    setTests((list) => (list.some((t) => t.id === test.id) ? list.filter((t) => t.id !== test.id) : [...list, test]));
+    setTests((list) =>
+      list.some((t) => t.id === test.id) ? list.filter((t) => t.id !== test.id) : [...list, test],
+    );
 
   const billFor = ({ id, labOrder: o }: CombinedBooking) =>
     bill.go([visit, { purpose: 'lab_order', referenceId: o.id, due: isDue(o, o.total) }], bookingPath(id));
@@ -79,8 +84,8 @@ function AddTests({ appointment: a }: { appointment: Appointment }) {
         {a.doctor.name} · {a.branch.name}
       </p>
       <p>
-        {formatDate(a.date, { weekday: 'short', day: 'numeric', month: 'short' })}, {formatTimeOfDay(a.time)} ·{' '}
-        {a.fee === 0 ? 'Free' : formatCurrency(a.fee)}
+        {formatDate(a.date, { weekday: 'short', day: 'numeric', month: 'short' })}, {formatTimeOfDay(a.time)}{' '}
+        · {a.fee === 0 ? 'Free' : formatCurrency(a.fee)}
         {forWhom}
       </p>
     </>
@@ -97,7 +102,9 @@ function AddTests({ appointment: a }: { appointment: Appointment }) {
                   what: 'Slot',
                   until: a.holdExpiresAt,
                   note: `Complete online payment to confirm your appointment.${
-                    validDays > 0 ? ` (Valid for ${validDays} day${validDays === 1 ? '' : 's'} from visit date)` : ''
+                    validDays > 0
+                      ? ` (Valid for ${validDays} day${validDays === 1 ? '' : 's'} from visit date)`
+                      : ''
                   }`,
                 }
               : undefined
@@ -107,7 +114,9 @@ function AddTests({ appointment: a }: { appointment: Appointment }) {
           question="Would you also like to book lab tests?"
           hint={`Give your sample at ${a.branch.name} on the day of your visit, and pay for both together.`}
           yesLabel="Yes, add lab tests"
-          noLabel={awaitingPayment ? 'No, continue to payment' : visit.due ? 'No, go to my bill' : 'No, I’m done'}
+          noLabel={
+            awaitingPayment ? 'No, continue to payment' : visit.due ? 'No, go to my bill' : 'No, I’m done'
+          }
           onYes={() => setStep('pick')}
           onNo={() => bill.go([visit])}
           isPending={bill.isPending}
@@ -176,7 +185,8 @@ function AddTests({ appointment: a }: { appointment: Appointment }) {
         <div className="min-w-0 flex-1">
           <p className="truncate text-xs text-slate-500">
             Visit {a.fee === 0 ? 'free' : formatCurrency(a.fee)}
-            {tests.length > 0 && ` + ${tests.length} test${tests.length === 1 ? '' : 's'} ${formatCurrency(testsTotal)}`}
+            {tests.length > 0 &&
+              ` + ${tests.length} test${tests.length === 1 ? '' : 's'} ${formatCurrency(testsTotal)}`}
           </p>
           <p className="font-semibold text-slate-900">
             {formatCurrency(a.fee + testsTotal)}
@@ -184,6 +194,7 @@ function AddTests({ appointment: a }: { appointment: Appointment }) {
               <span className="ml-2 text-xs font-medium text-slate-500">before any membership discount</span>
             )}
           </p>
+          {tests.length > 0 && notCovered && <p className="text-xs text-amber-800">{notCovered}</p>}
         </div>
         <Button variant="ghost" onClick={() => bill.go([visit])} disabled={busy}>
           Skip

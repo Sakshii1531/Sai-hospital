@@ -21,7 +21,9 @@ export function PatientsPage() {
         <div className="flex items-center gap-3">
           <Avatar name={u.name} size="sm" />
           <div>
-            <p className="font-semibold">{u.name}</p>
+            <Link to={`/admin/patients/${u.id}`} className="font-semibold">
+              {u.name}
+            </Link>
             <p className="text-xs text-slate-600">{contactLine(u)}</p>
           </div>
         </div>
@@ -39,11 +41,8 @@ export function PatientsPage() {
       className: 'text-right',
       cell: (u) => (
         <div className="flex justify-end gap-4">
-          <Link to={`/admin/appointments?patientId=${u.id}`} className="text-sm font-semibold">
-            Appointments
-          </Link>
-          <Link to={`/admin/lab-orders?patientId=${u.id}`} className="text-sm font-semibold">
-            Lab orders
+          <Link to={`/admin/patients/${u.id}`} className="text-sm font-semibold">
+            Profile & history
           </Link>
         </div>
       ),

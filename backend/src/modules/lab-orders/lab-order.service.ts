@@ -19,8 +19,8 @@ import { storage } from '../../infra/storage.js';
 import { branchService } from '../branches/index.js';
 import { diagnosticTestService } from '../diagnostics/index.js';
 import { familyService, toForMemberDto } from '../family/index.js';
-import { inboxService } from '../inbox/index.js';
-import { discountFor, findBenefit, membershipService } from '../memberships/index.js';
+import { inboxService, notifyStaff } from '../inbox/index.js';
+import { discountFor, findBenefit, membershipService, registerMembershipUsage } from '../memberships/index.js';
 import { paymentService, prepayHoldUntil, registerPayable } from '../payments/index.js';
 import { settingsService } from '../settings/index.js';
 import { userService } from '../users/index.js';
@@ -109,6 +109,9 @@ export function toLabOrderDto(o: LabOrder, { forPatient = false } = {}): LabOrde
       price: i.price,
       ...(i.sampleType && { sampleType: i.sampleType }),
       ...(i.fastingHours && { fastingHours: i.fastingHours }),
+      ...(i.includes?.length && {
+        includes: i.includes.map((x) => ({ name: x.name, code: x.code, ...(x.sampleType && { sampleType: x.sampleType }) })),
+      }),
       ...(i.turnaroundHours !== undefined && { turnaroundHours: i.turnaroundHours }),
       ...(o.status !== 'report_ready' &&
         o.status !== 'cancelled' &&
@@ -368,6 +371,27 @@ async function notifyReportReady(o: LabOrder) {
  * its day hasn't passed), or let go for that reason: ordered and paid. Otherwise it is only marked
  * paid, and the payments module gives the money back (a cancelled order is worth nothing).
  */
+/** Lab and front desk staff: an order a patient placed in the app is in (or they cancelled one). */
+async function tellStaff(o: LabOrder, what: 'ordered' | 'cancelled') {
+  if (o.bookedBy !== 'patient') return;
+  const tests = activeItems(o)
+    .map((i) => i.name)
+    .join(', ');
+  const day = onDay(o.date);
+  await notifyStaff({
+    permissions: ['lab_orders.manage', 'front_desk.use'],
+    branchId: toRef(o.branchId as Ref).id,
+    event: `staff.lab_order_${what}`,
+    title: what === 'ordered' ? 'New lab order' : 'Lab order cancelled by patient',
+    body:
+      what === 'ordered'
+        ? `${o.orderNo}${o.forPerson ? ` for ${o.forPerson.name}` : ''}: ${tests}, on ${day}.`
+        : `${o.orderNo} (${tests}, ${day}) was cancelled by the patient.`,
+    link: '/admin/lab-orders',
+    refId: o._id.toString(),
+  });
+}
+
 async function confirmHeldOrder(o: LabOrder, now = new Date()) {
   const id = o._id.toString();
   const stillOn = o.date >= hospitalToday(now);
@@ -379,7 +403,10 @@ async function confirmHeldOrder(o: LabOrder, now = new Date()) {
       { status: o.status, paymentStatus: 'unpaid' },
       { $set: { status: 'ordered', paymentStatus: 'paid' }, $unset: { holdExpiresAt: 1, cancelReason: 1 } },
     );
-    if (confirmed) return;
+    if (confirmed) {
+      await tellStaff(o, 'ordered');
+      return;
+    }
   }
   if (o.status === 'pending_payment')
     await change(
@@ -411,6 +438,14 @@ function cleanFileName(name: string, extension: string) {
 
 /** What was on the bill when it was paid: today's total and the tests refunded since. */
 const billedFor = (o: LabOrder) => o.total + o.items.reduce((sum, i) => sum + (i.refundAmount ?? 0), 0);
+
+registerMembershipUsage('lab_orders', async (membershipId) => {
+  const [row] = await LabOrderModel.aggregate<{ count: number; saved: number }>([
+    { $match: { membershipId, status: { $nin: ['pending_payment', 'cancelled'] } } },
+    { $group: { _id: null, count: { $sum: 1 }, saved: { $sum: '$discount' } } },
+  ]).exec();
+  return { label: 'Lab test orders', count: row?.count ?? 0, saved: row?.saved ?? 0 };
+});
 
 registerPayable('lab_order', {
   async describe(id) {
@@ -553,6 +588,7 @@ export const labOrderService = {
         turnaroundHours: t.turnaroundHours,
         ...(t.fastingHours && { fastingHours: t.fastingHours }),
         ...(t.sampleType && { sampleType: t.sampleType }),
+        ...(t.isPackage && t.includes?.length && { includes: t.includes }),
       })),
       subtotal,
       discount,
@@ -567,6 +603,8 @@ export const labOrderService = {
       ...(input.notes && { notes: input.notes }),
       bookedBy: isAdmin ? 'admin' : 'patient',
     });
+    // Paid online first: staff hear when the payment confirms it.
+    if (order.status === 'ordered') await tellStaff(order, 'ordered');
     return toLabOrderDto(order, { forPatient: !isAdmin });
   },
 
@@ -579,7 +617,12 @@ export const labOrderService = {
     patientId: string;
     forPerson?: LabOrder['forPerson'];
     branchId: string;
-    items: Array<Pick<LabOrderItem, 'testId' | 'name' | 'code' | 'category' | 'price' | 'turnaroundHours' | 'fastingHours' | 'sampleType'>>;
+    items: Array<
+      Pick<
+        LabOrderItem,
+        'testId' | 'name' | 'code' | 'category' | 'price' | 'turnaroundHours' | 'fastingHours' | 'sampleType' | 'includes'
+      >
+    >;
     /** What the home booking took off the tests (membership), when it was not paid ahead. */
     discount: number;
     prepaid: boolean;
@@ -664,6 +707,7 @@ export const labOrderService = {
       throw AppError.badRequest('This order is paid: please contact the hospital to cancel it');
     }
     await this.applyStatus(id, 'cancelled', reason, ['ordered']);
+    if (actor.role !== 'admin') await tellStaff(order, 'cancelled');
     return this.getById(id, actor);
   },
 

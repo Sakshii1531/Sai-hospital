@@ -1,5 +1,5 @@
-// Inter, served from this site (no third-party font requests). One variable file, all weights.
-import '@fontsource-variable/inter';
+// Montserrat, served from this site (no third-party font requests). One variable file, all weights.
+import '@fontsource-variable/montserrat';
 import './styles/index.css';
 import './lib/zod-messages';
 

@@ -5,10 +5,13 @@ import { nameRefSchema, objectIdSchema } from '../../core/http/schemas.js';
 import { COUNTER_METHODS } from '../payments/index.js';
 import { PlanBenefitSchema } from './benefits.js';
 
-export const MEMBERSHIP_DISPLAY_STATUSES = ['pending', 'active', 'expired', 'cancelled'] as const;
+/** `upcoming`: a renewal, paid, that starts when the current membership ends. */
+export const MEMBERSHIP_DISPLAY_STATUSES = ['pending', 'upcoming', 'active', 'expired', 'cancelled'] as const;
 
 export const MembershipSchema = z.object({
   id: z.string(),
+  /** The member's ID, shown on their card. Set once a membership is paid. */
+  memberNo: z.string().optional(),
   /** The patient: email ("" if none), and their phone when known. */
   patient: z.object({ id: z.string(), name: z.string(), email: z.string(), phone: z.string().optional() }),
   plan: nameRefSchema,
@@ -22,7 +25,13 @@ export const MembershipSchema = z.object({
   status: z.enum(MEMBERSHIP_DISPLAY_STATUSES),
   startsAt: z.string().optional(),
   endsAt: z.string().optional(),
+  /** A renewal: the membership it follows. */
+  renewalOf: z.string().optional(),
   soldBy: z.enum(['patient', 'admin']),
+  cancelledAt: z.string().optional(),
+  cancelReason: z.string().optional(),
+  /** Given back when the hospital cancelled it. */
+  refundAmount: z.number().int().optional(),
   createdAt: z.string(),
 });
 export type MembershipDto = z.infer<typeof MembershipSchema>;
@@ -43,5 +52,62 @@ export const listMembershipsQuerySchema = paginationQuerySchema.extend({
   patientId: objectIdSchema.optional(),
   planId: objectIdSchema.optional(),
   status: z.enum(MEMBERSHIP_DISPLAY_STATUSES).optional(),
+  /** A member ID, as on the card (any case). */
+  memberNo: z.string().trim().min(1).max(40).optional(),
 });
 export type ListMembershipsQuery = z.infer<typeof listMembershipsQuerySchema>;
+
+export const MembershipUsageSchema = z.object({
+  label: z.string(),
+  count: z.number().int(),
+  saved: z.number().int(),
+});
+
+/** What staff see before cancelling: the membership, the benefits already used, and the money. */
+export const MembershipDetailsSchema = z.object({
+  membership: MembershipSchema,
+  /** Bookings that used the membership, by kind. */
+  usage: z.array(MembershipUsageSchema),
+  freeConsultationsUsed: z.number().int(),
+  freeCheckupsUsed: z.number().int(),
+  /** Rupees the membership has taken off bookings so far. */
+  totalSaved: z.number().int(),
+  /** Paid for it, less anything already given back. */
+  refundable: z.number().int(),
+  /** A starting point for the refund: what was paid less what it saved (staff decide). */
+  suggestedRefund: z.number().int(),
+});
+export type MembershipDetailsDto = z.infer<typeof MembershipDetailsSchema>;
+
+/** A member ID as printed on the card and in its QR link (any case; spaces ignored). */
+export const memberNoParamsSchema = z.object({
+  memberNo: z
+    .string()
+    .trim()
+    .transform((s) => s.replace(/\s+/g, '').toUpperCase())
+    .pipe(z.string().regex(/^MEM-[A-Z0-9]{4}-[A-Z0-9]{4}$/, 'Not a member ID')),
+});
+export type MemberNoParams = z.infer<typeof memberNoParamsSchema>;
+
+/**
+ * What anyone who scans a membership card sees: whether it is valid, its tier and dates. Nothing
+ * about the person (no name, phone, email) and nothing about what they used.
+ */
+export const MemberVerificationSchema = z.object({
+  memberNo: z.string(),
+  status: z.enum(['active', 'upcoming', 'expired', 'cancelled']),
+  /** The tier, e.g. "Gold". */
+  plan: z.string(),
+  validFrom: z.string().optional(),
+  validUntil: z.string().optional(),
+  /** Already renewed: the paid renewal runs until this date. */
+  renewedUntil: z.string().optional(),
+});
+export type MemberVerificationDto = z.infer<typeof MemberVerificationSchema>;
+
+export const cancelMembershipSchema = z.object({
+  reason: z.string().trim().min(3, 'Say why it is cancelled').max(300),
+  /** Rupees to give back: 0 keeps the whole price. At most what was paid. */
+  refundAmount: z.number().int().min(0),
+});
+export type CancelMembershipInput = z.infer<typeof cancelMembershipSchema>;

@@ -13,6 +13,7 @@ import { ContainedPage, SiteLayout } from '@/layouts/SiteLayout';
 import { enterPath } from '@/lib/api-client';
 
 import { Moved } from './Moved';
+import { RouteMeta } from './route-meta';
 
 /** Old patient URLs and where those pages live now. */
 const MOVED: Record<string, string> = {
@@ -45,6 +46,8 @@ const comingSoonRoutes = (nav: NavItem[]): RouteObject[] =>
 export const router = createBrowserRouter([
   {
     errorElement: <RouteError />,
+    // Every page's title and search description.
+    element: <RouteMeta />,
     children: [
       // ── Hospital website (public): http://localhost:5173/ ─────────────────
       {
@@ -221,12 +224,6 @@ export const router = createBrowserRouter([
                     }),
                   },
                   {
-                    path: '/my-membership',
-                    lazy: async () => ({
-                      Component: (await import('@/features/patient/pages/MembershipPage')).MembershipPage,
-                    }),
-                  },
-                  {
                     path: '/my-family',
                     lazy: async () => ({
                       Component: (await import('@/features/family/pages/FamilyPage')).FamilyPage,
@@ -250,6 +247,12 @@ export const router = createBrowserRouter([
               {
                 element: <ActionFrame />,
                 children: [
+                  {
+                    path: '/my-membership',
+                    lazy: async () => ({
+                      Component: (await import('@/features/patient/pages/MembershipPage')).MembershipPage,
+                    }),
+                  },
                   {
                     path: '/my-appointments',
                     lazy: async () => ({
@@ -350,6 +353,14 @@ export const router = createBrowserRouter([
                     }),
                   },
                   {
+                    // Checkout for one membership plan ("Join" on a plan): summary, then payment.
+                    path: '/membership/join/:planId',
+                    lazy: async () => ({
+                      Component: (await import('@/features/memberships/pages/JoinMembershipPage'))
+                        .JoinMembershipPage,
+                    }),
+                  },
+                  {
                     path: '/pay/result/:paymentId',
                     lazy: async () => ({
                       Component: (await import('@/features/payments/pages/PaymentResultPage'))
@@ -387,6 +398,14 @@ export const router = createBrowserRouter([
             ],
           },
         ],
+      },
+
+      // A membership card's QR code: public check, or the full record for staff signed in.
+      {
+        path: '/verify/member/:memberNo',
+        lazy: async () => ({
+          Component: (await import('@/features/memberships/pages/VerifyMemberPage')).VerifyMemberPage,
+        }),
       },
 
       // Older links (/app/…, and /book, /profile… from before that) keep working.
@@ -496,6 +515,13 @@ export const router = createBrowserRouter([
                     path: '/admin/patients',
                     lazy: async () => ({
                       Component: (await import('@/features/users/pages/PatientsPage')).PatientsPage,
+                    }),
+                  },
+                  {
+                    path: '/admin/patients/:id',
+                    lazy: async () => ({
+                      Component: (await import('@/features/users/pages/PatientProfilePage'))
+                        .PatientProfilePage,
                     }),
                   },
                   {
@@ -651,6 +677,13 @@ export const router = createBrowserRouter([
                     }),
                   },
                   {
+                    path: '/admin/announcements',
+                    lazy: async () => ({
+                      Component: (await import('@/features/announcements/pages/AnnouncementsPage'))
+                        .AnnouncementsPage,
+                    }),
+                  },
+                  {
                     path: '/admin/banners',
                     lazy: async () => ({
                       Component: (await import('@/features/banners/pages/BannersPage')).BannersPage,
@@ -666,6 +699,19 @@ export const router = createBrowserRouter([
                     path: '/admin/reviews',
                     lazy: async () => ({
                       Component: (await import('@/features/reviews/pages/ReviewsPage')).ReviewsPage,
+                    }),
+                  },
+                  {
+                    path: '/admin/notifications',
+                    lazy: async () => ({
+                      Component: (await import('@/features/inbox/pages/NotificationsPage')).NotificationsPage,
+                    }),
+                  },
+                  {
+                    path: '/admin/notification-log',
+                    lazy: async () => ({
+                      Component: (await import('@/features/inbox/pages/NotificationLogPage'))
+                        .NotificationLogPage,
                     }),
                   },
                   {

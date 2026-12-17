@@ -8,6 +8,7 @@ import { usePushNotifications } from '@/features/inbox';
 import { useSiteLogo, useSiteName, useSiteSettings } from '@/features/settings';
 import { applyBrandTheme } from '@/lib/brand-theme';
 import { listenForContentChanges } from '@/lib/content-sync';
+import { useCurrentPageMeta } from '@/lib/page-meta';
 import { runLiveUpdates } from '@/lib/live-updates';
 import { useAuthStore } from '@/stores/auth-store';
 import { queryClient } from '@/lib/query-client';
@@ -35,13 +36,39 @@ function LiveUpdates() {
   return null;
 }
 
-/** The browser tab shows the hospital's name from Admin › Settings (keeping any unread count). */
+/** Sets a <meta> tag's content, adding the tag if the page has none. */
+function setMeta(attribute: 'name' | 'property', key: string, content: string) {
+  let tag = document.head.querySelector<HTMLMetaElement>(`meta[${attribute}="${key}"]`);
+  if (!tag) {
+    tag = document.createElement('meta');
+    tag.setAttribute(attribute, key);
+    document.head.append(tag);
+  }
+  tag.content = content;
+}
+
+/** index.html's description, for pages without their own. */
+const defaultDescription =
+  typeof document === 'undefined'
+    ? ''
+    : (document.head.querySelector<HTMLMetaElement>('meta[name="description"]')?.content ?? '');
+
+/**
+ * The browser tab shows the page's title and the hospital's name from Admin › Settings (keeping
+ * any unread count); the description and share previews follow the page (see usePageMeta).
+ */
 function DocumentTitle() {
   const name = useSiteName();
+  const { title, description } = useCurrentPageMeta();
   useEffect(() => {
+    const full = title ? `${title} | ${name}` : name;
     const count = /^\(\d+\+?\)\s/.exec(document.title)?.[0] ?? '';
-    document.title = `${count}${name}`;
-  }, [name]);
+    document.title = `${count}${full}`;
+    setMeta('name', 'description', description ?? defaultDescription);
+    setMeta('property', 'og:title', full);
+    setMeta('property', 'og:description', description ?? defaultDescription);
+    setMeta('property', 'og:site_name', name);
+  }, [name, title, description]);
   return null;
 }
 

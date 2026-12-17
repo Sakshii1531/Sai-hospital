@@ -64,7 +64,21 @@ describe('patient reviews', () => {
     await request(app).patch(`/api/v1/reviews/${a.id}`).set(as(admin)).send({ isActive: false }).expect(200);
     expect(names(await request(app).get('/api/v1/reviews').expect(200))).toEqual(['Rahul K.']);
 
-    // Reorder and delete
+    // Only the shown reviews are ordered: a hidden one can't be placed.
+    await request(app)
+      .put('/api/v1/reviews/order')
+      .set(as(admin))
+      .send({ ids: [b.id, a.id] })
+      .expect(409);
+    // Shown again, it goes to the end; then reorder and delete.
+    await request(app).patch(`/api/v1/reviews/${a.id}`).set(as(admin)).send({ isActive: true }).expect(200);
+    expect(names(await request(app).get('/api/v1/reviews').expect(200))).toEqual(['Rahul K.', 'Anita S.']);
+    await request(app)
+      .put('/api/v1/reviews/order')
+      .set(as(admin))
+      .send({ ids: [a.id, b.id] })
+      .expect(200);
+    expect(names(await request(app).get('/api/v1/reviews').expect(200))).toEqual(['Anita S.', 'Rahul K.']);
     await request(app)
       .put('/api/v1/reviews/order')
       .set(as(admin))
@@ -72,6 +86,6 @@ describe('patient reviews', () => {
       .expect(200);
     expect(names(await request(app).get('/api/v1/reviews').set(as(admin)))).toEqual(['Rahul K.', 'Anita S.']);
     await request(app).delete(`/api/v1/reviews/${b.id}`).set(as(admin)).expect(204);
-    expect(names(await request(app).get('/api/v1/reviews'))).toEqual([]);
+    expect(names(await request(app).get('/api/v1/reviews'))).toEqual(['Anita S.']);
   });
 });

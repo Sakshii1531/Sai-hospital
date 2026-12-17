@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
-import { SearchInput } from '@/components/data';
+import { FilterSelect, SearchInput } from '@/components/data';
 import { Alert, Badge, Button, PageHeader, Spinner } from '@/components/ui';
 import { orUndefined, useListParams } from '@/hooks/use-list-params';
 import { getErrorMessage } from '@/lib/api-error';
@@ -23,6 +23,7 @@ import type { SupportConversation, SupportMessage } from '@/types/api';
 
 import { useAlertPermission } from '../alerts';
 import { useConversation, useConversations, useReply, useSetConversationStatus, useThread } from '../api';
+import { INQUIRY_TOPICS, topicLabel, type InquiryTopic } from '../schemas';
 
 const FILTERS = [
   { value: 'open', label: 'Open' },
@@ -96,6 +97,11 @@ function ConversationRow({
             </span>
             <span className="shrink-0 text-[11px] text-slate-400">{when(c.lastMessageAt)}</span>
           </span>
+          {c.topic && (
+            <span className="mb-0.5 inline-block rounded bg-slate-100 px-1.5 py-px text-[10px] font-medium text-slate-600">
+              {topicLabel(c.topic)}
+            </span>
+          )}
           <span className="flex items-center justify-between gap-2">
             <span className={cn('truncate text-xs', waiting ? 'text-slate-700' : 'text-slate-500')}>
               {c.lastSender === 'support' && 'You: '}
@@ -181,7 +187,7 @@ function Thread({ id, onBack }: { id: string; onBack: () => void }) {
             )}
             {c.source === 'contact_form' && (
               <Badge tone="info" icon={MessageSquareText}>
-                Contact form
+                Contact form{c.topic && ` · ${topicLabel(c.topic)}`}
               </Badge>
             )}
             {closed && (
@@ -273,10 +279,12 @@ export function SupportInboxPage() {
   const { get, set } = useListParams();
   const filter = (get('status') || 'open') as (typeof FILTERS)[number]['value'];
   const selected = orUndefined(get('c'));
+  const topic = orUndefined(get('topic')) as InquiryTopic | undefined;
   const query = useConversations({
     page: 1,
     limit: 50,
     status: filter === 'all' ? undefined : filter,
+    topic,
     search: orUndefined(get('search')),
   });
   const items = query.data?.items ?? [];
@@ -321,11 +329,21 @@ export function SupportInboxPage() {
                 </button>
               ))}
             </div>
-            <SearchInput
-              value={get('search')}
-              onChange={(search) => set({ search })}
-              placeholder="Name, phone or email"
-            />
+            <div className="flex gap-2">
+              <div className="min-w-0 flex-1">
+                <SearchInput
+                  value={get('search')}
+                  onChange={(search) => set({ search })}
+                  placeholder="Name, phone or email"
+                />
+              </div>
+              <FilterSelect
+                label="All topics"
+                value={get('topic')}
+                onChange={(t) => set({ topic: t || undefined, c: undefined })}
+                options={INQUIRY_TOPICS}
+              />
+            </div>
           </div>
           {query.isPending ? (
             <Spinner className="m-auto size-6 text-brand-600" />

@@ -4,18 +4,19 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link } from 'react-router';
 
-import { Alert, Button, buttonStyles, TextAreaField, TextField } from '@/components/ui';
+import { Alert, Button, buttonStyles, SelectField, TextAreaField, TextField } from '@/components/ui';
 import { useAuth } from '@/features/auth';
 import { cn } from '@/lib/cn';
 import { applyServerErrors } from '@/lib/form';
 
 import { useSupportChat } from '../api';
-import { guestSchema, patientSchema, type GuestValues } from '../schemas';
+import { guestContactSchema, INQUIRY_TOPICS, patientContactSchema, type ContactValues } from '../schemas';
 
 /**
  * The Contact page's "Send us a message" form. It lands in the same admin inbox as support chat
- * (tagged as a Contact form enquiry) and is accepted even while live chat is switched off.
- * Guests give their name and phone; signed-in patients only write their message.
+ * (tagged as a Contact form enquiry, with its topic: appointment, lab test, membership or general)
+ * and is accepted even while live chat is switched off. Guests give their name and phone;
+ * signed-in patients only choose a topic and write their message.
  */
 export function ContactForm() {
   const { user } = useAuth();
@@ -29,9 +30,10 @@ export function ContactForm() {
     setError,
     reset,
     formState: { errors },
-  } = useForm<GuestValues>({
-    resolver: zodResolver(chat.isPatient ? patientSchema : guestSchema),
-    defaultValues: { name: '', phone: '', email: '', message: '' },
+  } = useForm<ContactValues>({
+    resolver: zodResolver(chat.isPatient ? patientContactSchema : guestContactSchema),
+    // No topic chosen yet: the placeholder shows until the visitor picks one.
+    defaultValues: { name: '', phone: '', email: '', topic: '' as ContactValues['topic'], message: '' },
   });
 
   if (isStaff) {
@@ -74,9 +76,10 @@ export function ContactForm() {
     setFormError(null);
     chat.start.mutate(
       chat.isPatient
-        ? { source: 'contact_form', message: values.message }
+        ? { source: 'contact_form', topic: values.topic, message: values.message }
         : {
             source: 'contact_form',
+            topic: values.topic,
             name: values.name,
             phone: values.phone,
             message: values.message,
@@ -127,6 +130,13 @@ export function ContactForm() {
           />
         </>
       )}
+      <SelectField
+        label="What is this about?"
+        placeholder="Choose a topic"
+        options={INQUIRY_TOPICS}
+        error={errors.topic?.message}
+        {...register('topic')}
+      />
       <TextAreaField
         label="Your message"
         rows={5}

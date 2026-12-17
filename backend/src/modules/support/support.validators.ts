@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import { paginationQuerySchema } from '../../core/http/pagination.js';
 import { emailSchema, personNameSchema, phoneSchema } from '../../core/http/schemas.js';
-import { CONVERSATION_SOURCES, CONVERSATION_STATUSES, SENDERS } from './support.model.js';
+import { CONVERSATION_SOURCES, CONVERSATION_STATUSES, INQUIRY_TOPICS, SENDERS } from './support.model.js';
 
 export const ConversationSchema = z.object({
   id: z.string(),
@@ -13,6 +13,8 @@ export const ConversationSchema = z.object({
   isPatient: z.boolean(),
   /** Started from the chat widget or the Contact page form. */
   source: z.enum(CONVERSATION_SOURCES),
+  /** What a Contact page enquiry is about: appointment, lab test, membership or general. */
+  topic: z.enum(INQUIRY_TOPICS).optional(),
   status: z.enum(CONVERSATION_STATUSES),
   lastMessage: z.string(),
   lastSender: z.enum(SENDERS),
@@ -43,7 +45,8 @@ const messageBody = z.string().trim().min(1, 'Type a message').max(2000);
 
 /**
  * Signed-in patients only send `message`; guests also give a name and phone. `source` is
- * `contact_form` for the Contact page form, which is accepted even while live chat is off.
+ * `contact_form` for the Contact page form, which is accepted even while live chat is off; its
+ * `topic` says what the enquiry is about (ignored for chat).
  */
 export const startChatSchema = z.object({
   name: personNameSchema.optional(),
@@ -51,6 +54,7 @@ export const startChatSchema = z.object({
   email: emailSchema.optional(),
   message: messageBody,
   source: z.enum(CONVERSATION_SOURCES).optional(),
+  topic: z.enum(INQUIRY_TOPICS).optional(),
 });
 export type StartChatInput = z.infer<typeof startChatSchema>;
 
@@ -65,6 +69,7 @@ export type MessagesQuery = z.infer<typeof messagesQuerySchema>;
 
 export const listConversationsQuerySchema = paginationQuerySchema.extend({
   status: z.enum(CONVERSATION_STATUSES).optional(),
+  topic: z.enum(INQUIRY_TOPICS).optional(),
   search: z.string().trim().min(1).max(100).optional(),
 });
 export type ListConversationsQuery = z.infer<typeof listConversationsQuerySchema>;

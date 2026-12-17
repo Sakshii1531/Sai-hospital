@@ -281,6 +281,7 @@ describe('support chat', () => {
         name: 'Ravi Kumar',
         phone: '+91 98765 43210',
         email: 'ravi@example.com',
+        topic: 'lab_test',
         message: 'Please call me about a health check-up package.',
       })
       .expect(201);
@@ -289,9 +290,22 @@ describe('support chat', () => {
       name: 'Ravi Kumar',
       email: 'ravi@example.com',
       source: 'contact_form',
+      topic: 'lab_test',
       isPatient: false,
       unreadForSupport: 1,
     });
+
+    // An unknown topic is refused
+    await request(app)
+      .post('/api/v1/support/conversations')
+      .send({
+        source: 'contact_form',
+        topic: 'billing',
+        name: 'Ravi Kumar',
+        phone: '+91 98765 43210',
+        message: 'Hi',
+      })
+      .expect(422);
 
     // A patient's enquiry is its own conversation, not added to their open chat
     await request(app).patch('/api/v1/settings').set(as(admin)).send({ chatEnabled: true }).expect(200);
@@ -301,12 +315,17 @@ describe('support chat', () => {
       .send({ message: 'Hi there' })
       .expect(201);
     expect(chat.body.data.conversation.source).toBe('chat');
+    expect(chat.body.data.conversation.topic).toBeUndefined();
     const form = await request(app)
       .post('/api/v1/support/conversations')
       .set(as(patient))
-      .send({ source: 'contact_form', message: 'A question about my bill' })
+      .send({ source: 'contact_form', topic: 'appointment', message: 'Can I move my appointment?' })
       .expect(201);
-    expect(form.body.data.conversation).toMatchObject({ source: 'contact_form', isPatient: true });
+    expect(form.body.data.conversation).toMatchObject({
+      source: 'contact_form',
+      topic: 'appointment',
+      isPatient: true,
+    });
     expect(form.body.data.conversation.id).not.toBe(chat.body.data.conversation.id);
 
     // Staff see where each one came from
@@ -316,5 +335,12 @@ describe('support chat', () => {
       'contact_form',
       'contact_form',
     ]);
+
+    // ...and can list one desk's enquiries
+    const appointments = await request(app)
+      .get('/api/v1/support/conversations?topic=appointment')
+      .set(as(admin))
+      .expect(200);
+    expect(appointments.body.data.map((c: { id: string }) => c.id)).toEqual([form.body.data.conversation.id]);
   });
 });

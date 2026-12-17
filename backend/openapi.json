@@ -13445,6 +13445,15 @@
               "contact_form"
             ]
           },
+          "topic": {
+            "type": "string",
+            "enum": [
+              "appointment",
+              "lab_test",
+              "membership",
+              "general"
+            ]
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -13547,6 +13556,15 @@
               "chat",
               "contact_form"
             ]
+          },
+          "topic": {
+            "type": "string",
+            "enum": [
+              "appointment",
+              "lab_test",
+              "membership",
+              "general"
+            ]
           }
         },
         "required": [
@@ -13579,6 +13597,15 @@
                 "enum": [
                   "chat",
                   "contact_form"
+                ]
+              },
+              "topic": {
+                "type": "string",
+                "enum": [
+                  "appointment",
+                  "lab_test",
+                  "membership",
+                  "general"
                 ]
               },
               "status": {
@@ -35147,6 +35174,20 @@
             },
             "required": false,
             "name": "status",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "appointment",
+                "lab_test",
+                "membership",
+                "general"
+              ]
+            },
+            "required": false,
+            "name": "topic",
             "in": "query"
           },
           {

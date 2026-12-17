@@ -37,6 +37,7 @@ const toConversationDto = (c: SupportConversation): ConversationDto => ({
   ...(c.email && { email: c.email }),
   isPatient: Boolean(c.patientId),
   source: c.source ?? 'chat',
+  ...(c.topic && { topic: c.topic }),
   status: c.status,
   lastMessage: c.lastMessage,
   lastSender: c.lastSender,
@@ -140,6 +141,7 @@ export const supportService = {
    */
   async start(input: StartChatInput, user?: AuthUser) {
     const fromForm = input.source === 'contact_form';
+    const topic = fromForm && input.topic ? { topic: input.topic } : {};
     if (!fromForm && !(await settingsService.isChatEnabled())) {
       throw AppError.forbidden('Chat is offline right now. Please call us instead.');
     }
@@ -162,6 +164,7 @@ export const supportService = {
             phone: profile.phone,
             email: profile.email,
             source: input.source,
+            ...topic,
           })
         ).toObject();
       await addMessage(conversation, 'visitor', input.message);
@@ -183,6 +186,7 @@ export const supportService = {
         ...(input.email && { email: input.email }),
         tokenHash: hashToken(token),
         source: input.source,
+        ...topic,
       })
     ).toObject();
     await addMessage(conversation, 'visitor', input.message);
@@ -225,8 +229,12 @@ export const supportService = {
     return addMessage(conversation, side, body, author);
   },
 
-  async list({ page, limit, status, search }: ListConversationsQuery) {
-    const filter = { ...(status && { status }), ...searchFilter(search, ['name', 'phone', 'email']) };
+  async list({ page, limit, status, topic, search }: ListConversationsQuery) {
+    const filter = {
+      ...(status && { status }),
+      ...(topic && { topic }),
+      ...searchFilter(search, ['name', 'phone', 'email']),
+    };
     const [items, total] = await Promise.all([
       SupportConversationModel.find(filter)
         .sort({ unreadForSupport: -1, lastMessageAt: -1 })

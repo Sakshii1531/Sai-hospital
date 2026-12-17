@@ -12078,6 +12078,7 @@ export interface paths {
                     page?: number;
                     limit?: number;
                     status?: "open" | "closed";
+                    topic?: "appointment" | "lab_test" | "membership" | "general";
                     search?: string;
                 };
                 header?: never;
@@ -23167,6 +23168,8 @@ export interface components {
             /** @enum {string} */
             source: "chat" | "contact_form";
             /** @enum {string} */
+            topic?: "appointment" | "lab_test" | "membership" | "general";
+            /** @enum {string} */
             status: "open" | "closed";
             lastMessage: string;
             /** @enum {string} */
@@ -23191,6 +23194,8 @@ export interface components {
             message: string;
             /** @enum {string} */
             source?: "chat" | "contact_form";
+            /** @enum {string} */
+            topic?: "appointment" | "lab_test" | "membership" | "general";
         };
         StartChatResult: {
             conversation: {
@@ -23201,6 +23206,8 @@ export interface components {
                 isPatient: boolean;
                 /** @enum {string} */
                 source: "chat" | "contact_form";
+                /** @enum {string} */
+                topic?: "appointment" | "lab_test" | "membership" | "general";
                 /** @enum {string} */
                 status: "open" | "closed";
                 lastMessage: string;

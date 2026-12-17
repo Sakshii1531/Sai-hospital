@@ -27,12 +27,13 @@ describe('ContactForm', () => {
     vi.restoreAllMocks();
   });
 
-  it('checks a guest gives a name, phone and message', async () => {
+  it('checks a guest gives a name, phone, topic and message', async () => {
     const post = vi.spyOn(http, 'post');
     renderForm();
     await userEvent.click(screen.getByRole('button', { name: /send message/i }));
     expect(await screen.findByText('Enter your name')).toBeInTheDocument();
     expect(screen.getByText('Phone number is required')).toBeInTheDocument();
+    expect(screen.getByText('Choose what your enquiry is about')).toBeInTheDocument();
     expect(screen.getByText('Type your question')).toBeInTheDocument();
     expect(post).not.toHaveBeenCalled();
   });
@@ -46,6 +47,7 @@ describe('ContactForm', () => {
     renderForm();
     await userEvent.type(screen.getByLabelText('Your name'), 'Ravi Kumar');
     await userEvent.type(screen.getByLabelText('Mobile number'), '+91 98765 43210');
+    await userEvent.selectOptions(screen.getByLabelText('What is this about?'), 'Doctor appointment');
     await userEvent.type(screen.getByLabelText('Your message'), 'Please call me back');
     await userEvent.click(screen.getByRole('button', { name: /send message/i }));
 
@@ -53,11 +55,15 @@ describe('ContactForm', () => {
     expect(screen.getByText(/on \+91 98765 43210/)).toBeInTheDocument();
     expect(post).toHaveBeenCalledWith('/support/conversations', {
       source: 'contact_form',
+      topic: 'appointment',
       name: 'Ravi Kumar',
       phone: '+91 98765 43210',
       message: 'Please call me back',
     });
     // The reply can then be followed in the chat on this device.
-    expect(JSON.parse(localStorage.getItem('sai-support-chat') ?? '{}')).toEqual({ id: 'c1', token: 'secret' });
+    expect(JSON.parse(localStorage.getItem('sai-support-chat') ?? '{}')).toEqual({
+      id: 'c1',
+      token: 'secret',
+    });
   });
 });

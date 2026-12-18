@@ -1,12 +1,22 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
+import { Container } from '@/layouts/SiteLayout';
+import { useMediaQuery } from '@/hooks/use-media-query';
 import { cn } from '@/lib/cn';
 import { mediaUrl } from '@/lib/media';
 import type { Banner } from '@/types/api';
 
-import { usePublicBanners } from '../api';
+import { BANNER_PHONE, BANNER_WIDE, usePublicBanners } from '../api';
+import { BannerPicture } from './BannerPicture';
 
+/** Edge to edge at every width; its height follows. Phones 3:2, tablets and up 2:1 (see BANNER_*). */
+const FRAME = 'aspect-[3/2] w-full sm:aspect-[2/1]';
+/**
+ * On the desktop home page: slimmer, so it doesn't outweigh the hero above. Pictures still fill it,
+ * cut at the bottom: 2:1 ones by a fifth, 3:2 ones by two fifths.
+ */
+const DESKTOP_FRAME = { className: 'aspect-[5/2] w-full', ratio: 5 / 2, maxCut: 0.41 };
 const AUTOPLAY_MS = 5000;
 /** After the user swipes or taps, wait this long before auto-advancing again. */
 const RESUME_AFTER_MS = 8000;
@@ -36,18 +46,36 @@ function SlideLink({ link, label, children }: { link?: string; label: string; ch
   );
 }
 
-function Slide({ banner, index, total }: { banner: Banner; index: number; total: number }) {
+function Slide({
+  banner,
+  index,
+  total,
+  frame,
+  ratio,
+  maxCut,
+  mobile = false,
+}: {
+  banner: Banner;
+  index: number;
+  total: number;
+  /** Classes that size the frame, and its width ÷ height. */
+  frame: string;
+  ratio: number;
+  maxCut?: number;
+  /** Prefer the banner's phone picture. */
+  mobile?: boolean;
+}) {
   const label = banner.title ?? `Offer ${index + 1} of ${total}`;
   const hasCaption = Boolean(banner.title || banner.subtitle);
   return (
-    <div className="relative aspect-[2/1] overflow-hidden rounded-2xl bg-slate-200 shadow-sm ring-1 ring-slate-900/5">
+    <div className={cn('relative overflow-hidden', frame)}>
       <SlideLink link={banner.link} label={label}>
-        <img
-          src={mediaUrl(banner.imageUrl)}
+        <BannerPicture
+          src={mediaUrl((mobile && banner.mobileImageUrl) || banner.imageUrl)}
+          frameRatio={ratio}
+          maxCut={maxCut}
           alt={hasCaption ? '' : label}
           loading={index === 0 ? 'eager' : 'lazy'}
-          draggable={false}
-          className="size-full object-cover"
         />
         {hasCaption && (
           <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/75 via-slate-950/30 to-transparent px-4 pt-10 pb-3.5 text-white">
@@ -63,26 +91,32 @@ function Slide({ banner, index, total }: { banner: Banner; index: number; total:
 }
 
 /**
- * The mobile app's home-screen banner carousel (managed in Admin › Home banners). Swipe between
- * slides; it also advances on its own every few seconds, pausing while touched, while the app is
- * in the background, and for people who prefer reduced motion. Shows nothing when there are no
- * active banners.
+ * One banner at a time: swipe or use the dots. It also advances on its own every few seconds, pausing while touched or
+ * pointed at, while the page is in the background, and for people who prefer reduced motion.
  */
-export function BannerCarousel({ className }: { className?: string }) {
-  const { data: banners, isPending } = usePublicBanners();
+function Carousel({
+  banners,
+  className,
+  frameClassName,
+  children,
+}: {
+  banners: Banner[];
+  className?: string;
+  /** On the clipped box around the slides, e.g. rounded corners. */
+  frameClassName?: string;
+  children: (banner: Banner, index: number) => ReactNode;
+}) {
   const trackRef = useRef<HTMLUListElement>(null);
   const [active, setActive] = useState(0);
   const activeRef = useRef(0);
   const pausedUntil = useRef(0);
-  const count = banners?.length ?? 0;
+  const count = banners.length;
 
-  // Which slide is showing, from the scroll position (swipes and auto-advance alike).
+  // Which slide is first in view, from the scroll position (swipes and auto-advance alike).
   const onScroll = () => {
     const track = trackRef.current;
-    const first = track?.children[0] as HTMLElement | undefined;
-    if (!track || !first) return;
-    const step = first.offsetWidth + parseFloat(getComputedStyle(track).columnGap || '0');
-    const index = Math.min(count - 1, Math.max(0, Math.round(track.scrollLeft / step)));
+    if (!track || track.clientWidth === 0) return;
+    const index = Math.min(count - 1, Math.max(0, Math.round(track.scrollLeft / track.clientWidth)));
     activeRef.current = index;
     setActive(index);
   };
@@ -102,36 +136,30 @@ export function BannerCarousel({ className }: { className?: string }) {
     pausedUntil.current = Date.now() + RESUME_AFTER_MS;
   };
 
-  if (isPending) {
-    return (
-      <div className={cn('px-4', className)} aria-hidden="true">
-        <div className="aspect-[2/1] animate-pulse rounded-2xl bg-slate-200/80" />
-      </div>
-    );
-  }
-  if (!banners || count === 0) return null;
-
   return (
     <section aria-roledescription="carousel" aria-label="Offers and updates" className={className}>
-      <ul
-        ref={trackRef}
-        onScroll={onScroll}
-        onPointerDown={pause}
-        onTouchStart={pause}
-        onFocus={pause}
-        className="flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto overscroll-x-contain px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-      >
-        {banners.map((banner, index) => (
-          <li
-            key={banner.id}
-            aria-roledescription="slide"
-            aria-label={`${index + 1} of ${count}`}
-            className="w-full shrink-0 snap-center snap-always"
-          >
-            <Slide banner={banner} index={index} total={count} />
-          </li>
-        ))}
-      </ul>
+      <div className={cn('relative overflow-hidden', frameClassName)}>
+        <ul
+          ref={trackRef}
+          onScroll={onScroll}
+          onPointerDown={pause}
+          onPointerMove={pause}
+          onTouchStart={pause}
+          onFocus={pause}
+          className="flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          {banners.map((banner, index) => (
+            <li
+              key={banner.id}
+              aria-roledescription="slide"
+              aria-label={`${index + 1} of ${count}`}
+              className="w-full shrink-0 snap-start snap-always"
+            >
+              {children(banner, index)}
+            </li>
+          ))}
+        </ul>
+      </div>
       {count > 1 && (
         <div className="mt-2.5 flex justify-center gap-1.5">
           {banners.map((banner, index) => (
@@ -157,5 +185,67 @@ export function BannerCarousel({ className }: { className?: string }) {
         </div>
       )}
     </section>
+  );
+}
+
+/**
+ * The app home screen's banners (phones and tablets; managed in Admin › Home banners), one at a
+ * time, as wide as whatever it is placed in. Shows nothing when there are no active banners.
+ */
+export function BannerCarousel({ className }: { className?: string }) {
+  const { data: banners = [], isPending } = usePublicBanners();
+  // Tailwind's `sm`, where FRAME changes shape.
+  const isPhone = !useMediaQuery('(min-width: 40rem)');
+  const shape = isPhone ? BANNER_PHONE : BANNER_WIDE;
+
+  if (isPending) {
+    return (
+      <div className={className} aria-hidden="true">
+        <div className={cn('animate-pulse bg-slate-200/80', FRAME)} />
+      </div>
+    );
+  }
+  if (banners.length === 0) return null;
+  return (
+    <Carousel banners={banners} className={className}>
+      {(banner, index) => (
+        <Slide
+          banner={banner}
+          index={index}
+          total={banners.length}
+          frame={FRAME}
+          ratio={shape.width / shape.height}
+          mobile={isPhone}
+        />
+      )}
+    </Carousel>
+  );
+}
+
+/**
+ * The same banners on the desktop home page: a rounded carousel under the hero, with those whose
+ * "On desktop" switch is on. Takes no space at all when there are none (or while they load).
+ */
+export function BannerStrip() {
+  const { data } = usePublicBanners();
+  const banners = (data ?? []).filter((b) => b.showOnDesktop);
+  if (banners.length === 0) return null;
+  return (
+    <div className="bg-white pt-8 pb-6">
+      <Container>
+        <Carousel banners={banners} frameClassName="rounded-3xl">
+          {(banner, index) => (
+            <Slide
+              banner={banner}
+              index={index}
+              total={banners.length}
+              frame={DESKTOP_FRAME.className}
+              ratio={DESKTOP_FRAME.ratio}
+              maxCut={DESKTOP_FRAME.maxCut}
+            />
+          )}
+        </Carousel>
+      </Container>
+    </div>
   );
 }

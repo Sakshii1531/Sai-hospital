@@ -12,6 +12,7 @@ export const doctorsResource = createResource<
 >('/doctors');
 
 export const useDoctors = doctorsResource.useList;
+export const useDoctor = doctorsResource.useOne;
 export const useCreateDoctor = doctorsResource.useCreate;
 export const useUpdateDoctor = doctorsResource.useUpdate;
 

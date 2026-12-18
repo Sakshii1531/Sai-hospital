@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { paginationQuerySchema } from '../../core/http/pagination.js';
 import { dateOnlySchema, nameRefSchema, objectIdSchema, timeSchema } from '../../core/http/schemas.js';
 import { ForMemberSchema } from '../family/index.js';
+import { bookingSessionSchema, IntakeSchema, intakeSchema } from '../intake/index.js';
+import { membershipChoiceSchema } from '../memberships/index.js';
 import { APPOINTMENT_MODES, APPOINTMENT_STATUSES, PAYMENT_STATUSES } from './appointment.model.js';
 
 export const AppointmentSchema = z.object({
@@ -13,6 +15,8 @@ export const AppointmentSchema = z.object({
   patient: z.object({ id: z.string(), name: z.string(), email: z.string(), phone: z.string().optional() }),
   /** Who the visit is for, when it's one of the patient's family members. */
   forMember: ForMemberSchema.optional(),
+  /** The patient's details as typed on the booking form. */
+  intake: IntakeSchema.optional(),
   doctor: nameRefSchema,
   branch: nameRefSchema,
   department: nameRefSchema,
@@ -97,7 +101,17 @@ export const availabilityQuerySchema = z.object({
 });
 export type AvailabilityQuery = z.infer<typeof availabilityQuerySchema>;
 
+/** What the booking form sends with every kind of booking. */
+export const bookingFormFields = {
+  intake: intakeSchema.optional(),
+  /** The member ID to use, or "none". Left out: the patient's membership applies by itself. */
+  membership: membershipChoiceSchema.optional(),
+  /** Ties the booking to the unfinished one saved under this session (see /leads/session). */
+  leadSessionId: bookingSessionSchema.optional(),
+};
+
 export const bookAppointmentSchema = z.object({
+  ...bookingFormFields,
   doctorId: objectIdSchema,
   date: dateOnlySchema,
   time: timeSchema,
@@ -111,6 +125,7 @@ export type BookAppointmentInput = z.infer<typeof bookAppointmentSchema>;
 
 /** What a booking would cost the patient. Admins pass the patient; patients ask for themselves. */
 export const quoteQuerySchema = z.object({
+  membership: membershipChoiceSchema.optional(),
   doctorId: objectIdSchema,
   date: dateOnlySchema,
   patientId: objectIdSchema.optional(),

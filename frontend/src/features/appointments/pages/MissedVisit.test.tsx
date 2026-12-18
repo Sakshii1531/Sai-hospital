@@ -44,7 +44,11 @@ const missed = {
 const post = vi.fn();
 beforeEach(() => {
   vi.restoreAllMocks();
-  vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+  vi.stubGlobal('matchMedia', () => ({
+    matches: true,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
   vi.spyOn(http, 'getPage').mockImplementation(((url: string, config: { params: { scope?: string } }) =>
     Promise.resolve({
       items: url === '/appointments/mine' && config.params.scope === 'upcoming' ? [missed] : [],
@@ -84,8 +88,10 @@ it('shows a missed visit with how long it stays valid, and a free new time up to
     `Your booking is valid till ${dayText}, so pick a day up to then.`,
   );
   // Only the days it is still valid on.
-  const days = within(within(dialog).getByRole('listbox', { name: 'Date' })).getAllByRole('option');
-  expect(days).toHaveLength(2);
+  const days = within(within(dialog).getByRole('grid', { name: 'Date' }))
+    .getAllByRole('button')
+    .filter((day) => !(day as HTMLButtonElement).disabled);
+  expect(days.map((day) => day.dataset.date)).toEqual([today, tomorrow]);
 
   await userEvent.click(days[1]!);
   await userEvent.click(await within(dialog).findByRole('button', { name: /11:00/ }));

@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 
 import { DataTable, FilterSelect, Pagination, SearchInput, type Column } from '@/components/data';
 import { QueryState } from '@/components/feedback';
-import { Button, buttonStyles, PageHeader } from '@/components/ui';
+import { Button, buttonStyles, DatePicker, PageHeader } from '@/components/ui';
 import { getErrorMessage } from '@/lib/api-error';
 import { useBranchOptions } from '@/features/branches';
 import { orUndefined, useListParams } from '@/hooks/use-list-params';
@@ -146,7 +146,7 @@ export function HomeCollectionsAdminPage() {
         title="Home sample collection"
         description={summary.data ? `${summary.data.today} collection${summary.data.today === 1 ? '' : 's'} today` : undefined}
         actions={
-          <div className="flex flex-wrap gap-2">
+          <div className="filter-bar flex flex-wrap gap-2">
             <Link to="/admin/home-collections/technicians" className={buttonStyles({ variant: 'secondary' })}>
               <UserCog className="size-4" aria-hidden="true" />
               Technicians
@@ -239,7 +239,7 @@ export function HomeCollectionsAdminPage() {
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="filter-bar flex flex-wrap items-center gap-2">
         <SearchInput value={get('search')} onChange={(search) => set({ search })} placeholder="Booking no., name or phone" maxLength={60} />
         <FilterSelect label="All statuses" value={get('status')} onChange={(status) => set({ status })} options={BOOKING_STATUS_OPTIONS} />
         <FilterSelect
@@ -249,19 +249,13 @@ export function HomeCollectionsAdminPage() {
           options={PAYMENT_STATUS_OPTIONS}
         />
         <FilterSelect label="All branches" value={get('branchId')} onChange={(branchId) => set({ branchId })} options={branches} />
-        <input
-          type="date"
-          aria-label="Visit date"
-          className="h-9 rounded-md border border-slate-300 bg-white px-2.5 text-sm text-slate-700 shadow-xs focus:border-brand-500 focus:ring-2 focus:ring-brand-100 focus:outline-none"
-          value={get('date')}
-          onChange={(e) => set({ date: e.target.value })}
-        />
+        <DatePicker label="Visit date" value={get('date')} onChange={(date) => set({ date })} clearable />
       </div>
 
       <QueryState query={query} isEmpty={(d) => d.items.length === 0}>
         {({ items, meta }) => (
           <>
-            <DataTable columns={columns} rows={items} rowKey={(b) => b.id} minWidth={1100} dimmed={query.isPlaceholderData} />
+            <DataTable columns={columns} rows={items} phoneColumns={['Patient', 'Status']} rowKey={(b) => b.id} minWidth={1100} dimmed={query.isPlaceholderData} />
             {meta.totalPages > 1 && <Pagination meta={meta} onPageChange={(p) => set({ page: p })} noun="bookings" />}
           </>
         )}

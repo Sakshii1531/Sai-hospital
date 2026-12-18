@@ -8,7 +8,7 @@ import { addDays, hospitalToday } from '@/lib/hospital-date';
 import { renderWithProviders } from '@/test/render';
 import type { Appointment, Visit } from '@/types/api';
 
-import { bookableDate, bookingDays } from './booking-window';
+import { bookableDate, lastBookingDay } from './booking-window';
 import { FinishVisitDialog } from './components/FinishVisitDialog';
 import { followUpPath } from './follow-up';
 import { VisitPage } from './pages/VisitPage';
@@ -164,8 +164,8 @@ it('takes a follow-up date from its link, and offers days up to it', () => {
   const today = '2026-12-14';
   expect(bookableDate('2027-01-13', today)).toBe('2027-01-13');
   for (const bad of [null, '2026-12-01', '2027-06-01', 'soon']) expect(bookableDate(bad, today)).toBe(today);
-  expect(bookingDays(today, today)).toHaveLength(14);
-  expect(bookingDays('2027-01-13', today).at(-1)).toBe('2027-01-16');
+  expect(lastBookingDay(today, today)).toBe('2026-12-27');
+  expect(lastBookingDay('2027-01-13', today)).toBe('2027-01-16');
   // A follow-up day that has passed: from today
   expect(followUpPath({ ...appointment, followUpDate: '2026-12-01' }, today)).not.toContain('date=');
 });

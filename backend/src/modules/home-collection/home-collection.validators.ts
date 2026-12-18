@@ -13,6 +13,9 @@ import {
   titleSchema,
 } from '../../core/http/schemas.js';
 import { ForMemberSchema } from '../family/index.js';
+import { ageSchema, IntakeSchema } from '../intake/index.js';
+import { membershipChoiceSchema } from '../memberships/index.js';
+import { bookingFormFields } from '../appointments/index.js';
 import {
   BOOKING_PAYMENT_STATUSES,
   BOOKING_STATUSES,
@@ -156,6 +159,7 @@ export const quoteSchema = z.object({
   testIds: testIdsSchema,
   pincode: pincodeSchema,
   familyMemberId: objectIdSchema.optional(),
+  membership: membershipChoiceSchema.optional(),
 });
 export type QuoteInput = z.infer<typeof quoteSchema>;
 
@@ -197,15 +201,23 @@ export type QuoteDto = z.infer<typeof QuoteSchema>;
 
 // ─── Bookings ─────────────────────────────────────────────────────────────────
 
-const patientDetailsSchema = z.object({
-  name: personNameSchema,
-  phone: phoneSchema,
-  gender: z.enum(['male', 'female', 'other']),
-  dateOfBirth: birthDateSchema,
-});
+const patientDetailsSchema = z
+  .object({
+    name: personNameSchema,
+    phone: phoneSchema,
+    gender: z.enum(['male', 'female', 'other']),
+    dateOfBirth: birthDateSchema.optional(),
+    /** Enough without a date of birth, which wins when both are given. */
+    age: ageSchema.optional(),
+  })
+  .refine((v) => v.dateOfBirth !== undefined || v.age !== undefined, {
+    path: ['age'],
+    message: 'Enter the age or the date of birth',
+  });
 
 export const createBookingSchema = z
   .object({
+    ...bookingFormFields,
     /** A fresh random id per booking attempt (e.g. crypto.randomUUID()). */
     idempotencyKey: z
       .string()
@@ -299,9 +311,11 @@ export const BookingSchema = z.object({
       name: z.string(),
       phone: z.string().optional(),
       gender: z.enum(['male', 'female', 'other']),
-      dateOfBirth: z.string(),
+      dateOfBirth: z.string().optional(),
       age: z.number().int(),
     }),
+  /** The patient's details as typed on the booking form. */
+  intake: IntakeSchema.optional(),
   /** Hidden from laboratory staff. */
   address: AddressFieldsSchema.optional(),
   area: z.string(),

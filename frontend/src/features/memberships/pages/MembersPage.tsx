@@ -243,15 +243,13 @@ export function MembersPage() {
         }
       />
       {redeem.isError && <Alert tone="error">{getErrorMessage(redeem.error)}</Alert>}
-      <div className="flex flex-wrap gap-2">
-        <div className="w-full sm:w-64">
-          <SearchInput
-            value={get('memberNo')}
-            onChange={(value) => set({ memberNo: value.trim() })}
-            placeholder="Member ID, e.g. MEM-7K2P-9XQ4"
-            maxLength={40}
-          />
-        </div>
+      <div className="filter-bar flex flex-wrap gap-2">
+        <SearchInput
+          value={get('memberNo')}
+          onChange={(value) => set({ memberNo: value.trim() })}
+          placeholder="Member ID, e.g. MEM-7K2P-9XQ4"
+          maxLength={40}
+        />
         <FilterSelect
           label="Active"
           value={get('status') === 'active' ? '' : get('status')}
@@ -277,6 +275,7 @@ export function MembersPage() {
           <DataTable
             columns={columns}
             rows={items}
+            phoneColumns={['Patient', 'Plan']}
             rowKey={(m) => m.id}
             minWidth={1100}
             dimmed={query.isPlaceholderData}

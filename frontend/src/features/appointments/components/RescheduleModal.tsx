@@ -8,7 +8,7 @@ import { hospitalToday } from '@/lib/hospital-date';
 import type { Appointment } from '@/types/api';
 
 import { useRescheduleAppointment } from '../api';
-import { DateStrip, SlotGrid } from './SlotPicker';
+import { DayCalendar, SlotGrid } from './SlotPicker';
 
 const when = (date: string, time: string) =>
   `${formatDate(date, { weekday: 'short', day: 'numeric', month: 'short' })}, ${formatTimeOfDay(time)}`;
@@ -98,7 +98,7 @@ function RescheduleForm({
 
       <div className="space-y-2">
         <p className="text-sm font-medium text-slate-700">New date</p>
-        <DateStrip
+        <DayCalendar
           value={date}
           until={asStaff ? undefined : lastDay}
           onChange={(d) => {

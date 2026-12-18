@@ -38,7 +38,7 @@ export function BlogsAdminPage() {
       header: 'Article',
       cell: (b) => (
         <div className="flex items-center gap-4">
-          <BlogCover blog={b} className="aspect-video w-32 shrink-0 rounded-lg ring-1 ring-slate-200" />
+          <BlogCover blog={b} className="aspect-video w-20 lg:w-32 shrink-0 rounded-lg ring-1 ring-slate-200" />
           <div className="max-w-md min-w-0">
             <Link to={`/admin/blogs/${b.id}`} className="line-clamp-2 font-medium text-slate-900 hover:text-brand-700">
               {b.title}
@@ -110,7 +110,7 @@ export function BlogsAdminPage() {
           </Link>
         }
       />
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="filter-bar flex flex-wrap items-center gap-2">
         <SearchInput value={search} onChange={(v) => set({ search: v })} placeholder="Search title, category or author" />
         <FilterSelect
           label="Status"
@@ -139,7 +139,7 @@ export function BlogsAdminPage() {
             <DataTable
               columns={columns}
               rows={items}
-              rowKey={(b) => b.id}
+              phoneColumns={['Article']} rowKey={(b) => b.id}
               minWidth={820}
               dimmed={query.isPlaceholderData}
             />

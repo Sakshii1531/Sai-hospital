@@ -12,13 +12,21 @@ export const bannersResource = createResource<
   QueryOf<'/banners'>
 >('/banners');
 
-/** Largest image the server accepts (the admin uploads a cropped 1200×600 picture, well below it). */
+/** Largest image the server accepts (the admin uploads cropped pictures, well below it). */
 export const BANNER_IMAGE_MAX_MB = 5;
 /** Largest original the admin may pick; it is cropped in the browser before upload. */
 export const BANNER_SOURCE_MAX_MB = 20;
 export const BANNER_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
-/** Every banner is this shape (width ÷ height), so slides line up in the carousel. */
-export const BANNER_OUTPUT = { width: 1200, height: 600 };
+export interface BannerShape {
+  width: number;
+  height: number;
+}
+/**
+ * The carousel's two frames, and the size pictures are saved at: 2:1 on tablets and wider, the
+ * taller 3:2 on phones. All slides share a frame, so they line up.
+ */
+export const BANNER_WIDE: BannerShape = { width: 1400, height: 700 };
+export const BANNER_PHONE: BannerShape = { width: 1200, height: 800 };
 
 /** Admin list: every banner, hidden ones included, in display order. */
 export const useBanners = bannersResource.useList;
@@ -30,15 +38,20 @@ export interface BannerFields {
   title?: string;
   subtitle?: string;
   link?: string;
+  /** Also on the desktop website's home page. */
+  showOnDesktop?: boolean;
 }
 
-/** Adds a banner: the image file plus its caption and link, in one multipart request. */
+/** Adds a banner: the image file, an optional one for phones, and its caption and link, in one multipart request. */
 export function useCreateBanner() {
   return useMutation({
-    mutationFn: ({ image, ...fields }: BannerFields & { image: File }) => {
+    mutationFn: ({ image, mobileImage, ...fields }: BannerFields & { image: File; mobileImage?: File }) => {
       const form = new FormData();
       form.append('image', image);
-      for (const [key, value] of Object.entries(fields)) if (value) form.append(key, value);
+      if (mobileImage) form.append('mobileImage', mobileImage);
+      for (const [key, value] of Object.entries(fields)) {
+        if (value !== undefined && value !== '') form.append(key, String(value));
+      }
       return http.post<Banner>('/banners', form);
     },
     onSuccess: refreshBanners,
@@ -56,6 +69,20 @@ export function useSetBannerImage() {
       const form = new FormData();
       form.append('image', image);
       return http.put<Banner>(`/banners/${id}/image`, form);
+    },
+    onSuccess: refreshBanners,
+  });
+}
+
+/** Sets the picture phones show, or removes it (null) so they show the main one. */
+export function useSetBannerMobileImage() {
+  return useMutation({
+    mutationFn: ({ id, image }: { id: string; image: File | null }) => {
+      const url = `/banners/${id}/mobile-image`;
+      if (!image) return http.delete<Banner>(url);
+      const form = new FormData();
+      form.append('image', image);
+      return http.put<Banner>(url, form);
     },
     onSuccess: refreshBanners,
   });

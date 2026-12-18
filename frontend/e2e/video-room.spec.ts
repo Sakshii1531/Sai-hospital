@@ -2,12 +2,17 @@ import { expect, test, type Page } from '@playwright/test';
 import {
   STAFF,
   asAdmin,
+  fillPatientDetails,
   hospitalTime,
+  nextStep,
+  payWithoutMembership,
   pickFreeTime,
   signInAdmin,
   seeded,
   signUpPatient,
   uniqueName,
+  hospitalDate,
+  pickDay,
 } from './support';
 
 // A fake camera and microphone, already allowed, for both sides of the call.
@@ -54,12 +59,14 @@ test('patient and doctor meet in the video room', async ({ page, browser }) => {
   const patient = uniqueName('Kavya');
   await signUpPatient(page, patient);
   await page.goto('/video-consult/book');
+  await fillPatientDetails(page, { illness: 'Cough for a week' });
   await page.getByRole('button', { name: new RegExp(`^${DOCTOR.name}`) }).click();
-  await page.getByRole('listbox', { name: 'Date' }).getByRole('option').first().click();
+  await nextStep(page);
+  await pickDay(page.getByRole('main'), hospitalDate());
   await pickFreeTime(page);
-  await page.getByRole('textbox', { name: 'Symptoms' }).fill('Cough for a week');
-  await page.getByRole('button', { name: 'Continue' }).click();
-  await page.getByRole('button', { name: 'Pay ₹500 and confirm' }).click();
+  await nextStep(page);
+  await payWithoutMembership(page);
+  await page.getByRole('button', { name: 'Pay ₹500 now' }).click();
   await page.getByRole('button', { name: 'Pay ₹500', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Payment successful' })).toBeVisible();
   await page.getByRole('link', { name: 'View video consultations' }).click();

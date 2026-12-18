@@ -111,6 +111,10 @@ export const listDiagnosticTestsQuerySchema = paginationQuerySchema.extend({
   isActive: isActiveQuerySchema,
   /** Only tests that can (true) or cannot (false) be collected at home. */
   homeCollection: z.stringbool().optional(),
+  /** Only tests that need fasting (true), or that don't (false). */
+  fasting: z.stringbool().optional(),
+  /** Missing: by category and name. `fastest`: the soonest report first. */
+  sort: z.enum(['price_asc', 'price_desc', 'fastest']).optional(),
   /** test: single tests only. package: packages only. Missing: both. */
   kind: z.enum(['test', 'package']).optional(),
   /** Only those picked for the website's home page (true), or the others (false). */

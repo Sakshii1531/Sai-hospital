@@ -15,7 +15,7 @@ export {
 } from './api';
 export { BookingStep, DoctorOptions, SpecialityStep } from './components/BookingParts';
 export { SpecialitySelect } from './components/SpecialitySelect';
-export { DateStrip, SlotGrid } from './components/SlotPicker';
+export { DayCalendar, SlotGrid, SlotTiles } from './components/SlotPicker';
 export { AppointmentActionButton } from './components/AppointmentActionButton';
 export { AppointmentCard } from './components/AppointmentCard';
 export { PrescriptionModal } from './components/PrescriptionModal';
@@ -25,7 +25,7 @@ export { LiveQueue, LiveQueueLine } from './components/LiveQueue';
 export { FollowUpCard } from './components/FollowUpCard';
 export { bookableDate } from './booking-window';
 export { feeReason } from './fee-reason';
-export { useBookingPrice } from './booking-price';
+export { priceNote, useAppointmentQuote, useBookingPrice } from './booking-price';
 export { isLiveToday } from './queue';
 export { HomeVisitTag, TokenTag, VideoTag } from './components/VideoTag';
 export { FinishVisitDialog } from './components/FinishVisitDialog';

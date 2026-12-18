@@ -130,7 +130,7 @@ export function BranchForm({ branch, onDone }: { branch?: Branch; onDone: () => 
         error={errors.timings?.message}
         {...register('timings')}
       />
-      <fieldset className="space-y-3 rounded-lg border border-slate-200 p-4">
+      <fieldset className="min-w-0 space-y-3 rounded-lg border border-slate-200 p-4">
         <legend className="px-1 text-sm font-medium text-slate-700">Location</legend>
         <p className="text-sm text-slate-500">
           Patients are sent to the branch nearest to them. In Google Maps, right-click the hospital and click
@@ -157,7 +157,14 @@ export function BranchForm({ branch, onDone }: { branch?: Branch; onDone: () => 
             {...register('longitude')}
           />
         </div>
-        <Button type="button" variant="secondary" size="sm" isLoading={locating} onClick={fillCurrent}>
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          isLoading={locating}
+          onClick={fillCurrent}
+          className="max-sm:h-auto max-sm:py-1.5 max-sm:text-left max-sm:whitespace-normal"
+        >
           <LocateFixed className="size-4" aria-hidden="true" />
           I&apos;m at this branch now, use my location
         </Button>

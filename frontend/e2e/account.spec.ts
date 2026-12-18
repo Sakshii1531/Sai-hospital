@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { signInAdmin, signUpPatient, uniqueName } from './support';
+import { signInAdmin, signUpPatient, uniqueName, pickBirthDate } from './support';
 
 test('a patient adds a family member', async ({ page }) => {
   await signUpPatient(page, 'Sunita Pawar');
@@ -10,9 +10,7 @@ test('a patient adds a family member', async ({ page }) => {
   await form.getByRole('textbox', { name: 'Full name' }).fill('Aarav Pawar');
   await form.getByRole('combobox', { name: 'Relation' }).selectOption({ label: 'Child' });
   await form.getByRole('combobox', { name: 'Gender (optional)' }).selectOption('male');
-  await form.getByRole('combobox', { name: 'Day' }).selectOption('12');
-  await form.getByRole('combobox', { name: 'Month' }).selectOption({ label: 'Mar' });
-  await form.getByRole('combobox', { name: 'Year' }).selectOption('2016');
+  await pickBirthDate(form, '2016-03-12');
   await form.getByRole('button', { name: 'Add family member' }).click();
   await expect(form).toBeHidden();
   await expect(page.getByText('No family members yet')).toHaveCount(0);
@@ -23,6 +21,9 @@ test('a patient adds a family member', async ({ page }) => {
   const who = page.getByRole('group', { name: 'Who is this visit for?' });
   await who.getByRole('button', { name: 'Aarav Child' }).click();
   await expect(who.getByRole('button', { name: 'Aarav Child' })).toHaveAttribute('aria-pressed', 'true');
+  // Their details are filled in, the age from the date of birth.
+  await expect(page.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue('Aarav Pawar');
+  await expect(page.getByRole('textbox', { name: 'Age' })).toHaveValue(/^1\d$/);
 });
 
 test('a patient buys a membership', async ({ page }) => {

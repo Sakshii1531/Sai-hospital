@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createApp } from '../../src/app.js';
 import { hashPassword } from '../../src/modules/auth/password.js';
+import { BannerModel } from '../../src/modules/banners/banner.model.js';
 import { UserModel } from '../../src/modules/users/user.model.js';
 import { signIn } from '../helpers/auth.js';
 import { useTestDatabase } from '../helpers/db.js';
@@ -103,6 +104,64 @@ describe('home banners', () => {
     await request(app).delete(`/api/v1/banners/${banner.id}`).set(as(admin)).expect(204);
     expect(existsSync(storedFile(replaced.body.data.imageUrl))).toBe(false);
     await request(app).delete(`/api/v1/banners/${banner.id}`).set(as(admin)).expect(404);
+  });
+
+  it('can have a separate phone picture, added, replaced and removed on its own', async () => {
+    const banner = (
+      await request(app)
+        .post('/api/v1/banners')
+        .set(as(admin))
+        .attach('image', png, 'wide.png')
+        .attach('mobileImage', jpg, 'phone.jpg')
+        .expect(201)
+    ).body.data;
+    expect(banner.imageUrl).toMatch(/\.png$/);
+    expect(banner.mobileImageUrl).toMatch(/\.jpg$/);
+    const url = `/api/v1/banners/${banner.id}/mobile-image`;
+
+    // A phone picture that is not an image is refused
+    await request(app)
+      .post('/api/v1/banners')
+      .set(as(admin))
+      .attach('image', png, 'wide.png')
+      .attach('mobileImage', Buffer.from('%PDF-1.4'), 'phone.jpg')
+      .expect(400);
+    await request(app).put(url).set(as(patient)).attach('image', png, 'p.png').expect(403);
+
+    const replaced = (await request(app).put(url).set(as(admin)).attach('image', png, 'p.png').expect(200)).body.data;
+    expect(replaced.imageUrl).toBe(banner.imageUrl);
+    expect(replaced.mobileImageUrl).toMatch(/\.png$/);
+    expect(existsSync(storedFile(banner.mobileImageUrl))).toBe(false);
+
+    await request(app).delete(url).set(as(patient)).expect(403);
+    const removed = (await request(app).delete(url).set(as(admin)).expect(200)).body.data;
+    expect(removed.mobileImageUrl).toBeUndefined();
+    expect(existsSync(storedFile(replaced.mobileImageUrl))).toBe(false);
+    expect(existsSync(storedFile(banner.imageUrl))).toBe(true);
+
+    // Deleting the banner deletes both pictures
+    const again = (await request(app).put(url).set(as(admin)).attach('image', jpg, 'p.jpg').expect(200)).body.data;
+    await request(app).delete(`/api/v1/banners/${banner.id}`).set(as(admin)).expect(204);
+    expect(existsSync(storedFile(again.mobileImageUrl))).toBe(false);
+    expect(existsSync(storedFile(banner.imageUrl))).toBe(false);
+  });
+
+  it('are shown on the desktop website unless switched off', async () => {
+    const on = (await add().expect(201)).body.data;
+    expect(on.showOnDesktop).toBe(true);
+    const off = (await add({ showOnDesktop: 'false' }).expect(201)).body.data;
+    expect(off.showOnDesktop).toBe(false);
+    const res = await request(app)
+      .patch(`/api/v1/banners/${off.id}`)
+      .set(as(admin))
+      .send({ showOnDesktop: true })
+      .expect(200);
+    expect(res.body.data).toMatchObject({ showOnDesktop: true, isActive: true });
+
+    // Banners saved before the switch existed count as on
+    await BannerModel.collection.updateMany({}, { $unset: { showOnDesktop: '' } });
+    const list = (await request(app).get('/api/v1/banners').expect(200)).body.data as { showOnDesktop: boolean }[];
+    expect(list.map((b) => b.showOnDesktop)).toEqual([true, true]);
   });
 
   it('are reordered by admins with the full list', async () => {

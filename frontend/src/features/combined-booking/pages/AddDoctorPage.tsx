@@ -3,8 +3,8 @@ import { useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
 
 import { QueryState } from '@/components/feedback';
-import { Alert, Button, buttonStyles, PageHeader, StickyActionBar } from '@/components/ui';
-import { DateStrip, SlotGrid, useBookingPrice } from '@/features/appointments';
+import { Alert, Button, buttonStyles, DateAndTimes, PageHeader, StickyActionBar } from '@/components/ui';
+import { DayCalendar, SlotGrid, useBookingPrice } from '@/features/appointments';
 import { useLabOrder } from '@/features/lab-orders';
 import { getErrorMessage } from '@/lib/api-error';
 import { cn } from '@/lib/cn';
@@ -39,7 +39,9 @@ export function AddDoctorPage() {
           <Navigate to={bookingPath(o.combinedBookingId)} replace />
         ) : o.status !== 'ordered' && o.status !== 'pending_payment' ? (
           <div className="mx-auto max-w-lg space-y-3">
-            <Alert tone="info">This lab order is no longer open, so a doctor visit can&apos;t be added to it.</Alert>
+            <Alert tone="info">
+              This lab order is no longer open, so a doctor visit can&apos;t be added to it.
+            </Alert>
             <Link to="/book-appointment" className={cn(buttonStyles({ variant: 'secondary' }), 'w-full')}>
               Book a doctor on its own
             </Link>
@@ -85,8 +87,8 @@ function AddDoctor({ order: o }: { order: LabOrder }) {
         {o.items.length} lab test{o.items.length === 1 ? '' : 's'} · {o.branch.name}
       </p>
       <p>
-        {formatDate(o.date, { weekday: 'short', day: 'numeric', month: 'short' })} · {formatCurrency(o.total)} ·{' '}
-        {o.orderNo}
+        {formatDate(o.date, { weekday: 'short', day: 'numeric', month: 'short' })} · {formatCurrency(o.total)}{' '}
+        · {o.orderNo}
         {forWhom}
       </p>
     </>
@@ -112,7 +114,11 @@ function AddDoctor({ order: o }: { order: LabOrder }) {
           hint="See a doctor about your tests or anything else, and pay for both together."
           yesLabel="Yes, book a doctor"
           noLabel={
-            o.status === 'pending_payment' ? 'No, continue to payment' : tests.due ? 'No, go to my bill' : 'No, I’m done'
+            o.status === 'pending_payment'
+              ? 'No, continue to payment'
+              : tests.due
+                ? 'No, go to my bill'
+                : 'No, I’m done'
           }
           onYes={() => setStep('pick')}
           onNo={() => bill.go([tests])}
@@ -126,7 +132,10 @@ function AddDoctor({ order: o }: { order: LabOrder }) {
   const busy = book.isPending || bill.isPending;
   return (
     <div className="space-y-4 pb-28 lg:pb-0">
-      <PageHeader title="Book a doctor" description={`Doctors at ${o.branch.name}, where your tests are${forWhom}. Narrow them down by speciality.`} />
+      <PageHeader
+        title="Book a doctor"
+        description={`Doctors at ${o.branch.name}, where your tests are${forWhom}. Narrow them down by speciality.`}
+      />
 
       <DoctorPicker
         branch={o.branch}
@@ -143,15 +152,19 @@ function AddDoctor({ order: o }: { order: LabOrder }) {
             <CalendarCheck className="size-[18px] text-brand-600" aria-hidden="true" />
             Date &amp; time with {doctor.name}
           </h2>
-          <DateStrip
-            value={date}
-            onChange={(d) => {
-              setDate(d);
-              setTime('');
-            }}
-          />
-          {price?.hint && <p className="text-sm text-amber-800">{price.hint}</p>}
-          <SlotGrid doctorId={doctor.id} date={date} value={time} onChange={setTime} />
+          <DateAndTimes>
+            <DayCalendar
+              value={date}
+              onChange={(d) => {
+                setDate(d);
+                setTime('');
+              }}
+            />
+            <div className="space-y-3">
+              {price?.hint && <p className="text-sm text-amber-800">{price.hint}</p>}
+              <SlotGrid doctorId={doctor.id} date={date} value={time} onChange={setTime} />
+            </div>
+          </DateAndTimes>
         </section>
       )}
 

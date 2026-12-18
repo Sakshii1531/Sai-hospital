@@ -17,8 +17,14 @@ import {
 } from '../../core/time/hospital-time.js';
 import { doctorService } from '../doctors/index.js';
 import { familyService, toForMemberDto } from '../family/index.js';
-import { hasBenefit, membershipService, registerMembershipUsage } from '../memberships/index.js';
-import { paymentService, prepayHoldUntil, registerPayable } from '../payments/index.js';
+import type { Intake } from '../intake/index.js';
+import {
+  hasBenefit,
+  membershipService,
+  registerMembershipUsage,
+  type MembershipChoice,
+} from '../memberships/index.js';
+import { paymentService, prepayHoldUntil, registerPayable, retryHoldUntil } from '../payments/index.js';
 import { settingsService } from '../settings/index.js';
 import { userService } from '../users/index.js';
 import {
@@ -215,6 +221,7 @@ export function toAppointmentDto(a: Appointment, validityDays?: number): Appoint
           }
         : { id: patient.toString(), name: '', email: '' },
     ...(a.forPerson && { forMember: toForMemberDto(a.forPerson) }),
+    ...(a.intake && { intake: a.intake }),
     doctor: toRef(a.doctorId as Ref),
     branch: toRef(a.branchId as Ref),
     department: toRef(a.departmentId as Ref),
@@ -524,6 +531,8 @@ async function createVisit({
   startsAt,
   holdsSlot = true,
   notes,
+  intake,
+  membershipChoice,
   bookedBy,
   grouped,
   prepay = false,
@@ -536,6 +545,8 @@ async function createVisit({
   startsAt: Date;
   holdsSlot?: boolean;
   notes?: string;
+  intake?: Intake;
+  membershipChoice?: MembershipChoice;
   bookedBy: 'patient' | 'admin';
   grouped?: Grouped;
   prepay?: boolean;
@@ -543,8 +554,10 @@ async function createVisit({
   announce?: boolean;
 }) {
   const forPerson = familyMemberId ? await familyService.forPerson(patientId, familyMemberId) : undefined;
-  // Membership benefits belong to the account holder: family members' visits are full price.
-  const membership = forPerson ? null : await membershipService.activeFor(patientId);
+  const membership = await membershipService.forBooking(patientId, {
+    forFamily: Boolean(forPerson),
+    choice: membershipChoice,
+  });
   const followUp = await findFollowUp({ patientId, doctorId: doctor.id, familyMemberId });
   if (prepay && doctor.consultationFee > 0) paymentService.assertOnlinePayments();
   const price = await takePrice(doctor.consultationFee, date, { membership, followUp });
@@ -554,6 +567,7 @@ async function createVisit({
       ...grouped,
       patientId: patientId as unknown as Types.ObjectId,
       ...(forPerson && { forPerson }),
+      ...(intake && { intake }),
       doctorId: doctor.id as unknown as Types.ObjectId,
       branchId: doctor.branch.id as unknown as Types.ObjectId,
       departmentId: doctor.department.id as unknown as Types.ObjectId,
@@ -630,6 +644,7 @@ registerPayable('appointment', {
       ...((video || pending) && { onlineOnly: true }),
       ...(pending && !holdOver && a.holdExpiresAt && { holdUntil: a.holdExpiresAt }),
       ...(video && { video: true }),
+      ...(a.status === 'cancelled' && { cancelled: true }),
       ...(reason && { notPayableReason: reason }),
     };
   },
@@ -644,6 +659,7 @@ registerPayable('appointment', {
   },
   markRefunded: (id) => appointmentRepository.markRefunded(id),
   async markFailed(id) {
+    await appointmentRepository.shortenHold(id, retryHoldUntil());
     const a = await appointmentRepository.findById(id);
     if (a?.mode === 'video' && a.paymentStatus === 'unpaid')
       for (const listener of videoPaymentFailedListeners) await listener(id);
@@ -695,12 +711,15 @@ export const appointmentService = {
   },
 
   /** What a booking would cost, before it is made (the same rules as booking). */
-  async quote({ doctorId, date, patientId, familyMemberId }: QuoteQuery, actor: AuthUser): Promise<QuoteDto> {
+  async quote(
+    { doctorId, date, patientId, familyMemberId, membership: choice }: QuoteQuery,
+    actor: AuthUser,
+  ): Promise<QuoteDto> {
     const forId = actor.role === 'admin' ? patientId : actor.id;
     if (!forId) throw AppError.badRequest('Choose the patient');
     const doctor = await doctorService.getBookable(doctorId);
     const [membership, followUp] = await Promise.all([
-      familyMemberId ? null : membershipService.activeFor(forId),
+      membershipService.forBooking(forId, { forFamily: Boolean(familyMemberId), choice }),
       findFollowUp({ patientId: forId, doctorId, familyMemberId }),
     ]);
     const applies = followUp && date <= followUp.validUntil ? followUp : null;
@@ -752,6 +771,8 @@ export const appointmentService = {
       date: input.date,
       startsAt,
       notes: input.notes,
+      intake: input.intake,
+      membershipChoice: input.membership,
       bookedBy: isAdmin ? 'admin' : 'patient',
       grouped,
       // Booked in the app: confirmed by the online payment (or at once when there is nothing to pay).
@@ -1338,6 +1359,8 @@ export const appointmentService = {
       time: string;
       familyMemberId?: string;
       notes?: string;
+      intake?: Intake;
+      membership?: MembershipChoice;
     },
     { holdMinutes, noticeMinutes = 0 }: { holdMinutes: number; noticeMinutes?: number },
     now = new Date(),
@@ -1357,7 +1380,10 @@ export const appointmentService = {
     const forPerson = input.familyMemberId
       ? await familyService.forPerson(input.patientId, input.familyMemberId)
       : undefined;
-    const membership = forPerson ? null : await membershipService.activeFor(input.patientId);
+    const membership = await membershipService.forBooking(input.patientId, {
+      forFamily: Boolean(forPerson),
+      choice: input.membership,
+    });
     const followUp = await findFollowUp({
       patientId: input.patientId,
       doctorId: doctor.id,
@@ -1372,6 +1398,7 @@ export const appointmentService = {
         doctorId: doctor.id as unknown as Types.ObjectId,
         branchId: doctor.branch.id as unknown as Types.ObjectId,
         departmentId: doctor.department.id as unknown as Types.ObjectId,
+        ...(input.intake && { intake: input.intake }),
         mode: 'video',
         date: input.date,
         startsAt,
@@ -1424,6 +1451,9 @@ export const appointmentService = {
   async expireHold(id: string, now = new Date()) {
     return (await appointmentRepository.releaseExpiredHolds({ _id: id }, now)) > 0;
   },
+
+  /** A refused payment: lets the held time go sooner, leaving a moment to try again. */
+  shortenHold: (id: string, until: Date) => appointmentRepository.shortenHold(id, until),
 
   /** Moves a video booking through its lifecycle, only from the given statuses. Null if it moved meanwhile. */
   transitionVideo(
@@ -1664,6 +1694,9 @@ export const appointmentService = {
     if (!updated) throw AppError.conflict('This home visit was changed meanwhile, please try again');
     return updated;
   },
+
+  /** Account deleted: the details typed on the booking form go, the visit record stays. */
+  forgetIntake: (patientId: string) => appointmentRepository.forgetIntake(patientId),
 
   /** A patient's visits still to happen (for account deletion). */
   openForPatient: (patientId: string) => appointmentRepository.openForPatient(patientId, hospitalToday()),

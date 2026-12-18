@@ -28,6 +28,7 @@ import { buttonStyles } from '@/components/ui';
 import { useMyAppointments } from '@/features/appointments';
 import { NoticeStrip, OffersSection } from '@/features/announcements';
 import { useAuth } from '@/features/auth';
+import { BannerStrip } from '@/features/banners';
 import { LatestBlogs } from '@/features/blogs';
 import { useBranchSelection, useBranches, useSelectedBranch } from '@/features/branches';
 import { useDepartments } from '@/features/departments';
@@ -115,7 +116,8 @@ function Hero() {
   ];
 
   return (
-    <section className="bg-white pt-3 pb-2 sm:pt-5 sm:pb-4">
+    // Raised, so the section below doesn't cut off the banner's shadow.
+    <section className="relative z-[1] bg-white pt-3 pb-2 sm:pt-5 sm:pb-4">
       <Container>
         {/* Doctor search, centered pill bar below the navbar. */}
         <form
@@ -957,6 +959,8 @@ export function HomePage() {
       <NoticeStrip branchId={branchId} />
       <WelcomeStrip />
       <Hero />
+      {/* Admin › Home banners, those switched on for desktop; nothing at all when there are none. */}
+      <BannerStrip />
       <OffersSection branchId={branchId} />
       <FeaturedDoctors />
       <CallToAction />

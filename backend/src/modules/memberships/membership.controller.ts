@@ -6,6 +6,7 @@ import { currentUser } from '../../core/middleware/authenticate.js';
 import { membershipService } from './membership.service.js';
 import type {
   CancelMembershipInput,
+  CheckMembershipInput,
   ListMembershipsQuery,
   MemberNoParams,
   PurchaseMembershipInput,
@@ -37,6 +38,10 @@ export const membershipController = {
   async verify(req: Request, res: Response) {
     const { memberNo } = req.params as unknown as MemberNoParams;
     sendSuccess(res, await membershipService.verify(memberNo));
+  },
+  async check(req: Request, res: Response) {
+    const { memberNo, forFamily } = req.body as CheckMembershipInput;
+    sendSuccess(res, await membershipService.check(memberNo, currentUser(req).id, { forFamily }));
   },
   async details(req: Request, res: Response) {
     const { id } = req.params as IdParams;

@@ -11,7 +11,9 @@ import {
 } from '../../core/openapi/registry.js';
 import {
   cancelMembershipSchema,
+  checkMembershipSchema,
   listMembershipsQuerySchema,
+  MembershipCheckSchema,
   MembershipDetailsSchema,
   MembershipSchema,
   memberNoParamsSchema,
@@ -59,6 +61,18 @@ export function registerMembershipsDocs() {
     responses: {
       200: successResponse(registry.register('MemberVerification', MemberVerificationSchema)),
       404: errorResponses[404],
+      422: errorResponses[422],
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/memberships/check',
+    tags,
+    summary: 'Whether the signed-in patient can use a member ID for a booking, and if not, why',
+    security,
+    request: { body: json(registry.register('CheckMembershipRequest', checkMembershipSchema)) },
+    responses: {
+      200: successResponse(registry.register('MembershipCheck', MembershipCheckSchema)),
       422: errorResponses[422],
     },
   });

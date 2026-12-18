@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -168,14 +168,12 @@ describe('home collection forms', () => {
     } as HomeCollection;
     renderWithProviders(<VisitLabDialog booking={booking} open onClose={() => {}} />);
     expect(screen.getByText(/nothing more to pay/)).toBeInTheDocument();
-    const day = screen.getByLabelText('Day of your visit');
-    expect(day).toHaveAttribute('max', today);
-
-    fireEvent.change(day, { target: { value: '2099-01-01' } });
-    expect(screen.getByText('Pick a day within the dates shown')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Book lab visit' })).toBeDisabled();
-
-    fireEvent.change(day, { target: { value: today } });
+    await userEvent.click(screen.getByRole('button', { name: /^Day of your visit/ }));
+    const days = within(screen.getByRole('grid', { name: 'Day of your visit' }))
+      .getAllByRole('button')
+      .filter((day) => !(day as HTMLButtonElement).disabled);
+    expect(days.map((day) => day.dataset.date)).toEqual([today]);
+    await userEvent.click(days[0]!);
     await userEvent.click(screen.getByRole('button', { name: 'Book lab visit' }));
     expect(api.visitLab.mock.calls[0]?.[0]).toEqual({ id: 'h1', date: today });
   });

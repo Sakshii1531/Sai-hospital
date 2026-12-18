@@ -4,7 +4,7 @@ import multer from 'multer';
 import { env } from '../../config/env.js';
 import { AppError } from '../../core/errors.js';
 import { idParamsSchema } from '../../core/http/schemas.js';
-import { authenticate, authorize, patientOr, requirePermission } from '../../core/middleware/authenticate.js';
+import { authenticate, authorize, optionalAuthenticate, patientOr, requirePermission } from '../../core/middleware/authenticate.js';
 import { validate } from '../../core/middleware/validate.js';
 import { homeCollectionController as c } from './home-collection.controller.js';
 import {
@@ -73,6 +73,9 @@ export const homeCollectionRouter = Router();
 homeCollectionRouter.get('/config', c.config);
 homeCollectionRouter.get('/serviceability', validate({ query: serviceabilityQuerySchema }), c.serviceability);
 
+// Public too: visitors pick a time before they sign in. Free and full times only.
+homeCollectionRouter.get('/slots', optionalAuthenticate, validate({ query: slotsQuerySchema }), c.slots);
+
 homeCollectionRouter.use(authenticate);
 
 // ── Patients ─────────────────────────────────────────────────────────────────
@@ -85,7 +88,6 @@ homeCollectionRouter.patch(
   c.updateAddress,
 );
 homeCollectionRouter.delete('/addresses/:id', patient, params, c.removeAddress);
-homeCollectionRouter.get('/slots', patientOr('home_collection.view'), validate({ query: slotsQuerySchema }), c.slots);
 homeCollectionRouter.post('/quote', patient, validate({ body: quoteSchema }), c.quote);
 homeCollectionRouter.post('/bookings', patient, validate({ body: createBookingSchema }), c.create);
 homeCollectionRouter.get('/bookings/mine', patient, validate({ query: myBookingsQuerySchema }), c.listMine);

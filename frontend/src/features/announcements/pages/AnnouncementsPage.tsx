@@ -205,7 +205,7 @@ export function AnnouncementsPage() {
           <DataTable
             columns={columns}
             rows={items}
-            rowKey={(a) => a.id}
+            phoneColumns={['Announcement', 'Offer']} rowKey={(a) => a.id}
             minWidth={820}
             dimmed={query.isPlaceholderData || reorder.isPending}
           />

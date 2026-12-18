@@ -3,7 +3,7 @@ import { useState } from 'react';
 
 import { ActiveToggle, DataTable, type Column } from '@/components/data';
 import { EmptyState, QueryState } from '@/components/feedback';
-import { Alert, Button, Modal, PageHeader } from '@/components/ui';
+import { Alert, Button, Modal, PageHeader, Switch } from '@/components/ui';
 import { useEditor } from '@/hooks/use-editor';
 import { getErrorMessage } from '@/lib/api-error';
 import { mediaUrl } from '@/lib/media';
@@ -17,7 +17,7 @@ const ALL = { page: 1, limit: 100 } as const;
 
 const nameOf = (b: Banner, index: number) => b.title ?? `Banner ${index + 1}`;
 
-/** Admin › Home banners: the slides of the mobile app's home-screen carousel. */
+/** Admin › Home banners: the home page's slides, on phones and tablets and (per banner) on desktop. */
 export function BannersPage() {
   const query = useBanners(ALL);
   const update = useUpdateBanner();
@@ -71,7 +71,7 @@ export function BannersPage() {
           <img
             src={mediaUrl(b.imageUrl)}
             alt=""
-            className="aspect-[2/1] w-40 shrink-0 rounded-lg object-cover ring-1 ring-slate-200"
+            className="aspect-[2/1] w-24 lg:w-40 shrink-0 rounded-lg object-cover ring-1 ring-slate-200"
           />
           <div className="min-w-0 max-w-sm">
             <p className="truncate font-medium text-slate-900">
@@ -89,13 +89,26 @@ export function BannersPage() {
       ),
     },
     {
-      header: 'In app',
+      header: 'Live',
       cell: (b) => (
         <ActiveToggle
           active={b.isActive}
           name={nameOf(b, items.indexOf(b))}
           onChange={(isActive) => update.mutate({ id: b.id, data: { isActive } })}
         />
+      ),
+    },
+    {
+      header: 'On desktop',
+      cell: (b) => (
+        <div className="flex items-center gap-2">
+          <Switch
+            checked={b.showOnDesktop}
+            onChange={(showOnDesktop) => update.mutate({ id: b.id, data: { showOnDesktop } })}
+            label={`${nameOf(b, items.indexOf(b))} on desktop`}
+          />
+          <span className="text-xs font-medium text-slate-600">{b.showOnDesktop ? 'Shown' : 'Hidden'}</span>
+        </div>
       ),
     },
     {
@@ -120,7 +133,7 @@ export function BannersPage() {
     <div className="space-y-5">
       <PageHeader
         title="Home banners"
-        description="Slides in the carousel under the search bar on the mobile app's home screen, in this order. Changes show right away."
+        description="Slides on the home page, in this order: under the search bar on phones and tablets, and in a slider under the main banner on desktop. Changes show right away."
         actions={
           <Button onClick={editor.openNew}>
             <Plus className="size-4" aria-hidden="true" />
@@ -136,7 +149,7 @@ export function BannersPage() {
         empty={
           <EmptyState
             title="No banners yet"
-            description="Add your first banner. The carousel appears on the app's home screen once one is switched on."
+            description="Add your first banner. It appears on the home page while it is live."
           />
         }
       >
@@ -144,6 +157,7 @@ export function BannersPage() {
           <DataTable
             columns={columns}
             rows={items}
+            phoneColumns={['Banner']}
             rowKey={(b) => b.id}
             minWidth={760}
             dimmed={query.isPlaceholderData || reorder.isPending}
@@ -178,7 +192,7 @@ function DeleteBannerDialog({ banner, onClose }: { banner: Banner | null; onClos
           />
         )}
         <p className="text-sm text-slate-600">
-          The banner and its picture will be removed for good. To take it down for now, switch off “In app”
+          The banner and its picture will be removed for good. To take it down for now, switch off “Live”
           instead.
         </p>
         {remove.isError && <Alert tone="error">{getErrorMessage(remove.error)}</Alert>}

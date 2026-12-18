@@ -1,32 +1,25 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ImagePlus, RefreshCw } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
 
 import { FormActions } from '@/components/data';
-import { ImageCropper } from '@/components/media';
-import { Alert, TextField, buttonStyles } from '@/components/ui';
-import { useMediaQuery } from '@/hooks/use-media-query';
+import { Alert, Switch, TextField } from '@/components/ui';
 import { applyServerErrors } from '@/lib/form';
 import { cn } from '@/lib/cn';
-import { readAsDataUrl } from '@/lib/crop';
 import { mediaUrl } from '@/lib/media';
 import type { Banner } from '@/types/api';
 
 import {
-  BANNER_IMAGE_MAX_MB,
-  BANNER_IMAGE_TYPES,
-  BANNER_OUTPUT,
+  BANNER_PHONE,
   BANNER_SOURCE_MAX_MB,
+  BANNER_WIDE,
   useCreateBanner,
   useSetBannerImage,
+  useSetBannerMobileImage,
   useUpdateBanner,
 } from '../api';
-
-/** The crop frame on screen, in the banner's 2:1 shape: large in the wide dialog, smaller on phones. */
-const CROP_VIEW_WIDE = { width: 640, height: 320 };
-const CROP_VIEW_NARROW = { width: 280, height: 140 };
+import { BannerPictureField, type PictureState } from './BannerPictureField';
 
 /** Pages admins most often point a banner at. */
 const QUICK_LINKS = [
@@ -51,24 +44,16 @@ const schema = z.object({
     ),
 });
 
-type Picture =
-  | { kind: 'current' }
-  | {
-      kind: 'cropping';
-      src: string;
-      name: string;
-      type: string;
-      before: Exclude<Picture, { kind: 'cropping' }>;
-    }
-  | { kind: 'new'; file: File; preview: string };
-
 export function BannerForm({ banner, onDone }: { banner?: Banner; onDone: () => void }) {
-  const inputId = useId();
   const create = useCreateBanner();
   const update = useUpdateBanner();
   const setImage = useSetBannerImage();
-  const [picture, setPicture] = useState<Picture>({ kind: 'current' });
+  const setMobileImage = useSetBannerMobileImage();
+  const [picture, setPicture] = useState<PictureState>({ kind: 'current' });
   const [pictureError, setPictureError] = useState<string | null>(null);
+  const [phonePicture, setPhonePicture] = useState<PictureState>({ kind: 'current' });
+  const [phoneError, setPhoneError] = useState<string | null>(null);
+  const [showOnDesktop, setShowOnDesktop] = useState(banner?.showOnDesktop ?? true);
   const [formError, setFormError] = useState<string | null>(null);
   const {
     register,
@@ -82,131 +67,87 @@ export function BannerForm({ banner, onDone }: { banner?: Banner; onDone: () => 
     defaultValues: { title: banner?.title ?? '', subtitle: banner?.subtitle ?? '', link: banner?.link ?? '' },
   });
   const [title, subtitle, link] = useWatch({ control, name: ['title', 'subtitle', 'link'] });
-  const cropView = useMediaQuery('(min-width: 48rem)') ? CROP_VIEW_WIDE : CROP_VIEW_NARROW;
-  const currentUrl = banner ? mediaUrl(banner.imageUrl) : undefined;
-  const shown = picture.kind === 'new' ? picture.preview : currentUrl;
-
-  const pick = async (file: File | undefined) => {
-    if (!file) return;
-    if (!BANNER_IMAGE_TYPES.includes(file.type)) return setPictureError('Choose a JPG, PNG or WebP image.');
-    if (file.size > BANNER_SOURCE_MAX_MB * 1024 * 1024) {
-      return setPictureError(`Choose an image of ${BANNER_SOURCE_MAX_MB} MB or smaller.`);
-    }
-    try {
-      const src = await readAsDataUrl(file);
-      setPictureError(null);
-      setPicture((before) => ({
-        kind: 'cropping',
-        src,
-        name: file.name,
-        type: file.type,
-        before: before.kind === 'cropping' ? before.before : before,
-      }));
-    } catch {
-      setPictureError('This file could not be read. Try another one.');
-    }
-  };
+  const currentUrl = mediaUrl(banner?.imageUrl);
+  // While the main picture is being cropped, the phone preview keeps the one before it.
+  const settled = picture.kind === 'cropping' ? picture.before : picture;
+  const wideUrl = settled.kind === 'new' ? settled.preview : currentUrl;
 
   const onSubmit = handleSubmit(async (values) => {
     setFormError(null);
     const onError = (error: unknown) => setFormError(applyServerErrors(error, setError));
     if (picture.kind === 'cropping') return setPictureError('Apply or cancel the crop first.');
+    if (phonePicture.kind === 'cropping') return setPhoneError('Apply or cancel the crop first.');
 
     if (!banner) {
       if (picture.kind !== 'new') return setPictureError('Add the banner picture.');
-      create.mutate({ ...values, image: picture.file }, { onSuccess: onDone, onError });
+      const mobileImage = phonePicture.kind === 'new' ? phonePicture.file : undefined;
+      create.mutate(
+        { ...values, showOnDesktop, image: picture.file, mobileImage },
+        { onSuccess: onDone, onError },
+      );
       return;
     }
     try {
       // "" clears a field, so send every one.
-      await update.mutateAsync({ id: banner.id, data: values });
+      await update.mutateAsync({ id: banner.id, data: { ...values, showOnDesktop } });
       if (picture.kind === 'new') await setImage.mutateAsync({ id: banner.id, image: picture.file });
+      if (phonePicture.kind === 'new') {
+        await setMobileImage.mutateAsync({ id: banner.id, image: phonePicture.file });
+      } else if (phonePicture.kind === 'none' && banner.mobileImageUrl) {
+        await setMobileImage.mutateAsync({ id: banner.id, image: null });
+      }
       onDone();
     } catch (error) {
       onError(error);
     }
   });
 
-  const isPending = create.isPending || update.isPending || setImage.isPending;
+  const isPending = create.isPending || update.isPending || setImage.isPending || setMobileImage.isPending;
+  const caption = (title || subtitle) && (
+    <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/75 via-slate-950/30 to-transparent px-5 pt-12 pb-4 text-white">
+      {title && <p className="line-clamp-1 text-lg font-semibold drop-shadow-sm">{title}</p>}
+      {subtitle && <p className="line-clamp-1 text-sm text-white/85">{subtitle}</p>}
+    </div>
+  );
 
   return (
     <form onSubmit={onSubmit} noValidate className="space-y-6">
       {formError && <Alert tone="error">{formError}</Alert>}
 
-      <section className="space-y-2">
-        <div className="flex items-baseline justify-between gap-3">
-          <p className="text-sm font-semibold text-slate-900">Picture</p>
-          <p className="text-xs text-slate-500">
-            {BANNER_OUTPUT.width} × {BANNER_OUTPUT.height} px · JPG, PNG or WebP
-          </p>
-        </div>
-        {picture.kind === 'cropping' ? (
-          <ImageCropper
-            // A new frame size needs a fresh layout.
-            key={cropView.width}
-            src={picture.src}
-            fileName={picture.name}
-            view={cropView}
-            output={BANNER_OUTPUT}
-            stacked
-            // Nothing of the picture is cut unless the admin zooms in: the space around it is filled.
-            allowPad
-            keepTransparency={picture.type !== 'image/jpeg'}
-            maxBytes={BANNER_IMAGE_MAX_MB * 1024 * 1024}
-            title="Crop banner"
-            hint="The whole picture fits by default. Zoom in to fill the frame instead (the edges are then cut). Keep text away from the edges."
-            applyLabel="Use this crop"
-            onCancel={() => setPicture(picture.before)}
-            onApply={({ file, preview }) => setPicture({ kind: 'new', file, preview })}
-          />
-        ) : shown ? (
-          <div className="group relative aspect-[2/1] overflow-hidden rounded-2xl bg-slate-100 ring-1 ring-slate-200">
-            <img src={shown} alt="Banner preview" className="size-full object-cover" />
-            {(title || subtitle) && (
-              <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/75 via-slate-950/30 to-transparent px-5 pt-12 pb-4 text-white">
-                {title && <p className="line-clamp-1 text-lg font-semibold drop-shadow-sm">{title}</p>}
-                {subtitle && <p className="line-clamp-1 text-sm text-white/85">{subtitle}</p>}
-              </div>
-            )}
-            <label
-              htmlFor={inputId}
-              className={cn(
-                buttonStyles({ variant: 'secondary', size: 'sm' }),
-                'absolute top-3 right-3 cursor-pointer shadow-sm',
-              )}
-            >
-              <RefreshCw className="size-4" aria-hidden="true" />
-              Change picture
-            </label>
-          </div>
-        ) : (
-          <label
-            htmlFor={inputId}
-            className="flex aspect-[2/1] cursor-pointer flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 text-center transition-colors hover:border-brand-400 hover:bg-brand-50/40"
-          >
-            <span className="flex size-12 items-center justify-center rounded-full bg-white text-brand-600 shadow-sm ring-1 ring-slate-200">
-              <ImagePlus className="size-6" aria-hidden="true" />
-            </span>
-            <span>
-              <span className="block text-sm font-semibold text-slate-800">Choose a picture</span>
-              <span className="block text-xs text-slate-500">
-                Wide 2:1 image, up to {BANNER_SOURCE_MAX_MB} MB. You can crop it next.
-              </span>
-            </span>
-          </label>
-        )}
-        <input
-          id={inputId}
-          type="file"
-          accept={BANNER_IMAGE_TYPES.join(',')}
-          className="sr-only"
-          onChange={(e) => {
-            void pick(e.target.files?.[0]);
-            e.target.value = ''; // allow picking the same file again
-          }}
-        />
-        {pictureError && <p className="text-xs text-red-600">{pictureError}</p>}
-      </section>
+      <BannerPictureField
+        label="Desktop and tablet picture"
+        shape={BANNER_WIDE}
+        cropWidth={{ wide: 640, narrow: 280 }}
+        state={picture}
+        onChange={(next) => {
+          setPicture(next);
+          setPictureError(null);
+        }}
+        currentUrl={currentUrl}
+        emptyHint={`Wide 2:1 image (JPG, PNG or WebP), up to ${BANNER_SOURCE_MAX_MB} MB. You can crop it next.`}
+        caption={caption}
+        error={pictureError}
+        onError={setPictureError}
+      />
+      <BannerPictureField
+        label="Phone picture (optional)"
+        shape={BANNER_PHONE}
+        cropWidth={{ wide: 420, narrow: 280 }}
+        className="max-w-sm"
+        state={phonePicture}
+        onChange={(next) => {
+          setPhonePicture(next);
+          setPhoneError(null);
+        }}
+        currentUrl={mediaUrl(banner?.mobileImageUrl)}
+        fallbackUrl={wideUrl}
+        fallbackNote="Phones show the picture above with its sides cut, like this. Add a 3:2 picture if something important is missing."
+        emptyHint="3:2 image. Without one, phones show the picture above with its sides cut."
+        removable
+        caption={caption}
+        error={phoneError}
+        onError={setPhoneError}
+      />
 
       <section className="space-y-4 border-t border-slate-100 pt-5">
         <div className="grid gap-4 sm:grid-cols-2">
@@ -256,6 +197,17 @@ export function BannerForm({ banner, onDone }: { banner?: Banner; onDone: () => 
           </div>
         </div>
       </section>
+
+      <div className="flex items-center justify-between gap-4 border-t border-slate-100 pt-5">
+        <div>
+          <p className="text-sm font-medium text-slate-900">Show on the desktop website</p>
+          <p className="text-xs text-slate-500">
+            In a slider under the home page&apos;s main banner, where its bottom edge is cut a little. Phones
+            and tablets show it either way.
+          </p>
+        </div>
+        <Switch checked={showOnDesktop} onChange={setShowOnDesktop} label="Show on the desktop website" />
+      </div>
 
       <FormActions
         onCancel={onDone}

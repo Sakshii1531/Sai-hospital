@@ -2,7 +2,12 @@ import { z } from 'zod';
 
 import { paginationQuerySchema } from '../../core/http/pagination.js';
 import { dateOnlySchema, nameRefSchema, objectIdSchema, timeSchema } from '../../core/http/schemas.js';
-import { APPOINTMENT_SCOPES, AppointmentSchema, MAX_NOTICE_MINUTES } from '../appointments/index.js';
+import {
+  APPOINTMENT_SCOPES,
+  AppointmentSchema,
+  bookingFormFields,
+  MAX_NOTICE_MINUTES,
+} from '../appointments/index.js';
 import { ForMemberSchema } from '../family/index.js';
 import {
   CONSULTATION_STATUSES,
@@ -133,6 +138,7 @@ export const ConsultationSchema = z.object({
 export type ConsultationDto = z.infer<typeof ConsultationSchema>;
 
 export const bookConsultationSchema = z.object({
+  ...bookingFormFields,
   doctorId: objectIdSchema,
   date: dateOnlySchema,
   time: timeSchema,

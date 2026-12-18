@@ -80,14 +80,40 @@ export const MembershipDetailsSchema = z.object({
 export type MembershipDetailsDto = z.infer<typeof MembershipDetailsSchema>;
 
 /** A member ID as printed on the card and in its QR link (any case; spaces ignored). */
-export const memberNoParamsSchema = z.object({
-  memberNo: z
-    .string()
-    .trim()
-    .transform((s) => s.replace(/\s+/g, '').toUpperCase())
-    .pipe(z.string().regex(/^MEM-[A-Z0-9]{4}-[A-Z0-9]{4}$/, 'Not a member ID')),
-});
+export const memberNoSchema = z
+  .string()
+  .trim()
+  .transform((s) => s.replace(/\s+/g, '').toUpperCase())
+  .pipe(z.string().regex(/^MEM-[A-Z0-9]{4}-[A-Z0-9]{4}$/, 'Not a member ID'));
+export const memberNoParamsSchema = z.object({ memberNo: memberNoSchema });
 export type MemberNoParams = z.infer<typeof memberNoParamsSchema>;
+
+/**
+ * On a booking or its quote: the member ID whose benefits to use (it must be the patient's own,
+ * valid one), or "none" to pay without it. Left out: their membership applies by itself.
+ */
+export const membershipChoiceSchema = z.union([z.literal('none'), memberNoSchema]);
+export type MembershipChoice = z.infer<typeof membershipChoiceSchema>;
+
+/** The booking form's "Are you a member?" check, for the signed-in patient. */
+export const checkMembershipSchema = z.object({
+  memberNo: memberNoSchema,
+  /** Booking for a family member: the account holder's benefits don't cover them. */
+  forFamily: z.boolean().optional(),
+});
+export type CheckMembershipInput = z.infer<typeof checkMembershipSchema>;
+
+export const MembershipCheckSchema = z.object({
+  memberNo: z.string(),
+  valid: z.boolean(),
+  /** Why it can't be used for this booking. */
+  reason: z.enum(['not_found', 'mismatch', 'expired', 'cancelled', 'upcoming', 'family']).optional(),
+  /** The same in words, for the patient. */
+  message: z.string(),
+  plan: z.string().optional(),
+  validUntil: z.string().optional(),
+});
+export type MembershipCheckDto = z.infer<typeof MembershipCheckSchema>;
 
 /**
  * What anyone who scans a membership card sees: whether it is valid, its tier and dates. Nothing

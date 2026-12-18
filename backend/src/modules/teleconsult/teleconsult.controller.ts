@@ -5,6 +5,7 @@ import { sendSuccess } from '../../core/http/response.js';
 import { currentUser } from '../../core/middleware/authenticate.js';
 import { prescriptionService } from './prescription.service.js';
 import { teleconsultSettingsService } from './settings.service.js';
+import { leadService } from '../leads/index.js';
 import { teleconsultService } from './teleconsult.service.js';
 import type {
   AttachmentParams,
@@ -36,9 +37,20 @@ export const teleconsultController = {
     sendSuccess(res, await teleconsultService.myDoctor(currentUser(req)));
   },
   async book(req: Request, res: Response) {
-    sendSuccess(res, await teleconsultService.book(req.body as BookConsultationInput, currentUser(req)), {
-      status: 201,
-    });
+    const input = req.body as BookConsultationInput;
+    const booked = await teleconsultService.book(input, currentUser(req));
+    await leadService.attachBooking(
+      input.leadSessionId,
+      {
+        purpose: 'appointment',
+        referenceId: booked.appointment.id,
+        amount: booked.appointment.fee,
+        holdUntil: booked.holdExpiresAt,
+        confirmed: booked.status !== 'awaiting_payment',
+      },
+      currentUser(req),
+    );
+    sendSuccess(res, booked, { status: 201 });
   },
   async listMine(req: Request, res: Response) {
     const user = currentUser(req);

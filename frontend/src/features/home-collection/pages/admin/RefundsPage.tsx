@@ -154,11 +154,12 @@ export function RefundsPage() {
         value={get('status')}
         onChange={(status) => set({ status })}
         options={Object.entries(STATUS).map(([value, { label }]) => ({ value, label }))}
+        className="max-md:w-full"
       />
       <QueryState query={query} isEmpty={(d) => d.items.length === 0}>
         {({ items, meta }) => (
           <>
-            <DataTable columns={columns} rows={items} rowKey={(r) => r.id} minWidth={960} />
+            <DataTable columns={columns} rows={items} phoneColumns={['Patient', 'Amount']} rowKey={(r) => r.id} minWidth={960} />
             {meta.totalPages > 1 && <Pagination meta={meta} onPageChange={(p) => set({ page: p })} noun="refunds" />}
           </>
         )}

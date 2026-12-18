@@ -40,7 +40,7 @@ export function SearchInput({
   }, [draft, value, delay, onChange]);
 
   return (
-    <label className="flex h-10 w-full items-center lg:h-9 gap-2 rounded-md border border-slate-300 bg-white px-2.5 shadow-xs focus-within:border-brand-500 focus-within:ring-2 focus-within:ring-brand-100 sm:w-64">
+    <label className="filter-full flex h-10 w-full items-center lg:h-9 gap-2 rounded-md border border-slate-300 bg-white px-2.5 shadow-xs focus-within:border-brand-500 focus-within:ring-2 focus-within:ring-brand-100 sm:w-64">
       <Search className="size-4 text-slate-500" aria-hidden="true" />
       <input
         type="search"

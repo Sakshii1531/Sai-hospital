@@ -18,7 +18,7 @@ import {
   syncLabStatus,
   transition,
 } from './booking.store.js';
-import { ageOn, hospitalToday } from './dates.js';
+import { ageOf, hospitalToday } from './dates.js';
 import { reportsLockedFor, toReportDto, toSampleDto } from './dto.js';
 import type {
   LabSampleDto,
@@ -75,7 +75,7 @@ function toLabSample(s: Sample, b: HomeCollectionBooking): LabSampleDto {
       status: b.status,
       patientName: b.patientDetails.name,
       gender: b.patientDetails.gender,
-      age: ageOn(b.patientDetails.dateOfBirth, hospitalToday()),
+      age: ageOf(b.patientDetails, hospitalToday()),
       date: b.date,
       branch: toRef(b.branchId as Ref),
     },

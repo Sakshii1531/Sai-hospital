@@ -104,7 +104,7 @@ export function DiagnosticsPage() {
         value={kind}
         onChange={(value) => set({ kind: value === 'package' ? value : undefined })}
       />
-      <div className="flex flex-wrap gap-2">
+      <div className="filter-bar flex flex-wrap gap-2">
         <SearchInput
           value={get('search')}
           onChange={(search) => set({ search })}
@@ -141,6 +141,7 @@ export function DiagnosticsPage() {
           <DataTable
             columns={columns}
             rows={items}
+            phoneColumns={['Test', 'Package', 'Price']}
             rowKey={(t) => t.id}
             minWidth={960}
             dimmed={query.isPlaceholderData}

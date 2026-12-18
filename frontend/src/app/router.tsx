@@ -181,6 +181,25 @@ export const router = createBrowserRouter([
         ],
       },
 
+      // Booking: open to visitors, who sign in only before paying.
+      {
+        element: <AccountLayout />,
+        children: [
+          {
+            element: <ActionFrame />,
+            children: [
+              {
+                path: '/book-appointment',
+                lazy: async () => ({
+                  Component: (await import('@/features/appointments/pages/BookAppointmentPage'))
+                    .BookAppointmentPage,
+                }),
+              },
+            ],
+          },
+        ],
+      },
+
       // ── A patient's own pages: http://localhost:5173/my-profile ───────────
       // Part of the website in a browser; the app layout inside the installed app.
       {
@@ -320,13 +339,6 @@ export const router = createBrowserRouter([
                     lazy: async () => ({
                       Component: (await import('@/features/teleconsult/pages/ConsultationDetailPage'))
                         .ConsultationDetailPage,
-                    }),
-                  },
-                  {
-                    path: '/book-appointment',
-                    lazy: async () => ({
-                      Component: (await import('@/features/appointments/pages/BookAppointmentPage'))
-                        .BookAppointmentPage,
                     }),
                   },
                   {
@@ -503,6 +515,12 @@ export const router = createBrowserRouter([
                     path: '/admin/my-patients',
                     lazy: async () => ({
                       Component: (await import('@/features/appointments/pages/DoctorDayPage')).DoctorDayPage,
+                    }),
+                  },
+                  {
+                    path: '/admin/leads',
+                    lazy: async () => ({
+                      Component: (await import('@/features/leads/pages/LeadsPage')).LeadsPage,
                     }),
                   },
                   {

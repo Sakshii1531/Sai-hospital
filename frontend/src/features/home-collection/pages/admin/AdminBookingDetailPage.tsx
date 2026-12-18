@@ -6,6 +6,7 @@ import { Link, useParams, useSearchParams } from 'react-router';
 import { QueryState } from '@/components/feedback';
 import { Alert, Button, Modal, PageHeader, Panel, Spinner, TextAreaField, TextField } from '@/components/ui';
 import { useFieldErrors } from '@/hooks/use-field-errors';
+import { IntakeFacts } from '@/features/family';
 import { getErrorMessage } from '@/lib/api-error';
 import { requiredReason, rupeesUpTo } from '@/lib/schemas';
 import { cn } from '@/lib/cn';
@@ -379,7 +380,7 @@ export function AdminBookingDetailPage() {
                       </dd>
                     </div>
                   )}
-                  {b.notes && (
+                  {b.notes && b.notes !== b.intake?.illness && (
                     <div className="sm:col-span-2">
                       <dt className="text-xs text-slate-500">Patient notes</dt>
                       <dd className="text-slate-800">{b.notes}</dd>
@@ -387,6 +388,11 @@ export function AdminBookingDetailPage() {
                   )}
                 </dl>
               </Panel>
+              {b.intake && (
+                <Panel title="From the booking form">
+                  <IntakeFacts intake={b.intake} />
+                </Panel>
+              )}
               <VisitPanel booking={b} />
               <Panel title="Samples">
                 <SampleList samples={b.samples} showReplaced actions={(s) => <SampleActions sample={s} />} />

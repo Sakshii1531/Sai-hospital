@@ -1,6 +1,7 @@
 import { Schema, model, type Types } from 'mongoose';
 
 import { forPersonSchema, type ForPerson } from '../family/index.js';
+import { intakeSubSchema, type Intake } from '../intake/index.js';
 
 /**
  * pending_payment: a video consultation whose slot is held while the patient pays online
@@ -47,6 +48,8 @@ export interface Appointment {
   patientId: Types.ObjectId;
   /** Set when the visit is for one of the patient's family members, not the account holder. */
   forPerson?: ForPerson;
+  /** The details typed on the booking form (bookings made in the app since it asks for them). */
+  intake?: Intake;
   doctorId: Types.ObjectId;
   branchId: Types.ObjectId;
   departmentId: Types.ObjectId;
@@ -128,6 +131,7 @@ const appointmentSchema = new Schema<Appointment>(
   {
     patientId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     forPerson: { type: forPersonSchema },
+    intake: { type: intakeSubSchema },
     doctorId: { type: Schema.Types.ObjectId, ref: 'Doctor', required: true },
     branchId: { type: Schema.Types.ObjectId, ref: 'Branch', required: true },
     departmentId: { type: Schema.Types.ObjectId, ref: 'Department', required: true },

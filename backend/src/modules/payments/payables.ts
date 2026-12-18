@@ -1,4 +1,5 @@
 import { AppError } from '../../core/errors.js';
+import { logger } from '../../core/logger.js';
 import type { PaymentPurpose } from './payment.model.js';
 
 /**
@@ -12,6 +13,14 @@ export const PREPAY_HOLD_MINUTES = 15;
 /** When a prepaid app booking's wait for the payment ends. */
 export const prepayHoldUntil = (now = new Date(), startsAt?: Date) =>
   new Date(Math.min(now.getTime() + PREPAY_HOLD_MINUTES * 60_000, startsAt?.getTime() ?? Infinity));
+
+/**
+ * After a refused payment the slot is kept only this much longer: long enough to try again with
+ * another card, without keeping it from others for the whole hold.
+ */
+export const RETRY_AFTER_FAILURE_MINUTES = 5;
+export const retryHoldUntil = (now = new Date()) =>
+  new Date(now.getTime() + RETRY_AFTER_FAILURE_MINUTES * 60_000);
 
 /** What the payments module needs to know about an item before taking money for it. */
 export interface PayableInfo {
@@ -45,6 +54,44 @@ export interface PayableInfo {
   holdUntil?: Date;
   /** A video consultation (the app lists those apart). */
   video?: boolean;
+  /** No longer takes place (cancelled, or its time was let go). */
+  cancelled?: boolean;
+}
+
+/**
+ * What became of a payment, for modules that only follow along (leads). `lost`: paid, but the item
+ * could no longer take place, so the money goes back.
+ */
+export interface PaymentOutcome {
+  purpose: PaymentPurpose;
+  referenceId: string;
+  patientId: string;
+  outcome: 'paid' | 'failed' | 'lost';
+}
+type PaymentOutcomeListener = (outcome: PaymentOutcome) => Promise<void>;
+const outcomeListeners: PaymentOutcomeListener[] = [];
+
+/** Listeners must be idempotent: gateways repeat themselves. */
+export function onPaymentOutcome(listener: PaymentOutcomeListener) {
+  outcomeListeners.push(listener);
+}
+
+/** Tells the listeners, once the item's own module has dealt with the payment. Never fails it. */
+export async function announceOutcome(
+  items: { purpose: PaymentPurpose; referenceId: string }[],
+  result: 'paid' | 'failed',
+) {
+  for (const { purpose, referenceId } of items) {
+    try {
+      const info = await payableHandler(purpose).describe(referenceId);
+      if (!info) continue;
+      const outcome = result === 'paid' && info.cancelled ? 'lost' : result;
+      for (const listener of outcomeListeners)
+        await listener({ purpose, referenceId, patientId: info.patientId, outcome });
+    } catch (err) {
+      logger.error({ err, purpose, referenceId }, 'A payment listener failed');
+    }
+  }
 }
 
 /** What an invoice shows beyond the payment itself. Amounts are whole rupees. */

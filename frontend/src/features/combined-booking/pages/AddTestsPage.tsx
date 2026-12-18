@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
 
 import { QueryState } from '@/components/feedback';
-import { Alert, Button, buttonStyles, PageHeader, StickyActionBar, TextField } from '@/components/ui';
+import { Alert, Button, buttonStyles, DateField, PageHeader, StickyActionBar } from '@/components/ui';
 import { useAppointment } from '@/features/appointments';
 import { familyNotCovered, useActiveMembership } from '@/features/memberships';
 import { getErrorMessage } from '@/lib/api-error';
@@ -138,13 +138,12 @@ function AddTests({ appointment: a }: { appointment: Appointment }) {
           <p className="font-medium text-slate-900">Your appointment</p>
           <div className="text-slate-600">{summary}</div>
         </div>
-        <TextField
+        <DateField
           label="Sample date"
-          type="date"
           min={hospitalToday()}
           max={addDays(hospitalToday(), 60)}
           value={date}
-          onChange={(e) => setDate(e.target.value || a.date)}
+          onChange={setDate}
           hint={date === a.date ? 'Same day as your appointment' : 'A different day from your appointment'}
         />
       </div>

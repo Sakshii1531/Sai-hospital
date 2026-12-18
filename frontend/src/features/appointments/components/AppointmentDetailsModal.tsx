@@ -25,7 +25,7 @@ import { Link } from 'react-router';
 
 import { Alert, Avatar, Button, buttonStyles, Modal, Spinner } from '@/components/ui';
 import { usePermissions } from '@/features/auth';
-import { ageFrom, forMemberLabel } from '@/features/family';
+import { ageFrom, forMemberLabel, IntakeFacts } from '@/features/family';
 import { PAYMENT_METHOD_LABEL, PaymentStatusBadge, ReceiptButton, usePayments } from '@/features/payments';
 import {
   ConsultationStatusBadge,
@@ -212,13 +212,18 @@ function Details({
             <Row icon={MapPin} label={isVideo ? "Doctor's branch" : 'Branch'}>
               {a.branch.name}
             </Row>
-            {a.notes && (
+            {a.notes && a.notes !== a.intake?.illness && (
               <div className="rounded-lg bg-slate-50 px-3 py-2.5">
                 <p className="text-xs text-slate-500">Notes</p>
                 <p className="mt-0.5 break-words whitespace-pre-wrap text-slate-900">{a.notes}</p>
               </div>
             )}
           </Card>
+          {a.intake && (
+            <Card title="From the booking form">
+              <IntakeFacts intake={a.intake} />
+            </Card>
+          )}
           {isVideo && <VideoCard appointment={a} />}
           <PatientCard appointment={a} />
         </div>

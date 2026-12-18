@@ -2,35 +2,27 @@ import { CalendarCheck, IndianRupee, SearchX, Stethoscope, Users, X } from 'luci
 
 import { FilterSelect, Pagination, SearchInput } from '@/components/data';
 import { QueryState } from '@/components/feedback';
-import { buttonStyles } from '@/components/ui';
+import { buttonStyles, DatePicker } from '@/components/ui';
 import { BranchBar, useBranchPicked, useSelectedBranch } from '@/features/branches';
 import { useDepartmentOptions } from '@/features/departments';
 import { useDoctors } from '@/features/doctors';
 import { orUndefined, useListParams } from '@/hooks/use-list-params';
+import { inRange, isDate } from '@/lib/calendar';
 import { cn } from '@/lib/cn';
-import { WEEKDAYS } from '@/lib/format';
-import { addDays, dateToInstant, HOSPITAL_TIME_ZONE, hospitalToday } from '@/lib/hospital-date';
+import { formatDate } from '@/lib/format';
+import { addDays, hospitalToday } from '@/lib/hospital-date';
 
 import { DoctorCard } from '../components/DoctorCard';
 import { BannerChip, PageBanner } from '../components/PageBanner';
 
-/**
- * The next week of days to search for: "Today", "Tomorrow", then "Mon, 21 Dec"; `phrase` reads
- * in a sentence ("today", "on Mon, 21 Dec").
- */
-function dayOptions() {
-  const today = hospitalToday();
-  return Array.from({ length: 7 }, (_, i) => {
-    const value = addDays(today, i);
-    if (i < 2) return { value, label: i ? 'Tomorrow' : 'Today', phrase: i ? 'tomorrow' : 'today' };
-    const weekday = WEEKDAYS[new Date(`${value}T00:00:00Z`).getUTCDay()]!.slice(0, 3);
-    const date = dateToInstant(value).toLocaleDateString('en-IN', {
-      day: 'numeric',
-      month: 'short',
-      timeZone: HOSPITAL_TIME_ZONE,
-    });
-    return { value, label: `${weekday}, ${date}`, phrase: `on ${weekday}, ${date}` };
-  });
+/** As far ahead as a visit can be booked. */
+const MAX_DAYS_AHEAD = 60;
+
+/** The day as it reads in a sentence: "today", "tomorrow", "on Mon, 21 Dec". */
+function dayPhrase(day: string, today: string) {
+  if (day === today) return 'today';
+  if (day === addDays(today, 1)) return 'tomorrow';
+  return `on ${formatDate(day, { weekday: 'short' })}, ${formatDate(day, { day: 'numeric', month: 'short' })}`;
 }
 
 const CONSULT_TYPES = [
@@ -44,9 +36,10 @@ const CONSULT_TYPES = [
  */
 export function FindDoctorPage() {
   const { page, get, set } = useListParams();
-  const days = dayOptions();
+  const today = hospitalToday();
+  const lastDay = addDays(today, MAX_DAYS_AHEAD);
   // A day saved in an old link that has since passed is ignored.
-  const day = days.find((d) => d.value === get('day'));
+  const day = isDate(get('day')) && inRange(get('day'), today, lastDay) ? get('day') : '';
   const online = get('type') === 'online';
   const departments = useDepartmentOptions();
   const selection = useSelectedBranch();
@@ -58,7 +51,7 @@ export function FindDoctorPage() {
       search: orUndefined(get('search')),
       departmentId: orUndefined(get('departmentId')),
       branchId: orUndefined(selection.branchId),
-      availableOn: day?.value,
+      availableOn: orUndefined(day),
       offersVideo: online ? 'true' : undefined,
     },
     { enabled: selection.ready },
@@ -97,11 +90,15 @@ export function FindDoctorPage() {
             onChange={(departmentId) => set({ departmentId })}
             options={departments}
           />
-          <FilterSelect
-            label="Any day"
-            value={day?.value ?? ''}
+          <DatePicker
+            label="Day"
+            placeholder="Any day"
+            value={day}
             onChange={(value) => set({ day: value })}
-            options={days}
+            min={today}
+            max={lastDay}
+            clearable
+            className="max-sm:min-w-0 [&>button]:h-10 [&>button]:rounded-lg"
           />
           <FilterSelect
             label="Any consultation"
@@ -124,7 +121,7 @@ export function FindDoctorPage() {
             <p className="mt-4 text-base font-semibold text-slate-900">No doctors found at this branch</p>
             <p className="mt-1 text-sm text-slate-500">
               {day || online
-                ? `No doctor here ${online ? 'takes video consultations' : 'consults'}${day ? ` ${day.phrase}` : ''}${department ? ` in ${department.label}` : ''}. Try another day, clear the filters or change the branch above.`
+                ? `No doctor here ${online ? 'takes video consultations' : 'consults'}${day ? ` ${dayPhrase(day, today)}` : ''}${department ? ` in ${department.label}` : ''}. Try another day, clear the filters or change the branch above.`
                 : 'Try another speciality, clear the search or change the branch above.'}
             </p>
             {filtered && (
@@ -150,7 +147,7 @@ export function FindDoctorPage() {
                   {meta.total === 1 ? '' : 's'}
                   {department && <> in {department.label}</>}
                   {online && <> for video consultations</>}
-                  {day && <> consulting {day.phrase}</>}
+                  {day && <> consulting {dayPhrase(day, today)}</>}
                 </span>
               </p>
               {filtered && (
@@ -166,7 +163,7 @@ export function FindDoctorPage() {
             </div>
             <div className="grid grid-cols-1 gap-x-5 gap-y-2 sm:gap-y-4 md:grid-cols-2 xl:grid-cols-3">
               {items.map((d) => (
-                <DoctorCard key={d.id} doctor={d} date={day?.value} online={online} />
+                <DoctorCard key={d.id} doctor={d} date={orUndefined(day)} online={online} />
               ))}
             </div>
             {meta.totalPages > 1 && (

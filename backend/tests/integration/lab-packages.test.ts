@@ -105,6 +105,20 @@ describe('lab test packages', () => {
     });
   });
 
+  it('filters the catalogue by home collection and fasting, and sorts it', async () => {
+    const codes = async (query: string) =>
+      (
+        await request(app).get(`/api/v1/diagnostics/tests?branchId=${main}&${query}`).expect(200)
+      ).body.data.map((t: { code: string }) => t.code);
+    expect(await codes('homeCollection=false')).toEqual(['XRAY']);
+    expect(await codes('fasting=true')).toEqual(['LIPID']);
+    expect(await codes('fasting=false&sort=price_asc')).toEqual(['URINE', 'CBC', 'XRAY']);
+    expect(await codes('homeCollection=true&sort=price_desc')).toEqual(['LIPID', 'CBC', 'URINE']);
+    // The same report time: by name.
+    expect(await codes('sort=fastest')).toEqual(['XRAY', 'CBC', 'URINE', 'LIPID']);
+    await request(app).get('/api/v1/diagnostics/tests?sort=best').expect(422);
+  });
+
   it('takes its sample types, report time and fasting from its tests', async () => {
     const pkg = await makePackage();
     expect(pkg).toMatchObject({

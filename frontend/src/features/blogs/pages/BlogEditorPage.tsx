@@ -7,7 +7,7 @@ import { z } from 'zod';
 
 import { QueryState } from '@/components/feedback';
 import { ImageCropper } from '@/components/media';
-import { Alert, Button, buttonStyles, Switch, TextAreaField, TextField } from '@/components/ui';
+import { Alert, Button, buttonStyles, DateField, Switch, TextAreaField, TextField } from '@/components/ui';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { cn } from '@/lib/cn';
 import { readAsDataUrl } from '@/lib/crop';
@@ -303,12 +303,12 @@ function BlogEditor({ blog }: { blog?: Blog }) {
             error={errors.slug?.message}
             {...register('slug')}
           />
-          <TextField
-            label="Date shown (optional)"
-            type="date"
-            hint="Leave empty to use the day it is first published."
-            error={errors.publishedAt?.message}
-            {...register('publishedAt')}
+          <Controller
+            control={control}
+            name="publishedAt"
+            render={({ field }) => (
+              <DateField label="Date shown (optional)" clearable hint="Leave empty to use the day it is first published." error={errors.publishedAt?.message} {...field} value={field.value ?? ''} />
+            )}
           />
         </div>
       </Card>
@@ -323,7 +323,7 @@ function BlogEditor({ blog }: { blog?: Blog }) {
         <ol className="space-y-4">
           {sections.fields.map((field, i) => (
             <li key={field.id} className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/60 p-4">
-              <div className="flex items-start gap-2">
+              <div className="flex items-start gap-2 max-sm:flex-wrap">
                 <span className="mt-8 flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-600 text-xs font-semibold text-white">
                   {i + 1}
                 </span>
@@ -336,7 +336,7 @@ function BlogEditor({ blog }: { blog?: Blog }) {
                     {...register(`sections.${i}.heading`)}
                   />
                 </div>
-                <div className="mt-6 flex shrink-0 gap-0.5">
+                <div className="mt-6 flex shrink-0 gap-0.5 max-sm:mt-0 max-sm:w-full max-sm:justify-end">
                   <Button
                     size="sm"
                     variant="ghost"
@@ -397,7 +397,7 @@ function BlogEditor({ blog }: { blog?: Blog }) {
       </Card>
 
       {/* Publish bar */}
-      <div className="sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur sm:mx-0 sm:rounded-xl sm:border sm:shadow-lg">
+      <div className="sticky bottom-(--tabbar-h) z-10 -mx-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur sm:mx-0 sm:rounded-xl sm:border sm:shadow-lg">
         <Controller
           control={control}
           name="isPublished"

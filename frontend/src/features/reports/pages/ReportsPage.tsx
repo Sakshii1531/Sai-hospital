@@ -3,7 +3,7 @@ import { Download, FileSpreadsheet } from 'lucide-react';
 
 import { FilterSelect } from '@/components/data';
 import { QueryState } from '@/components/feedback';
-import { Alert, PageHeader, Panel, Stat, StatGroup } from '@/components/ui';
+import { Alert, DatePicker, PageHeader, Panel, Stat, StatGroup } from '@/components/ui';
 import { useBranchOptions } from '@/features/branches';
 import { orUndefined, useListParams } from '@/hooks/use-list-params';
 import { getErrorMessage } from '@/lib/api-error';
@@ -15,9 +15,6 @@ import { addDays, hospitalToday } from '@/lib/hospital-date';
 import { useReportSummary, type ReportSummary } from '../api';
 import { ColumnChart } from '../components/ColumnChart';
 import { RankedBars } from '../components/RankedBars';
-
-const dateInputClass =
-  'h-9 rounded-md border border-slate-300 bg-white px-2.5 text-sm shadow-xs focus:border-brand-500 focus:ring-2 focus:ring-brand-100 focus:outline-none';
 
 const whole = new Intl.NumberFormat('en-IN');
 const count = (n: number) => whole.format(n);
@@ -76,11 +73,11 @@ export function ReportsPage() {
       />
 
       {/* Filters: one row, scoping everything below. */}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="filter-bar flex flex-wrap items-center gap-2">
         <div
           role="group"
           aria-label="Period"
-          className="flex overflow-hidden rounded-md border border-slate-300 bg-white shadow-xs"
+          className="filter-full flex overflow-hidden rounded-md border border-slate-300 bg-white shadow-xs"
         >
           {presets(today).map((p) => {
             const selected = from === p.from && to === today;
@@ -91,7 +88,7 @@ export function ReportsPage() {
                 aria-pressed={selected}
                 onClick={() => set({ from: p.from, to: undefined })}
                 className={cn(
-                  'h-9 border-r border-slate-200 px-3 text-sm last:border-r-0',
+                  'h-9 border-r border-slate-200 px-3 text-sm whitespace-nowrap last:border-r-0 max-md:flex-auto max-md:px-1',
                   selected ? 'bg-brand-600 font-medium text-white' : 'text-slate-700 hover:bg-slate-50',
                 )}
               >
@@ -100,33 +97,29 @@ export function ReportsPage() {
             );
           })}
         </div>
-        <input
-          type="date"
-          aria-label="From"
-          className={dateInputClass}
-          value={from}
-          max={to}
-          // A range can't end before it starts: move the other end along.
-          onChange={(e) =>
-            e.target.value && set({ from: e.target.value, ...(e.target.value > to && { to: e.target.value }) })
-          }
-        />
-        <span className="text-sm text-slate-500">to</span>
-        <input
-          type="date"
-          aria-label="To"
-          className={dateInputClass}
-          value={to}
-          min={from}
-          onChange={(e) =>
-            e.target.value && set({ to: e.target.value, ...(e.target.value < from && { from: e.target.value }) })
-          }
-        />
+        <div className="filter-full flex items-center gap-2">
+          <DatePicker
+            label="From"
+            value={from}
+            max={to}
+            onChange={(day) => set({ from: day })}
+            className="max-md:min-w-0 max-md:flex-1"
+          />
+          <span className="text-sm text-slate-500">to</span>
+          <DatePicker
+            label="To"
+            value={to}
+            min={from}
+            onChange={(day) => set({ to: day })}
+            className="max-md:min-w-0 max-md:flex-1"
+          />
+        </div>
         <FilterSelect
           label="All branches"
           value={get('branchId')}
           onChange={(id) => set({ branchId: id })}
           options={branches}
+          className="filter-full"
         />
       </div>
 
@@ -199,7 +192,7 @@ function Report({ report: r, dimmed }: { report: ReportSummary; dimmed: boolean 
         />
       </StatGroup>
 
-      <div className="grid gap-5 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
         <Panel title="Revenue per day">
           {r.revenue.total === 0 ? (
             <p className="py-10 text-center text-sm text-slate-500">No money received in this period.</p>
@@ -229,7 +222,7 @@ function Report({ report: r, dimmed }: { report: ReportSummary; dimmed: boolean 
         </Panel>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
         <Panel title="Revenue by source">
           <div className="py-2">
             <RankedBars
@@ -273,13 +266,13 @@ function Report({ report: r, dimmed }: { report: ReportSummary; dimmed: boolean 
         </Panel>
       </div>
 
-      <div className="grid gap-5 xl:grid-cols-[2fr_1fr]">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[2fr_1fr]">
         <Panel title="Top doctors">
           {r.topDoctors.length === 0 ? (
             <p className="py-6 text-center text-sm text-slate-500">No visits in this period.</p>
           ) : (
             <div className="-mx-4 overflow-x-auto sm:mx-0">
-              <table className="w-full min-w-[34rem] text-left text-sm">
+              <table className="w-full text-left text-sm max-sm:text-xs max-sm:[&_:is(td,th):not(:first-child)]:px-1 max-sm:[&_:is(td,th):last-child]:pr-4! sm:min-w-[34rem]">
                 <thead className="text-xs text-slate-500">
                   <tr className="border-b border-slate-200">
                     <th className="px-4 py-2 font-medium sm:px-2">Doctor</th>

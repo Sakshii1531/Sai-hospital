@@ -30,6 +30,7 @@ import {
   MonitorPlay,
   Newspaper,
   Phone,
+  PhoneOutgoing,
   Receipt,
   Settings,
   ShieldCheck,
@@ -373,6 +374,14 @@ export const adminNav: NavItem[] = [
     icon: Users,
     section: 'Patients & Members',
     keywords: 'people users registered',
+  },
+  {
+    to: '/admin/leads',
+    permission: 'leads.view',
+    label: 'Incomplete bookings',
+    icon: PhoneOutgoing,
+    section: 'Patients & Members',
+    keywords: 'leads abandoned unfinished drop off call back not paid enquiries',
   },
   {
     to: '/admin/members',

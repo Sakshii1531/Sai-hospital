@@ -13,7 +13,7 @@ import { hospitalToday } from '@/lib/hospital-date';
 
 import { useBookAppointment } from '../api';
 import { followUpOffer, priceNote, useAppointmentQuote } from '../booking-price';
-import { DateStrip, SlotGrid } from './SlotPicker';
+import { DayCalendar, SlotGrid } from './SlotPicker';
 
 const schema = z.object({
   patientId: z.string().min(1, 'Choose the patient'),
@@ -82,7 +82,7 @@ export function AdminBookingForm({ onDone }: { onDone: () => void }) {
       </div>
       {form.doctorId && (
         <div className="space-y-3">
-          <DateStrip value={form.date} onChange={(date) => update({ date, time: '' })} />
+          <DayCalendar value={form.date} onChange={(date) => update({ date, time: '' })} />
           <SlotGrid
             doctorId={form.doctorId}
             date={form.date}

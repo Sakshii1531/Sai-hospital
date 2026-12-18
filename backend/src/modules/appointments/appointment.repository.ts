@@ -132,6 +132,21 @@ export const appointmentRepository = {
     return res.modifiedCount;
   },
 
+  /** Ends a payment hold no later than `until` (never later than it would have ended anyway). */
+  async shortenHold(id: string, until: Date) {
+    await AppointmentModel.updateOne(
+      { _id: id, status: 'pending_payment' },
+      { $min: { holdExpiresAt: until } },
+    ).exec();
+  },
+
+  async forgetIntake(patientId: string) {
+    await AppointmentModel.updateMany(
+      { patientId, intake: { $exists: true } },
+      { $unset: { intake: 1 } },
+    ).exec();
+  },
+
   /** Conditional update of a video booking: only if it is still in one of `from` (no lost updates). */
   transition(id: string, from: AppointmentStatus[], update: Record<string, unknown>) {
     return AppointmentModel.findOneAndUpdate({ _id: id, status: { $in: from } }, update, {

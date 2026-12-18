@@ -33,8 +33,17 @@ const primaryButton =
  * 3. name, optional email and the terms → the account is created and signed in.
  * Once signed in, the guest-only route sends them on (back to where they came from).
  */
-export function PatientSignIn({ onStepChange }: { onStepChange?: (step: 'mobile' | 'code' | 'details') => void }) {
-  const [number, setNumber] = useState<MobileFormValues>({ country: 'IN', mobile: '' });
+export function PatientSignIn({
+  onStepChange,
+  initialMobile = '',
+  initialName = '',
+}: {
+  onStepChange?: (step: 'mobile' | 'code' | 'details') => void;
+  /** Already typed elsewhere (the booking form): an Indian mobile and the person's name. */
+  initialMobile?: string;
+  initialName?: string;
+}) {
+  const [number, setNumber] = useState<MobileFormValues>({ country: 'IN', mobile: initialMobile });
   const [sent, setSent] = useState<OtpSent | null>(null);
   /** Each code sent starts the code step afresh (empty box, new resend timer). */
   const [sends, setSends] = useState(0);
@@ -43,7 +52,7 @@ export function PatientSignIn({ onStepChange }: { onStepChange?: (step: 'mobile'
 
   useEffect(() => onStepChange?.(step), [step, onStepChange]);
 
-  if (signup) return <DetailsStep signupToken={signup.token} mobile={signup.mobile} />;
+  if (signup) return <DetailsStep signupToken={signup.token} mobile={signup.mobile} initialName={initialName} />;
   if (sent) {
     return (
       <CodeStep
@@ -306,7 +315,15 @@ function useCountdown(sent: OtpSent) {
   return wait;
 }
 
-function DetailsStep({ signupToken, mobile }: { signupToken: string; mobile: string }) {
+function DetailsStep({
+  signupToken,
+  mobile,
+  initialName,
+}: {
+  signupToken: string;
+  mobile: string;
+  initialName: string;
+}) {
   const complete = useCompleteSignup();
   const siteName = useSiteName();
   const [formError, setFormError] = useState<string | null>(null);
@@ -318,7 +335,7 @@ function DetailsStep({ signupToken, mobile }: { signupToken: string; mobile: str
   } = useForm<SignupDetailsValues>({
     resolver: zodResolver(signupDetailsSchema),
     mode: 'onTouched',
-    defaultValues: { name: '', email: '' },
+    defaultValues: { name: initialName, email: '' },
   });
 
   const onSubmit = handleSubmit(({ name, email }) => {

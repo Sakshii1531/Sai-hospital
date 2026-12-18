@@ -95,6 +95,7 @@ export function BranchesPage() {
           <DataTable
             columns={columns}
             rows={items}
+            phoneColumns={['Branch', 'Phone']}
             rowKey={(b) => b.id}
             dimmed={query.isPlaceholderData}
             footer={<Pagination meta={meta} onPageChange={(p) => set({ page: p })} noun="branches" />}

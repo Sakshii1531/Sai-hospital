@@ -4,7 +4,7 @@ import { Link } from 'react-router';
 
 import { DataTable, FilterSelect, Pagination, type Column } from '@/components/data';
 import { EmptyState, QueryState } from '@/components/feedback';
-import { Alert, Button, Modal, PageHeader } from '@/components/ui';
+import { Alert, Button, DatePicker, Modal, PageHeader } from '@/components/ui';
 import { usePermissions } from '@/features/auth';
 import { useDoctorOptions } from '@/features/doctors';
 import { orUndefined, useListParams } from '@/hooks/use-list-params';
@@ -15,9 +15,6 @@ import { useConsultations, useMyDoctor } from '../../api';
 import { ConsultationStatusBadge } from '../../components/ConsultationStatusBadge';
 import { TeleconsultSettingsForm } from '../../components/TeleconsultSettingsForm';
 import { CONSULTATION_STATUS_OPTIONS, PAYMENT_STATE_LABEL, refundLabel } from '../../status';
-
-const dateInputClass =
-  'h-9 rounded-md border border-slate-300 bg-white px-2.5 text-sm shadow-xs focus:border-brand-500 focus:ring-2 focus:ring-brand-100 focus:outline-none';
 
 const REFUND_OPTIONS = [
   { value: 'failed', label: 'Refund failed' },
@@ -105,17 +102,11 @@ export function AdminConsultationsPage() {
           Ask an administrator to link your account in Doctors → Edit → "Admin panel account".
         </Alert>
       )}
-      <div className="flex flex-wrap gap-2">
+      <div className="filter-bar flex flex-wrap gap-2">
         <FilterSelect label="All statuses" value={get('status')} onChange={(v) => set({ status: v })} options={CONSULTATION_STATUS_OPTIONS} />
         {staff && <FilterSelect label="All doctors" value={get('doctorId')} onChange={(v) => set({ doctorId: v })} options={doctors} />}
         {staff && <FilterSelect label="Any refund" value={get('refund')} onChange={(v) => set({ refund: v })} options={REFUND_OPTIONS} />}
-        <input
-          type="date"
-          aria-label="Date"
-          className={dateInputClass}
-          value={get('date')}
-          onChange={(e) => set({ date: e.target.value })}
-        />
+        <DatePicker label="Date" value={get('date')} onChange={(date) => set({ date })} clearable />
       </div>
       <QueryState
         query={query}
@@ -124,7 +115,7 @@ export function AdminConsultationsPage() {
       >
         {({ items, meta }) => (
           <div className="space-y-3">
-            <DataTable columns={columns} rows={items} rowKey={(c) => c.id} dimmed={query.isPlaceholderData} />
+            <DataTable columns={columns} rows={items} phoneColumns={['Patient', 'When']} rowKey={(c) => c.id} dimmed={query.isPlaceholderData} />
             <Pagination meta={meta} onPageChange={(p) => set({ page: p })} noun="consultations" />
           </div>
         )}

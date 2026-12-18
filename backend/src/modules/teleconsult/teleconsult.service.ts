@@ -18,7 +18,7 @@ import {
   type VideoPaymentOutcome,
 } from '../appointments/index.js';
 import { doctorService } from '../doctors/index.js';
-import { paymentService } from '../payments/index.js';
+import { paymentService, retryHoldUntil } from '../payments/index.js';
 import { userService, type UserDto } from '../users/index.js';
 import { teleconsultNotify, type Names } from './notify.js';
 import { teleconsultSettingsService } from './settings.service.js';
@@ -561,11 +561,15 @@ async function handleVideoPaid(appointmentId: string, outcome: VideoPaymentOutco
 
 onVideoPaid(handleVideoPaid);
 
-/** A failed attempt: the slot stays held until the hold runs out, so the patient can try again. */
+/** A failed attempt: the slot stays held a few minutes more, so the patient can try again. */
 onVideoPaymentFailed(async (appointmentId) => {
   await ConsultationModel.updateOne(
     { appointmentId: oid(appointmentId), status: { $in: ['awaiting_payment', 'expired'] } },
     { $set: { paymentFailedAt: new Date() }, $push: { events: event('payment_failed', 'system') } },
+  ).exec();
+  await ConsultationModel.updateOne(
+    { appointmentId: oid(appointmentId), status: 'awaiting_payment' },
+    { $min: { holdExpiresAt: retryHoldUntil() } },
   ).exec();
 });
 
@@ -633,6 +637,8 @@ export const teleconsultService = {
         date: input.date,
         time: input.time,
         ...(input.familyMemberId && { familyMemberId: input.familyMemberId }),
+        intake: input.intake,
+        membership: input.membership,
       },
       { holdMinutes: policy.paymentHoldMinutes, noticeMinutes: policy.minNoticeMinutes },
     );

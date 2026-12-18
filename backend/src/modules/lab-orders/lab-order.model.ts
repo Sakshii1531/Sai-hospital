@@ -2,6 +2,7 @@ import { Schema, model, type Types } from 'mongoose';
 
 import { includedTestSchema, type IncludedTest } from '../diagnostics/index.js';
 import { forPersonSchema, type ForPerson } from '../family/index.js';
+import { intakeSubSchema, type Intake } from '../intake/index.js';
 
 /**
  * pending_payment: booked in the app with something to pay, waiting for the online payment
@@ -70,6 +71,8 @@ export interface LabOrder {
   patientId: Types.ObjectId;
   /** Set when the tests are for one of the patient's family members. */
   forPerson?: ForPerson;
+  /** The details typed on the booking form. */
+  intake?: Intake;
   branchId: Types.ObjectId;
   /** Booked together with a doctor visit (see the bookings module). */
   combinedBookingId?: Types.ObjectId;
@@ -145,6 +148,7 @@ const labOrderSchema = new Schema<LabOrder>(
     orderNo: { type: String, required: true, unique: true },
     patientId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     forPerson: { type: forPersonSchema },
+    intake: { type: intakeSubSchema },
     branchId: { type: Schema.Types.ObjectId, ref: 'Branch', required: true },
     combinedBookingId: { type: Schema.Types.ObjectId, ref: 'CombinedBooking' },
     items: { type: [itemSchema], required: true },

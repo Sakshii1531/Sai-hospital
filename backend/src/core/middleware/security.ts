@@ -74,3 +74,13 @@ export const publicFormRateLimiter = rateLimit({
   skip: () => isTest,
   handler: (_req, _res, next) => next(rateLimitError()),
 });
+
+/** The booking form saving its progress: several times per booking, and a whole ward may share one connection. */
+export const leadRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 200,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  skip: () => isTest,
+  handler: (_req, _res, next) => next(rateLimitError()),
+});

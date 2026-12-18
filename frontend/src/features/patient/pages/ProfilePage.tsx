@@ -154,7 +154,7 @@ function ProfileForm({ user }: { user: User }) {
             control={control}
             name="dateOfBirth"
             render={({ field }) => (
-              <BirthDateField label="Date of birth" autoComplete error={errors.dateOfBirth?.message} {...field} />
+              <BirthDateField label="Date of birth" error={errors.dateOfBirth?.message} {...field} />
             )}
           />
           <SelectField

@@ -1,3 +1,5 @@
+import { ageOn } from '../intake/index.js';
+
 export { hospitalDateTime, hospitalToday } from '../../core/time/hospital-time.js';
 
 /** "YYYY-MM-DD" plus n days. */
@@ -7,9 +9,8 @@ export function addDaysTo(date: string, days: number) {
   return d.toISOString().slice(0, 10);
 }
 
-/** Whole years between a birth date and today (hospital time). */
-export function ageOn(dateOfBirth: string, today: string) {
-  const [by, bm, bd] = dateOfBirth.split('-').map(Number) as [number, number, number];
-  const [ty, tm, td] = today.split('-').map(Number) as [number, number, number];
-  return Math.max(ty - by - (tm < bm || (tm === bm && td < bd) ? 1 : 0), 0);
-}
+export { ageOn };
+
+/** A patient's age today: from the date of birth when known, else the age they gave. */
+export const ageOf = (p: { dateOfBirth?: string; age?: number }, today: string) =>
+  p.dateOfBirth ? ageOn(p.dateOfBirth, today) : (p.age ?? 0);

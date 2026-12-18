@@ -245,14 +245,12 @@ function PatientReviews({ onDelete }: { onDelete: (r: Review) => void }) {
   return (
     <div className="space-y-3">
       {update.isError && <Alert tone="error">{getErrorMessage(update.error)}</Alert>}
-      <div className="flex flex-wrap gap-2">
-        <div className="w-full sm:w-64">
-          <SearchInput
-            value={get('search')}
-            onChange={(search) => set({ search })}
-            placeholder="Name, doctor, booking no."
-          />
-        </div>
+      <div className="filter-bar flex flex-wrap gap-2">
+        <SearchInput
+          value={get('search')}
+          onChange={(search) => set({ search })}
+          placeholder="Name, doctor, booking no."
+        />
         <FilterSelect
           label="Any status"
           value={status}
@@ -289,6 +287,7 @@ function PatientReviews({ onDelete }: { onDelete: (r: Review) => void }) {
           <DataTable
             columns={columns}
             rows={items}
+            phoneColumns={['Review']}
             rowKey={(r) => r.id}
             minWidth={820}
             dimmed={query.isPlaceholderData}
@@ -418,6 +417,7 @@ function WebsiteReviews({
           <DataTable
             columns={columns}
             rows={items}
+            phoneColumns={['Review']}
             rowKey={(r) => r.id}
             minWidth={720}
             dimmed={query.isPlaceholderData || reorder.isPending}
@@ -476,6 +476,7 @@ function StaffReviews({ onEdit, onDelete }: { onEdit: (r: Review) => void; onDel
         <DataTable
           columns={columns}
           rows={items}
+          phoneColumns={['Review']}
           rowKey={(r) => r.id}
           minWidth={640}
           dimmed={query.isPlaceholderData}

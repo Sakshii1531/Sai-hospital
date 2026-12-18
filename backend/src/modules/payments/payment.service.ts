@@ -13,7 +13,13 @@ import { escapeRegex } from '../../infra/crud-repository.js';
 import { env } from '../../config/env.js';
 import { isRazorpayConfigured, razorpay } from '../../infra/razorpay.js';
 import { userService } from '../users/index.js';
-import { invoiceDetails, loadPayable, payableHandler, type InvoiceDetails } from './payables.js';
+import {
+  announceOutcome,
+  invoiceDetails,
+  loadPayable,
+  payableHandler,
+  type InvoiceDetails,
+} from './payables.js';
 import { billService } from './payment.bills.js';
 import {
   InvoiceCounterModel,
@@ -158,6 +164,13 @@ async function paymentParts(purpose: PaymentPurpose, referenceId: string): Promi
     parts: parts.map((p) => ({ purpose: p.purpose, referenceId: oid(p.referenceId), amount: p.info?.amount ?? 0 })),
   };
 }
+
+/** What a payment pays for: its parts when it is a combined bill. */
+const itemsOf = ({ purpose, referenceId, parts }: Pick<Payment, 'purpose' | 'referenceId' | 'parts'>) =>
+  (parts?.length ? parts : [{ purpose, referenceId }]).map((item) => ({
+    purpose: item.purpose,
+    referenceId: item.referenceId.toString(),
+  }));
 
 /** An item's bill lines (each test, the consultation, discounts), when they add up to its amount. */
 async function billLines(purpose: PaymentPurpose, referenceId: string, amount: number) {
@@ -390,7 +403,9 @@ export const paymentService = {
   /** A failed attempt. Ignored once the payment is settled (events can arrive late or twice). */
   async failOnline(payment: Payment) {
     const moved = await paymentRepository.setStatus(payment._id, ['pending'], { status: 'failed' });
-    if (moved.modifiedCount) await payableHandler(payment.purpose).markFailed?.(payment.referenceId.toString());
+    if (!moved.modifiedCount) return;
+    await payableHandler(payment.purpose).markFailed?.(payment.referenceId.toString());
+    await announceOutcome(itemsOf(payment), 'failed');
   },
 
   async settleOnline(payment: Payment, razorpayPaymentId: string) {
@@ -431,12 +446,13 @@ export const paymentService = {
     if (current?.status !== 'paid') return;
     await payableHandler(payment.purpose).markPaid(payment.referenceId.toString());
     if (settledNow) await this.refundCancelledMeanwhile(payment);
+    await announceOutcome(itemsOf(payment), 'paid');
   },
 
   /** A visit or test cancelled, or paid another way, while its payment was on the way: that money goes back. */
-  async refundCancelledMeanwhile({ purpose, referenceId, parts }: Pick<Payment, 'purpose' | 'referenceId' | 'parts'>) {
-    for (const item of parts?.length ? parts : [{ purpose, referenceId }])
-      await refunds.excess(item.purpose, item.referenceId.toString(), {
+  async refundCancelledMeanwhile(payment: Pick<Payment, 'purpose' | 'referenceId' | 'parts'>) {
+    for (const item of itemsOf(payment))
+      await refunds.excess(item.purpose, item.referenceId, {
         label: 'Paid more than was due',
       });
   },
@@ -472,6 +488,7 @@ export const paymentService = {
     payment.receiptNo = await issueInvoiceNo(payment._id);
     await payableHandler(purpose).markPaid(referenceId);
     await this.refundCancelledMeanwhile(payment);
+    await announceOutcome(itemsOf(payment), 'paid');
     return getDto(payment._id);
   },
 

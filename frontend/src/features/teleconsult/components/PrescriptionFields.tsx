@@ -1,7 +1,7 @@
 import { Plus, Trash2 } from 'lucide-react';
-import { useFieldArray, useWatch, type UseFormReturn } from 'react-hook-form';
+import { Controller, useFieldArray, useWatch, type UseFormReturn } from 'react-hook-form';
 
-import { Button, TextAreaField, TextField } from '@/components/ui';
+import { Button, DateField, TextAreaField } from '@/components/ui';
 import { hospitalToday } from '@/lib/hospital-date';
 
 import {
@@ -182,12 +182,19 @@ export function PrescriptionFields({
         error={errors.advice?.message}
         {...register('advice')}
       />
-      <TextField
-        label="Follow-up date (optional)"
-        type="date"
-        min={hospitalToday()}
-        error={errors.followUpDate?.message}
-        {...register('followUpDate')}
+      <Controller
+        control={control}
+        name="followUpDate"
+        render={({ field }) => (
+          <DateField
+            label="Follow-up date (optional)"
+            clearable
+            min={hospitalToday()}
+            error={errors.followUpDate?.message}
+            {...field}
+            value={field.value ?? ''}
+          />
+        )}
       />
     </div>
   );

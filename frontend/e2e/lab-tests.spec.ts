@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { hospitalDate, signUpPatient } from './support';
+import { hospitalDate, signUpPatient, pickDay } from './support';
 
 test('a patient books lab tests to give the sample at the hospital, and pays', async ({ page }) => {
   await signUpPatient(page, 'Leela Menon');
@@ -19,7 +19,8 @@ test('a patient books lab tests to give the sample at the hospital, and pays', a
     .getByRole('button', { name: /^Visit the hospital/ })
     .click();
   const form = page.getByRole('dialog', { name: 'Book lab tests' });
-  await form.getByRole('textbox', { name: 'Visit date' }).fill(hospitalDate(1));
+  await form.getByRole('button', { name: /^Visit date/ }).click();
+  await pickDay(form.getByRole('dialog', { name: 'Visit date' }), hospitalDate(1));
   await expect(form.getByRole('checkbox', { name: /^Complete Blood Count/ })).toBeChecked();
   // A second test from the same form: ₹400 + ₹600.
   await form.getByRole('checkbox', { name: /^Thyroid Profile/ }).check();

@@ -57,6 +57,7 @@ export function SubscribersPage() {
           <DataTable
             columns={columns}
             rows={items}
+            phoneColumns={['Email']}
             rowKey={(s) => s.id}
             minWidth={480}
             dimmed={query.isPlaceholderData}

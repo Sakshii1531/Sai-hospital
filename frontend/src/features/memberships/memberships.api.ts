@@ -29,6 +29,16 @@ export function useActiveMembership(options: { enabled?: boolean } = {}) {
   return query.data?.find((m) => m.status === 'active');
 }
 
+/** Whether a membership number typed while booking can be used for it, and if not, why. */
+export function useMembershipCheck(body: Schemas['CheckMembershipRequest'], enabled: boolean) {
+  return useQuery({
+    queryKey: ['memberships', 'check', body],
+    queryFn: () => http.post<Schemas['MembershipCheck']>('/memberships/check', body),
+    enabled,
+    retry: false,
+  });
+}
+
 export function useMemberships(params: QueryOf<'/memberships'>, options: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: membershipKeys.list(params),

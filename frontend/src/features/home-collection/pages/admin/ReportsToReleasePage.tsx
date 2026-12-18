@@ -55,7 +55,7 @@ export function ReportsToReleasePage() {
         }
       />
       <QueryState query={query} isEmpty={(d) => d.length === 0} empty={<EmptyState title="No reports waiting" />}>
-        {(items) => <DataTable columns={columns} rows={items} rowKey={(r) => r.id} />}
+        {(items) => <DataTable columns={columns} rows={items} phoneColumns={['Patient', 'Report']} rowKey={(r) => r.id} />}
       </QueryState>
     </div>
   );

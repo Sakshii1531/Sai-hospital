@@ -1,6 +1,6 @@
 import { Router } from 'express';
 
-import { singleImageUpload } from '../../core/http/image-upload.js';
+import { imageFieldsUpload, singleImageUpload } from '../../core/http/image-upload.js';
 import { idParamsSchema } from '../../core/http/schemas.js';
 import { optionalAuthenticate, requirePermission } from '../../core/middleware/authenticate.js';
 import { validate } from '../../core/middleware/validate.js';
@@ -12,9 +12,10 @@ import {
   updateBannerSchema,
 } from './banner.validators.js';
 
-/** Largest accepted banner image (the admin panel uploads a cropped 1200×600 picture). */
+/** Largest accepted banner image (the admin panel uploads cropped pictures). */
 export const BANNER_IMAGE_MAX_MB = 5;
 const imageUpload = singleImageUpload('image', BANNER_IMAGE_MAX_MB);
+const newBannerUpload = imageFieldsUpload(['image', 'mobileImage'], BANNER_IMAGE_MAX_MB);
 
 export const bannerRouter = Router();
 
@@ -23,11 +24,11 @@ bannerRouter.use(optionalAuthenticate);
 bannerRouter.get('/', validate({ query: listBannersQuerySchema }), bannerController.list);
 bannerRouter.put('/order', requirePermission('content.manage'), validate({ body: reorderBannersSchema }), bannerController.reorder);
 bannerRouter.get('/:id', validate({ params: idParamsSchema }), bannerController.getById);
-// Multipart: the `image` file plus the text fields. The upload is parsed before validation.
+// Multipart: the `image` file, an optional `mobileImage`, and the text fields. The upload is parsed before validation.
 bannerRouter.post(
   '/',
   requirePermission('content.manage'),
-  imageUpload,
+  newBannerUpload,
   validate({ body: createBannerSchema }),
   bannerController.create,
 );
@@ -43,5 +44,18 @@ bannerRouter.put(
   validate({ params: idParamsSchema }),
   imageUpload,
   bannerController.setImage,
+);
+bannerRouter.put(
+  '/:id/mobile-image',
+  requirePermission('content.manage'),
+  validate({ params: idParamsSchema }),
+  imageUpload,
+  bannerController.setMobileImage,
+);
+bannerRouter.delete(
+  '/:id/mobile-image',
+  requirePermission('content.manage'),
+  validate({ params: idParamsSchema }),
+  bannerController.removeMobileImage,
 );
 bannerRouter.delete('/:id', requirePermission('content.manage'), validate({ params: idParamsSchema }), bannerController.remove);

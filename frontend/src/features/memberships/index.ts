@@ -12,11 +12,12 @@ export {
   RENEWAL_REMINDER_DAYS,
   useActiveMembership,
   useCancelMembership,
+  useMembershipCheck,
   useMembershipDetails,
   useMemberships,
   useMyMemberships,
   usePurchaseMembership,
   useSellMembership,
 } from './memberships.api';
-export { describeBenefits, formatValidity } from './benefits';
+export { describeBenefits, discountFor, findBenefit, formatValidity } from './benefits';
 export { consultationPrice, familyNotCovered } from './pricing';

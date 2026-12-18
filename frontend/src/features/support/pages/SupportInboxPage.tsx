@@ -329,7 +329,7 @@ export function SupportInboxPage() {
                 </button>
               ))}
             </div>
-            <div className="flex gap-2">
+            <div className="flex gap-2 max-sm:flex-col">
               <div className="min-w-0 flex-1">
                 <SearchInput
                   value={get('search')}

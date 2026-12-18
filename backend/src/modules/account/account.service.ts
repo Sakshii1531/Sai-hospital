@@ -8,6 +8,7 @@ import { familyService } from '../family/index.js';
 import { homeCollectionService, patientAddressService } from '../home-collection/index.js';
 import { pushService } from '../inbox/index.js';
 import { labOrderService } from '../lab-orders/index.js';
+import { leadService } from '../leads/index.js';
 import { membershipService } from '../memberships/index.js';
 import { newsletterService } from '../newsletter/index.js';
 import { patientReviewService } from '../reviews/index.js';
@@ -117,6 +118,11 @@ export const accountService = {
     // Their reviews carry their name.
     await patientReviewService.removeAllFor(patientId);
     await patientAddressService.removeAllFor(patientId);
+    // What they typed on the booking form, finished or not.
+    await leadService.removeAllFor(patientId, user.mobile);
+    await appointmentService.forgetIntake(patientId);
+    await labOrderService.forgetIntake(patientId);
+    await homeCollectionService.forgetIntake(patientId);
 
     await pushService.forgetUser(patientId);
     const { email } = await userService.anonymize(

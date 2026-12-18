@@ -3,7 +3,16 @@ import { useState } from 'react';
 
 import { DataTable, FilterSelect, Pagination, type Column } from '@/components/data';
 import { EmptyState, QueryState } from '@/components/feedback';
-import { ActionMenu, Alert, Button, Modal, PageHeader, Tooltip, type ActionMenuItem } from '@/components/ui';
+import {
+  ActionMenu,
+  type ActionMenuItem,
+  Alert,
+  Button,
+  DatePicker,
+  Modal,
+  PageHeader,
+  Tooltip,
+} from '@/components/ui';
 import { useBranchOptions } from '@/features/branches';
 import { useDoctorOptions } from '@/features/doctors';
 import { ForMemberTag } from '@/features/family';
@@ -12,7 +21,6 @@ import { OpenConsultationButton } from '@/features/teleconsult';
 import { orUndefined, useListParams } from '@/hooks/use-list-params';
 import { useIsDesktop } from '@/hooks/use-media-query';
 import { getErrorMessage } from '@/lib/api-error';
-import { cn } from '@/lib/cn';
 import { contactLine, formatCurrency, formatDate, formatTimeOfDay } from '@/lib/format';
 import { hospitalToday } from '@/lib/hospital-date';
 import type { Appointment, AppointmentStatus } from '@/types/api';
@@ -37,9 +45,6 @@ const MENU_ICONS: Partial<Record<AppointmentAction['status'], LucideIcon>> = {
   cancelled: Ban,
   booked: Undo2,
 };
-
-const dateInputClass =
-  'h-9 rounded-md border border-slate-300 bg-white px-2.5 text-sm shadow-xs focus:border-brand-500 focus:ring-2 focus:ring-brand-100 focus:outline-none';
 
 /** Home visits are moved, run and paid on the Home visits page. */
 const isClinicVisit = (a: Appointment) => (a.mode ?? 'in_person') === 'in_person';
@@ -313,12 +318,12 @@ export function AppointmentsPage() {
       />
       {/* Phones: an even two-column grid (dense, so the types sit beside the branches). */}
       <div className="flex flex-wrap gap-2 max-md:grid max-md:grid-flow-dense max-md:grid-cols-2">
-        <input
-          type="date"
-          aria-label="Date"
-          className={cn(dateInputClass, 'max-lg:h-10 max-md:w-full max-md:min-w-0')}
+        <DatePicker
+          label="Date"
           value={get('date')}
-          onChange={(e) => set({ date: e.target.value })}
+          onChange={(date) => set({ date })}
+          clearable
+          className="max-md:w-full max-md:min-w-0"
         />
         <Button variant="secondary" onClick={() => set({ date: hospitalToday() })}>
           Today
@@ -393,7 +398,8 @@ export function AppointmentsPage() {
             columns={isDesktop ? columns : phoneColumns}
             rows={items}
             rowKey={(a) => a.id}
-            minWidth={isDesktop ? 940 : 0}
+            minWidth={940}
+            phoneColumns="all"
             dimmed={query.isPlaceholderData}
             footer={<Pagination meta={meta} onPageChange={(p) => set({ page: p })} noun="appointments" />}
           />

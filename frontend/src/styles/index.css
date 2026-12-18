@@ -18,9 +18,13 @@
   --color-brand-800: #0c444d;
 }
 
-/* Space reserved under fixed bottom bars: none on the website; the patient app's tab bar. */
+/* Space reserved under fixed bottom bars: none on the website; the patient app's or the admin panel's tab bar. */
 :root {
   --tabbar-h: 0px;
+}
+.admin-shell {
+  --tabbar-h: calc(3.5rem + env(safe-area-inset-bottom));
+  --sticky-safe: 0px;
 }
 .app-shell {
   --tabbar-h: calc(4rem + env(safe-area-inset-bottom));
@@ -28,7 +32,8 @@
   --sticky-safe: 0px;
 }
 @media (width >= 64rem) {
-  .app-shell {
+  .app-shell,
+  .admin-shell {
     --tabbar-h: 0px;
   }
 }
@@ -158,5 +163,30 @@
   table,
   .tabular {
     font-variant-numeric: tabular-nums;
+  }
+}
+
+/*
+ * Phones: a page's filters as an even two-column grid (they wrap in a row on wider screens).
+ * `.filter-full` (the search box, a date range) takes a whole line, and so does a last filter
+ * that would otherwise sit alone beside a gap.
+ */
+@media (width < 48rem) {
+  .filter-bar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+  .filter-bar > * {
+    width: 100%;
+    min-width: 0;
+  }
+  .filter-bar :is(select, [role='group'] > button) {
+    height: 2.5rem;
+  }
+  .filter-bar > .filter-full,
+  .filter-bar:has(> .filter-full:first-child) > :last-child:nth-child(even),
+  .filter-bar:not(:has(> .filter-full:first-child)) > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
   }
 }

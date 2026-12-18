@@ -46,8 +46,8 @@ export default defineConfig({
     {
       name: 'mobile',
       use: { ...devices['Pixel 7'], ...(channel !== 'chromium' && { channel }) },
-      // The patient's journey on a phone; the admin panel (staff included) is a desktop tool.
-      testIgnore: /(admin|front-desk|video-room|lab-desk|home-staff)\.spec\.ts/,
+      // The patient's journey on a phone. The admin specs run once, above: admin-*phone/menu set their own phone size.
+      testIgnore: /(admin[\w-]*|front-desk|video-room|lab-desk|home-staff)\.spec\.ts/,
     },
   ],
   webServer: [

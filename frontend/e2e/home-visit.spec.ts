@@ -1,12 +1,12 @@
 import { expect, test } from '@playwright/test';
-import { pickFreeTime, signUpPatient } from './support';
+import { pickFreeTime, signUpPatient, hospitalDate, pickDay } from './support';
 
 const HOME_DOCTOR = 'Dr. Ravi Shah';
 
 test('a patient books a doctor home visit at their address, and pays', async ({ page }) => {
   await signUpPatient(page, 'Gopal Desai');
   await page.goto('/book-appointment?type=home');
-  await expect(page.getByRole('button', { name: /^Home visit/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('heading', { name: 'Book a doctor home visit' })).toBeVisible();
   await expect(page.getByText('Enter the address for the visit')).toBeVisible();
 
   await page.getByRole('textbox', { name: 'House / flat no.' }).fill('Flat 4B');
@@ -21,7 +21,7 @@ test('a patient books a doctor home visit at their address, and pays', async ({ 
   // Only doctors who make home visits are offered.
   await expect(page.getByRole('button', { name: /^Dr. Meera Iyer/ })).toHaveCount(0);
   await page.getByRole('button', { name: new RegExp(`^${HOME_DOCTOR}`) }).click();
-  await page.getByRole('listbox', { name: 'Date' }).getByRole('option').nth(1).click();
+  await pickDay(page.getByRole('main'), hospitalDate(1));
   await pickFreeTime(page);
   await page.getByRole('textbox', { name: 'Symptoms' }).fill('Fever and weakness for 3 days');
 

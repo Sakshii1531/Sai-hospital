@@ -58,7 +58,7 @@ export function FrontDeskPage() {
             : "Today's patients at your branch"
         }
         actions={
-          <>
+          <div className="filter-bar flex flex-wrap items-center gap-2">
             {choosesBranch && branchId && (
               <select
                 aria-label="Branch"
@@ -81,7 +81,7 @@ export function FrontDeskPage() {
               <UserPlus className="size-4" aria-hidden="true" />
               New walk-in
             </Button>
-          </>
+          </div>
         }
       />
       <QueryState query={today}>

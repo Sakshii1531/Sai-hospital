@@ -153,12 +153,14 @@ function History<T extends { id: string }>({
   query,
   columns,
   noun,
+  phoneColumns,
   onPage,
   more,
 }: {
   query: UseQueryResult<Paginated<T>>;
   columns: Column<T>[];
   noun: string;
+  phoneColumns: string[];
   onPage: (page: number) => void;
   /** Where the full list, filtered to this patient, is managed. */
   more?: { to: string; label: string };
@@ -175,6 +177,7 @@ function History<T extends { id: string }>({
             columns={columns}
             rows={items}
             rowKey={(r) => r.id}
+            phoneColumns={phoneColumns}
             minWidth={680}
             dimmed={query.isPlaceholderData}
             footer={
@@ -230,6 +233,7 @@ function Appointments({ patientId }: { patientId: string }) {
       query={query}
       columns={columns}
       noun="appointments"
+      phoneColumns={['When', 'Doctor']}
       onPage={setPage}
       more={{ to: `/admin/appointments?patientId=${patientId}`, label: 'Open in Appointments' }}
     />
@@ -263,6 +267,7 @@ function LabOrders({ patientId }: { patientId: string }) {
       query={query}
       columns={columns}
       noun="lab orders"
+      phoneColumns={['Date', 'Status']}
       onPage={setPage}
       more={{ to: `/admin/lab-orders?patientId=${patientId}`, label: 'Open in Lab orders' }}
     />
@@ -301,7 +306,15 @@ function HomeCollections({ patientId }: { patientId: string }) {
     { header: 'Total', cell: (b) => <span className="tabular">{formatCurrency(b.pricing.total)}</span> },
     { header: 'Status', cell: (b) => <BookingStatusBadge status={b.status} /> },
   ];
-  return <History query={query} columns={columns} noun="home collections" onPage={setPage} />;
+  return (
+    <History
+      query={query}
+      columns={columns}
+      noun="home collections"
+      phoneColumns={['Slot', 'Status']}
+      onPage={setPage}
+    />
+  );
 }
 
 function Memberships({ patientId }: { patientId: string }) {
@@ -321,7 +334,15 @@ function Memberships({ patientId }: { patientId: string }) {
       cell: (m) => <Badge tone={MEMBERSHIP_STATUS[m.status].tone}>{MEMBERSHIP_STATUS[m.status].label}</Badge>,
     },
   ];
-  return <History query={query} columns={columns} noun="memberships" onPage={setPage} />;
+  return (
+    <History
+      query={query}
+      columns={columns}
+      noun="memberships"
+      phoneColumns={['Plan', 'Status']}
+      onPage={setPage}
+    />
+  );
 }
 
 function Payments({ patientId }: { patientId: string }) {
@@ -356,5 +377,13 @@ function Payments({ patientId }: { patientId: string }) {
     },
     { header: 'Status', cell: (p) => <PaymentStatusBadge status={p.status} /> },
   ];
-  return <History query={query} columns={columns} noun="payments" onPage={setPage} />;
+  return (
+    <History
+      query={query}
+      columns={columns}
+      noun="payments"
+      phoneColumns={['For', 'Amount']}
+      onPage={setPage}
+    />
+  );
 }

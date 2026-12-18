@@ -22,7 +22,11 @@ export function SegmentedTabs<T extends string>({
     <div
       role="tablist"
       aria-label={label}
-      className="grid auto-cols-fr grid-flow-col rounded-lg bg-slate-200/60 p-1 sm:inline-flex"
+      className={cn(
+        'grid rounded-lg bg-slate-200/60 p-1 sm:inline-flex',
+        // Five don't fit one row of a phone.
+        tabs.length > 4 ? 'grid-cols-3 gap-1 sm:gap-0' : 'auto-cols-fr grid-flow-col',
+      )}
     >
       {tabs.map((tab) => {
         const selected = tab.value === value;

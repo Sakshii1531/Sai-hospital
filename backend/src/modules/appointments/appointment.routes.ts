@@ -28,13 +28,15 @@ import {
 
 export const appointmentRouter = Router();
 
-appointmentRouter.use(authenticate);
-
+// Public: visitors pick a time before they sign in. Free and taken times only, nobody's name.
 appointmentRouter.get(
   '/availability',
   validate({ query: availabilityQuerySchema }),
   appointmentController.availability,
 );
+
+appointmentRouter.use(authenticate);
+
 appointmentRouter.get(
   '/quote',
   patientOr('appointments.manage'),

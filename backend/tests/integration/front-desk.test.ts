@@ -220,6 +220,8 @@ describe('front desk and doctor OPD', () => {
         'get /teleconsult/settings',
         'get /home-collection/config',
         'get /home-collection/serviceability',
+        'get /home-collection/slots',
+        'put /leads/session',
         'get /home-visits/config',
         'get /home-visits/serviceability',
         'get /payments/config',

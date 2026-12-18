@@ -4,6 +4,7 @@ import { API_V1_PREFIX } from '../../config/constants.js';
 import { sendSuccess } from '../../core/http/response.js';
 import type { IdParams } from '../../core/http/schemas.js';
 import { currentUser } from '../../core/middleware/authenticate.js';
+import { leadService } from '../leads/index.js';
 import { labOrderService } from './lab-order.service.js';
 import type {
   CancelLabOrderInput,
@@ -20,9 +21,20 @@ const apiBaseUrl = (req: Request) => `${req.protocol}://${req.get('host')}${API_
 
 export const labOrderController = {
   async create(req: Request, res: Response) {
-    sendSuccess(res, await labOrderService.create(req.body as CreateLabOrderInput, currentUser(req)), {
-      status: 201,
-    });
+    const input = req.body as CreateLabOrderInput;
+    const order = await labOrderService.create(input, currentUser(req));
+    await leadService.attachBooking(
+      input.leadSessionId,
+      {
+        purpose: 'lab_order',
+        referenceId: order.id,
+        amount: order.total,
+        holdUntil: order.holdExpiresAt,
+        confirmed: order.status !== 'pending_payment',
+      },
+      currentUser(req),
+    );
+    sendSuccess(res, order, { status: 201 });
   },
   async listMine(req: Request, res: Response) {
     const { items, meta } = await labOrderService.listMine(

@@ -3,6 +3,7 @@ import type { Request, Response } from 'express';
 import { sendSuccess } from '../../core/http/response.js';
 import type { IdParams } from '../../core/http/schemas.js';
 import { currentUser } from '../../core/middleware/authenticate.js';
+import { leadService } from '../leads/index.js';
 import { appointmentService } from './appointment.service.js';
 import type {
   AvailabilityQuery,
@@ -60,9 +61,20 @@ export const appointmentController = {
     sendSuccess(res, await appointmentService.quote(req.query as unknown as QuoteQuery, currentUser(req)));
   },
   async book(req: Request, res: Response) {
-    sendSuccess(res, await appointmentService.book(req.body as BookAppointmentInput, currentUser(req)), {
-      status: 201,
-    });
+    const input = req.body as BookAppointmentInput;
+    const booked = await appointmentService.book(input, currentUser(req));
+    await leadService.attachBooking(
+      input.leadSessionId,
+      {
+        purpose: 'appointment',
+        referenceId: booked.id,
+        amount: booked.fee,
+        holdUntil: booked.holdExpiresAt,
+        confirmed: booked.status !== 'pending_payment',
+      },
+      currentUser(req),
+    );
+    sendSuccess(res, booked, { status: 201 });
   },
   async listMine(req: Request, res: Response) {
     const { items, meta } = await appointmentService.listMine(

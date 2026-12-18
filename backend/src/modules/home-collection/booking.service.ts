@@ -3,6 +3,7 @@ import { randomInt } from 'node:crypto';
 import { Types } from 'mongoose';
 
 import type { AuthUser } from '../../core/auth/jwt.js';
+import { hasPermissions } from '../../core/middleware/authenticate.js';
 import { AppError, isDuplicateKeyError } from '../../core/errors.js';
 import { buildPaginationMeta, toSkip } from '../../core/http/pagination.js';
 import { formatHospitalDate } from '../../core/time/hospital-time.js';
@@ -17,8 +18,9 @@ import {
   findBenefit,
   membershipService,
   registerMembershipUsage,
+  type MembershipChoice,
 } from '../memberships/index.js';
-import { paymentService, registerPayable } from '../payments/index.js';
+import { paymentService, registerPayable, retryHoldUntil } from '../payments/index.js';
 import { settingsService } from '../settings/index.js';
 import { activityService, toActivityDto } from './activity.service.js';
 import { addressService } from './address.service.js';
@@ -137,9 +139,10 @@ async function priceFor(
   tests: DiagnosticTest[],
   patientId: string,
   forFamily: boolean,
+  choice?: MembershipChoice,
 ) {
   const subtotal = tests.reduce((sum, t) => sum + t.price, 0);
-  const membership = forFamily ? null : await membershipService.activeFor(patientId);
+  const membership = await membershipService.forBooking(patientId, { forFamily, choice });
   const discount = discountFor(subtotal, findBenefit(membership?.benefits, 'diagnostics_discount'));
   return {
     pricing: priceBooking({
@@ -295,8 +298,18 @@ registerPayable('home_collection', {
       branchId: b.branchId.toString(),
       amount: b.pricing.total,
       description: `Home collection ${b.bookingNo} · ${plural(b.items.length, 'test')}${b.forPerson ? ` · for ${b.forPerson.name}` : ''}`,
+      ...(['cancelled', 'rejected', 'expired'].includes(b.status) && { cancelled: true }),
+      ...(b.status === 'pending_payment' && b.holdExpiresAt && { holdUntil: b.holdExpiresAt }),
       ...(reason && { notPayableReason: reason }),
     };
+  },
+
+  /** Refused: the visit time is let go sooner, leaving a moment to try again. */
+  async markFailed(id) {
+    await HomeCollectionBookingModel.updateOne(
+      { _id: id, status: 'pending_payment', paymentStatus: 'unpaid' },
+      { $min: { holdExpiresAt: retryHoldUntil() } },
+    ).exec();
   },
 
   async invoice(id) {
@@ -407,21 +420,22 @@ export const bookingService = {
     };
   },
 
-  async slots({ date, pincode, branchId }: SlotsQuery, actor: AuthUser) {
+  async slots({ date, pincode, branchId }: SlotsQuery, actor?: AuthUser) {
     await expireHolds();
     const settings = await homeCollectionSettingsService.get();
-    const staff = actor.role === 'admin';
+    // The route is public: the staff view (any branch, who is on duty) needs the permission.
+    const staff = Boolean(actor && hasPermissions(actor, ['home_collection.view']));
     const branch = pincode ? (await serviceArea(settings, pincode)).branchId.toString() : branchId!;
     if (!pincode && !staff) throw AppError.badRequest('Give a PIN code');
     return slotService.day(settings, branch, date, { staff });
   },
 
-  async quote({ testIds, pincode, familyMemberId }: QuoteInput, actor: AuthUser): Promise<QuoteDto> {
+  async quote({ testIds, pincode, familyMemberId, membership }: QuoteInput, actor: AuthUser): Promise<QuoteDto> {
     const settings = await homeCollectionSettingsService.get();
     const area = await serviceArea(settings, pincode);
     const tests = await diagnosticTestService.homeCollectable(testIds, area.branchId.toString());
     if (familyMemberId) await familyService.forPerson(actor.id, familyMemberId);
-    const { pricing } = await priceFor(settings, area, tests, actor.id, Boolean(familyMemberId));
+    const { pricing } = await priceFor(settings, area, tests, actor.id, Boolean(familyMemberId), membership);
     const items = tests.map(toItem);
     return {
       items: items.map((i) => ({ ...i, testId: i.testId.toString() })),
@@ -495,7 +509,14 @@ export const bookingService = {
       );
     }
     const slot = await slotService.assertBookable(settings, branchId, input.date, input.slotStart);
-    const { pricing, membershipId } = await priceFor(settings, area, tests, actor.id, Boolean(forPerson));
+    const { pricing, membershipId } = await priceFor(
+      settings,
+      area,
+      tests,
+      actor.id,
+      Boolean(forPerson),
+      input.membership,
+    );
 
     if (!(await slotService.reserve(branchId, input.date, input.slotStart, slot.capacity))) {
       throw AppError.conflict('Someone just took the last place in this time slot. Please pick another.');
@@ -513,6 +534,7 @@ export const bookingService = {
         ...(forPerson && { forPerson }),
         personKey: forPerson ? forPerson.memberId.toString() : 'self',
         patientDetails: input.patientDetails,
+        ...(input.intake && { intake: input.intake }),
         address: { ...address, ...(saved && { addressId: saved._id }) },
         areaName: area.area,
         branchId,
@@ -562,6 +584,14 @@ export const bookingService = {
     });
     if (booking.status === 'confirmed') await notifyPatient(booking, 'booking_confirmed');
     return getDtoFor(booking._id.toString(), actor);
+  },
+
+  /** Account deleted: the details typed on the booking form go, the booking stays. */
+  async forgetIntake(patientId: string) {
+    await HomeCollectionBookingModel.updateMany(
+      { patientId, intake: { $exists: true } },
+      { $unset: { intake: 1 } },
+    ).exec();
   },
 
   async listMine(patientId: string, { page, limit, view }: MyBookingsQuery) {

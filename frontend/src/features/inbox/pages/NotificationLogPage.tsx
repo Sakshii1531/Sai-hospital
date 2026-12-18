@@ -123,7 +123,7 @@ export function NotificationLogPage() {
         description="Emails and phone notifications sent to patients. Every message is also kept in the patient's in-app notifications. SMS and WhatsApp show as skipped until a provider is connected."
       />
       {retry.isError && <Alert tone="error">{getErrorMessage(retry.error)}</Alert>}
-      <div className="flex flex-wrap gap-2">
+      <div className="filter-bar flex flex-wrap gap-2">
         <FilterSelect
           label="Failed"
           value={status === 'failed' ? '' : status}
@@ -169,7 +169,12 @@ export function NotificationLogPage() {
       >
         {({ items, meta }) => (
           <>
-            <DataTable columns={columns} rows={items} rowKey={(m) => m.id} />
+            <DataTable
+              columns={columns}
+              rows={items}
+              phoneColumns={['Patient', 'Message']}
+              rowKey={(m) => m.id}
+            />
             {meta.totalPages > 1 && (
               <Pagination meta={meta} onPageChange={(p) => set({ page: p })} noun="notifications" />
             )}

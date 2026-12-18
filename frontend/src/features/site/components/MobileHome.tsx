@@ -233,14 +233,17 @@ export function MobileHome() {
         </form>
       </div>
 
-      <div className="mx-auto max-w-2xl space-y-7">
+      <div className="mx-auto w-full max-w-2xl empty:hidden">
         {/* Notices, managed in Admin › Announcements & offers. Hidden when none is live. */}
         <NoticeStrip
           branchId={selection.branchId || undefined}
           className="mx-4 -mt-2 overflow-hidden rounded-xl"
         />
-        {/* Offers and updates, managed in Admin › Home banners. Hidden when there are none. */}
-        <BannerCarousel className="-mt-2" />
+      </div>
+      {/* Offers and updates, managed in Admin › Home banners: full width. Hidden when there are none. */}
+      <BannerCarousel className="-mt-2" />
+
+      <div className="mx-auto max-w-2xl space-y-7">
         <NextVisit />
 
         <nav aria-label="Quick actions" className="grid grid-cols-4 gap-2 px-4">

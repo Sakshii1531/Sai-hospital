@@ -1,5 +1,6 @@
 import { useAuthStore, type Session } from '@/stores/auth-store';
 
+import { clearBookingDraft } from './booking-draft';
 import { activePanel, type Panel } from './panel';
 import { queryClient } from './query-client';
 
@@ -45,6 +46,7 @@ export function listenForSessionChanges() {
     } else if (store.status !== 'unauthenticated') {
       store.clearSession();
       queryClient.clear();
+      clearBookingDraft();
     }
   };
   channel.addEventListener('message', onMessage);

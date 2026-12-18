@@ -102,7 +102,9 @@ function BookingDetails({ b, sample }: { b: HomeCollection; sample: LabSample })
         <Item label="Age & gender">
           {b.patientDetails.age} y, {capitalise(b.patientDetails.gender)}
         </Item>
-        <Item label="Date of birth">{formatDate(b.patientDetails.dateOfBirth)}</Item>
+        {b.patientDetails.dateOfBirth && (
+          <Item label="Date of birth">{formatDate(b.patientDetails.dateOfBirth)}</Item>
+        )}
         <Item label="Phone">
           {phone ? (
             <a

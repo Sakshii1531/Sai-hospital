@@ -43,13 +43,13 @@ export function registerBannerDocs() {
     method: 'post',
     path: '/banners',
     tags,
-    summary: 'Add a banner: a JPG, PNG or WebP image (2:1, up to 5 MB) and optional caption and link (admin)',
+    summary: 'Add a banner: a JPG, PNG or WebP image (2:1, up to 5 MB), an optional one for phones (3:2) and optional caption and link (admin)',
     security,
     request: {
       body: {
         content: {
           'multipart/form-data': {
-            schema: registry.register('CreateBannerRequest', createBannerSchema.extend({ image })),
+            schema: registry.register('CreateBannerRequest', createBannerSchema.extend({ image, mobileImage: image.optional() })),
           },
         },
       },
@@ -96,6 +96,32 @@ export function registerBannerDocs() {
       403: errorResponses[403],
       404: errorResponses[404],
     },
+  });
+  registry.registerPath({
+    method: 'put',
+    path: '/banners/{id}/mobile-image',
+    tags,
+    summary: 'Set or replace the picture shown on phones (3:2) (admin)',
+    security,
+    request: {
+      params: id,
+      body: { content: { 'multipart/form-data': { schema: z.object({ image }) } } },
+    },
+    responses: {
+      200: successResponse(Banner),
+      400: errorResponses[400],
+      403: errorResponses[403],
+      404: errorResponses[404],
+    },
+  });
+  registry.registerPath({
+    method: 'delete',
+    path: '/banners/{id}/mobile-image',
+    tags,
+    summary: 'Remove the phone picture; phones then show the main one (admin)',
+    security,
+    request: { params: id },
+    responses: { 200: successResponse(Banner), 403: errorResponses[403], 404: errorResponses[404] },
   });
   registry.registerPath({
     method: 'delete',

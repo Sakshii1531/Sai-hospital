@@ -227,6 +227,14 @@ function PatientPanel({ consultation: c }: { consultation: Consultation }) {
         {p?.dateOfBirth && <Row label="Date of birth">{formatDate(p.dateOfBirth, { day: 'numeric', month: 'short', year: 'numeric' })}</Row>}
         {p?.bloodGroup && <Row label="Blood group">{p.bloodGroup}</Row>}
         {p?.phone && <Row label="Phone">{p.phone}</Row>}
+        {c.appointment.intake && (
+          <>
+            <Row label="Father's name">{c.appointment.intake.fatherName}</Row>
+            <Row label="Age">{c.appointment.intake.age} years</Row>
+            <Row label="Contact no.">{c.appointment.intake.phone}</Row>
+            <Row label="Address">{c.appointment.intake.address}</Row>
+          </>
+        )}
         <Row label="Symptoms">
           <span className="whitespace-pre-line">{c.symptoms}</span>
         </Row>

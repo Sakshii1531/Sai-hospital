@@ -69,6 +69,7 @@ export function DepartmentsPage() {
           <DataTable
             columns={columns}
             rows={items}
+            phoneColumns={['Department', 'Description']}
             rowKey={(d) => d.id}
             minWidth={600}
             dimmed={query.isPlaceholderData}

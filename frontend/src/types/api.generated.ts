@@ -2604,6 +2604,8 @@ export interface paths {
                     search?: string;
                     isActive?: string;
                     homeCollection?: string;
+                    fasting?: string;
+                    sort?: "price_asc" | "price_desc" | "fastest";
                     kind?: "test" | "package";
                     featured?: string;
                     ids?: string;
@@ -3241,6 +3243,59 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/memberships/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Whether the signed-in patient can use a member ID for a booking, and if not, why */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["CheckMembershipRequest"];
+                };
+            };
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["MembershipCheck"];
+                        };
+                    };
+                };
+                /** @description Validation failed */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -4120,6 +4175,7 @@ export interface paths {
         get: {
             parameters: {
                 query: {
+                    membership?: "none" | string;
                     doctorId: string;
                     date: string;
                     patientId?: string;
@@ -4934,6 +4990,191 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/leads/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save an unfinished booking (public; the booking form calls it as the visitor goes)
+         * @description Send everything chosen so far. One open lead is kept per phone number; it is marked converted when the booking made from it is confirmed.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["SaveLeadRequest"];
+                };
+            };
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["LeadSaved"];
+                        };
+                    };
+                };
+                /** @description Validation failed */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Too many requests */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/leads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Unfinished and converted bookings, latest activity first (admin) */
+        get: {
+            parameters: {
+                query?: {
+                    page?: number;
+                    limit?: number;
+                    status?: "in_progress" | "abandoned" | "payment_pending" | "payment_failed" | "slot_lost" | "converted" | "closed" | "open";
+                    serviceType?: "doctor" | "video" | "hospital" | "lab_test" | "home_sample";
+                    search?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["Lead"][];
+                            meta: components["schemas"]["PaginationMeta"];
+                        };
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/leads/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Mark a lead contacted or closed, or note something (admin) */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["UpdateLeadRequest"];
+                };
+            };
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["Lead"];
+                        };
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
         trace?: never;
     };
     "/front-desk/today": {
@@ -13325,7 +13566,7 @@ export interface paths {
             };
         };
         put?: never;
-        /** Add a banner: a JPG, PNG or WebP image (2:1, up to 5 MB) and optional caption and link (admin) */
+        /** Add a banner: a JPG, PNG or WebP image (2:1, up to 5 MB), an optional one for phones (3:2) and optional caption and link (admin) */
         post: {
             parameters: {
                 query?: never;
@@ -13604,6 +13845,126 @@ export interface paths {
         };
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/banners/{id}/mobile-image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set or replace the picture shown on phones (3:2) (admin) */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "multipart/form-data": {
+                        /** Format: binary */
+                        image: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["Banner"];
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /** Remove the phone picture; phones then show the main one (admin) */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["Banner"];
+                        };
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -20084,7 +20445,7 @@ export interface components {
                     name: string;
                     isSuperAdmin: boolean;
                 } | null;
-                permissions: ("dashboard.view" | "front_desk.use" | "appointments.view" | "appointments.manage" | "teleconsult.view" | "teleconsult.manage" | "teleconsult.conduct" | "home_visits.view" | "home_visits.manage" | "lab_orders.view" | "lab_orders.manage" | "home_collection.view" | "home_collection.manage" | "diagnostics.manage" | "patients.view" | "memberships.view" | "memberships.manage" | "doctors.manage" | "payments.view" | "payments.manage" | "reports.view" | "support.manage" | "content.manage" | "users.view" | "users.manage" | "roles.manage" | "settings.manage")[];
+                permissions: ("dashboard.view" | "front_desk.use" | "appointments.view" | "appointments.manage" | "leads.view" | "leads.manage" | "teleconsult.view" | "teleconsult.manage" | "teleconsult.conduct" | "home_visits.view" | "home_visits.manage" | "lab_orders.view" | "lab_orders.manage" | "home_collection.view" | "home_collection.manage" | "diagnostics.manage" | "patients.view" | "memberships.view" | "memberships.manage" | "doctors.manage" | "payments.view" | "payments.manage" | "reports.view" | "support.manage" | "content.manage" | "users.view" | "users.manage" | "roles.manage" | "settings.manage")[];
             };
             accessToken: string;
         };
@@ -20136,7 +20497,7 @@ export interface components {
                     name: string;
                     isSuperAdmin: boolean;
                 } | null;
-                permissions: ("dashboard.view" | "front_desk.use" | "appointments.view" | "appointments.manage" | "teleconsult.view" | "teleconsult.manage" | "teleconsult.conduct" | "home_visits.view" | "home_visits.manage" | "lab_orders.view" | "lab_orders.manage" | "home_collection.view" | "home_collection.manage" | "diagnostics.manage" | "patients.view" | "memberships.view" | "memberships.manage" | "doctors.manage" | "payments.view" | "payments.manage" | "reports.view" | "support.manage" | "content.manage" | "users.view" | "users.manage" | "roles.manage" | "settings.manage")[];
+                permissions: ("dashboard.view" | "front_desk.use" | "appointments.view" | "appointments.manage" | "leads.view" | "leads.manage" | "teleconsult.view" | "teleconsult.manage" | "teleconsult.conduct" | "home_visits.view" | "home_visits.manage" | "lab_orders.view" | "lab_orders.manage" | "home_collection.view" | "home_collection.manage" | "diagnostics.manage" | "patients.view" | "memberships.view" | "memberships.manage" | "doctors.manage" | "payments.view" | "payments.manage" | "reports.view" | "support.manage" | "content.manage" | "users.view" | "users.manage" | "roles.manage" | "settings.manage")[];
             };
             accessToken: string;
             /** @enum {string} */
@@ -20201,20 +20562,20 @@ export interface components {
             emergencyContactPhone?: string | "";
         };
         /** @enum {string} */
-        Permission: "dashboard.view" | "front_desk.use" | "appointments.view" | "appointments.manage" | "teleconsult.view" | "teleconsult.manage" | "teleconsult.conduct" | "home_visits.view" | "home_visits.manage" | "lab_orders.view" | "lab_orders.manage" | "home_collection.view" | "home_collection.manage" | "diagnostics.manage" | "patients.view" | "memberships.view" | "memberships.manage" | "doctors.manage" | "payments.view" | "payments.manage" | "reports.view" | "support.manage" | "content.manage" | "users.view" | "users.manage" | "roles.manage" | "settings.manage";
+        Permission: "dashboard.view" | "front_desk.use" | "appointments.view" | "appointments.manage" | "leads.view" | "leads.manage" | "teleconsult.view" | "teleconsult.manage" | "teleconsult.conduct" | "home_visits.view" | "home_visits.manage" | "lab_orders.view" | "lab_orders.manage" | "home_collection.view" | "home_collection.manage" | "diagnostics.manage" | "patients.view" | "memberships.view" | "memberships.manage" | "doctors.manage" | "payments.view" | "payments.manage" | "reports.view" | "support.manage" | "content.manage" | "users.view" | "users.manage" | "roles.manage" | "settings.manage";
         Access: {
             role: {
                 id: string;
                 name: string;
                 isSuperAdmin: boolean;
             } | null;
-            permissions: ("dashboard.view" | "front_desk.use" | "appointments.view" | "appointments.manage" | "teleconsult.view" | "teleconsult.manage" | "teleconsult.conduct" | "home_visits.view" | "home_visits.manage" | "lab_orders.view" | "lab_orders.manage" | "home_collection.view" | "home_collection.manage" | "diagnostics.manage" | "patients.view" | "memberships.view" | "memberships.manage" | "doctors.manage" | "payments.view" | "payments.manage" | "reports.view" | "support.manage" | "content.manage" | "users.view" | "users.manage" | "roles.manage" | "settings.manage")[];
+            permissions: ("dashboard.view" | "front_desk.use" | "appointments.view" | "appointments.manage" | "leads.view" | "leads.manage" | "teleconsult.view" | "teleconsult.manage" | "teleconsult.conduct" | "home_visits.view" | "home_visits.manage" | "lab_orders.view" | "lab_orders.manage" | "home_collection.view" | "home_collection.manage" | "diagnostics.manage" | "patients.view" | "memberships.view" | "memberships.manage" | "doctors.manage" | "payments.view" | "payments.manage" | "reports.view" | "support.manage" | "content.manage" | "users.view" | "users.manage" | "roles.manage" | "settings.manage")[];
         };
         Role: {
             id: string;
             name: string;
             description?: string;
-            permissions: ("dashboard.view" | "front_desk.use" | "appointments.view" | "appointments.manage" | "teleconsult.view" | "teleconsult.manage" | "teleconsult.conduct" | "home_visits.view" | "home_visits.manage" | "lab_orders.view" | "lab_orders.manage" | "home_collection.view" | "home_collection.manage" | "diagnostics.manage" | "patients.view" | "memberships.view" | "memberships.manage" | "doctors.manage" | "payments.view" | "payments.manage" | "reports.view" | "support.manage" | "content.manage" | "users.view" | "users.manage" | "roles.manage" | "settings.manage")[];
+            permissions: ("dashboard.view" | "front_desk.use" | "appointments.view" | "appointments.manage" | "leads.view" | "leads.manage" | "teleconsult.view" | "teleconsult.manage" | "teleconsult.conduct" | "home_visits.view" | "home_visits.manage" | "lab_orders.view" | "lab_orders.manage" | "home_collection.view" | "home_collection.manage" | "diagnostics.manage" | "patients.view" | "memberships.view" | "memberships.manage" | "doctors.manage" | "payments.view" | "payments.manage" | "reports.view" | "support.manage" | "content.manage" | "users.view" | "users.manage" | "roles.manage" | "settings.manage")[];
             isSuperAdmin: boolean;
             userCount: number;
             createdAt: string;
@@ -20225,19 +20586,19 @@ export interface components {
             label: string;
             permissions: {
                 /** @enum {string} */
-                key: "dashboard.view" | "front_desk.use" | "appointments.view" | "appointments.manage" | "teleconsult.view" | "teleconsult.manage" | "teleconsult.conduct" | "home_visits.view" | "home_visits.manage" | "lab_orders.view" | "lab_orders.manage" | "home_collection.view" | "home_collection.manage" | "diagnostics.manage" | "patients.view" | "memberships.view" | "memberships.manage" | "doctors.manage" | "payments.view" | "payments.manage" | "reports.view" | "support.manage" | "content.manage" | "users.view" | "users.manage" | "roles.manage" | "settings.manage";
+                key: "dashboard.view" | "front_desk.use" | "appointments.view" | "appointments.manage" | "leads.view" | "leads.manage" | "teleconsult.view" | "teleconsult.manage" | "teleconsult.conduct" | "home_visits.view" | "home_visits.manage" | "lab_orders.view" | "lab_orders.manage" | "home_collection.view" | "home_collection.manage" | "diagnostics.manage" | "patients.view" | "memberships.view" | "memberships.manage" | "doctors.manage" | "payments.view" | "payments.manage" | "reports.view" | "support.manage" | "content.manage" | "users.view" | "users.manage" | "roles.manage" | "settings.manage";
                 label: string;
             }[];
         }[];
         CreateRoleRequest: {
             name: string;
             description?: string | "";
-            permissions: ("dashboard.view" | "front_desk.use" | "appointments.view" | "appointments.manage" | "teleconsult.view" | "teleconsult.manage" | "teleconsult.conduct" | "home_visits.view" | "home_visits.manage" | "lab_orders.view" | "lab_orders.manage" | "home_collection.view" | "home_collection.manage" | "diagnostics.manage" | "patients.view" | "memberships.view" | "memberships.manage" | "doctors.manage" | "payments.view" | "payments.manage" | "reports.view" | "support.manage" | "content.manage" | "users.view" | "users.manage" | "roles.manage" | "settings.manage")[];
+            permissions: ("dashboard.view" | "front_desk.use" | "appointments.view" | "appointments.manage" | "leads.view" | "leads.manage" | "teleconsult.view" | "teleconsult.manage" | "teleconsult.conduct" | "home_visits.view" | "home_visits.manage" | "lab_orders.view" | "lab_orders.manage" | "home_collection.view" | "home_collection.manage" | "diagnostics.manage" | "patients.view" | "memberships.view" | "memberships.manage" | "doctors.manage" | "payments.view" | "payments.manage" | "reports.view" | "support.manage" | "content.manage" | "users.view" | "users.manage" | "roles.manage" | "settings.manage")[];
         };
         UpdateRoleRequest: {
             name?: string;
             description?: string | "";
-            permissions?: ("dashboard.view" | "front_desk.use" | "appointments.view" | "appointments.manage" | "teleconsult.view" | "teleconsult.manage" | "teleconsult.conduct" | "home_visits.view" | "home_visits.manage" | "lab_orders.view" | "lab_orders.manage" | "home_collection.view" | "home_collection.manage" | "diagnostics.manage" | "patients.view" | "memberships.view" | "memberships.manage" | "doctors.manage" | "payments.view" | "payments.manage" | "reports.view" | "support.manage" | "content.manage" | "users.view" | "users.manage" | "roles.manage" | "settings.manage")[];
+            permissions?: ("dashboard.view" | "front_desk.use" | "appointments.view" | "appointments.manage" | "leads.view" | "leads.manage" | "teleconsult.view" | "teleconsult.manage" | "teleconsult.conduct" | "home_visits.view" | "home_visits.manage" | "lab_orders.view" | "lab_orders.manage" | "home_collection.view" | "home_collection.manage" | "diagnostics.manage" | "patients.view" | "memberships.view" | "memberships.manage" | "doctors.manage" | "payments.view" | "payments.manage" | "reports.view" | "support.manage" | "content.manage" | "users.view" | "users.manage" | "roles.manage" | "settings.manage")[];
         };
         CreateStaffRequest: {
             name: string;
@@ -20562,6 +20923,19 @@ export interface components {
             validUntil?: string;
             renewedUntil?: string;
         };
+        CheckMembershipRequest: {
+            memberNo: string;
+            forFamily?: boolean;
+        };
+        MembershipCheck: {
+            memberNo: string;
+            valid: boolean;
+            /** @enum {string} */
+            reason?: "not_found" | "mismatch" | "expired" | "cancelled" | "upcoming" | "family";
+            message: string;
+            plan?: string;
+            validUntil?: string;
+        };
         SellMembershipRequest: {
             patientId: string;
             planId: string;
@@ -20638,6 +21012,15 @@ export interface components {
                 /** @enum {string} */
                 relation: "spouse" | "child" | "parent" | "sibling" | "grandparent" | "other";
             };
+            intake?: {
+                name: string;
+                fatherName: string;
+                age: number;
+                dateOfBirth?: string;
+                phone: string;
+                address: string;
+                illness: string;
+            };
             doctor: {
                 id: string;
                 name: string;
@@ -20707,6 +21090,17 @@ export interface components {
             }[];
         };
         BookAppointmentRequest: {
+            intake?: {
+                name: string;
+                fatherName: string;
+                age: number;
+                dateOfBirth?: string;
+                phone: string;
+                address: string;
+                illness: string;
+            };
+            membership?: "none" | string;
+            leadSessionId?: string;
             doctorId: string;
             date: string;
             time: string;
@@ -20767,6 +21161,15 @@ export interface components {
                     name: string;
                     /** @enum {string} */
                     relation: "spouse" | "child" | "parent" | "sibling" | "grandparent" | "other";
+                };
+                intake?: {
+                    name: string;
+                    fatherName: string;
+                    age: number;
+                    dateOfBirth?: string;
+                    phone: string;
+                    address: string;
+                    illness: string;
                 };
                 doctor: {
                     id: string;
@@ -20869,6 +21272,15 @@ export interface components {
                         /** @enum {string} */
                         relation: "spouse" | "child" | "parent" | "sibling" | "grandparent" | "other";
                     };
+                    intake?: {
+                        name: string;
+                        fatherName: string;
+                        age: number;
+                        dateOfBirth?: string;
+                        phone: string;
+                        address: string;
+                        illness: string;
+                    };
                     doctor: {
                         id: string;
                         name: string;
@@ -20943,6 +21355,15 @@ export interface components {
                     name: string;
                     /** @enum {string} */
                     relation: "spouse" | "child" | "parent" | "sibling" | "grandparent" | "other";
+                };
+                intake?: {
+                    name: string;
+                    fatherName: string;
+                    age: number;
+                    dateOfBirth?: string;
+                    phone: string;
+                    address: string;
+                    illness: string;
                 };
                 doctor: {
                     id: string;
@@ -21028,6 +21449,15 @@ export interface components {
                     name: string;
                     /** @enum {string} */
                     relation: "spouse" | "child" | "parent" | "sibling" | "grandparent" | "other";
+                };
+                intake?: {
+                    name: string;
+                    fatherName: string;
+                    age: number;
+                    dateOfBirth?: string;
+                    phone: string;
+                    address: string;
+                    illness: string;
                 };
                 doctor: {
                     id: string;
@@ -21131,6 +21561,15 @@ export interface components {
                     /** @enum {string} */
                     relation: "spouse" | "child" | "parent" | "sibling" | "grandparent" | "other";
                 };
+                intake?: {
+                    name: string;
+                    fatherName: string;
+                    age: number;
+                    dateOfBirth?: string;
+                    phone: string;
+                    address: string;
+                    illness: string;
+                };
                 doctor: {
                     id: string;
                     name: string;
@@ -21202,6 +21641,15 @@ export interface components {
                     name: string;
                     /** @enum {string} */
                     relation: "spouse" | "child" | "parent" | "sibling" | "grandparent" | "other";
+                };
+                intake?: {
+                    name: string;
+                    fatherName: string;
+                    age: number;
+                    dateOfBirth?: string;
+                    phone: string;
+                    address: string;
+                    illness: string;
                 };
                 branch: {
                     id: string;
@@ -21433,6 +21881,78 @@ export interface components {
             tests: number;
             /** @enum {string} */
             state: "not_yet" | "at_lab" | "collected" | "report_ready";
+        };
+        Lead: {
+            id: string;
+            /** @enum {string} */
+            status: "in_progress" | "abandoned" | "payment_pending" | "payment_failed" | "slot_lost" | "converted" | "closed";
+            /** @enum {string} */
+            step: "details" | "service" | "schedule" | "membership" | "payment";
+            name: string;
+            phone: string;
+            fatherName?: string;
+            age?: number;
+            dateOfBirth?: string;
+            address?: string;
+            illness?: string;
+            /** @enum {string} */
+            serviceType?: "doctor" | "video" | "hospital" | "lab_test" | "home_sample";
+            doctor?: {
+                id: string;
+                name: string;
+            };
+            department?: {
+                id: string;
+                name: string;
+            };
+            branch?: {
+                id: string;
+                name: string;
+            };
+            tests: {
+                id: string;
+                name: string;
+            }[];
+            pincode?: string;
+            date?: string;
+            time?: string;
+            hasAccount: boolean;
+            amount?: number;
+            attempts: number;
+            contactedAt?: string;
+            note?: string;
+            lastActivityAt: string;
+            convertedAt?: string;
+            createdAt: string;
+        };
+        SaveLeadRequest: {
+            sessionId: string;
+            name: string;
+            phone: string;
+            fatherName?: string;
+            age?: number;
+            dateOfBirth?: string;
+            address?: string;
+            illness?: string;
+            /** @enum {string} */
+            serviceType?: "doctor" | "video" | "hospital" | "lab_test" | "home_sample";
+            doctorId?: string;
+            departmentId?: string;
+            branchId?: string;
+            testIds?: string[];
+            pincode?: string;
+            date?: string;
+            time?: string;
+            /** @enum {string} */
+            step: "details" | "service" | "schedule" | "membership" | "payment";
+        };
+        LeadSaved: {
+            saved: boolean;
+        };
+        UpdateLeadRequest: {
+            contacted?: boolean;
+            closed?: boolean;
+            note?: string;
         };
         DeskVisit: {
             id: string;
@@ -21809,6 +22329,15 @@ export interface components {
                     /** @enum {string} */
                     relation: "spouse" | "child" | "parent" | "sibling" | "grandparent" | "other";
                 };
+                intake?: {
+                    name: string;
+                    fatherName: string;
+                    age: number;
+                    dateOfBirth?: string;
+                    phone: string;
+                    address: string;
+                    illness: string;
+                };
                 doctor: {
                     id: string;
                     name: string;
@@ -22044,6 +22573,17 @@ export interface components {
             rescheduleAfterMissed?: boolean;
         };
         BookConsultationRequest: {
+            intake?: {
+                name: string;
+                fatherName: string;
+                age: number;
+                dateOfBirth?: string;
+                phone: string;
+                address: string;
+                illness: string;
+            };
+            membership?: "none" | string;
+            leadSessionId?: string;
             doctorId: string;
             date: string;
             time: string;
@@ -22424,6 +22964,15 @@ export interface components {
                     /** @enum {string} */
                     relation: "spouse" | "child" | "parent" | "sibling" | "grandparent" | "other";
                 };
+                intake?: {
+                    name: string;
+                    fatherName: string;
+                    age: number;
+                    dateOfBirth?: string;
+                    phone: string;
+                    address: string;
+                    illness: string;
+                };
                 doctor: {
                     id: string;
                     name: string;
@@ -22681,6 +23230,15 @@ export interface components {
                 /** @enum {string} */
                 relation: "spouse" | "child" | "parent" | "sibling" | "grandparent" | "other";
             };
+            intake?: {
+                name: string;
+                fatherName: string;
+                age: number;
+                dateOfBirth?: string;
+                phone: string;
+                address: string;
+                illness: string;
+            };
             branch: {
                 id: string;
                 name: string;
@@ -22746,6 +23304,17 @@ export interface components {
             expiresAt: string;
         };
         CreateLabOrderRequest: {
+            intake?: {
+                name: string;
+                fatherName: string;
+                age: number;
+                dateOfBirth?: string;
+                phone: string;
+                address: string;
+                illness: string;
+            };
+            membership?: "none" | string;
+            leadSessionId?: string;
             branchId: string;
             testIds: string[];
             date: string;
@@ -22966,6 +23535,15 @@ export interface components {
                     name: string;
                     /** @enum {string} */
                     relation: "spouse" | "child" | "parent" | "sibling" | "grandparent" | "other";
+                };
+                intake?: {
+                    name: string;
+                    fatherName: string;
+                    age: number;
+                    dateOfBirth?: string;
+                    phone: string;
+                    address: string;
+                    illness: string;
                 };
                 doctor: {
                     id: string;
@@ -23366,11 +23944,13 @@ export interface components {
         Banner: {
             id: string;
             imageUrl: string;
+            mobileImageUrl?: string;
             title?: string;
             subtitle?: string;
             link?: string;
             order: number;
             isActive: boolean;
+            showOnDesktop: boolean;
             createdAt: string;
             updatedAt: string;
         };
@@ -23378,14 +23958,18 @@ export interface components {
             title?: string;
             subtitle?: string;
             link?: string;
+            showOnDesktop?: string;
             /** Format: binary */
             image: string;
+            /** Format: binary */
+            mobileImage?: string;
         };
         UpdateBannerRequest: {
             title?: string;
             subtitle?: string;
             link?: string;
             isActive?: boolean;
+            showOnDesktop?: boolean;
         };
         ReorderBannersRequest: {
             ids: string[];
@@ -23625,8 +24209,17 @@ export interface components {
                 phone?: string;
                 /** @enum {string} */
                 gender: "male" | "female" | "other";
-                dateOfBirth: string;
+                dateOfBirth?: string;
                 age: number;
+            };
+            intake?: {
+                name: string;
+                fatherName: string;
+                age: number;
+                dateOfBirth?: string;
+                phone: string;
+                address: string;
+                illness: string;
             };
             address?: {
                 label: string;
@@ -24041,8 +24634,20 @@ export interface components {
             testIds: string[];
             pincode: string;
             familyMemberId?: string;
+            membership?: "none" | string;
         };
         CreateHomeCollectionRequest: {
+            intake?: {
+                name: string;
+                fatherName: string;
+                age: number;
+                dateOfBirth?: string;
+                phone: string;
+                address: string;
+                illness: string;
+            };
+            membership?: "none" | string;
+            leadSessionId?: string;
             idempotencyKey: string;
             testIds: string[];
             familyMemberId?: string;
@@ -24051,7 +24656,8 @@ export interface components {
                 phone: string;
                 /** @enum {string} */
                 gender: "male" | "female" | "other";
-                dateOfBirth: string;
+                dateOfBirth?: string;
+                age?: number;
             };
             addressId?: string;
             address?: {

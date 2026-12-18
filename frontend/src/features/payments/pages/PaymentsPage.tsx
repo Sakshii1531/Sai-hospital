@@ -1,6 +1,6 @@
 import { DataTable, FilterSelect, Pagination, SearchInput, type Column } from '@/components/data';
 import { EmptyState, QueryState } from '@/components/feedback';
-import { Button, PageHeader, Stat, StatGroup } from '@/components/ui';
+import { Button, DatePicker, PageHeader, Stat, StatGroup } from '@/components/ui';
 import { useBranchOptions } from '@/features/branches';
 import { orUndefined, useListParams } from '@/hooks/use-list-params';
 import { contactLine, formatCurrency, formatDate } from '@/lib/format';
@@ -12,9 +12,6 @@ import { PaymentStatusBadge } from '../components/PaymentBadges';
 import { RefundList } from '../components/RefundList';
 import { ReceiptButton } from '../components/ReceiptButton';
 import { PAYMENT_METHOD_LABEL, PAYMENT_PURPOSE_LABEL, PAYMENT_RECORD_STATUS } from '../labels';
-
-const dateInputClass =
-  'h-9 rounded-md border border-slate-300 bg-white px-2.5 text-sm shadow-xs focus:border-brand-500 focus:ring-2 focus:ring-brand-100 focus:outline-none';
 
 const options = <K extends string>(labels: Record<K, string | { label: string }>) =>
   (Object.entries(labels) as Array<[K, string | { label: string }]>).map(([value, l]) => ({
@@ -125,26 +122,26 @@ export function PaymentsPage() {
     <div className="space-y-5">
       <PageHeader title="Payments" description="Every receipt: online (Razorpay) and counter payments." />
 
-      <div className="flex flex-wrap items-center gap-2">
-        <input
-          type="date"
-          aria-label="From"
-          className={dateInputClass}
-          value={from}
-          max={today}
-          // A range can't end before it starts: move the other end along.
-          onChange={(e) => set({ from: e.target.value, ...(e.target.value > to && { to: e.target.value }) })}
-        />
-        <span className="text-sm text-slate-500">to</span>
-        <input
-          type="date"
-          aria-label="To"
-          className={dateInputClass}
-          value={to}
-          min={from}
-          max={today}
-          onChange={(e) => set({ to: e.target.value, ...(e.target.value && e.target.value < from && { from: e.target.value }) })}
-        />
+      <div className="filter-bar flex flex-wrap items-center gap-2">
+        <div className="filter-full flex items-center gap-2">
+          <DatePicker
+            label="From"
+            value={from}
+            max={today}
+            // A range can't end before it starts: move the other end along.
+            onChange={(day) => set({ from: day, ...(day > to && { to: day }) })}
+            className="max-md:min-w-0 max-md:flex-1"
+          />
+          <span className="text-sm text-slate-500">to</span>
+          <DatePicker
+            label="To"
+            value={to}
+            min={from}
+            max={today}
+            onChange={(day) => set({ to: day })}
+            className="max-md:min-w-0 max-md:flex-1"
+          />
+        </div>
         <Button variant="secondary" onClick={() => set({ from: undefined, to: undefined })}>
           Today
         </Button>
@@ -153,7 +150,7 @@ export function PaymentsPage() {
         </Button>
       </div>
 
-      <StatGroup className="grid-cols-2 lg:grid-cols-5">
+      <StatGroup className="grid-cols-2 lg:grid-cols-5 max-lg:[&>*:first-child]:col-span-2">
         <Stat
           label="Received"
           value={formatCurrency(revenue.data?.total ?? 0)}
@@ -168,7 +165,7 @@ export function PaymentsPage() {
         ))}
       </StatGroup>
 
-      <div className="flex flex-wrap gap-2">
+      <div className="filter-bar flex flex-wrap gap-2">
         <SearchInput value={get('search')} onChange={(search) => set({ search })} placeholder="Invoice no." maxLength={50} />
         <FilterSelect
           label="All branches"
@@ -221,7 +218,7 @@ export function PaymentsPage() {
           <DataTable
             columns={columns}
             rows={items}
-            rowKey={(p) => p.id}
+            phoneColumns={['Patient', 'Amount']} rowKey={(p) => p.id}
             minWidth={1000}
             dimmed={query.isPlaceholderData}
             footer={<Pagination meta={meta} onPageChange={(p) => set({ page: p })} noun="payments" />}

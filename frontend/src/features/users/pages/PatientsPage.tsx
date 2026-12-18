@@ -71,6 +71,7 @@ export function PatientsPage() {
           <DataTable
             columns={columns}
             rows={items}
+            phoneColumns={['Patient']}
             rowKey={(u) => u.id}
             minWidth={640}
             dimmed={query.isPlaceholderData}

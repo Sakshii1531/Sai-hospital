@@ -25,7 +25,12 @@ export const bannerController = {
     sendSuccess(res, await bannerService.getById(id, { activeOnly: !isAdminRequest(req) }));
   },
   async create(req: Request, res: Response) {
-    sendSuccess(res, await bannerService.create(req.body as CreateBannerInput, req.file), { status: 201 });
+    const files = req.files as Partial<Record<'image' | 'mobileImage', Express.Multer.File[]>> | undefined;
+    const banner = await bannerService.create(req.body as CreateBannerInput, {
+      image: files?.image?.[0],
+      mobileImage: files?.mobileImage?.[0],
+    });
+    sendSuccess(res, banner, { status: 201 });
   },
   async update(req: Request, res: Response) {
     const { id } = req.params as IdParams;
@@ -34,6 +39,14 @@ export const bannerController = {
   async setImage(req: Request, res: Response) {
     const { id } = req.params as IdParams;
     sendSuccess(res, await bannerService.setImage(id, req.file));
+  },
+  async setMobileImage(req: Request, res: Response) {
+    const { id } = req.params as IdParams;
+    sendSuccess(res, await bannerService.setMobileImage(id, req.file));
+  },
+  async removeMobileImage(req: Request, res: Response) {
+    const { id } = req.params as IdParams;
+    sendSuccess(res, await bannerService.removeMobileImage(id));
   },
   async remove(req: Request, res: Response) {
     const { id } = req.params as IdParams;

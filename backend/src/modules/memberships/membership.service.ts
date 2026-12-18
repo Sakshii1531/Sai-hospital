@@ -19,6 +19,8 @@ import type {
   ListMembershipsQuery,
   MembershipDetailsDto,
   MembershipDto,
+  MembershipCheckDto,
+  MembershipChoice,
   MemberVerificationDto,
   PurchaseMembershipInput,
   SellMembershipInput,
@@ -325,6 +327,21 @@ async function sweep(now = new Date()) {
   return { reminded, expired };
 }
 
+/** Every paid membership under a member ID (one person's), newest first. Never one that was not paid. */
+async function paidUnder(memberNo: string) {
+  const found = await MembershipModel.find({ memberNo, status: { $ne: 'pending' } })
+    .sort({ endsAt: -1, createdAt: -1 })
+    .lean<Membership[]>()
+    .exec();
+  return found.filter((m) => m.status !== 'cancelled' || m.cancelledAt); // cancelled before payment: never a member
+}
+
+/** The one that counts now: the running one, else a renewal not started yet, else the latest. */
+const currentOf = (paid: Membership[], now: Date) =>
+  paid.find((m) => displayStatus(m, now) === 'active') ??
+  paid.find((m) => displayStatus(m, now) === 'upcoming') ??
+  paid[0];
+
 // ── Service ──────────────────────────────────────────────────────────────────
 
 async function loadForStaff(id: string) {
@@ -403,16 +420,8 @@ export const membershipService = {
    */
   async verify(memberNo: string): Promise<MemberVerificationDto> {
     const now = new Date();
-    const paid = (
-      await MembershipModel.find({ memberNo, status: { $ne: 'pending' } })
-        .sort({ endsAt: -1, createdAt: -1 })
-        .lean<Membership[]>()
-        .exec()
-    ).filter((m) => m.status !== 'cancelled' || m.cancelledAt); // cancelled before payment: never a member
-    const shown =
-      paid.find((m) => displayStatus(m, now) === 'active') ??
-      paid.find((m) => displayStatus(m, now) === 'upcoming') ??
-      paid[0];
+    const paid = await paidUnder(memberNo);
+    const shown = currentOf(paid, now);
     if (!shown) throw AppError.notFound('No membership has this member ID');
     const status = displayStatus(shown, now) as MemberVerificationDto['status'];
     const renewal =
@@ -524,6 +533,54 @@ export const membershipService = {
     return MembershipModel.findOne({ patientId, ...activeFilter() })
       .lean<Membership>()
       .exec();
+  },
+
+  /** Whether this patient can use this member ID for a booking, and if not, why. */
+  async check(memberNo: string, patientId: string, { forFamily = false } = {}): Promise<MembershipCheckDto> {
+    const no = (reason: NonNullable<MembershipCheckDto['reason']>, message: string) => ({
+      memberNo,
+      valid: false,
+      reason,
+      message,
+    });
+    const now = new Date();
+    const m = currentOf(await paidUnder(memberNo), now);
+    if (!m) return no('not_found', 'No membership has this number. Check it against your membership card.');
+    // Before its status: that is nobody else's business.
+    if (m.patientId.toString() !== patientId)
+      return no('mismatch', 'This membership belongs to a different account, so it can’t be used for this booking.');
+    if (forFamily)
+      return no('family', 'Membership benefits cover the account holder only, not family members.');
+    const status = displayStatus(m, now);
+    if (status === 'cancelled') return no('cancelled', 'This membership was cancelled.');
+    if (status === 'upcoming')
+      return no('upcoming', `This membership starts on ${formatHospitalDate(m.startsAt!)}.`);
+    if (status !== 'active')
+      return no('expired', `This membership ended${m.endsAt ? ` on ${formatHospitalDate(m.endsAt)}` : ''}.`);
+    return {
+      memberNo,
+      valid: true,
+      message: `${m.name} membership, valid until ${formatHospitalDate(m.endsAt!)}`,
+      plan: m.name,
+      validUntil: m.endsAt!.toISOString(),
+    };
+  },
+
+  /**
+   * The membership a booking (or its quote) is priced with, or null. Benefits belong to the account
+   * holder, never their family. A member ID the patient typed must be theirs and valid: it is
+   * checked again here, whatever the form said.
+   */
+  async forBooking(
+    patientId: string,
+    { forFamily, choice }: { forFamily: boolean; choice?: MembershipChoice },
+  ): Promise<Membership | null> {
+    if (choice === 'none') return null;
+    if (choice) {
+      const check = await this.check(choice, patientId, { forFamily });
+      if (!check.valid) throw AppError.badRequest(check.message);
+    }
+    return forFamily ? null : this.activeFor(patientId);
   },
 
   /** Atomically takes one free consultation; false if none are left. */

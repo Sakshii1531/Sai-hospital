@@ -29,7 +29,7 @@ import { familyService, toForMemberDto } from '../family/index.js';
 import { homeCollectionService, patientAddressService } from '../home-collection/index.js';
 import { inboxService, notifyStaff } from '../inbox/index.js';
 import { PRESCRIPTION_EDIT_HOURS } from '../teleconsult/index.js';
-import { paymentService, prepayHoldUntil, registerPayable } from '../payments/index.js';
+import { paymentService, prepayHoldUntil, registerPayable, retryHoldUntil } from '../payments/index.js';
 import { userService } from '../users/index.js';
 import {
   CLOSED_STATUSES,
@@ -815,11 +815,23 @@ registerPayable('home_visit', {
       settled: v.paymentStatus === 'paid',
       // Prepaid online only: there is no counter at the patient's door.
       onlineOnly: true,
+      ...(closed && { cancelled: true }),
       ...(v.status === 'pending_payment' && !holdOver && v.holdExpiresAt && { holdUntil: v.holdExpiresAt }),
       ...(reason && { notPayableReason: reason }),
     };
   },
   markPaid: (id) => confirmPaid(id),
+  /** Refused: the doctor's time is let go sooner, leaving a moment to try again. */
+  async markFailed(id) {
+    const until = retryHoldUntil();
+    const v = await HomeVisitModel.findOneAndUpdate(
+      { _id: id, status: 'pending_payment' },
+      { $min: { holdExpiresAt: until } },
+    )
+      .lean<HomeVisit>()
+      .exec();
+    if (v) await appointmentService.shortenHold(v.appointmentId.toString(), until);
+  },
   async markRefunded(id) {
     const v = await HomeVisitModel.findOneAndUpdate(
       { _id: id, paymentStatus: 'paid' },

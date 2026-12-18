@@ -1,3 +1,4 @@
+import { clampDate } from '@/lib/calendar';
 import { addDays, hospitalToday } from '@/lib/hospital-date';
 
 /** Days usually offered to patients, and the furthest the API takes. */
@@ -11,10 +12,8 @@ export function bookableDate(date: string | null, today = hospitalToday()) {
     : today;
 }
 
-/** The days to offer: two weeks, or on to a few days past a later one that is chosen already. */
-export function bookingDays(chosen: string, today = hospitalToday()) {
+/** The last day to offer: two weeks on, or a few days past a later one that is chosen already. */
+export function lastBookingDay(chosen: string, today = hospitalToday()) {
   const last = [addDays(today, USUAL_DAYS - 1), chosen ? addDays(chosen, 3) : ''].sort().at(-1)!;
-  const days: string[] = [];
-  for (let i = 0; i <= MAX_DAYS_AHEAD && addDays(today, i) <= last; i++) days.push(addDays(today, i));
-  return days;
+  return clampDate(last, today, addDays(today, MAX_DAYS_AHEAD));
 }

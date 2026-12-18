@@ -13,8 +13,8 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
 import { EmptyState, PageLoader, QueryState } from '@/components/feedback';
-import { Alert, Button, StickyActionBar, TextAreaField, TextField } from '@/components/ui';
-import { BookingStep as Step, DateStrip, DoctorOptions } from '@/features/appointments';
+import { Alert, Button, DateAndTimes, StickyActionBar, TextAreaField, TextField } from '@/components/ui';
+import { BookingStep as Step, DayCalendar, DoctorOptions } from '@/features/appointments';
 import { useAuth } from '@/features/auth';
 import { useDoctors } from '@/features/doctors';
 import { payPath } from '@/features/payments';
@@ -273,19 +273,21 @@ export function HomeVisitBooking({ familyMemberId }: { familyMemberId: string })
 
       {doctor && (
         <Step icon={CalendarCheck} title="Date & time">
-          <DateStrip
-            value={picked.date}
-            onChange={(date) => pick({ date, time: '' })}
-            until={addDays(hospitalToday(), config.data?.maxDaysAhead ?? 14)}
-          />
-          <div className="pt-2">
-            <HomeSlotGrid
-              doctorId={doctor.id}
-              date={picked.date}
-              value={picked.time}
-              onChange={(time) => pick({ time })}
+          <DateAndTimes>
+            <DayCalendar
+              value={picked.date}
+              onChange={(date) => pick({ date, time: '' })}
+              until={addDays(hospitalToday(), config.data?.maxDaysAhead ?? 14)}
             />
-          </div>
+            <div>
+              <HomeSlotGrid
+                doctorId={doctor.id}
+                date={picked.date}
+                value={picked.time}
+                onChange={(time) => pick({ time })}
+              />
+            </div>
+          </DateAndTimes>
         </Step>
       )}
 

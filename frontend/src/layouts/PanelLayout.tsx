@@ -286,7 +286,7 @@ export function PanelLayout({
   );
 
   return (
-    <div className="min-h-screen lg:flex">
+    <div className="admin-shell min-h-screen lg:flex">
       <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-slate-200 bg-white lg:flex">
         <div className="flex h-14 shrink-0 items-center border-b border-slate-200 px-4">
           <Brand subtitle={subtitle} />

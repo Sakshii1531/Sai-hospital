@@ -1,2 +1,2 @@
 export { usePublicBanners } from './api';
-export { BannerCarousel } from './components/BannerCarousel';
+export { BannerCarousel, BannerStrip } from './components/BannerCarousel';

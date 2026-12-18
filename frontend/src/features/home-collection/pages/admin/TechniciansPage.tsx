@@ -5,7 +5,7 @@ import { z } from 'zod';
 
 import { DataTable, FilterSelect, Pagination, SearchInput, type Column } from '@/components/data';
 import { QueryState } from '@/components/feedback';
-import { Alert, Badge, Button, Modal, PageHeader, SelectField, Switch, TextField } from '@/components/ui';
+import { Alert, Badge, Button, DatePicker, Modal, PageHeader, SelectField, Switch, TextField } from '@/components/ui';
 import { useBranchOptions } from '@/features/branches';
 import { useFieldErrors } from '@/hooks/use-field-errors';
 import { orUndefined, useListParams } from '@/hooks/use-list-params';
@@ -130,7 +130,7 @@ function TechnicianForm({ technician: t, onClose }: { technician?: Technician; o
             const hoursError = errors[`schedule.${row}.start`] ?? errors[`schedule.${row}.end`];
             return (
               <div key={label} className="flex flex-wrap items-center gap-3 text-sm">
-                <label className="flex w-32 items-center gap-2">
+                <label className={`flex items-center gap-2 sm:w-32 ${h ? 'w-full' : 'w-32'}`}>
                   <input
                     type="checkbox"
                     className="size-4 accent-brand-600"
@@ -146,7 +146,7 @@ function TechnicianForm({ technician: t, onClose }: { technician?: Technician; o
                       aria-label={`${label} start`}
                       value={h.start}
                       onChange={(e) => setHours(day, { start: e.target.value })}
-                      className="h-9 rounded-md border border-slate-300 px-2"
+                      className="h-9 min-w-0 flex-1 rounded-md border border-slate-300 px-2 sm:flex-none"
                     />
                     <span className="text-slate-500">to</span>
                     <input
@@ -154,7 +154,7 @@ function TechnicianForm({ technician: t, onClose }: { technician?: Technician; o
                       aria-label={`${label} end`}
                       value={h.end}
                       onChange={(e) => setHours(day, { end: e.target.value })}
-                      className="h-9 rounded-md border border-slate-300 px-2"
+                      className="h-9 min-w-0 flex-1 rounded-md border border-slate-300 px-2 sm:flex-none"
                     />
                   </>
                 ) : (
@@ -171,12 +171,11 @@ function TechnicianForm({ technician: t, onClose }: { technician?: Technician; o
           <p className="text-xs text-slate-500">Visits already assigned on a leave day are released for reassignment.</p>
           {leaves.map((l, i) => (
             <div key={i} className="flex flex-wrap items-center gap-2">
-              <input
-                type="date"
-                aria-label="Leave date"
+              <DatePicker
+                label="Leave date"
+                placeholder="Choose a date"
                 value={l.date}
-                onChange={(e) => setLeaves(leaves.map((x, j) => (j === i ? { ...x, date: e.target.value } : x)))}
-                className="h-9 rounded-md border border-slate-300 px-2 text-sm"
+                onChange={(date) => setLeaves(leaves.map((x, j) => (j === i ? { ...x, date } : x)))}
               />
               <input
                 aria-label="Reason"
@@ -198,7 +197,14 @@ function TechnicianForm({ technician: t, onClose }: { technician?: Technician; o
           </Button>
         </fieldset>
 
-        {t && <Switch checked={isActive} onChange={setIsActive} label="Active (can be assigned visits)" />}
+        {t && (
+          <div className="flex items-center gap-3">
+            <Switch checked={isActive} onChange={setIsActive} label="Active (can be assigned visits)" />
+            <span aria-hidden="true" className="text-sm text-slate-700">
+              Active (can be assigned visits)
+            </span>
+          </div>
+        )}
 
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>
@@ -280,14 +286,14 @@ export function TechniciansPage() {
           </div>
         }
       />
-      <div className="flex flex-wrap gap-2">
+      <div className="filter-bar flex flex-wrap gap-2">
         <SearchInput value={get('search')} onChange={(search) => set({ search })} placeholder="Name, code or phone" maxLength={60} />
         <FilterSelect label="All branches" value={get('branchId')} onChange={(branchId) => set({ branchId })} options={branches} />
       </div>
       <QueryState query={query} isEmpty={(d) => d.items.length === 0}>
         {({ items, meta }) => (
           <>
-            <DataTable columns={columns} rows={items} rowKey={(t) => t.id} />
+            <DataTable columns={columns} rows={items} phoneColumns={['Technician', 'Phone']} rowKey={(t) => t.id} />
             {meta.totalPages > 1 && <Pagination meta={meta} onPageChange={(p) => set({ page: p })} noun="technicians" />}
           </>
         )}

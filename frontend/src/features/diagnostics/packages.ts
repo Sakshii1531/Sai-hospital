@@ -1,7 +1,10 @@
-import type { DiagnosticTest } from '@/types/api';
-
 /** Enough of a test to tell: a basket may hold full catalogue entries or just these. */
-type Chosen = { id: string; name: string } & Partial<Pick<DiagnosticTest, 'isPackage' | 'includes'>>;
+type Chosen = {
+  id: string;
+  name: string;
+  isPackage?: boolean;
+  includes?: Array<{ id: string; name: string }>;
+};
 
 /**
  * Why `test` can't be added next to what is chosen already, or undefined: a package and, on its

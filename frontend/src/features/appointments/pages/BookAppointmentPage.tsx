@@ -1,121 +1,76 @@
-import { BriefcaseMedical, Building2, Video } from 'lucide-react';
 import { useState } from 'react';
-import { useLocation, useSearchParams } from 'react-router';
+import { Link, Navigate, useLocation, useSearchParams } from 'react-router';
 
-import { PageHeader } from '@/components/ui';
+import { PageLoader } from '@/components/feedback';
+import { Alert, buttonStyles, PageHeader } from '@/components/ui';
+import { useAuth } from '@/features/auth';
+import { BookingWizard } from '@/features/booking';
 import { ForWhomPicker } from '@/features/family';
-import { HomeVisitBooking, useHomeVisitConfig } from '@/features/home-visits';
-import { draftFromState, useTeleconsultSettings, VideoBooking } from '@/features/teleconsult';
-import { cn } from '@/lib/cn';
-
-import { HospitalBooking } from '../components/HospitalBooking';
-
-type BookingType = 'hospital' | 'online' | 'home';
-
-const TYPES: Array<{ type: BookingType; icon: typeof Video; label: string; text: string }> = [
-  { type: 'hospital', icon: Building2, label: 'Hospital visit', text: 'Meet the doctor in person' },
-  { type: 'online', icon: Video, label: 'Online consultation', text: 'Video call from home' },
-  { type: 'home', icon: BriefcaseMedical, label: 'Home visit', text: 'The doctor comes to you' },
-];
+import { HomeVisitBooking } from '@/features/home-visits';
 
 /**
- * Book a doctor at the hospital, online or at home: one page with a switch. The choice is in the
- * address (?type=online, ?type=home), so links can open any side and Back works. Home visits are
- * offered only while the hospital has them on.
+ * Book anything: a doctor, a video call, a hospital visit, lab tests or a home sample collection,
+ * step by step. Visitors can start without an account. A link can choose for them: ?service=…
+ * (?type=online for a video call), ?doctorId=…, ?departmentId=…, ?date=…, ?familyMemberId=….
+ * ?type=home books a doctor's home visit, which has its own form.
  */
 export function BookAppointmentPage() {
-  const [search, setSearch] = useSearchParams();
-  const raw = search.get('type');
-  const type: BookingType = raw === 'online' || raw === 'home' ? raw : 'hospital';
-  const online = type === 'online';
-  const { state } = useLocation();
-  const [familyMemberId, setFamilyMemberId] = useState(
-    () => draftFromState(state)?.familyMemberId ?? search.get('familyMemberId') ?? '',
-  );
-  const settings = useTeleconsultSettings();
-  const homeConfig = useHomeVisitConfig();
-  // Switched off by the hospital: not offered, unless a link led to that side (it explains).
-  const shown = TYPES.filter(
-    (t) =>
-      t.type === type ||
-      t.type === 'hospital' ||
-      (t.type === 'online' && settings.data?.enabled !== false) ||
-      (t.type === 'home' && homeConfig.data?.enabled === true),
-  );
-  const showSwitch = shown.length > 1;
-
-  const choose = (next: BookingType) =>
-    setSearch(
-      (params) => {
-        if (next === 'hospital') params.delete('type');
-        else params.set('type', next);
-        return params;
-      },
-      { replace: true, state },
-    );
+  const { search } = useLocation();
+  const [params] = useSearchParams();
+  const { user } = useAuth();
+  const homeVisit = params.get('type') === 'home';
 
   return (
     <div className="space-y-4 pb-24 lg:space-y-5 lg:pb-0">
       <PageHeader
-        title="Book appointment"
+        title={homeVisit ? 'Book a doctor home visit' : 'Book appointment'}
         description={
-          online
-            ? 'Choose a doctor and a time for your video call. Pay online to confirm.'
-            : type === 'home'
-              ? 'Tell us where, choose a doctor who makes home visits and a time. Pay online to confirm.'
-              : 'Choose a speciality, a doctor and a time that suits you.'
+          homeVisit
+            ? 'Tell us where, choose a doctor who makes home visits and a time. Pay online to confirm.'
+            : 'Tell us about the patient, choose a service and a time, then pay to confirm.'
         }
       />
-      {showSwitch && (
-        <div
-          role="group"
-          aria-label="Type of appointment"
-          className={cn(
-            'grid gap-1 rounded-xl bg-slate-200/60 p-1',
-            shown.length > 2 ? 'grid-cols-3 lg:max-w-3xl' : 'grid-cols-2 lg:max-w-xl',
-          )}
+      {user && user.role !== 'patient' ? (
+        <Alert
+          tone="info"
+          title="You are signed in as staff"
+          action={
+            <Link to="/admin/front-desk" className={buttonStyles({ size: 'sm' })}>
+              Open the front desk
+            </Link>
+          }
         >
-          {shown.map(({ type: value, icon: Icon, label, text }) => {
-            const selected = value === type;
-            return (
-              <button
-                key={label}
-                type="button"
-                aria-pressed={selected}
-                onClick={() => choose(value)}
-                className={cn(
-                  'flex min-h-14 items-center justify-center gap-2.5 rounded-lg px-2 py-2 text-left transition-colors',
-                  selected ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-700 hover:bg-white/70',
-                )}
-              >
-                <Icon className="size-5 shrink-0" aria-hidden="true" />
-                <span className="min-w-0">
-                  <span className="block text-sm leading-tight font-semibold">{label}</span>
-                  <span
-                    className={cn('hidden text-xs sm:block', selected ? 'text-brand-100' : 'text-slate-500')}
-                  >
-                    {text}
-                  </span>
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      )}
-      <div className="rounded-xl border border-slate-200 bg-white p-4">
-        <ForWhomPicker
-          value={familyMemberId}
-          onChange={setFamilyMemberId}
-          noun={online ? 'consultation' : type === 'home' ? 'home visit' : 'visit'}
-        />
-      </div>
-      {online ? (
-        <VideoBooking familyMemberId={familyMemberId} />
-      ) : type === 'home' ? (
-        <HomeVisitBooking familyMemberId={familyMemberId} />
+          Bookings for patients are made at the front desk.
+        </Alert>
+      ) : homeVisit ? (
+        <HomeVisit />
       ) : (
-        <HospitalBooking familyMemberId={familyMemberId} />
+        // A new link is a new start, with what was already typed.
+        <BookingWizard key={search} />
       )}
     </div>
+  );
+}
+
+function HomeVisit() {
+  const { status, user } = useAuth();
+  const { pathname, search } = useLocation();
+  const [params] = useSearchParams();
+  const [familyMemberId, setFamilyMemberId] = useState(params.get('familyMemberId') ?? '');
+  if (status === 'loading') return <PageLoader />;
+  if (!user) return <Navigate to="/login" replace state={{ from: pathname + search }} />;
+  return (
+    <>
+      <p className="text-sm text-slate-600">
+        Something else?{' '}
+        <Link to="/book-appointment" className="font-medium text-brand-700 hover:underline">
+          Book a hospital visit, video call or lab test
+        </Link>
+      </p>
+      <div className="rounded-xl border border-slate-200 bg-white p-4">
+        <ForWhomPicker value={familyMemberId} onChange={setFamilyMemberId} noun="home visit" />
+      </div>
+      <HomeVisitBooking familyMemberId={familyMemberId} />
+    </>
   );
 }

@@ -3,7 +3,7 @@ import { useState } from 'react';
 
 import { DataTable, FilterSelect, Pagination, SearchInput, type Column } from '@/components/data';
 import { EmptyState, QueryState } from '@/components/feedback';
-import { Alert, Button, Modal, PageHeader } from '@/components/ui';
+import { Alert, Button, DatePicker, Modal, PageHeader } from '@/components/ui';
 import { useBranchOptions } from '@/features/branches';
 import { ItemPaymentBadge, RecordPaymentModal, type CounterPaymentItem } from '@/features/payments';
 import { orUndefined, useListParams } from '@/hooks/use-list-params';
@@ -11,16 +11,13 @@ import { getErrorMessage } from '@/lib/api-error';
 import { contactLine, formatCurrency, formatDate } from '@/lib/format';
 import { hospitalToday } from '@/lib/hospital-date';
 import type { LabOrder, LabOrderStatus } from '@/types/api';
-import { ForMemberTag } from '@/features/family';
+import { ForMemberTag, IntakeFacts } from '@/features/family';
 
 import { useLabOrders, useSetLabOrderStatus } from '../api';
 import { LabOrderForm } from '../components/LabOrderForm';
 import { LabOrderStatusBadge } from '../components/LabOrderStatusBadge';
 import { ReportList } from '../components/ReportList';
 import { LAB_ORDER_STATUS_OPTIONS, NEXT_LAB_ACTIONS } from '../status';
-
-const dateInputClass =
-  'h-9 rounded-md border border-slate-300 bg-white px-2.5 text-sm shadow-xs focus:border-brand-500 focus:ring-2 focus:ring-brand-100 focus:outline-none';
 
 /** Lab desk: every order across branches, from sample collection to report upload. */
 export function LabOrdersPage() {
@@ -59,6 +56,14 @@ export function LabOrdersPage() {
           <p className="font-medium">{o.patient.name}</p>
           <p className="text-xs text-slate-500">{contactLine(o.patient)}</p>
           {o.forMember && <ForMemberTag member={o.forMember} className="mt-1" />}
+          {o.intake && (
+            <details className="mt-1">
+              <summary className="cursor-pointer text-xs font-medium text-brand-700">Booking form</summary>
+              <div className="mt-2 min-w-52">
+                <IntakeFacts intake={o.intake} />
+              </div>
+            </details>
+          )}
         </>
       ),
     },
@@ -138,15 +143,9 @@ export function LabOrdersPage() {
           </Button>
         }
       />
-      <div className="flex flex-wrap gap-2">
+      <div className="filter-bar flex flex-wrap gap-2">
         <SearchInput value={get('search')} onChange={(search) => set({ search })} placeholder="Order no." maxLength={50} />
-        <input
-          type="date"
-          aria-label="Visit date"
-          className={dateInputClass}
-          value={get('date')}
-          onChange={(e) => set({ date: e.target.value })}
-        />
+        <DatePicker label="Visit date" value={get('date')} onChange={(date) => set({ date })} clearable />
         <Button variant="secondary" onClick={() => set({ date: hospitalToday() })}>
           Today
         </Button>
@@ -196,7 +195,7 @@ export function LabOrdersPage() {
           <DataTable
             columns={columns}
             rows={items}
-            rowKey={(o) => o.id}
+            phoneColumns={['Patient', 'Status']} rowKey={(o) => o.id}
             minWidth={1180}
             dimmed={query.isPlaceholderData}
             footer={<Pagination meta={meta} onPageChange={(p) => set({ page: p })} noun="orders" />}

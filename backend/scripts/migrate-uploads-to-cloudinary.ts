@@ -70,6 +70,10 @@ try {
     const next = await movePublic(`banner ${b.title ?? b._id}`, b.image, 'banner');
     if (next) await BannerModel.updateOne({ _id: b._id }, { $set: { image: next } }, quiet);
   }
+  for (const b of await BannerModel.find({ 'mobileImage.provider': 'local' })) {
+    const next = await movePublic(`banner ${b.title ?? b._id} (phone)`, b.mobileImage!, 'banner');
+    if (next) await BannerModel.updateOne({ _id: b._id }, { $set: { mobileImage: next } }, quiet);
+  }
 
   say('Site images');
   const settings = await SettingsModel.findOne({ key: 'site' });

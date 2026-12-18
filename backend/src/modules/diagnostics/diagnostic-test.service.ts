@@ -1,4 +1,4 @@
-import type { Types } from 'mongoose';
+import type { SortOrder, Types } from 'mongoose';
 
 import { AppError } from '../../core/errors.js';
 import { buildPaginationMeta } from '../../core/http/pagination.js';
@@ -177,6 +177,13 @@ async function assertPackagesAvailable(tests: DiagnosticTest[], branchId: string
     );
 }
 
+/** Name and id settle ties, so a test is never repeated or skipped from one page to the next. */
+const SORTS: Record<NonNullable<ListDiagnosticTestsQuery['sort']>, Record<string, SortOrder>> = {
+  price_asc: { price: 1, name: 1, _id: 1 },
+  price_desc: { price: -1, name: 1, _id: 1 },
+  fastest: { turnaroundHours: 1, name: 1, _id: 1 },
+};
+
 export const diagnosticTestService = {
   async list({
     page,
@@ -186,6 +193,8 @@ export const diagnosticTestService = {
     category,
     branchId,
     homeCollection,
+    fasting,
+    sort,
     ids,
     kind,
     featured,
@@ -196,7 +205,9 @@ export const diagnosticTestService = {
         isActive,
         category: category ? new RegExp(`^${escapeRegex(category)}$`, 'i') : undefined,
         branchIds: branchId,
-        homeCollection,
+        // Older tests have no homeCollection: not collected at home.
+        homeCollection: homeCollection === false ? { $ne: true } : homeCollection,
+        ...(fasting !== undefined && { fastingHours: fasting ? { $gt: 0 } : { $not: { $gt: 0 } } }),
         ...(ids && { _id: { $in: ids } }),
         ...(kind === 'package' && { isPackage: true }),
         // Older tests have no isPackage.
@@ -204,6 +215,7 @@ export const diagnosticTestService = {
         ...(featured !== undefined && { featured: featured ? true : { $ne: true } }),
       },
       { page, limit },
+      sort && SORTS[sort],
     );
     return { items: items.map(toDiagnosticTestDto), meta: buildPaginationMeta({ page, limit }, total) };
   },

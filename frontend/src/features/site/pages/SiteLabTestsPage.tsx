@@ -1,9 +1,9 @@
-import { FileText, FlaskConical, House, Info, Layers, SearchX, X } from 'lucide-react';
+import { FileText, FlaskConical, House, Info, Layers, RotateCcw, SearchX } from 'lucide-react';
 import { Link } from 'react-router';
 
 import { Pagination, SearchInput } from '@/components/data';
 import { QueryState } from '@/components/feedback';
-import { buttonStyles } from '@/components/ui';
+import { Button, buttonStyles, SelectField } from '@/components/ui';
 import { BranchBar, useBranchPicked, useSelectedBranch } from '@/features/branches';
 import { useDiagnosticCategories, useDiagnosticTests } from '@/features/diagnostics';
 import { orUndefined, useListParams } from '@/hooks/use-list-params';
@@ -13,13 +13,38 @@ import { AppPromo } from '../components/AppPromo';
 import { TestCard } from '../components/TestCard';
 import { BannerChip, PageBanner } from '../components/PageBanner';
 
+// '' (the first choice of each) is left out of the address.
+const MODES = [
+  { value: '', label: 'All modes' },
+  { value: 'lab', label: 'Hospital lab' },
+  { value: 'home', label: 'Home collection' },
+];
+const FASTING = [
+  { value: '', label: 'All' },
+  { value: 'no', label: 'No fasting required' },
+  { value: 'yes', label: 'Fasting required' },
+];
+const SORTS = [
+  { value: '', label: 'Recommended' },
+  { value: 'price_asc', label: 'Price: Low to High' },
+  { value: 'price_desc', label: 'Price: High to Low' },
+  { value: 'fastest', label: 'Fastest report' },
+] as const;
+
+/** A choice from the address, or '' if an old or mistyped link holds something else. */
+const choice = <T extends string>(options: ReadonlyArray<{ value: T }>, value: string) =>
+  options.find((o) => o.value === value)?.value ?? '';
+
 /** Public: the test catalogue with prices and preparation. Ordering happens in the patient's account. */
 export function SiteLabTestsPage() {
   const { page, get, set } = useListParams();
   const categories = useDiagnosticCategories();
   const selection = useSelectedBranch();
   useBranchPicked(() => set({ page: 1 }));
-  const filtered = Boolean(get('search') || get('category'));
+  const mode = choice(MODES, get('mode'));
+  const fasting = choice(FASTING, get('fasting'));
+  const sort = choice(SORTS, get('sort')) || undefined;
+  const filtered = Boolean(get('search') || get('category') || mode || fasting);
   const query = useDiagnosticTests(
     {
       page,
@@ -27,6 +52,10 @@ export function SiteLabTestsPage() {
       search: orUndefined(get('search')),
       category: orUndefined(get('category')),
       branchId: orUndefined(selection.branchId),
+      // Every test can be done at the hospital, so "Hospital lab" means those done only there.
+      ...(mode && { homeCollection: mode === 'home' ? ('true' as const) : ('false' as const) }),
+      ...(fasting && { fasting: fasting === 'yes' ? ('true' as const) : ('false' as const) }),
+      sort,
       // Unfiltered, packages have their own section above the tests.
       ...(!filtered && { kind: 'test' as const }),
     },
@@ -36,7 +65,8 @@ export function SiteLabTestsPage() {
     { value: '', label: 'All tests' },
     ...(categories.data ?? []).map((c) => ({ value: c, label: c })),
   ];
-  const clearFilters = () => set({ search: undefined, category: undefined });
+  const reset = () =>
+    set({ search: undefined, category: undefined, mode: undefined, fasting: undefined, sort: undefined });
 
   return (
     <div className="space-y-6 sm:space-y-8">
@@ -52,17 +82,46 @@ export function SiteLabTestsPage() {
         </div>
       </PageBanner>
 
-      {/* Search and categories */}
-      <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-2.5 shadow-sm sm:p-3 lg:flex lg:items-start lg:gap-4 lg:space-y-0 [&_label]:h-10 [&_label]:w-full [&_label]:rounded-lg">
-        <div className="lg:w-96 lg:shrink-0">
-          <SearchInput
-            value={get('search')}
-            onChange={(search) => set({ search })}
-            placeholder="Search tests"
+      {/* Search, filters and categories */}
+      <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-2.5 shadow-sm sm:p-3">
+        <div className="grid grid-cols-2 items-end gap-2 sm:gap-3 lg:grid-cols-[minmax(0,1fr)_repeat(3,11.5rem)_auto] [&_select]:h-10 [&_select]:rounded-lg">
+          <div className="col-span-2 lg:col-span-1 [&_label]:h-10 [&_label]:w-full [&_label]:rounded-lg">
+            <SearchInput
+              value={get('search')}
+              onChange={(search) => set({ search })}
+              placeholder="Search tests"
+            />
+          </div>
+          <SelectField
+            label="Collection mode"
+            value={mode}
+            onChange={(e) => set({ mode: e.target.value })}
+            options={MODES}
           />
+          <SelectField
+            label="Fasting / Prep"
+            value={fasting}
+            onChange={(e) => set({ fasting: e.target.value })}
+            options={FASTING}
+          />
+          <SelectField
+            label="Sort by"
+            value={sort ?? ''}
+            onChange={(e) => set({ sort: e.target.value })}
+            options={[...SORTS]}
+          />
+          <Button
+            variant="secondary"
+            onClick={reset}
+            disabled={!filtered && !sort}
+            className="h-10 rounded-lg px-3 lg:h-10"
+          >
+            <RotateCcw className="size-4" aria-hidden="true" />
+            Reset filters
+          </Button>
         </div>
         <div
-          className="-mx-2.5 flex gap-2 overflow-x-auto px-2.5 pb-0.5 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 lg:min-w-0 lg:flex-1 lg:py-1"
+          className="-mx-2.5 flex gap-2 overflow-x-auto px-2.5 pb-0.5 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0"
           role="tablist"
           aria-label="Category"
         >
@@ -92,7 +151,7 @@ export function SiteLabTestsPage() {
 
       <BranchBar selection={selection} className="px-1" />
 
-      {!filtered && <PackagesSection branchId={selection.branchId} enabled={selection.ready} />}
+      {!filtered && <PackagesSection sort={sort} branchId={selection.branchId} enabled={selection.ready} />}
 
       <QueryState
         query={query}
@@ -102,20 +161,22 @@ export function SiteLabTestsPage() {
             <span className="flex size-14 items-center justify-center rounded-2xl bg-brand-50 text-brand-600">
               <SearchX className="size-7" aria-hidden="true" />
             </span>
-            <p className="mt-4 text-base font-semibold text-slate-900">No tests found at this branch</p>
+            <p className="mt-4 text-base font-semibold text-slate-900">
+              {filtered ? 'No tests match your filters' : 'No tests at this branch yet'}
+            </p>
             <p className="mt-1 max-w-sm text-sm text-slate-500">
               {filtered
-                ? 'Try a different name or category, or change the branch above.'
+                ? `Nothing${selection.branch ? ` at ${selection.branch.name}` : ''} matches these filters. Try fewer of them${selection.branches.length > 1 ? ', or change the branch above' : ''}.`
                 : 'Tests will appear here once they are added. Please check back soon or contact us.'}
             </p>
             {filtered ? (
               <button
                 type="button"
-                onClick={clearFilters}
+                onClick={reset}
                 className={cn(buttonStyles({ variant: 'secondary' }), 'mt-5 rounded-lg')}
               >
-                <X className="size-4" aria-hidden="true" />
-                Clear filters
+                <RotateCcw className="size-4" aria-hidden="true" />
+                Reset filters
               </button>
             ) : (
               <Link to="/contact" className={cn(buttonStyles({ variant: 'secondary' }), 'mt-5 rounded-lg')}>
@@ -134,18 +195,11 @@ export function SiteLabTestsPage() {
                   <span className="font-semibold text-slate-900">{meta.total}</span> test
                   {meta.total === 1 ? '' : 's'}
                   {get('category') && <> in {get('category')}</>}
+                  {mode === 'lab' && <> done only at the hospital lab</>}
+                  {mode === 'home' && <> with home collection</>}
+                  {fasting && <>, {fasting === 'yes' ? 'fasting required' : 'no fasting required'}</>}
                 </span>
               </p>
-              {filtered && (
-                <button
-                  type="button"
-                  onClick={clearFilters}
-                  className="inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:text-brand-800"
-                >
-                  <X className="size-4" aria-hidden="true" />
-                  Clear filters
-                </button>
-              )}
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-1">
               {items.map((t) => (
@@ -180,9 +234,17 @@ export function SiteLabTestsPage() {
 }
 
 /** Health check-up packages at this branch: their tests, price and preparation, booked in one go. */
-function PackagesSection({ branchId, enabled }: { branchId: string; enabled: boolean }) {
+function PackagesSection({
+  branchId,
+  enabled,
+  sort,
+}: {
+  branchId: string;
+  enabled: boolean;
+  sort: (typeof SORTS)[number]['value'] | undefined;
+}) {
   const packages = useDiagnosticTests(
-    { page: 1, limit: 12, kind: 'package', branchId: branchId || undefined },
+    { page: 1, limit: 12, kind: 'package', branchId: branchId || undefined, sort: sort || undefined },
     { enabled },
   );
   const items = packages.data?.items ?? [];

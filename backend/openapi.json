@@ -211,6 +211,8 @@
                     "front_desk.use",
                     "appointments.view",
                     "appointments.manage",
+                    "leads.view",
+                    "leads.manage",
                     "teleconsult.view",
                     "teleconsult.manage",
                     "teleconsult.conduct",
@@ -450,6 +452,8 @@
                         "front_desk.use",
                         "appointments.view",
                         "appointments.manage",
+                        "leads.view",
+                        "leads.manage",
                         "teleconsult.view",
                         "teleconsult.manage",
                         "teleconsult.conduct",
@@ -839,6 +843,8 @@
           "front_desk.use",
           "appointments.view",
           "appointments.manage",
+          "leads.view",
+          "leads.manage",
           "teleconsult.view",
           "teleconsult.manage",
           "teleconsult.conduct",
@@ -898,6 +904,8 @@
                 "front_desk.use",
                 "appointments.view",
                 "appointments.manage",
+                "leads.view",
+                "leads.manage",
                 "teleconsult.view",
                 "teleconsult.manage",
                 "teleconsult.conduct",
@@ -951,6 +959,8 @@
                 "front_desk.use",
                 "appointments.view",
                 "appointments.manage",
+                "leads.view",
+                "leads.manage",
                 "teleconsult.view",
                 "teleconsult.manage",
                 "teleconsult.conduct",
@@ -1023,6 +1033,8 @@
                       "front_desk.use",
                       "appointments.view",
                       "appointments.manage",
+                      "leads.view",
+                      "leads.manage",
                       "teleconsult.view",
                       "teleconsult.manage",
                       "teleconsult.conduct",
@@ -1098,6 +1110,8 @@
                 "front_desk.use",
                 "appointments.view",
                 "appointments.manage",
+                "leads.view",
+                "leads.manage",
                 "teleconsult.view",
                 "teleconsult.manage",
                 "teleconsult.conduct",
@@ -1123,7 +1137,7 @@
                 "settings.manage"
               ]
             },
-            "maxItems": 27
+            "maxItems": 29
           }
         },
         "required": [
@@ -1163,6 +1177,8 @@
                 "front_desk.use",
                 "appointments.view",
                 "appointments.manage",
+                "leads.view",
+                "leads.manage",
                 "teleconsult.view",
                 "teleconsult.manage",
                 "teleconsult.conduct",
@@ -1188,7 +1204,7 @@
                 "settings.manage"
               ]
             },
-            "maxItems": 27
+            "maxItems": 29
           }
         }
       },
@@ -2610,6 +2626,56 @@
           "plan"
         ]
       },
+      "CheckMembershipRequest": {
+        "type": "object",
+        "properties": {
+          "memberNo": {
+            "type": "string"
+          },
+          "forFamily": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "memberNo"
+        ]
+      },
+      "MembershipCheck": {
+        "type": "object",
+        "properties": {
+          "memberNo": {
+            "type": "string"
+          },
+          "valid": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "not_found",
+              "mismatch",
+              "expired",
+              "cancelled",
+              "upcoming",
+              "family"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "plan": {
+            "type": "string"
+          },
+          "validUntil": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "memberNo",
+          "valid",
+          "message"
+        ]
+      },
       "SellMembershipRequest": {
         "type": "object",
         "properties": {
@@ -2920,6 +2986,40 @@
               "relation"
             ]
           },
+          "intake": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "fatherName": {
+                "type": "string"
+              },
+              "age": {
+                "type": "integer"
+              },
+              "dateOfBirth": {
+                "type": "string"
+              },
+              "phone": {
+                "type": "string"
+              },
+              "address": {
+                "type": "string"
+              },
+              "illness": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "fatherName",
+              "age",
+              "phone",
+              "address",
+              "illness"
+            ]
+          },
           "doctor": {
             "type": "object",
             "properties": {
@@ -3191,6 +3291,71 @@
       "BookAppointmentRequest": {
         "type": "object",
         "properties": {
+          "intake": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 100,
+                "pattern": "^\\p{L}[\\p{L}\\p{M} .'-]*$/u"
+              },
+              "fatherName": {
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 100,
+                "pattern": "^\\p{L}[\\p{L}\\p{M} .'-]*$/u"
+              },
+              "age": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 130
+              },
+              "dateOfBirth": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              "phone": {
+                "type": "string",
+                "pattern": "^\\+?[\\d\\s-]{7,20}$"
+              },
+              "address": {
+                "type": "string",
+                "minLength": 5,
+                "maxLength": 300
+              },
+              "illness": {
+                "type": "string",
+                "minLength": 3,
+                "maxLength": 500
+              }
+            },
+            "required": [
+              "name",
+              "fatherName",
+              "age",
+              "phone",
+              "address",
+              "illness"
+            ]
+          },
+          "membership": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "none"
+                ]
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "leadSessionId": {
+            "type": "string",
+            "pattern": "^[\\w-]{16,64}$"
+          },
           "doctorId": {
             "type": "string",
             "pattern": "^[a-f\\d]{24}$/i"
@@ -3460,6 +3625,40 @@
                     "id",
                     "name",
                     "relation"
+                  ]
+                },
+                "intake": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "fatherName": {
+                      "type": "string"
+                    },
+                    "age": {
+                      "type": "integer"
+                    },
+                    "dateOfBirth": {
+                      "type": "string"
+                    },
+                    "phone": {
+                      "type": "string"
+                    },
+                    "address": {
+                      "type": "string"
+                    },
+                    "illness": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "fatherName",
+                    "age",
+                    "phone",
+                    "address",
+                    "illness"
                   ]
                 },
                 "doctor": {
@@ -3871,6 +4070,40 @@
                         "relation"
                       ]
                     },
+                    "intake": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "fatherName": {
+                          "type": "string"
+                        },
+                        "age": {
+                          "type": "integer"
+                        },
+                        "dateOfBirth": {
+                          "type": "string"
+                        },
+                        "phone": {
+                          "type": "string"
+                        },
+                        "address": {
+                          "type": "string"
+                        },
+                        "illness": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "fatherName",
+                        "age",
+                        "phone",
+                        "address",
+                        "illness"
+                      ]
+                    },
                     "doctor": {
                       "type": "object",
                       "properties": {
@@ -4172,6 +4405,40 @@
                     "id",
                     "name",
                     "relation"
+                  ]
+                },
+                "intake": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "fatherName": {
+                      "type": "string"
+                    },
+                    "age": {
+                      "type": "integer"
+                    },
+                    "dateOfBirth": {
+                      "type": "string"
+                    },
+                    "phone": {
+                      "type": "string"
+                    },
+                    "address": {
+                      "type": "string"
+                    },
+                    "illness": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "fatherName",
+                    "age",
+                    "phone",
+                    "address",
+                    "illness"
                   ]
                 },
                 "doctor": {
@@ -4507,6 +4774,40 @@
                     "id",
                     "name",
                     "relation"
+                  ]
+                },
+                "intake": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "fatherName": {
+                      "type": "string"
+                    },
+                    "age": {
+                      "type": "integer"
+                    },
+                    "dateOfBirth": {
+                      "type": "string"
+                    },
+                    "phone": {
+                      "type": "string"
+                    },
+                    "address": {
+                      "type": "string"
+                    },
+                    "illness": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "fatherName",
+                    "age",
+                    "phone",
+                    "address",
+                    "illness"
                   ]
                 },
                 "doctor": {
@@ -4914,6 +5215,40 @@
                   "relation"
                 ]
               },
+              "intake": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "fatherName": {
+                    "type": "string"
+                  },
+                  "age": {
+                    "type": "integer"
+                  },
+                  "dateOfBirth": {
+                    "type": "string"
+                  },
+                  "phone": {
+                    "type": "string"
+                  },
+                  "address": {
+                    "type": "string"
+                  },
+                  "illness": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "fatherName",
+                  "age",
+                  "phone",
+                  "address",
+                  "illness"
+                ]
+              },
               "doctor": {
                 "type": "object",
                 "properties": {
@@ -5192,6 +5527,40 @@
                   "id",
                   "name",
                   "relation"
+                ]
+              },
+              "intake": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "fatherName": {
+                    "type": "string"
+                  },
+                  "age": {
+                    "type": "integer"
+                  },
+                  "dateOfBirth": {
+                    "type": "string"
+                  },
+                  "phone": {
+                    "type": "string"
+                  },
+                  "address": {
+                    "type": "string"
+                  },
+                  "illness": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "fatherName",
+                  "age",
+                  "phone",
+                  "address",
+                  "illness"
                 ]
               },
               "branch": {
@@ -6138,6 +6507,302 @@
           "tests",
           "state"
         ]
+      },
+      "Lead": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "in_progress",
+              "abandoned",
+              "payment_pending",
+              "payment_failed",
+              "slot_lost",
+              "converted",
+              "closed"
+            ]
+          },
+          "step": {
+            "type": "string",
+            "enum": [
+              "details",
+              "service",
+              "schedule",
+              "membership",
+              "payment"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "fatherName": {
+            "type": "string"
+          },
+          "age": {
+            "type": "integer"
+          },
+          "dateOfBirth": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "illness": {
+            "type": "string"
+          },
+          "serviceType": {
+            "type": "string",
+            "enum": [
+              "doctor",
+              "video",
+              "hospital",
+              "lab_test",
+              "home_sample"
+            ]
+          },
+          "doctor": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ]
+          },
+          "department": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ]
+          },
+          "branch": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ]
+          },
+          "tests": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ]
+            }
+          },
+          "pincode": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "time": {
+            "type": "string"
+          },
+          "hasAccount": {
+            "type": "boolean"
+          },
+          "amount": {
+            "type": "integer"
+          },
+          "attempts": {
+            "type": "integer"
+          },
+          "contactedAt": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "lastActivityAt": {
+            "type": "string"
+          },
+          "convertedAt": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "step",
+          "name",
+          "phone",
+          "tests",
+          "hasAccount",
+          "attempts",
+          "lastActivityAt",
+          "createdAt"
+        ]
+      },
+      "SaveLeadRequest": {
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "pattern": "^[\\w-]{16,64}$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 100,
+            "pattern": "^\\p{L}[\\p{L}\\p{M} .'-]*$/u"
+          },
+          "phone": {
+            "type": "string",
+            "pattern": "^\\+?[\\d\\s-]{7,20}$"
+          },
+          "fatherName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "age": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 130
+          },
+          "dateOfBirth": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "address": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "illness": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "serviceType": {
+            "type": "string",
+            "enum": [
+              "doctor",
+              "video",
+              "hospital",
+              "lab_test",
+              "home_sample"
+            ]
+          },
+          "doctorId": {
+            "type": "string",
+            "pattern": "^[a-f\\d]{24}$/i"
+          },
+          "departmentId": {
+            "type": "string",
+            "pattern": "^[a-f\\d]{24}$/i"
+          },
+          "branchId": {
+            "type": "string",
+            "pattern": "^[a-f\\d]{24}$/i"
+          },
+          "testIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "maxItems": 30
+          },
+          "pincode": {
+            "type": "string",
+            "pattern": "^[1-9]\\d{5}$"
+          },
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "time": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+          },
+          "step": {
+            "type": "string",
+            "enum": [
+              "details",
+              "service",
+              "schedule",
+              "membership",
+              "payment"
+            ]
+          }
+        },
+        "required": [
+          "sessionId",
+          "name",
+          "phone",
+          "step"
+        ]
+      },
+      "LeadSaved": {
+        "type": "object",
+        "properties": {
+          "saved": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "saved"
+        ]
+      },
+      "UpdateLeadRequest": {
+        "type": "object",
+        "properties": {
+          "contacted": {
+            "type": "boolean"
+          },
+          "closed": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          }
+        }
       },
       "DeskVisit": {
         "type": "object",
@@ -7699,6 +8364,40 @@
                   "relation"
                 ]
               },
+              "intake": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "fatherName": {
+                    "type": "string"
+                  },
+                  "age": {
+                    "type": "integer"
+                  },
+                  "dateOfBirth": {
+                    "type": "string"
+                  },
+                  "phone": {
+                    "type": "string"
+                  },
+                  "address": {
+                    "type": "string"
+                  },
+                  "illness": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "fatherName",
+                  "age",
+                  "phone",
+                  "address",
+                  "illness"
+                ]
+              },
               "doctor": {
                 "type": "object",
                 "properties": {
@@ -8663,6 +9362,71 @@
       "BookConsultationRequest": {
         "type": "object",
         "properties": {
+          "intake": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 100,
+                "pattern": "^\\p{L}[\\p{L}\\p{M} .'-]*$/u"
+              },
+              "fatherName": {
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 100,
+                "pattern": "^\\p{L}[\\p{L}\\p{M} .'-]*$/u"
+              },
+              "age": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 130
+              },
+              "dateOfBirth": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              "phone": {
+                "type": "string",
+                "pattern": "^\\+?[\\d\\s-]{7,20}$"
+              },
+              "address": {
+                "type": "string",
+                "minLength": 5,
+                "maxLength": 300
+              },
+              "illness": {
+                "type": "string",
+                "minLength": 3,
+                "maxLength": 500
+              }
+            },
+            "required": [
+              "name",
+              "fatherName",
+              "age",
+              "phone",
+              "address",
+              "illness"
+            ]
+          },
+          "membership": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "none"
+                ]
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "leadSessionId": {
+            "type": "string",
+            "pattern": "^[\\w-]{16,64}$"
+          },
           "doctorId": {
             "type": "string",
             "pattern": "^[a-f\\d]{24}$/i"
@@ -10219,6 +10983,40 @@
                   "relation"
                 ]
               },
+              "intake": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "fatherName": {
+                    "type": "string"
+                  },
+                  "age": {
+                    "type": "integer"
+                  },
+                  "dateOfBirth": {
+                    "type": "string"
+                  },
+                  "phone": {
+                    "type": "string"
+                  },
+                  "address": {
+                    "type": "string"
+                  },
+                  "illness": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "fatherName",
+                  "age",
+                  "phone",
+                  "address",
+                  "illness"
+                ]
+              },
               "doctor": {
                 "type": "object",
                 "properties": {
@@ -11313,6 +12111,40 @@
               "relation"
             ]
           },
+          "intake": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "fatherName": {
+                "type": "string"
+              },
+              "age": {
+                "type": "integer"
+              },
+              "dateOfBirth": {
+                "type": "string"
+              },
+              "phone": {
+                "type": "string"
+              },
+              "address": {
+                "type": "string"
+              },
+              "illness": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "fatherName",
+              "age",
+              "phone",
+              "address",
+              "illness"
+            ]
+          },
           "branch": {
             "type": "object",
             "properties": {
@@ -11568,6 +12400,71 @@
       "CreateLabOrderRequest": {
         "type": "object",
         "properties": {
+          "intake": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 100,
+                "pattern": "^\\p{L}[\\p{L}\\p{M} .'-]*$/u"
+              },
+              "fatherName": {
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 100,
+                "pattern": "^\\p{L}[\\p{L}\\p{M} .'-]*$/u"
+              },
+              "age": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 130
+              },
+              "dateOfBirth": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              "phone": {
+                "type": "string",
+                "pattern": "^\\+?[\\d\\s-]{7,20}$"
+              },
+              "address": {
+                "type": "string",
+                "minLength": 5,
+                "maxLength": 300
+              },
+              "illness": {
+                "type": "string",
+                "minLength": 3,
+                "maxLength": 500
+              }
+            },
+            "required": [
+              "name",
+              "fatherName",
+              "age",
+              "phone",
+              "address",
+              "illness"
+            ]
+          },
+          "membership": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "none"
+                ]
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "leadSessionId": {
+            "type": "string",
+            "pattern": "^[\\w-]{16,64}$"
+          },
           "branchId": {
             "type": "string",
             "pattern": "^[a-f\\d]{24}$/i"
@@ -12452,6 +13349,40 @@
                     "id",
                     "name",
                     "relation"
+                  ]
+                },
+                "intake": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "fatherName": {
+                      "type": "string"
+                    },
+                    "age": {
+                      "type": "integer"
+                    },
+                    "dateOfBirth": {
+                      "type": "string"
+                    },
+                    "phone": {
+                      "type": "string"
+                    },
+                    "address": {
+                      "type": "string"
+                    },
+                    "illness": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "fatherName",
+                    "age",
+                    "phone",
+                    "address",
+                    "illness"
                   ]
                 },
                 "doctor": {
@@ -14303,6 +15234,9 @@
           "imageUrl": {
             "type": "string"
           },
+          "mobileImageUrl": {
+            "type": "string"
+          },
           "title": {
             "type": "string"
           },
@@ -14318,6 +15252,9 @@
           "isActive": {
             "type": "boolean"
           },
+          "showOnDesktop": {
+            "type": "boolean"
+          },
           "createdAt": {
             "type": "string"
           },
@@ -14330,6 +15267,7 @@
           "imageUrl",
           "order",
           "isActive",
+          "showOnDesktop",
           "createdAt",
           "updatedAt"
         ]
@@ -14349,7 +15287,14 @@
             "type": "string",
             "maxLength": 300
           },
+          "showOnDesktop": {
+            "type": "string"
+          },
           "image": {
+            "type": "string",
+            "format": "binary"
+          },
+          "mobileImage": {
             "type": "string",
             "format": "binary"
           }
@@ -14374,6 +15319,9 @@
             "maxLength": 300
           },
           "isActive": {
+            "type": "boolean"
+          },
+          "showOnDesktop": {
             "type": "boolean"
           }
         }
@@ -15429,8 +16377,41 @@
             "required": [
               "name",
               "gender",
-              "dateOfBirth",
               "age"
+            ]
+          },
+          "intake": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "fatherName": {
+                "type": "string"
+              },
+              "age": {
+                "type": "integer"
+              },
+              "dateOfBirth": {
+                "type": "string"
+              },
+              "phone": {
+                "type": "string"
+              },
+              "address": {
+                "type": "string"
+              },
+              "illness": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "fatherName",
+              "age",
+              "phone",
+              "address",
+              "illness"
             ]
           },
           "address": {
@@ -17180,6 +18161,19 @@
           "familyMemberId": {
             "type": "string",
             "pattern": "^[a-f\\d]{24}$/i"
+          },
+          "membership": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "none"
+                ]
+              },
+              {
+                "type": "string"
+              }
+            ]
           }
         },
         "required": [
@@ -17190,6 +18184,71 @@
       "CreateHomeCollectionRequest": {
         "type": "object",
         "properties": {
+          "intake": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 100,
+                "pattern": "^\\p{L}[\\p{L}\\p{M} .'-]*$/u"
+              },
+              "fatherName": {
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 100,
+                "pattern": "^\\p{L}[\\p{L}\\p{M} .'-]*$/u"
+              },
+              "age": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 130
+              },
+              "dateOfBirth": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              "phone": {
+                "type": "string",
+                "pattern": "^\\+?[\\d\\s-]{7,20}$"
+              },
+              "address": {
+                "type": "string",
+                "minLength": 5,
+                "maxLength": 300
+              },
+              "illness": {
+                "type": "string",
+                "minLength": 3,
+                "maxLength": 500
+              }
+            },
+            "required": [
+              "name",
+              "fatherName",
+              "age",
+              "phone",
+              "address",
+              "illness"
+            ]
+          },
+          "membership": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "none"
+                ]
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "leadSessionId": {
+            "type": "string",
+            "pattern": "^[\\w-]{16,64}$"
+          },
           "idempotencyKey": {
             "type": "string",
             "pattern": "^[\\w-]{8,64}$"
@@ -17231,13 +18290,17 @@
               "dateOfBirth": {
                 "type": "string",
                 "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              "age": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 130
               }
             },
             "required": [
               "name",
               "phone",
-              "gender",
-              "dateOfBirth"
+              "gender"
             ]
           },
           "addressId": {
@@ -22501,6 +23564,27 @@
           },
           {
             "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "fasting",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "price_asc",
+                "price_desc",
+                "fastest"
+              ]
+            },
+            "required": false,
+            "name": "sort",
+            "in": "query"
+          },
+          {
+            "schema": {
               "type": "string",
               "enum": [
                 "test",
@@ -23341,6 +24425,65 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/memberships/check": {
+      "post": {
+        "tags": [
+          "Memberships"
+        ],
+        "summary": "Whether the signed-in patient can use a member ID for a booking, and if not, why",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckMembershipRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/MembershipCheck"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
                 }
               }
             }
@@ -24496,6 +25639,24 @@
           }
         ],
         "parameters": [
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "none"
+                  ]
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "required": false,
+            "name": "membership",
+            "in": "query"
+          },
           {
             "schema": {
               "type": "string",
@@ -25673,6 +26834,274 @@
           },
           "403": {
             "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/leads/session": {
+      "put": {
+        "tags": [
+          "Leads"
+        ],
+        "summary": "Save an unfinished booking (public; the booking form calls it as the visitor goes)",
+        "description": "Send everything chosen so far. One open lead is kept per phone number; it is marked converted when the booking made from it is confirmed.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveLeadRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/LeadSaved"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/leads": {
+      "get": {
+        "tags": [
+          "Leads"
+        ],
+        "summary": "Unfinished and converted bookings, latest activity first (admin)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            },
+            "required": false,
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "in_progress",
+                "abandoned",
+                "payment_pending",
+                "payment_failed",
+                "slot_lost",
+                "converted",
+                "closed",
+                "open"
+              ]
+            },
+            "required": false,
+            "name": "status",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "doctor",
+                "video",
+                "hospital",
+                "lab_test",
+                "home_sample"
+              ]
+            },
+            "required": false,
+            "name": "serviceType",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "required": false,
+            "name": "search",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Lead"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PaginationMeta"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/leads/{id}": {
+      "patch": {
+        "tags": [
+          "Leads"
+        ],
+        "summary": "Mark a lead contacted or closed, or note something (admin)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$/i"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateLeadRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Lead"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -36744,7 +38173,7 @@
         "tags": [
           "Banners"
         ],
-        "summary": "Add a banner: a JPG, PNG or WebP image (2:1, up to 5 MB) and optional caption and link (admin)",
+        "summary": "Add a banner: a JPG, PNG or WebP image (2:1, up to 5 MB), an optional one for phones (3:2) and optional caption and link (admin)",
         "security": [
           {
             "bearerAuth": []
@@ -37077,6 +38506,172 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/banners/{id}/mobile-image": {
+      "put": {
+        "tags": [
+          "Banners"
+        ],
+        "summary": "Set or replace the picture shown on phones (3:2) (admin)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "image": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                },
+                "required": [
+                  "image"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Banner"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Banners"
+        ],
+        "summary": "Remove the phone picture; phones then show the main one (admin)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Banner"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
                 }
               }
             }

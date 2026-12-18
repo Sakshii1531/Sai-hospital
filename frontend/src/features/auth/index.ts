@@ -1,3 +1,4 @@
+export { PatientSignIn } from './components/PatientSignIn';
 export { PasswordToggle } from './components/field';
 export { AccessDenied, GuestOnly, RequireAuth } from './components/RouteGuards';
 export { homePathFor } from './home-path';

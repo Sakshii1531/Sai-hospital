@@ -38,11 +38,12 @@ function Picker() {
 it('skips today once its times are over, and still lets the patient look at today', async () => {
   renderWithProviders(<Picker />);
   expect(await screen.findByRole('radio', { name: /5 PM – 6 PM/ })).toBeEnabled();
-  expect(screen.getAllByRole('radio', { checked: true })[0]).toHaveTextContent(
-    addDays(tomorrow, 0).slice(8).replace(/^0/, ''),
-  );
+  const day = (date: string) => document.querySelector(`[data-date="${date}"]`)!;
+  expect(day(tomorrow).parentElement).toHaveAttribute('aria-selected', 'true');
+  expect(day(addDays(today, -1)) ?? { disabled: true }).toHaveProperty('disabled', true);
 
-  await userEvent.click(screen.getByRole('radio', { name: /Today/ }));
+  // On the last of a month the calendar has moved on, and today is among the days before it.
+  await userEvent.click(day(today));
   expect(await screen.findByText(/Today's collection times are over/)).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Next day' }));
   expect(await screen.findByRole('radio', { name: /5 PM – 6 PM/ })).toBeEnabled();

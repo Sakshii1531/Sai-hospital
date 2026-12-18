@@ -32,6 +32,14 @@ export const PERMISSION_GROUPS = [
     ],
   },
   {
+    module: 'leads',
+    label: 'Leads (unfinished bookings)',
+    permissions: [
+      { key: 'leads.view', label: 'View people who started booking but did not finish' },
+      { key: 'leads.manage', label: 'Mark them contacted or closed, and add notes' },
+    ],
+  },
+  {
     module: 'teleconsult',
     label: 'Video consultations',
     permissions: [

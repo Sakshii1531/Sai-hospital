@@ -19,7 +19,7 @@ test.describe('appointments on a phone', () => {
     await signInAdmin(page);
     await page.goto('/admin/appointments');
     await expect(page.getByRole('columnheader')).toHaveText(['Token', 'Patient', 'Doctor', 'Details']);
-    const row = page.getByRole('row', { name: /Meera Joshi/ });
+    const row = page.getByRole('row', { name: /Meera Joshi/ }).first();
     await expect(row).toContainText(DOCTOR);
     await expect(row).not.toContainText('₹500');
     // Nothing to scroll sideways for.

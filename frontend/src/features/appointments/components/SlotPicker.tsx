@@ -1,13 +1,13 @@
 import { Clock, Moon, Sun, Sunrise, type LucideIcon } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 
-import { Alert, Spinner } from '@/components/ui';
+import { Alert, Calendar, Spinner } from '@/components/ui';
 import { cn } from '@/lib/cn';
-import { formatDate, formatTimeOfDay } from '@/lib/format';
+import { formatTimeOfDay } from '@/lib/format';
 import { hospitalToday } from '@/lib/hospital-date';
 
 import { useAvailability } from '../api';
-import { bookingDays } from '../booking-window';
+import { lastBookingDay } from '../booking-window';
 
 const tile = (selected: boolean) =>
   cn(
@@ -17,7 +17,8 @@ const tile = (selected: boolean) =>
       : 'border-slate-200 bg-white text-slate-800 hover:border-brand-300 hover:bg-brand-50/40',
   );
 
-export function DateStrip({
+/** The days a visit can be booked on, as a month calendar. */
+export function DayCalendar({
   value,
   onChange,
   until,
@@ -27,42 +28,16 @@ export function DateStrip({
   /** The last day that can be picked (a missed booking's last valid day). */
   until?: string;
 }) {
-  // The day chosen on arrival (a follow-up may be weeks away) decides how far the strip goes.
-  const [dates] = useState(() => bookingDays(value).filter((date) => !until || date <= until));
-  const strip = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const chosen = strip.current?.querySelector<HTMLElement>('[aria-selected=true]');
-    if (strip.current && chosen) strip.current.scrollLeft = chosen.offsetLeft - strip.current.offsetLeft - 80;
-  }, []);
+  // The day chosen on arrival (a follow-up may be weeks away) decides how far ahead it goes.
+  const [last] = useState(() => lastBookingDay(value));
   return (
-    <div
-      ref={strip}
-      className="-mx-4 flex snap-x gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0"
-      role="listbox"
-      aria-label="Date"
-    >
-      {dates.map((date, i) => (
-        <button
-          key={date}
-          type="button"
-          role="option"
-          aria-selected={date === value}
-          onClick={() => onChange(date)}
-          className={cn(
-            tile(date === value),
-            'flex h-[4.5rem] w-16 shrink-0 snap-start flex-col items-center justify-center',
-          )}
-        >
-          <span className={cn('text-[11px]', date === value ? 'text-brand-100' : 'text-slate-500')}>
-            {i === 0 ? 'Today' : formatDate(date, { weekday: 'short' })}
-          </span>
-          <span className="text-lg leading-tight font-semibold">{formatDate(date, { day: 'numeric' })}</span>
-          <span className={cn('text-[11px]', date === value ? 'text-brand-100' : 'text-slate-500')}>
-            {formatDate(date, { month: 'short' })}
-          </span>
-        </button>
-      ))}
-    </div>
+    <Calendar
+      label="Date"
+      value={value}
+      onChange={onChange}
+      min={hospitalToday()}
+      max={until && until < last ? until : last}
+    />
   );
 }
 
@@ -96,7 +71,9 @@ export function SlotGrid({
   if (slots.length === 0)
     return <p className="text-sm text-slate-500">The doctor has no OPD hours on this day.</p>;
   if (!slots.some((s) => s.available))
-    return <p className="text-sm text-slate-500">No open slots left on this day. Please pick another date.</p>;
+    return (
+      <p className="text-sm text-slate-500">No open slots left on this day. Please pick another date.</p>
+    );
 
   return (
     <div className="space-y-4">
@@ -111,6 +88,23 @@ export function SlotGrid({
           Online slots can be booked up to {noticeMinutes} minutes before they start.
         </p>
       )}
+      <SlotTiles slots={slots} value={value} onChange={onChange} />
+    </div>
+  );
+}
+
+/** Times of a day as buttons, grouped by part of day; taken or past ones are disabled. */
+export function SlotTiles({
+  slots,
+  value,
+  onChange,
+}: {
+  slots: Array<{ time: string; available: boolean }>;
+  value: string;
+  onChange: (time: string) => void;
+}) {
+  return (
+    <div className="space-y-4">
       {PARTS.map(({ label, icon: Icon, from, to }) => {
         const part = slots.filter((s) => {
           const hour = Number(s.time.slice(0, 2));

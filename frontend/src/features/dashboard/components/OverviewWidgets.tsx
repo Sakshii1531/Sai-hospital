@@ -145,7 +145,7 @@ export function TodayAppointments({ items }: { items: AdminOverview['todayAppoin
       }
     >
       <div
-        className="my-1 inline-flex flex-wrap rounded-md border border-slate-200 bg-slate-50 p-0.5"
+        className="my-1 inline-flex flex-wrap rounded-md max-sm:flex max-sm:flex-nowrap border border-slate-200 bg-slate-50 p-0.5"
         role="group"
         aria-label="Filter by status"
       >
@@ -156,7 +156,7 @@ export function TodayAppointments({ items }: { items: AdminOverview['todayAppoin
             aria-pressed={filter === f.key}
             onClick={() => setFilter(f.key)}
             className={cn(
-              'rounded px-2.5 py-1 text-[13px] font-medium',
+              'rounded px-2.5 py-1 text-[13px] font-medium max-sm:flex-auto max-sm:px-1 max-sm:text-xs max-sm:whitespace-nowrap',
               filter === f.key
                 ? 'bg-white text-slate-900 shadow-xs ring-1 ring-slate-200'
                 : 'text-slate-600 hover:text-slate-900',
@@ -181,7 +181,7 @@ export function TodayAppointments({ items }: { items: AdminOverview['todayAppoin
                   <p className="truncate text-[13px] font-medium">
                     {a.patient.name}
                     <PriorityBadge priority={a.priority} />
-                    {a.mode === 'video' && <VideoTag className="ml-1.5 align-middle" />}
+                    {a.mode === 'video' && <VideoTag className="ml-1.5 align-middle max-sm:hidden" />}
                   </p>
                   <p className="truncate text-xs text-slate-500">
                     {formatTimeOfDay(a.time)} · {a.doctor.name} · {a.department.name}

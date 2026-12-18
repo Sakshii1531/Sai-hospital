@@ -82,7 +82,7 @@ const isRealDate = (v: string) => {
 /** A date input's value: a date that exists. */
 export const dateText = z.string().min(1, 'Choose a date').refine(isRealDate, 'Enter a real date');
 
-/** From BirthDateField, which may be only partly filled in ("1990-05-"). */
+/** From BirthDateField, which holds only a year ("1990--") when that came from an age. */
 export const birthDate = z
   .string()
   .min(1, 'Choose the date of birth')

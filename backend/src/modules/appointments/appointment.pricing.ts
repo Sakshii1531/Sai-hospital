@@ -72,13 +72,11 @@ export function choosePrice(
     allowFreeConsultation?: boolean;
   },
 ): Price {
-  const price = (reason: PriceReason, discount: number, membershipId?: Types.ObjectId): Price => ({
-    reason,
-    baseFee,
-    discount,
-    fee: baseFee - discount,
-    ...(membershipId && { membershipId }),
-  });
+  const price = (reason: PriceReason, off: number, membershipId?: Types.ObjectId): Price => {
+    // Whatever a plan or a setting says, the bill is never below zero nor above the doctor's fee.
+    const discount = Math.min(Math.max(off, 0), baseFee);
+    return { reason, baseFee, discount, fee: baseFee - discount, ...(membershipId && { membershipId }) };
+  };
   if (baseFee === 0) return price('standard', 0);
   if (followUp?.rule.charge === 'free') return price('follow_up', baseFee);
   if (membership && allowFreeConsultation && membership.freeConsultationsUsed < membership.freeConsultations)

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import { Alert, Button, Modal, TextAreaField } from '@/components/ui';
-import { DateStrip } from '@/features/appointments';
+import { DayCalendar } from '@/features/appointments';
 import { getErrorMessage } from '@/lib/api-error';
 import { formatCurrency, formatDate } from '@/lib/format';
 import { addDays, hospitalToday } from '@/lib/hospital-date';
@@ -116,7 +116,7 @@ export function RescheduleDialog({
             </p>
           )
         )}
-        <DateStrip
+        <DayCalendar
           value={date}
           onChange={(d) => {
             setDate(d);

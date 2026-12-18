@@ -127,6 +127,7 @@ export function FaqsPage() {
           <DataTable
             columns={columns}
             rows={items}
+            phoneColumns={['Question']}
             rowKey={(f) => f.id}
             minWidth={720}
             dimmed={query.isPlaceholderData || reorder.isPending}

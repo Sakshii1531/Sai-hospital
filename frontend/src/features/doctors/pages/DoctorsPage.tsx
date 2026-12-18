@@ -124,7 +124,7 @@ export function DoctorsPage() {
           </Button>
         }
       />
-      <div className="flex flex-wrap gap-2">
+      <div className="filter-bar flex flex-wrap gap-2">
         <SearchInput
           value={get('search')}
           onChange={(search) => set({ search })}
@@ -158,6 +158,7 @@ export function DoctorsPage() {
           <DataTable
             columns={columns}
             rows={items}
+            phoneColumns={['Doctor']}
             rowKey={(d) => d.id}
             minWidth={900}
             dimmed={query.isPlaceholderData}

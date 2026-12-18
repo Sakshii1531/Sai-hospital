@@ -22,6 +22,7 @@ import {
   Avatar,
   Button,
   buttonStyles,
+  DatePicker,
   PageHeader,
   Stat,
   StatGroup,
@@ -47,9 +48,6 @@ import { PatientHistory } from '../components/PatientHistory';
 import { PriorityBadge } from '../components/PriorityBadge';
 import { dayGroups, lateBy, expectedCalls, spanLabel } from '../doctor-day';
 import { appointmentActions } from '../status';
-
-const dateInputClass =
-  'h-9 rounded-md border border-slate-300 bg-white px-2.5 text-sm shadow-xs focus:border-brand-500 focus:ring-2 focus:ring-brand-100 focus:outline-none';
 
 /** The less used buttons on the dark "With you now" card. */
 const quietAction =
@@ -87,7 +85,7 @@ export function DoctorDayPage() {
           query.data?.doctor ? ` · ${query.data.doctor.name} · ${query.data.doctor.branch.name}` : ''
         }`}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="filter-bar flex flex-wrap items-center gap-2">
             {canPick && (
               <DoctorChoice
                 value={doctorId ?? query.data?.doctor?.id ?? ''}
@@ -99,13 +97,7 @@ export function DoctorDayPage() {
                 Back to today
               </Button>
             )}
-            <input
-              type="date"
-              aria-label="Day"
-              className={dateInputClass}
-              value={date}
-              onChange={(e) => set({ date: orUndefined(e.target.value) })}
-            />
+            <DatePicker label="Day" value={date} onChange={(day) => set({ date: day })} />
           </div>
         }
       />

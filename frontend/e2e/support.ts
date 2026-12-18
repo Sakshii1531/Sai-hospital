@@ -51,6 +51,22 @@ export function hospitalDate(days = 0) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(d);
 }
 
+/** Picks a day in a calendar that is on the screen, going on to the next month when it has to. */
+export async function pickDay(calendar: Locator, date: string) {
+  const day = calendar.locator(`[data-date="${date}"]`);
+  if ((await day.count()) === 0) await calendar.getByRole('button', { name: 'Next month' }).click();
+  await day.click();
+}
+
+/** Opens a birth date field's calendar and picks the day by year and month. */
+export async function pickBirthDate(scope: Page | Locator, date: string) {
+  await scope.getByRole('button', { name: /^Date of birth/ }).click();
+  const calendar = scope.getByRole('dialog', { name: /^Date of birth/ });
+  await calendar.getByRole('combobox', { name: 'Year' }).selectOption(date.slice(0, 4));
+  await calendar.getByRole('combobox', { name: 'Month' }).selectOption(date.slice(5, 7));
+  await calendar.locator(`[data-date="${date}"]`).click();
+}
+
 /** "HH:MM" now, in the hospital's time zone. */
 export function hospitalTime() {
   return new Intl.DateTimeFormat('en-GB', {
@@ -195,3 +211,37 @@ export async function patientToken(mobile = newMobile(), name = 'Ravi Kumar') {
     : verified;
   return { token: done.accessToken!, name, mobile };
 }
+
+/** The booking form's first step. A signed-in patient's name and number are filled in already. */
+export async function fillPatientDetails(
+  page: Page,
+  { name, mobile, illness = 'Fever for 3 days' }: { name?: string; mobile?: string; illness?: string } = {},
+) {
+  if (name) await page.getByRole('textbox', { name: 'Name', exact: true }).fill(name);
+  if (mobile) await page.getByRole('textbox', { name: 'Contact no.' }).fill(mobile);
+  await page.getByRole('textbox', { name: "Father's name" }).fill('Mohan Rao');
+  await page.getByRole('textbox', { name: 'Age' }).fill('34');
+  await page.getByRole('textbox', { name: 'Address' }).fill('12 MG Road, Pune');
+  await page.getByRole('textbox', { name: 'Illness / symptoms' }).fill(illness);
+  await nextStep(page);
+}
+
+/** "Continue" in the booking form. */
+export const nextStep = (page: Page) => page.getByRole('button', { name: 'Continue', exact: true }).click();
+
+/** The booking form's last step for a patient without a membership. */
+export async function payWithoutMembership(page: Page) {
+  await page.getByRole('radio', { name: 'No', exact: true }).check();
+  await page.getByRole('button', { name: 'Continue to payment' }).click();
+}
+
+export interface BookingLead {
+  id: string;
+  status: string;
+  step: string;
+  name: string;
+  attempts: number;
+  serviceType?: string;
+}
+/** What the hospital sees of a phone's unfinished (or finished) bookings. */
+export const leadsOf = (mobile: string) => asAdmin<BookingLead[]>('GET', `/leads?search=${mobile}`);

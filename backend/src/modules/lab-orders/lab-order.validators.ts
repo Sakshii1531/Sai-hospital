@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { paginationQuerySchema } from '../../core/http/pagination.js';
 import { dateOnlySchema, nameRefSchema, objectIdSchema } from '../../core/http/schemas.js';
 import { ForMemberSchema } from '../family/index.js';
+import { IntakeSchema } from '../intake/index.js';
+import { bookingFormFields } from '../appointments/index.js';
 import { COLLECTION_WINDOWS, LAB_ORDER_STATUSES, LAB_PAYMENT_STATUSES } from './lab-order.model.js';
 
 export const LabReportSchema = z.object({
@@ -20,6 +22,8 @@ export const LabOrderSchema = z.object({
   patient: z.object({ id: z.string(), name: z.string(), email: z.string(), phone: z.string().optional() }),
   /** Who the tests are for, when it's one of the patient's family members. */
   forMember: ForMemberSchema.optional(),
+  /** The patient's details as typed on the booking form. */
+  intake: IntakeSchema.optional(),
   branch: nameRefSchema,
   items: z.array(
     z.object({
@@ -80,6 +84,7 @@ export const LabOrderSchema = z.object({
 export type LabOrderDto = z.infer<typeof LabOrderSchema>;
 
 export const createLabOrderSchema = z.object({
+  ...bookingFormFields,
   branchId: objectIdSchema,
   testIds: z
     .array(objectIdSchema)

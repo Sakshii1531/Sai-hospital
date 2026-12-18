@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { signUpPatient } from './support';
+import { signUpPatient, pickBirthDate } from './support';
 
 /** Walks the home-collection wizard up to the review step, for one CBC at the seeded PIN code. */
 async function fillWizard(page: Page) {
@@ -9,9 +9,7 @@ async function fillWizard(page: Page) {
 
   // Patient: "Me" is chosen; the profile has no gender or birth date yet.
   await page.getByRole('combobox', { name: 'Gender' }).selectOption('female');
-  await page.getByRole('combobox', { name: 'Day' }).selectOption('5');
-  await page.getByRole('combobox', { name: 'Month' }).selectOption({ label: 'May' });
-  await page.getByRole('combobox', { name: 'Year' }).selectOption('1990');
+  await pickBirthDate(page, '1990-05-05');
   await page.getByRole('button', { name: 'Continue' }).click();
 
   await page.getByRole('textbox', { name: 'PIN code' }).fill('411001');

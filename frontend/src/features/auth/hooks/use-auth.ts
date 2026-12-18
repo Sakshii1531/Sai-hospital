@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 
 import { refreshSession } from '@/lib/api-client';
+import { clearBookingDraft } from '@/lib/booking-draft';
 import { stopPush } from '@/lib/push';
 import { listenForSessionChanges, shareSession, shareSignOut } from '@/lib/session-sync';
 import { useAuthStore, type Session } from '@/stores/auth-store';
@@ -62,6 +63,7 @@ export function useLogout() {
     onSettled: () => {
       clearSession();
       queryClient.clear();
+      clearBookingDraft();
       shareSignOut();
     },
   });
@@ -76,6 +78,7 @@ export function useLogoutAll() {
     onSuccess: () => {
       clearSession();
       queryClient.clear();
+      clearBookingDraft();
       shareSignOut();
     },
   });

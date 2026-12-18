@@ -7,11 +7,15 @@ export const BannerSchema = z.object({
   id: z.string(),
   /** Absolute (Cloudinary) or relative to the API base ("/media/banners/…"). */
   imageUrl: z.string(),
+  /** The phone version of the picture, when one was uploaded. */
+  mobileImageUrl: z.string().optional(),
   title: z.string().optional(),
   subtitle: z.string().optional(),
   link: z.string().optional(),
   order: z.number().int(),
   isActive: z.boolean(),
+  /** Also on the desktop website's home page (phones and tablets always show active banners). */
+  showOnDesktop: z.boolean(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -34,12 +38,12 @@ const textFields = {
   link: linkSchema.optional(),
 };
 
-/** Sent as multipart form fields alongside the `image` file. */
-export const createBannerSchema = z.object(textFields);
+/** Sent as multipart form fields alongside the `image` file (and optional `mobileImage`). */
+export const createBannerSchema = z.object({ ...textFields, showOnDesktop: z.stringbool().optional() });
 export type CreateBannerInput = z.infer<typeof createBannerSchema>;
 
 export const updateBannerSchema = z
-  .object({ ...textFields, isActive: z.boolean().optional() })
+  .object({ ...textFields, isActive: z.boolean().optional(), showOnDesktop: z.boolean().optional() })
   .refine((v) => Object.keys(v).length > 0, 'Nothing to update');
 export type UpdateBannerInput = z.infer<typeof updateBannerSchema>;
 

@@ -4,7 +4,7 @@ import { Link } from 'react-router';
 
 import { DataTable, FilterSelect, Pagination, type Column } from '@/components/data';
 import { EmptyState, QueryState } from '@/components/feedback';
-import { Button, buttonStyles, Modal, PageHeader, SegmentedTabs } from '@/components/ui';
+import { Button, buttonStyles, DatePicker, Modal, PageHeader, SegmentedTabs } from '@/components/ui';
 import { usePermissions } from '@/features/auth';
 import { useDoctorOptions } from '@/features/doctors';
 import { useListParams } from '@/hooks/use-list-params';
@@ -129,22 +129,21 @@ export function HomeVisitsQueuePage() {
           )
         }
       />
-      <div className="flex flex-wrap items-end gap-3">
-        <SegmentedTabs
-          label="Which visits"
-          tabs={VIEWS}
-          value={view}
-          onChange={(v) => set({ view: v === 'open' ? undefined : v })}
-        />
-        <label className="text-sm">
-          <span className="mb-1 block text-xs font-medium text-slate-600">Date</span>
-          <input
-            type="date"
-            value={date ?? ''}
-            onChange={(e) => set({ date: e.target.value || undefined })}
-            className="h-9 rounded-lg border border-slate-300 px-2 text-sm"
+      <div className="filter-bar flex flex-wrap items-end gap-3">
+        <div className="filter-full flex max-md:[&>*]:w-full">
+          <SegmentedTabs
+            label="Which visits"
+            tabs={VIEWS}
+            value={view}
+            onChange={(v) => set({ view: v === 'open' ? undefined : v })}
           />
-        </label>
+        </div>
+        <DatePicker
+          label="Date"
+          value={date ?? ''}
+          onChange={(day) => set({ date: day || undefined })}
+          clearable
+        />
         <FilterSelect
           label="Any status"
           value={status ?? ''}
@@ -175,6 +174,7 @@ export function HomeVisitsQueuePage() {
             <DataTable
               columns={columns}
               rows={items}
+              phoneColumns={['Patient', 'When']}
               rowKey={(v) => v.id}
               minWidth={960}
               dimmed={query.isPlaceholderData}

@@ -87,7 +87,7 @@ export function RolesPage() {
       />
       <QueryState query={query} isEmpty={(d) => d.length === 0} empty={<EmptyState title="No roles yet" />}>
         {(roles) => (
-          <DataTable columns={columns} rows={roles} rowKey={(r) => r.id} minWidth={640} />
+          <DataTable columns={columns} rows={roles} phoneColumns={['Role', 'Permissions']} rowKey={(r) => r.id} minWidth={640} />
         )}
       </QueryState>
 

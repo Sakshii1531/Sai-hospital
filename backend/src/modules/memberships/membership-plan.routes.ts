@@ -7,6 +7,7 @@ import { validate } from '../../core/middleware/validate.js';
 import { membershipController } from './membership.controller.js';
 import {
   cancelMembershipSchema,
+  checkMembershipSchema,
   listMembershipsQuerySchema,
   memberNoParamsSchema,
   purchaseMembershipSchema,
@@ -57,6 +58,14 @@ membershipsRouter.get(
   memberVerifyRateLimiter,
   validate({ params: memberNoParamsSchema }),
   membershipController.verify,
+);
+// The booking form: can I use this member ID here?
+membershipsRouter.post(
+  '/check',
+  authorize('patient'),
+  memberVerifyRateLimiter,
+  validate({ body: checkMembershipSchema }),
+  membershipController.check,
 );
 membershipsRouter.get(
   '/',

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { z } from 'zod';
 
 import { FormActions, SearchInput } from '@/components/data';
-import { Alert, SelectField, Spinner, TextAreaField, TextField } from '@/components/ui';
+import { Alert, DateField, SelectField, Spinner, TextAreaField } from '@/components/ui';
 import { ForWhomPicker } from '@/features/family';
 import { BranchBar, useBranchOptions, useSelectedBranch } from '@/features/branches';
 import { useDiagnosticTests } from '@/features/diagnostics';
@@ -130,13 +130,12 @@ export function LabOrderForm({
             error={errors.branchId}
           />
         )}
-        <TextField
+        <DateField
           label="Visit date"
-          type="date"
           min={today}
           max={addDays(today, MAX_DAYS_AHEAD)}
           value={date}
-          onChange={(e) => setDate(e.target.value)}
+          onChange={setDate}
           hint="When you'll come for the sample or scan"
           error={errors.date}
         />

@@ -4,6 +4,8 @@ import { API_V1_PREFIX } from '../../config/constants.js';
 import { sendNoContent, sendSuccess, type PaginationMeta } from '../../core/http/response.js';
 import type { IdParams } from '../../core/http/schemas.js';
 import { currentUser } from '../../core/middleware/authenticate.js';
+import { leadService } from '../leads/index.js';
+import type { AuthUser } from '../../core/auth/jwt.js';
 import { addressService } from './address.service.js';
 import { bookingService } from './booking.service.js';
 import { visitService } from './visit.service.js';
@@ -17,6 +19,7 @@ import type {
   CancelBookingInput,
   CollectInput,
   CreateAddressInput,
+  BookingDto,
   CreateBookingInput,
   CreateTechnicianInput,
   DelayInput,
@@ -46,6 +49,20 @@ const id = (req: Request) => (req.params as IdParams).id;
 const page = <T>(res: Response, { items, meta }: { items: T[]; meta: PaginationMeta }) =>
   sendSuccess(res, items, { meta });
 
+/** The unfinished booking this one came from is done, or waits for its payment. */
+const attachLead = (sessionId: string | undefined, b: BookingDto, actor: AuthUser) =>
+  leadService.attachBooking(
+    sessionId,
+    {
+      purpose: 'home_collection',
+      referenceId: b.id,
+      amount: b.pricing.total,
+      holdUntil: b.holdExpiresAt,
+      confirmed: b.status !== 'pending_payment',
+    },
+    actor,
+  );
+
 export const homeCollectionController = {
   // public
   async config(_req: Request, res: Response) {
@@ -72,13 +89,16 @@ export const homeCollectionController = {
 
   // booking
   async slots(req: Request, res: Response) {
-    sendSuccess(res, await bookingService.slots(req.query as unknown as SlotsQuery, currentUser(req)));
+    sendSuccess(res, await bookingService.slots(req.query as unknown as SlotsQuery, req.user));
   },
   async quote(req: Request, res: Response) {
     sendSuccess(res, await bookingService.quote(req.body as QuoteInput, currentUser(req)));
   },
   async create(req: Request, res: Response) {
-    sendSuccess(res, await bookingService.create(req.body as CreateBookingInput, currentUser(req)), { status: 201 });
+    const input = req.body as CreateBookingInput;
+    const booked = await bookingService.create(input, currentUser(req));
+    await attachLead(input.leadSessionId, booked, currentUser(req));
+    sendSuccess(res, booked, { status: 201 });
   },
   async listMine(req: Request, res: Response) {
     page(res, await bookingService.listMine(currentUser(req).id, req.query as unknown as MyBookingsQuery));
@@ -96,7 +116,9 @@ export const homeCollectionController = {
     sendSuccess(res, await bookingService.visitLab(id(req), req.body as VisitLabInput, currentUser(req)));
   },
   async payOnCollection(req: Request, res: Response) {
-    sendSuccess(res, await bookingService.payOnCollection(id(req), currentUser(req)));
+    const booked = await bookingService.payOnCollection(id(req), currentUser(req));
+    await attachLead(undefined, booked, currentUser(req));
+    sendSuccess(res, booked);
   },
   async reportLink(req: Request, res: Response) {
     const { id: bookingId, reportId } = req.params as BookingReportParams;

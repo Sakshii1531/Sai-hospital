@@ -2,7 +2,7 @@ import { BellRing, CheckCircle2, MonitorPlay, UserRound } from 'lucide-react';
 
 import { FilterSelect } from '@/components/data';
 import { EmptyState, PageLoader, QueryState } from '@/components/feedback';
-import { Alert, Badge, Button, PageHeader, Stat, StatGroup, Tooltip } from '@/components/ui';
+import { Alert, Badge, Button, DatePicker, PageHeader, Stat, StatGroup, Tooltip } from '@/components/ui';
 import { useBranchOptions } from '@/features/branches';
 import { useDoctorOptions } from '@/features/doctors';
 import { orUndefined, useListParams } from '@/hooks/use-list-params';
@@ -20,9 +20,6 @@ import { MissedAppointmentsPanel } from '../components/MissedAppointmentsPanel';
 import { PriorityBadge } from '../components/PriorityBadge';
 import { appointmentActions } from '../status';
 
-const dateInputClass =
-  'h-9 rounded-md border border-slate-300 bg-white px-2.5 text-sm shadow-xs focus:border-brand-500 focus:ring-2 focus:ring-brand-100 focus:outline-none';
-
 const whoFor = (a: Appointment) => a.forMember?.name ?? a.patient.name;
 
 /**
@@ -36,7 +33,8 @@ export function QueuePage() {
   const doctors = useDoctorOptions(orUndefined(get('branchId')));
   // A doctor opens their own queue, everyone else the first doctor's.
   const myDay = useMyDay();
-  const doctorId = get('doctorId') || (myDay.isPending ? undefined : (myDay.data?.doctor?.id ?? doctors[0]?.value));
+  const doctorId =
+    get('doctorId') || (myDay.isPending ? undefined : (myDay.data?.doctor?.id ?? doctors[0]?.value));
   const today = hospitalToday();
   const date = get('date') || today;
   const board = useQueueBoard({ doctorId, date });
@@ -50,7 +48,7 @@ export function QueuePage() {
         title="Live queue"
         description="Call patients in to the doctor. Patients follow the queue on their phones."
       />
-      <div className="flex flex-wrap gap-2">
+      <div className="filter-bar flex flex-wrap gap-2">
         <FilterSelect
           label="All branches"
           value={get('branchId')}
@@ -63,13 +61,7 @@ export function QueuePage() {
           onChange={(id) => set({ doctorId: id })}
           options={doctors}
         />
-        <input
-          type="date"
-          aria-label="Date"
-          className={dateInputClass}
-          value={date}
-          onChange={(e) => set({ date: e.target.value || undefined })}
-        />
+        <DatePicker label="Date" value={date} onChange={(day) => set({ date: day })} />
         {date !== today && (
           <Button variant="secondary" onClick={() => set({ date: undefined })}>
             Today

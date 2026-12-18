@@ -95,14 +95,14 @@ export function SamplesPage() {
           </Link>
         }
       />
-      <div className="flex flex-wrap gap-2">
+      <div className="filter-bar flex flex-wrap gap-2">
         <SearchInput value={get('search')} onChange={(search) => set({ search })} placeholder="Sample code or booking no." maxLength={40} />
         <FilterSelect label="All statuses" value={get('status')} onChange={(status) => set({ status })} options={SAMPLE_STATUS_OPTIONS} />
       </div>
       <QueryState query={query} isEmpty={(d) => d.items.length === 0}>
         {({ items, meta }) => (
           <>
-            <DataTable columns={columns} rows={items} rowKey={(s) => s.id} minWidth={1000} dimmed={query.isPlaceholderData} />
+            <DataTable columns={columns} rows={items} phoneColumns={['Patient', 'Status']} rowKey={(s) => s.id} minWidth={1000} dimmed={query.isPlaceholderData} />
             {meta.totalPages > 1 && <Pagination meta={meta} onPageChange={(p) => set({ page: p })} noun="samples" />}
           </>
         )}

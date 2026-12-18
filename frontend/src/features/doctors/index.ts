@@ -1,2 +1,2 @@
-export { useDoctorOptions, useDoctors } from './api';
+export { useDoctor, useDoctorOptions, useDoctors } from './api';
 export { formatBlock, workingDays } from './schedule';

@@ -18,7 +18,7 @@ import { Link } from 'react-router';
 
 import { FilterSelect } from '@/components/data';
 import { EmptyState, QueryState } from '@/components/feedback';
-import { Alert, Button, buttonStyles, PageHeader, SegmentedTabs, Stat, StatGroup } from '@/components/ui';
+import { Alert, Button, buttonStyles, DatePicker, PageHeader, SegmentedTabs, Stat, StatGroup } from '@/components/ui';
 import { usePermissions } from '@/features/auth';
 import { useBranchOptions } from '@/features/branches';
 import { ItemPaymentBadge } from '@/features/payments';
@@ -77,7 +77,7 @@ export function LabQueuePage() {
         title="Lab queue"
         description={`Sample collection, ${date === today ? 'today, ' : ''}${formatDate(date, { weekday: 'long', day: 'numeric', month: 'long' })}`}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="filter-bar flex flex-wrap items-center gap-2">
             <FilterSelect
               label="All branches"
               value={branchId}
@@ -87,13 +87,7 @@ export function LabQueuePage() {
               }}
               options={branches}
             />
-            <input
-              type="date"
-              aria-label="Day"
-              value={date}
-              onChange={(e) => set({ date: orUndefined(e.target.value) })}
-              className="h-9 rounded-md border border-slate-300 bg-white px-2.5 text-sm shadow-xs focus:border-brand-500 focus:ring-2 focus:ring-brand-100 focus:outline-none"
-            />
+            <DatePicker label="Day" value={date} onChange={(day) => set({ date: day })} />
             {date !== today && (
               <Button variant="secondary" onClick={() => set({ date: undefined })}>
                 Today

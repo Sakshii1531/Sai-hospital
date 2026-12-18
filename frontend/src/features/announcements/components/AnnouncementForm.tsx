@@ -1,12 +1,21 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ImagePlus, RefreshCw, Trash2 } from 'lucide-react';
 import { useId, useState } from 'react';
-import { useForm, useWatch } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
 
 import { FormActions } from '@/components/data';
 import { ImageCropper } from '@/components/media';
-import { Alert, Button, SegmentedTabs, SelectField, Switch, TextAreaField, TextField } from '@/components/ui';
+import {
+  Alert,
+  Button,
+  DateField,
+  SegmentedTabs,
+  SelectField,
+  Switch,
+  TextAreaField,
+  TextField,
+} from '@/components/ui';
 import { useBranchOptions } from '@/features/branches';
 import { useDiagnosticTests } from '@/features/diagnostics';
 import { useDoctors } from '@/features/doctors';
@@ -470,17 +479,31 @@ export function AnnouncementForm({
           {...register('branchId')}
         />
         <div className="grid gap-4 sm:grid-cols-2">
-          <TextField
-            label="First day (optional)"
-            type="date"
-            error={errors.startDate?.message}
-            {...register('startDate')}
+          <Controller
+            control={control}
+            name="startDate"
+            render={({ field }) => (
+              <DateField
+                label="First day (optional)"
+                clearable
+                error={errors.startDate?.message}
+                {...field}
+                value={field.value ?? ''}
+              />
+            )}
           />
-          <TextField
-            label="Last day (optional)"
-            type="date"
-            error={errors.endDate?.message}
-            {...register('endDate')}
+          <Controller
+            control={control}
+            name="endDate"
+            render={({ field }) => (
+              <DateField
+                label="Last day (optional)"
+                clearable
+                error={errors.endDate?.message}
+                {...field}
+                value={field.value ?? ''}
+              />
+            )}
           />
         </div>
         <p className="-mt-2 text-xs text-slate-500">

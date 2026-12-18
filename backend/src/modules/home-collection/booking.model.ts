@@ -2,6 +2,7 @@ import { Schema, model, type Types } from 'mongoose';
 
 import { includedTestSchema, type IncludedTest } from '../diagnostics/index.js';
 import { forPersonSchema, type ForPerson } from '../family/index.js';
+import { intakeSubSchema, type Intake } from '../intake/index.js';
 import { addressFieldDefinitions, type AddressFields } from './address.model.js';
 
 /**
@@ -82,7 +83,9 @@ export interface PatientDetails {
   name: string;
   phone: string;
   gender: 'male' | 'female' | 'other';
-  dateOfBirth: string;
+  /** One of the two is always there: patients who only know their age give that. */
+  dateOfBirth?: string;
+  age?: number;
 }
 
 export interface Pricing {
@@ -106,6 +109,8 @@ export interface HomeCollectionBooking {
   /** "self" or the family member's id: one person cannot hold two bookings at the same time. */
   personKey: string;
   patientDetails: PatientDetails;
+  /** The details typed on the booking form. */
+  intake?: Intake;
   address: BookingAddress;
   areaName: string;
   branchId: Types.ObjectId;
@@ -191,12 +196,14 @@ const bookingSchema = new Schema<HomeCollectionBooking>(
           name: { type: String, required: true },
           phone: { type: String, required: true },
           gender: { type: String, enum: ['male', 'female', 'other'], required: true },
-          dateOfBirth: { type: String, required: true },
+          dateOfBirth: { type: String },
+          age: { type: Number, min: 0 },
         },
         { _id: false },
       ),
       required: true,
     },
+    intake: { type: intakeSubSchema },
     address: {
       type: new Schema<BookingAddress>(
         { ...addressFieldDefinitions, addressId: { type: Schema.Types.ObjectId } },

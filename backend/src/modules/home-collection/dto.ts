@@ -6,7 +6,7 @@ import { toForMemberDto } from '../family/index.js';
 import { toActivityDto } from './activity.service.js';
 import type { Activity } from './activity.model.js';
 import type { BookingStatus, HomeCollectionBooking } from './booking.model.js';
-import { ageOn } from './dates.js';
+import { ageOf } from './dates.js';
 import type { BookingDto, CollectionReportDto, SampleDto } from './home-collection.validators.js';
 import { hospitalSideFailure, patientPolicy, visitFeeOf } from './policy.js';
 import type { CollectionReport } from './report.model.js';
@@ -129,9 +129,10 @@ export function toBookingDto(
       name: b.patientDetails.name,
       phone: b.patientDetails.phone,
       gender: b.patientDetails.gender,
-      dateOfBirth: b.patientDetails.dateOfBirth,
-      age: ageOn(b.patientDetails.dateOfBirth, hospitalToday(now)),
+      ...(b.patientDetails.dateOfBirth && { dateOfBirth: b.patientDetails.dateOfBirth }),
+      age: ageOf(b.patientDetails, hospitalToday(now)),
     },
+    ...(b.intake && { intake: b.intake }),
     ...({
       address: {
         label: b.address.label,

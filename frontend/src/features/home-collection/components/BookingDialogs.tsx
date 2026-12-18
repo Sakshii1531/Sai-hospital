@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { z } from 'zod';
 
-import { Alert, Button, Modal, TextAreaField, TextField } from '@/components/ui';
+import { Alert, Button, DateField, Modal, TextAreaField, TextField } from '@/components/ui';
 import { useFieldErrors } from '@/hooks/use-field-errors';
 import { getErrorMessage } from '@/lib/api-error';
 import { formatCurrency, formatDate } from '@/lib/format';
@@ -253,13 +253,12 @@ export function VisitLabDialog({
             : ''}{' '}
           This home visit will be closed.
         </Alert>
-        <TextField
+        <DateField
           label="Day of your visit"
-          type="date"
           min={today}
           max={lastDay}
           value={date}
-          onChange={(e) => setDate(e.target.value)}
+          onChange={setDate}
           error={inRange ? undefined : 'Pick a day within the dates shown'}
         />
         <div className="flex justify-end gap-2">

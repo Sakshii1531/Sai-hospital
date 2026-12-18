@@ -57,6 +57,10 @@ const PUBLIC = [
   'get /settings',
   'get /home-collection/config',
   'get /home-collection/serviceability',
+  // The booking form before signing in: free times, and saving how far the visitor got
+  'get /appointments/availability',
+  'get /home-collection/slots',
+  'put /leads/session',
   'get /payments/config',
   'post /newsletter/subscribers',
   // Website chat: guests prove the conversation is theirs with its X-Chat-Token instead

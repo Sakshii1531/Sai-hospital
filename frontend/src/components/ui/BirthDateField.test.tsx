@@ -1,43 +1,48 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { expect, it, vi } from 'vitest';
+import { expect, it } from 'vitest';
 
-import { birthDate, orEmpty } from '@/lib/schemas';
+import { addDays, hospitalToday } from '@/lib/hospital-date';
 
 import { BirthDateField } from './BirthDateField';
 
-const onBlur = vi.fn();
 function Form({ initial = '' }: { initial?: string }) {
   const [value, setValue] = useState(initial);
-  const error = orEmpty(birthDate).safeParse(value).error?.issues[0]?.message;
   return (
     <>
-      <BirthDateField label="Date of birth" value={value} onChange={setValue} onBlur={onBlur} error={error} />
+      <BirthDateField label="Date of birth" value={value} onChange={setValue} />
       <output>{value}</output>
     </>
   );
 }
-const pick = (name: string, option: string) => userEvent.selectOptions(screen.getByLabelText(name), option);
+const open = () => userEvent.click(screen.getByRole('button', { name: /^Date of birth/ }));
 
-it('builds the date from its parts and asks for the missing ones', async () => {
+it('picks a birthday by year, month and day, and can be emptied again', async () => {
   render(<Form />);
-  expect(screen.getByRole('group', { name: 'Date of birth' })).toBeInTheDocument();
-  await pick('Day', '5');
-  await pick('Month', 'Mar');
-  expect(screen.getByText('Choose the day, month and year')).toBeInTheDocument();
-  expect(onBlur).not.toHaveBeenCalled(); // moving between its own dropdowns
-  await pick('Year', '2000');
+  await open();
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Year' }), '2000');
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Month' }), 'Mar');
+  await userEvent.click(screen.getByRole('button', { name: /\b5 March 2000/ }));
   expect(screen.getByRole('status')).toHaveTextContent('2000-03-05');
-  expect(screen.queryByText(/Choose/)).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Date of birth 5 Mar 2000' })).toHaveFocus();
+
+  await open();
+  await userEvent.click(screen.getByRole('button', { name: 'Clear' }));
+  expect(screen.getByRole('status')).toBeEmptyDOMElement();
 });
 
-it('offers only days that exist, and can be emptied again', async () => {
-  render(<Form initial="2001-01-31" />);
-  await pick('Month', 'Feb');
-  expect(screen.getByLabelText('Day')).toHaveValue('');
-  expect(screen.queryByRole('option', { name: '29' })).not.toBeInTheDocument();
-  await pick('Month', 'Month');
-  await pick('Year', 'Year');
-  expect(screen.getByRole('status')).toBeEmptyDOMElement();
+it('opens on the year known from an age, and offers no future day', async () => {
+  const { unmount } = render(<Form initial="1990--" />);
+  expect(screen.getByRole('button', { name: 'Date of birth 1990: choose the day' })).toBeInTheDocument();
+  await open();
+  expect(screen.getByRole('combobox', { name: 'Year' })).toHaveValue('1990');
+  unmount();
+
+  const today = hospitalToday();
+  render(<Form initial={today} />);
+  await open();
+  expect(document.querySelector(`[data-date="${today}"]`)).toBeEnabled();
+  expect(document.querySelector(`[data-date="${addDays(today, 1)}"]:enabled`)).toBeNull();
+  expect(screen.getByRole('button', { name: 'Next month' })).toBeDisabled();
 });

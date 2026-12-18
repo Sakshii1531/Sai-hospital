@@ -100,6 +100,7 @@ export function toLabOrderDto(o: LabOrder, { forPatient = false } = {}): LabOrde
         ? { id: patient._id.toString(), name: patient.name, email: patient.email ?? '', ...(patient.phone && { phone: patient.phone }) }
         : { id: patient.toString(), name: '', email: '' },
     ...(o.forPerson && { forMember: toForMemberDto(o.forPerson) }),
+    ...(o.intake && { intake: o.intake }),
     branch: toRef(o.branchId as Ref),
     items: o.items.map((i) => ({
       testId: i.testId.toString(),
@@ -473,6 +474,7 @@ registerPayable('lab_order', {
       billed: billedFor(o),
       description: `Lab order ${o.orderNo} · ${tests} test${tests === 1 ? '' : 's'}${o.forPerson ? ` · for ${o.forPerson.name}` : ''}`,
       settled: o.paymentStatus !== 'unpaid',
+      ...(o.status === 'cancelled' && { cancelled: true }),
       // Booked in the app and waiting for its payment: confirmed online only.
       ...(pending && { onlineOnly: true }),
       ...(pending && !holdOver && o.holdExpiresAt && { holdUntil: o.holdExpiresAt }),
@@ -562,8 +564,10 @@ export const labOrderService = {
     const forPerson = input.familyMemberId
       ? await familyService.forPerson(patientId, input.familyMemberId)
       : undefined;
-    // Membership benefits belong to the account holder: family members' tests are full price.
-    const membership = forPerson ? null : await membershipService.activeFor(patientId);
+    const membership = await membershipService.forBooking(patientId, {
+      forFamily: Boolean(forPerson),
+      choice: input.membership,
+    });
     const discount = discountFor(subtotal, findBenefit(membership?.benefits, 'diagnostics_discount'));
     const { validityDays } = await settingsService.labRules();
     // Fasting tests are given early in the morning, unless the patient chose otherwise.
@@ -578,6 +582,7 @@ export const labOrderService = {
       orderNo: newOrderNo(),
       patientId: oid(patientId),
       ...(forPerson && { forPerson }),
+      ...(input.intake && { intake: input.intake }),
       branchId: oid(input.branchId),
       items: tests.map((t) => ({
         testId: t._id,
@@ -679,6 +684,11 @@ export const labOrderService = {
 
   async getById(id: string, actor: AuthUser) {
     return toLabOrderDto(await load(id, actor), { forPatient: actor.role !== 'admin' });
+  },
+
+  /** Account deleted: the details typed on the booking form go, the order stays. */
+  async forgetIntake(patientId: string) {
+    await LabOrderModel.updateMany({ patientId, intake: { $exists: true } }, { $unset: { intake: 1 } }).exec();
   },
 
   /** A patient's orders still in progress (for account deletion). */

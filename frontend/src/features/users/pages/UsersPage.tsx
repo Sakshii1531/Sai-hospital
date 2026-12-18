@@ -118,7 +118,7 @@ export function UsersPage() {
         }
       />
       {update.isError && <Alert tone="error">{getErrorMessage(update.error)}</Alert>}
-      <div className="flex flex-wrap gap-2">
+      <div className="filter-bar flex flex-wrap gap-2">
         <SearchInput
           value={get('search')}
           onChange={(search) => set({ search })}
@@ -140,7 +140,7 @@ export function UsersPage() {
           <DataTable
             columns={columns}
             rows={items}
-            rowKey={(u) => u.id}
+            phoneColumns={['Name', 'Role']} rowKey={(u) => u.id}
             minWidth={720}
             dimmed={query.isPlaceholderData}
             footer={<Pagination meta={meta} onPageChange={(p) => set({ page: p })} noun="accounts" />}

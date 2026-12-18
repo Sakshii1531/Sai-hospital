@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { z } from 'zod';
 
 import { Alert, Button, Modal, TextAreaField, TextField } from '@/components/ui';
-import { DateStrip, SlotGrid } from '@/features/appointments';
+import { DayCalendar, SlotGrid } from '@/features/appointments';
 import { useFieldErrors } from '@/hooks/use-field-errors';
 import { getErrorMessage } from '@/lib/api-error';
 import { formatDate, formatTimeOfDay } from '@/lib/format';
@@ -127,7 +127,7 @@ export function RescheduleConsultModal({
             </p>
           )
         )}
-        <DateStrip
+        <DayCalendar
           value={date}
           onChange={(d) => {
             setDate(d);

@@ -1,10 +1,14 @@
 import type { Request, Response } from 'express';
 
+import { AppError } from '../../core/errors.js';
 import { sendSuccess } from '../../core/http/response.js';
 import type { IdParams } from '../../core/http/schemas.js';
-import { currentUser } from '../../core/middleware/authenticate.js';
+import { currentUser, hasPermissions } from '../../core/middleware/authenticate.js';
 import { userService } from './user.service.js';
 import type { ListUsersQuery, UpdateProfileInput } from './user.validators.js';
+
+/** Staff accounts are for users.view; the other lookups (booking, billing at the desk) see patients only. */
+const seesStaff = (req: Request) => hasPermissions(currentUser(req), ['users.view']);
 
 /** Controllers translate HTTP <-> service calls. Inputs are already validated. */
 export const userController = {
@@ -25,12 +29,15 @@ export const userController = {
   },
 
   async list(req: Request, res: Response) {
-    const { items, meta } = await userService.list(req.query as unknown as ListUsersQuery);
+    const query = req.query as unknown as ListUsersQuery;
+    const { items, meta } = await userService.list(seesStaff(req) ? query : { ...query, role: 'patient' });
     sendSuccess(res, items, { meta });
   },
 
   async getById(req: Request, res: Response) {
     const { id } = req.params as IdParams;
-    sendSuccess(res, await userService.getById(id));
+    const user = await userService.getById(id);
+    if (user.role !== 'patient' && !seesStaff(req)) throw AppError.notFound('User not found');
+    sendSuccess(res, user);
   },
 };

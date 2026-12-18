@@ -149,6 +149,21 @@ const parsed = envSchema
     path: ['JWT_REFRESH_SECRET'],
     message: 'JWT_REFRESH_SECRET must be different from JWT_ACCESS_SECRET',
   })
+  // APP_ENV defaults to development, which hands sign-in codes back to the app (infra/sms.ts). A
+  // production build that forgot to set it would let anyone sign in as any patient.
+  .refine((e) => e.NODE_ENV !== 'production' || e.APP_ENV === 'production' || e.APP_ENV === 'staging', {
+    path: ['APP_ENV'],
+    message: 'With NODE_ENV=production, set APP_ENV to production or staging',
+  })
+  // Test switches that open every patient account, or mark bookings paid without taking money.
+  .refine((e) => e.APP_ENV !== 'production' || !e.MOCK_OTP, {
+    path: ['MOCK_OTP'],
+    message: 'MOCK_OTP lets anyone sign in to any patient account: turn it off on production',
+  })
+  .refine((e) => e.APP_ENV !== 'production' || !e.MOCK_PAYMENTS, {
+    path: ['MOCK_PAYMENTS'],
+    message: 'MOCK_PAYMENTS marks items paid without taking money: turn it off on production',
+  })
   .refine((e) => Boolean(e.RAZORPAY_KEY_ID) === Boolean(e.RAZORPAY_KEY_SECRET), {
     path: ['RAZORPAY_KEY_SECRET'],
     message: 'Set both RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET, or neither',

@@ -89,19 +89,21 @@ export const otpService = {
     if (!challenge || challenge.verifiedAt || challenge.expiresAt.getTime() < Date.now()) {
       throw codeError('This code has expired. Ask for a new one.');
     }
-    if (challenge.attempts >= MAX_ATTEMPTS) throw codeError('Too many wrong tries. Ask for a new code.');
+    // Every try is counted before the code is checked, in one step: guesses sent at the same
+    // moment can't all slip in under the limit.
+    const counted = await OtpChallengeModel.findOneAndUpdate(
+      { _id: challenge._id, attempts: { $lt: MAX_ATTEMPTS } },
+      { $inc: { attempts: 1 } },
+      { new: true },
+    )
+      .lean<OtpChallenge>()
+      .exec();
+    if (!counted) throw codeError('Too many wrong tries. Ask for a new code.');
 
     const expected = Buffer.from(challenge.codeHash, 'hex');
     const given = Buffer.from(hashCode(mobile, purpose, code), 'hex');
     if (!timingSafeEqual(expected, given)) {
-      const { attempts } = (await OtpChallengeModel.findByIdAndUpdate(
-        challenge._id,
-        { $inc: { attempts: 1 } },
-        { new: true },
-      )
-        .lean<OtpChallenge>()
-        .exec())!;
-      const left = MAX_ATTEMPTS - attempts;
+      const left = MAX_ATTEMPTS - counted.attempts;
       throw codeError(
         left > 0
           ? `That code isn't right. ${left} ${left === 1 ? 'try' : 'tries'} left.`

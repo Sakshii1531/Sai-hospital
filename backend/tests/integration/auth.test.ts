@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { createApp } from '../../src/app.js';
 import { env } from '../../src/config/env.js';
+import { signAccessToken } from '../../src/core/auth/jwt.js';
 import { TERMS_VERSION } from '../../src/core/legal.js';
 import { OtpChallengeModel } from '../../src/modules/auth/otp.model.js';
 import { hashPassword } from '../../src/modules/auth/password.js';
@@ -160,6 +161,15 @@ describe('patient sign-in with mobile OTP', () => {
     await verify(MOBILE, fresh).expect(200);
     const replay = await verify(MOBILE, fresh).expect(400);
     expect(replay.body.error.message).toMatch(/expired/);
+  });
+
+  it('counts guesses sent at the same moment: no more than five get checked', async () => {
+    const code = await requestCode(app, MOBILE);
+    const wrong = code === '000000' ? '111111' : '000000';
+    await Promise.all(Array.from({ length: 12 }, () => verify(MOBILE, wrong)));
+    const challenge = await OtpChallengeModel.findOne({ mobile: MOBILE }).sort({ createdAt: -1 }).lean();
+    expect(challenge?.attempts).toBe(5);
+    await verify(MOBILE, code).expect(400);
   });
 
   it('refuses expired codes, codes for another number, and resends sooner than 30 seconds', async () => {
@@ -457,6 +467,18 @@ describe('authorization', () => {
     const token = await loginAs('patient');
     const res = await request(app).get('/api/v1/users').set('Authorization', `Bearer ${token}`).expect(403);
     expect(res.body.error.code).toBe('FORBIDDEN');
+  });
+
+  it('shows only patients to staff without users.view, whatever role they ask for', async () => {
+    const staff = await UserModel.create({ name: 'Desk', email: 'desk2@example.com', role: 'admin', passwordHash: 'x' });
+    const patient = await UserModel.create({ name: 'Pat', mobile: '9811111111', role: 'patient' });
+    const token = signAccessToken({ id: staff._id.toString(), role: 'admin', permissions: ['appointments.manage'] });
+    const auth = { Authorization: `Bearer ${token}` };
+
+    const all = await request(app).get('/api/v1/users?role=admin').set(auth).expect(200);
+    expect(all.body.data.map((u: { id: string }) => u.id)).toEqual([patient._id.toString()]);
+    await request(app).get(`/api/v1/users/${staff._id.toString()}`).set(auth).expect(404);
+    await request(app).get(`/api/v1/users/${patient._id.toString()}`).set(auth).expect(200);
   });
 
   it('rejects malformed ids before hitting the database', async () => {

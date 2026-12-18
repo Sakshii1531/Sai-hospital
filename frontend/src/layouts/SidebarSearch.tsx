@@ -56,7 +56,7 @@ export function SidebarSearch({
             e.currentTarget.blur();
           }
         }}
-        className="h-8 w-full rounded-md border border-slate-200 bg-slate-50 pr-12 pl-8 text-[13px] placeholder:text-slate-400 focus:border-brand-500 focus:bg-white focus:ring-2 focus:ring-brand-100 focus:outline-none"
+        className="h-10 w-full rounded-md border border-slate-200 bg-slate-50 pr-12 pl-8 text-base lg:h-8 lg:text-[13px] placeholder:text-slate-400 focus:border-brand-500 focus:bg-white focus:ring-2 focus:ring-brand-100 focus:outline-none"
       />
       {value ? (
         <button
@@ -71,7 +71,7 @@ export function SidebarSearch({
           <X className="size-3.5" aria-hidden="true" />
         </button>
       ) : (
-        <kbd className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 rounded border border-slate-200 bg-white px-1 font-sans text-[10px] text-slate-400">
+        <kbd className="pointer-events-none absolute top-1/2 right-2 hidden -translate-y-1/2 rounded border border-slate-200 bg-white px-1 font-sans text-[10px] text-slate-400 lg:block">
           Ctrl K
         </kbd>
       )}

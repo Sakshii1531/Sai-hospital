@@ -114,9 +114,21 @@ it('says what happened to a video call the patient missed, and links to it', asy
   expect(
     await screen.findByText(/did not join the video call.*₹600 fee was paid and has not been refunded/),
   ).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'Open video consultation' })).toHaveAttribute(
+  expect(screen.getByRole('link', { name: 'View consultation record' })).toHaveAttribute(
     'href',
     '/admin/consultations/c1',
   );
   expect(screen.queryByText('Token')).not.toBeInTheDocument();
+});
+
+it('opens the video call itself while it can still take place', async () => {
+  signIn('appointments.view', 'teleconsult.view');
+  current = { ...appointment, mode: 'video', status: 'booked' };
+  getPage.mockResolvedValue({
+    items: [{ id: 'c1', status: 'scheduled', paymentState: 'paid', patient: { name: 'Asha Verma' } }],
+    meta: { page: 1, limit: 1, total: 1, totalPages: 1 },
+  });
+  show(current);
+  expect(await screen.findByRole('link', { name: 'Open video consultation' })).toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: 'View consultation record' })).not.toBeInTheDocument();
 });

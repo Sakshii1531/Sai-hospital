@@ -5,6 +5,7 @@ import {
   CircleCheck,
   Clock,
   Droplet,
+  FileText,
   House,
   Mail,
   MapPin,
@@ -19,7 +20,7 @@ import {
   UserX,
   Video,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import { Alert, Avatar, Button, buttonStyles, Modal, Spinner } from '@/components/ui';
@@ -67,16 +68,21 @@ export function AppointmentDetailsModal({
   appointment,
   onClose,
   withHistory = false,
+  actions,
 }: {
   /** The list's copy, shown at once while the latest one loads. */
   appointment: Appointment | null;
   onClose: () => void;
   /** For the visit's own doctor: the patient's medical history too. */
   withHistory?: boolean;
+  /** What can be done with it, under the summary (phones, where the list has no room for it). */
+  actions?: (appointment: Appointment) => ReactNode;
 }) {
   return (
     <Modal open={appointment !== null} onClose={onClose} title="Appointment details" size="lg">
-      {appointment && <Details initial={appointment} onClose={onClose} withHistory={withHistory} />}
+      {appointment && (
+        <Details initial={appointment} onClose={onClose} withHistory={withHistory} actions={actions} />
+      )}
     </Modal>
   );
 }
@@ -85,10 +91,12 @@ function Details({
   initial,
   onClose,
   withHistory,
+  actions,
 }: {
   initial: Appointment;
   onClose: () => void;
   withHistory: boolean;
+  actions?: (appointment: Appointment) => ReactNode;
 }) {
   const latest = useAppointment(initial.id);
   const a = latest.data ?? initial;
@@ -105,7 +113,7 @@ function Details({
       <div className="overflow-hidden rounded-xl border border-brand-100">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-3 bg-brand-50/70 px-4 py-4">
           <Avatar name={name} size="lg" className="bg-brand-600 text-white" />
-          <div className="min-w-0 flex-1">
+          <div className="min-w-36 flex-1 sm:min-w-0">
             <p className="text-lg leading-tight font-semibold break-words text-slate-900">
               {name}
               <PriorityBadge priority={a.priority} />
@@ -151,6 +159,8 @@ function Details({
           </Fact>
         </dl>
       </div>
+
+      {actions?.(a)}
 
       {a.status === 'no_show' && <MissedNote appointment={a} />}
       {a.status === 'missed' && (
@@ -276,6 +286,8 @@ function VideoCard({ appointment: a }: { appointment: Appointment }) {
   if (!mayOpen) return null;
   const c = query.data?.items[0];
   const over = c && ['completed', 'missed', 'cancelled', 'expired', 'doctor_unavailable'].includes(c.status);
+  // Nobody can join any more: the page is its record. (A late doctor can still take the call.)
+  const ended = over && c.status !== 'doctor_unavailable';
   const joined = (at?: string) =>
     at ? `Joined ${formatMoment(at)}` : over ? 'Did not join' : 'Not joined yet';
   const refund = c && refundLabel(c.refund);
@@ -300,8 +312,12 @@ function VideoCard({ appointment: a }: { appointment: Appointment }) {
             to={`/admin/consultations/${c.id}`}
             className={cn(buttonStyles({ variant: 'secondary', size: 'sm' }), 'w-full')}
           >
-            <Video className="size-4" aria-hidden="true" />
-            Open video consultation
+            {ended ? (
+              <FileText className="size-4" aria-hidden="true" />
+            ) : (
+              <Video className="size-4" aria-hidden="true" />
+            )}
+            {ended ? 'View consultation record' : 'Open video consultation'}
           </Link>
         </>
       )}

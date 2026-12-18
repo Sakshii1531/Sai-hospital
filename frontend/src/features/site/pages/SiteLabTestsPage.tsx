@@ -53,14 +53,16 @@ export function SiteLabTestsPage() {
       </PageBanner>
 
       {/* Search and categories */}
-      <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-2.5 shadow-sm sm:p-3 [&_label]:h-10 [&_label]:w-full [&_label]:rounded-lg">
-        <SearchInput
-          value={get('search')}
-          onChange={(search) => set({ search })}
-          placeholder="Search tests"
-        />
+      <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-2.5 shadow-sm sm:p-3 lg:flex lg:items-start lg:gap-4 lg:space-y-0 [&_label]:h-10 [&_label]:w-full [&_label]:rounded-lg">
+        <div className="lg:w-96 lg:shrink-0">
+          <SearchInput
+            value={get('search')}
+            onChange={(search) => set({ search })}
+            placeholder="Search tests"
+          />
+        </div>
         <div
-          className="-mx-2.5 flex gap-2 overflow-x-auto px-2.5 pb-0.5 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0"
+          className="-mx-2.5 flex gap-2 overflow-x-auto px-2.5 pb-0.5 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 lg:min-w-0 lg:flex-1 lg:py-1"
           role="tablist"
           aria-label="Category"
         >
@@ -145,9 +147,9 @@ export function SiteLabTestsPage() {
                 </button>
               )}
             </div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-1">
               {items.map((t) => (
-                <TestCard key={t.id} test={t} />
+                <TestCard key={t.id} test={t} wide />
               ))}
             </div>
             {meta.totalPages > 1 && (
@@ -157,20 +159,22 @@ export function SiteLabTestsPage() {
         )}
       </QueryState>
 
-      <AppPromo
-        icon={FlaskConical}
-        title="Book lab tests online"
-        text="Pick your tests, choose a branch and visit date, pay online and get your reports here."
-        to="/order-tests"
-        cta="Book tests"
-      />
-      <AppPromo
-        icon={House}
-        title="Sample collection at home"
-        text="A trained technician collects your sample at a time you pick. Reports arrive in your account."
-        to="/home-collection/book"
-        cta="Book home collection"
-      />
+      <div className="grid gap-6 sm:gap-8 xl:grid-cols-2 xl:gap-5">
+        <AppPromo
+          icon={FlaskConical}
+          title="Book lab tests online"
+          text="Pick your tests, choose a branch and visit date, pay online and get your reports here."
+          to="/order-tests"
+          cta="Book tests"
+        />
+        <AppPromo
+          icon={House}
+          title="Sample collection at home"
+          text="A trained technician collects your sample at a time you pick. Reports arrive in your account."
+          to="/home-collection/book"
+          cta="Book home collection"
+        />
+      </div>
     </div>
   );
 }
@@ -193,9 +197,9 @@ function PackagesSection({ branchId, enabled }: { branchId: string; enabled: boo
           Several tests together, at one price, from one visit or home collection.
         </p>
       </div>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-1">
         {items.map((t) => (
-          <TestCard key={t.id} test={t} />
+          <TestCard key={t.id} test={t} wide />
         ))}
       </div>
     </section>

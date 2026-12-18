@@ -74,7 +74,7 @@ export function NotificationsBell({
         )}
       </button>
       {open && (
-        <div className="absolute right-0 z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg">
+        <div className="absolute right-0 z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] overflow-hidden overscroll-contain rounded-xl border border-slate-200 bg-white shadow-lg">
           <div className="flex items-center justify-between border-b border-slate-100 px-4 py-2.5">
             <p className="text-sm font-semibold text-slate-900">Notifications</p>
             {unread > 0 && (
@@ -83,7 +83,7 @@ export function NotificationsBell({
               </Button>
             )}
           </div>
-          <div className="max-h-96 divide-y divide-slate-100 overflow-y-auto">
+          <div className="max-h-96 divide-y divide-slate-100 overflow-y-auto overscroll-contain">
             {list.isPending ? (
               <div className="p-4">
                 <Spinner className="size-5 text-brand-600" />

@@ -18,7 +18,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link } from 'react-router';
 
 import floatingPillsImg from '@/assets/hero/floating-pills.png';
 import pillsJarImg from '@/assets/hero/pills-jar.png';
@@ -47,6 +47,7 @@ import { mediaUrl } from '@/lib/media';
 import type { MembershipPlan, Review } from '@/types/api';
 
 import { DoctorCard } from '../components/DoctorCard';
+import { HomeSearch } from '../components/HomeSearch';
 import { MobileHome } from '../components/MobileHome';
 import { TestCard } from '../components/TestCard';
 
@@ -97,12 +98,10 @@ function WelcomeStrip() {
 }
 
 function Hero() {
-  const navigate = useNavigate();
-  const departments = useDepartments({ page: 1, limit: 100 });
+  const departments = useDepartments({ page: 1, limit: 1 });
   const doctors = useDoctors({ page: 1, limit: 1 });
   const branches = useBranches({ page: 1, limit: 1 });
   const settings = useSiteSettings();
-  const [departmentId, setDepartmentId] = useState('');
 
   const heroImage = mediaUrl(settings.data?.heroImageUrl);
   const { emergencyPhone } = useContacts();
@@ -119,39 +118,7 @@ function Hero() {
     // Raised, so the section below doesn't cut off the banner's shadow.
     <section className="relative z-[1] bg-white pt-3 pb-2 sm:pt-5 sm:pb-4">
       <Container>
-        {/* Doctor search, centered pill bar below the navbar. */}
-        <form
-          className="mx-auto mb-3 flex max-w-3xl items-center gap-2 rounded-full border border-slate-200 bg-white p-1 pl-4 shadow-sm shadow-slate-900/5 sm:mb-4 sm:pl-5"
-          onSubmit={(e) => {
-            e.preventDefault();
-            navigate(departmentId ? `/doctors?departmentId=${departmentId}` : '/doctors');
-          }}
-        >
-          <label htmlFor="hero-speciality" className="sr-only">
-            Find the right doctor
-          </label>
-          <select
-            id="hero-speciality"
-            value={departmentId}
-            onChange={(e) => setDepartmentId(e.target.value)}
-            className="h-8 min-w-0 flex-1 bg-transparent pr-2 text-sm text-slate-700 focus:outline-none"
-          >
-            <option value="">Find the right doctor — All specialities</option>
-            {(departments.data?.items ?? []).map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.name}
-              </option>
-            ))}
-          </select>
-          <button
-            type="submit"
-            aria-label="Show doctors"
-            title="Show doctors"
-            className={cn(buttonStyles({ size: 'md' }), 'size-8 shrink-0 rounded-full p-0 lg:size-8')}
-          >
-            <Search className="size-3.5" aria-hidden="true" />
-          </button>
-        </form>
+        <HomeSearch />
 
         <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-brand-600 via-brand-700 to-brand-800 text-white shadow-lg shadow-brand-800/20 sm:rounded-3xl sm:shadow-xl">
           {/* Soft light behind the doctor and faint line icons, as on a printed banner. */}

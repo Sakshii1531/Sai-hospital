@@ -38,6 +38,11 @@ export const departmentService = {
     return { items: items.map(toDepartmentDto), meta: buildPaginationMeta({ page, limit }, total) };
   },
 
+  /** Departments whose name contains the text, for searches that also match a speciality. */
+  idsMatching(search: string) {
+    return departmentRepository.idsWhere(searchFilter(search, ['name']));
+  },
+
   async getById(id: string, { activeOnly = false } = {}) {
     const department = await departmentRepository.findById(id);
     if (!department || (activeOnly && !department.isActive)) throw AppError.notFound('Department not found');

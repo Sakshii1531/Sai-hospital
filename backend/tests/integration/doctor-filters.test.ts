@@ -70,6 +70,13 @@ describe('doctor list filters', () => {
     expect(await names('')).toEqual(['Dr. Today', 'Dr. Tomorrow']);
   });
 
+  it('finds doctors by name or speciality', async () => {
+    expect(await names('search=tomor')).toEqual(['Dr. Tomorrow']);
+    expect(await names('search=general')).toEqual(['Dr. Today', 'Dr. Tomorrow']);
+    expect(await names(`search=general&availableOn=${today}`)).toEqual(['Dr. Today']);
+    expect(await names('search=cardiology')).toEqual([]);
+  });
+
   it('combines the day with the consultation type', async () => {
     expect(await names(`availableOn=${tomorrow}&offersVideo=true`)).toEqual([]);
     expect(await names(`availableOn=${today}&offersVideo=true`)).toEqual(['Dr. Today']);

@@ -72,9 +72,13 @@ export const doctorService = {
     availableOn,
   }: ListDoctorsQuery) {
     const departments = [...new Set([...(departmentId ? [departmentId] : []), ...(departmentIds ?? [])])];
+    const matches = search && [
+      searchFilter(search, ['name', 'qualification', 'specialization']),
+      { departmentId: { $in: await departmentService.idsMatching(search) } },
+    ];
     const { items, total } = await doctorRepository.list(
       {
-        ...searchFilter(search, ['name', 'qualification', 'specialization']),
+        ...(matches && { $or: matches }),
         isActive,
         branchId,
         ...(offersVideo !== undefined && { offersVideo: offersVideo ? true : { $ne: true } }),

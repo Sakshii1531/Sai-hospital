@@ -8,19 +8,25 @@ import {
   UserPlus,
 } from 'lucide-react';
 import { useState } from 'react';
+import { Navigate, useNavigate, useParams } from 'react-router';
 
 import { FilterSelect, SearchInput } from '@/components/data';
 import { EmptyState, QueryState } from '@/components/feedback';
 import { Alert, Button, PageHeader, SegmentedTabs, Stat, StatGroup } from '@/components/ui';
-import { usePermissions } from '@/features/auth';
-import { useBranchOptions } from '@/features/branches';
 import { orUndefined, useListParams } from '@/hooks/use-list-params';
 import { getErrorMessage } from '@/lib/api-error';
 import { cn } from '@/lib/cn';
 import { formatCurrency, formatDate } from '@/lib/format';
 import type { DeskArrival, DeskDoctor, DeskPart, Schemas } from '@/types/api';
 
-import { useDeskAction, useDeskDoctors, useDeskInvoice, useDeskRefund, useDeskToday } from '../api';
+import {
+  useDeskAction,
+  useDeskBranches,
+  useDeskDoctors,
+  useDeskInvoice,
+  useDeskRefund,
+  useDeskToday,
+} from '../api';
 import { ArrivalDetailsDialog } from '../components/ArrivalDetailsDialog';
 import { ArrivalRow } from '../components/ArrivalRow';
 import { CollectPaymentDialog } from '../components/CollectPaymentDialog';
@@ -34,41 +40,62 @@ import { DESK_TABS, hasInvoice, inTab, justCheckedIn, testCount, type DeskTab } 
  * "Check in". It holds nothing clinical; checked-in patients appear in their doctor's queue ("My
  * patients") and in the "Lab queue" by themselves.
  */
+/** /admin/front-desk: the desk of the first branch the account may work (the reception's own). */
+export function FrontDeskHome() {
+  const branches = useDeskBranches();
+  return (
+    <QueryState
+      query={branches}
+      isEmpty={(list) => list.length === 0}
+      empty={<EmptyState title="No branch is open" description="Add or reopen a branch in Branches." />}
+    >
+      {(list) => <Navigate to={deskPath(list[0]!.id)} replace />}
+    </QueryState>
+  );
+}
+
+const deskPath = (branchId: string) => `/admin/front-desk/${branchId}`;
+
+/**
+ * The desk of the branch in the address. Administrators may open any branch's (each is a
+ * subsection of Front desk in the sidebar); the reception always works at its account's own.
+ */
 export function FrontDeskPage() {
+  const { branchId = '' } = useParams();
+  const navigate = useNavigate();
   const { get, set } = useListParams();
-  const { can } = usePermissions();
-  // Administrators aren't tied to a branch: they choose. The reception's branch is their account's.
-  const choosesBranch = can('appointments.manage');
-  const branches = useBranchOptions();
-  const branchId = choosesBranch ? get('branch') || branches[0]?.value : undefined;
-  const ready = !choosesBranch || Boolean(branchId);
+  const branches = useDeskBranches().data ?? [];
   const search = get('search');
-  const today = useDeskToday(branchId, orUndefined(search), { enabled: ready });
+  const today = useDeskToday(branchId, orUndefined(search));
   const [walkIn, setWalkIn] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [booked, setBooked] = useState<DeskArrival | null>(null);
 
+  // The server answers for the account's own branch when it may not open another: show that one's address.
+  const shownBranch = today.data?.branch.id;
+  if (shownBranch && shownBranch !== branchId) return <Navigate to={deskPath(shownBranch)} replace />;
+
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Front desk"
+        title={today.data ? `Front desk — ${today.data.branch.name}` : 'Front desk'}
         description={
           today.data
-            ? `${today.data.branch.name} · ${formatDate(today.data.date, { weekday: 'long', day: 'numeric', month: 'long' })}`
-            : "Today's patients at your branch"
+            ? `Today's patients · ${formatDate(today.data.date, { weekday: 'long', day: 'numeric', month: 'long' })}`
+            : "Today's patients at the branch"
         }
         actions={
           <div className="filter-bar flex flex-wrap items-center gap-2">
-            {choosesBranch && branchId && (
+            {branches.length > 1 && (
               <select
                 aria-label="Branch"
                 value={branchId}
-                onChange={(e) => set({ branch: e.target.value, doctor: undefined })}
+                onChange={(e) => navigate(deskPath(e.target.value))}
                 className="h-10 rounded-md border border-slate-300 bg-white px-2.5 text-sm shadow-xs lg:h-9"
               >
                 {branches.map((b) => (
-                  <option key={b.value} value={b.value}>
-                    {b.label}
+                  <option key={b.id} value={b.id}>
+                    {b.name}
                   </option>
                 ))}
               </select>

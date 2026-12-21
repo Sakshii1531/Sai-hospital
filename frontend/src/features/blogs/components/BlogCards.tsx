@@ -71,7 +71,7 @@ export function FeaturedBlogCard({ blog, className }: { blog: BlogSummary; class
       to={blogPath(blog)}
       className={cn(cardFrame, 'relative flex min-h-[26rem] flex-col justify-end ring-0', className)}
     >
-      <BlogCover blog={blog} className="absolute inset-0 size-full transition-transform duration-500 group-hover:scale-105" />
+      <BlogCover blog={blog} className="absolute inset-0 size-full" />
       <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/40 to-transparent" />
       <div className="relative space-y-3 p-5 sm:p-6">
         <CategoryTag>{blog.category}</CategoryTag>
@@ -87,7 +87,7 @@ export function WideBlogCard({ blog, className }: { blog: BlogSummary; className
   return (
     <Link to={blogPath(blog)} className={cn(cardFrame, 'flex flex-col sm:flex-row', className)}>
       <div className="relative aspect-video shrink-0 overflow-hidden sm:aspect-auto sm:w-[45%]">
-        <BlogCover blog={blog} className="absolute inset-0 size-full transition-transform duration-500 group-hover:scale-105" />
+        <BlogCover blog={blog} className="absolute inset-0 size-full" />
       </div>
       <div className="flex min-w-0 flex-1 flex-col justify-center gap-3 p-5 sm:p-6">
         <CategoryTag>{blog.category}</CategoryTag>
@@ -105,7 +105,7 @@ export function BlogCard({ blog, className }: { blog: BlogSummary; className?: s
   return (
     <Link to={blogPath(blog)} className={cn(cardFrame, 'flex flex-col', className)}>
       <div className="relative aspect-[16/10] overflow-hidden">
-        <BlogCover blog={blog} className="absolute inset-0 size-full transition-transform duration-500 group-hover:scale-105" />
+        <BlogCover blog={blog} className="absolute inset-0 size-full" />
         <CategoryTag tone="teal" className="absolute top-3 left-3">
           {blog.category}
         </CategoryTag>

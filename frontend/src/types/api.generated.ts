@@ -5071,7 +5071,7 @@ export interface paths {
                     page?: number;
                     limit?: number;
                     status?: "in_progress" | "abandoned" | "payment_pending" | "payment_failed" | "slot_lost" | "converted" | "closed" | "open";
-                    serviceType?: "doctor" | "video" | "hospital" | "lab_test" | "home_sample";
+                    serviceType?: "doctor" | "video" | "hospital" | "home_visit" | "lab_test" | "home_sample";
                     search?: string;
                 };
                 header?: never;
@@ -5175,6 +5175,73 @@ export interface paths {
                 };
             };
         };
+        trace?: never;
+    };
+    "/front-desk/branches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The branches whose desk this account may work (every active one for administrators), with today's bookings (front_desk.use, own branch) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            success: true;
+                            data: components["schemas"]["DeskBranch"][];
+                        };
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/front-desk/today": {
@@ -8208,6 +8275,7 @@ export interface paths {
                     latitude?: number | null;
                     longitude?: number | null;
                     familyMemberId?: string;
+                    membership?: "none" | string;
                 };
                 header?: never;
                 path?: never;
@@ -21535,7 +21603,11 @@ export interface components {
             id: string;
             bookingNo: string;
             /** @enum {string} */
-            status: "upcoming" | "in_progress" | "partly_done" | "completed" | "cancelled";
+            doctorAt: "hospital" | "video" | "home";
+            /** @enum {string} */
+            testsAt: "lab" | "home";
+            /** @enum {string} */
+            status: "upcoming" | "in_progress" | "partly_done" | "partly_cancelled" | "completed" | "cancelled";
             branch: {
                 id: string;
                 name: string;
@@ -21627,7 +21699,20 @@ export interface components {
                 bookedBy: "patient" | "admin";
                 createdAt: string;
             };
-            labOrder: {
+            consultationId?: string;
+            homeVisit?: {
+                id: string;
+                visitNo: string;
+                /** @enum {string} */
+                status: "pending_payment" | "booked" | "confirmed" | "on_the_way" | "reached" | "completed" | "missed" | "cancelled" | "expired";
+                date: string;
+                time: string;
+                total: number;
+                /** @enum {string} */
+                paymentStatus: "unpaid" | "paid" | "waived" | "refunded";
+                holdExpiresAt?: string;
+            };
+            labOrder?: {
                 id: string;
                 orderNo: string;
                 patient: {
@@ -21711,13 +21796,31 @@ export interface components {
                 bookedBy: "patient" | "admin";
                 createdAt: string;
             };
+            homeCollection?: {
+                id: string;
+                bookingNo: string;
+                /** @enum {string} */
+                status: "pending_payment" | "confirmed" | "approved" | "assigned" | "on_the_way" | "reached" | "collected" | "partially_collected" | "collection_failed" | "at_lab" | "processing" | "recollection_required" | "partial_report" | "completed" | "reschedule_required" | "moved_to_lab" | "cancelled" | "rejected" | "expired";
+                date: string;
+                slotStart: string;
+                slotEnd: string;
+                tests: {
+                    id: string;
+                    name: string;
+                }[];
+                address: string;
+                total: number;
+                /** @enum {string} */
+                paymentStatus: "unpaid" | "paid" | "refund_pending" | "partially_refunded" | "refunded";
+                holdExpiresAt?: string;
+            };
             cancel: {
                 appointment: {
                     allowed: boolean;
                     refund: number;
                     reason?: string;
                 };
-                labOrder: {
+                labOrder?: {
                     allowed: boolean;
                     refund: number;
                     reason?: string;
@@ -21763,6 +21866,17 @@ export interface components {
             createdAt: string;
         };
         CreateCombinedBookingRequest: {
+            intake?: {
+                name: string;
+                fatherName: string;
+                age: number;
+                dateOfBirth?: string;
+                phone: string;
+                address: string;
+                illness: string;
+            };
+            membership?: "none" | string;
+            leadSessionId?: string;
             appointmentId?: string;
             appointment?: {
                 doctorId: string;
@@ -21771,9 +21885,12 @@ export interface components {
                 notes?: string;
             };
             labOrderId?: string;
+            homeCollectionId?: string;
             lab?: {
                 testIds: string[];
                 date: string;
+                /** @enum {string} */
+                collectionWindow?: "fasting_morning" | "anytime";
                 notes?: string;
             };
             familyMemberId?: string;
@@ -21896,7 +22013,7 @@ export interface components {
             address?: string;
             illness?: string;
             /** @enum {string} */
-            serviceType?: "doctor" | "video" | "hospital" | "lab_test" | "home_sample";
+            serviceType?: "doctor" | "video" | "hospital" | "home_visit" | "lab_test" | "home_sample";
             doctor?: {
                 id: string;
                 name: string;
@@ -21935,7 +22052,7 @@ export interface components {
             address?: string;
             illness?: string;
             /** @enum {string} */
-            serviceType?: "doctor" | "video" | "hospital" | "lab_test" | "home_sample";
+            serviceType?: "doctor" | "video" | "hospital" | "home_visit" | "lab_test" | "home_sample";
             doctorId?: string;
             departmentId?: string;
             branchId?: string;
@@ -22062,6 +22179,11 @@ export interface components {
             due: number;
             refundDue: number;
             canCheckIn: boolean;
+        };
+        DeskBranch: {
+            id: string;
+            name: string;
+            today: number;
         };
         DeskToday: {
             branch: {
@@ -22925,6 +23047,17 @@ export interface components {
             symptoms: string;
             notes?: string;
             homeCollectionBookingId?: string;
+            intake?: {
+                name: string;
+                fatherName: string;
+                age: number;
+                dateOfBirth?: string;
+                phone: string;
+                address: string;
+                illness: string;
+            };
+            membership?: "none" | string;
+            leadSessionId?: string;
         };
         CancelHomeVisitRequest: {
             reason?: string;
@@ -23349,7 +23482,7 @@ export interface components {
             amount: number;
             parts?: {
                 /** @enum {string} */
-                purpose: "appointment" | "lab_order";
+                purpose: "appointment" | "lab_order" | "home_collection" | "home_visit";
                 referenceId: string;
                 amount: number;
             }[];
@@ -23456,7 +23589,7 @@ export interface components {
             }[];
             parts?: {
                 /** @enum {string} */
-                purpose: "appointment" | "lab_order";
+                purpose: "appointment" | "lab_order" | "home_collection" | "home_visit";
                 referenceId: string;
                 description: string;
                 amount: number;
@@ -23466,6 +23599,7 @@ export interface components {
             onlineOnly?: boolean;
             holdUntil?: string;
             video?: boolean;
+            released?: boolean;
         };
         MockCompleteRequest: {
             /** @enum {string} */
@@ -23475,7 +23609,7 @@ export interface components {
             id: string;
             items: {
                 /** @enum {string} */
-                purpose: "appointment" | "lab_order";
+                purpose: "appointment" | "lab_order" | "home_collection" | "home_visit";
                 referenceId: string;
                 description: string;
                 amount: number;
@@ -23485,7 +23619,7 @@ export interface components {
         CreateBillRequest: {
             items: {
                 /** @enum {string} */
-                purpose: "appointment" | "lab_order";
+                purpose: "appointment" | "lab_order" | "home_collection" | "home_visit";
                 referenceId: string;
             }[];
         };

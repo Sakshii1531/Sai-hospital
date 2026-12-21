@@ -76,7 +76,12 @@ export function TestPicker({
           ))}
         </ul>
       )}
-      <SearchInput value={search} onChange={setSearch} placeholder="Search tests (CBC, thyroid, lipid…)" />
+      <SearchInput
+        value={search}
+        onChange={setSearch}
+        placeholder="Search tests or packages, e.g. CBC, thyroid, lipid"
+        className="sm:w-full sm:max-w-lg"
+      />
       {clash && <Alert tone="info">{clash}.</Alert>}
       <QueryState
         query={tests}

@@ -105,7 +105,7 @@ export function PanelLayout({
   }
   const toggleSection = (section: string) =>
     setOpenSections((prev) => ({ ...prev, [section]: !prev[section] }));
-  const toggleItem = (to: string) => setOpenItems((prev) => ({ ...prev, [to]: !prev[to] }));
+  const toggleItem = (to: string, open: boolean) => setOpenItems((prev) => ({ ...prev, [to]: !open }));
   const searching = search.trim().length > 0;
   const openFirst = () => {
     if (!shown[0]) return;
@@ -171,17 +171,18 @@ export function PanelLayout({
                 <ul className={cn('space-y-px', collapsible && 'mt-1 ml-2 border-l border-slate-200 pl-2')}>
                   {group.items.map((item) => {
                     const hasChildren = Boolean(item.children && item.children.length > 0);
-                    const childOpen = searching || Boolean(openItems[item.to]);
                     const childActive = Boolean(
                       item.children?.some((c) => pathname === c.to || pathname.startsWith(`${c.to}/`)),
                     );
+                    // Open while on one of its pages, until closed (subsections may load after the menu).
+                    const childOpen = searching || (openItems[item.to] ?? childActive);
                     return (
                       <li key={item.to}>
                         {hasChildren ? (
                           <button
                             type="button"
                             aria-expanded={childOpen}
-                            onClick={() => toggleItem(item.to)}
+                            onClick={() => toggleItem(item.to, childOpen)}
                             className={cn(
                               'relative flex h-11 w-full items-center gap-2.5 rounded-md px-2 text-left text-sm lg:h-8 lg:text-[13px] transition-colors',
                               childActive
@@ -265,6 +266,19 @@ export function PanelLayout({
                                         aria-hidden="true"
                                       />
                                       <span className="truncate">{child.label}</span>
+                                      {child.countLabel && badges?.[child.to] !== undefined && (
+                                        <span
+                                          className={cn(
+                                            'ml-auto flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1.5 text-[11px] font-semibold tabular-nums',
+                                            badges[child.to]! > 0
+                                              ? 'bg-brand-50 text-brand-700'
+                                              : 'bg-slate-100 text-slate-500',
+                                          )}
+                                          aria-label={`${badges[child.to]} ${child.countLabel}`}
+                                        >
+                                          {badges[child.to]! > 99 ? '99+' : badges[child.to]}
+                                        </span>
+                                      )}
                                     </>
                                   )}
                                 </NavLink>
@@ -318,7 +332,7 @@ export function PanelLayout({
             {current && (
               <>
                 <ChevronRight className="size-3.5 text-slate-300" aria-hidden="true" />
-                <span className="truncate font-medium text-slate-900">{current.label}</span>
+                <span className="truncate font-medium text-slate-900">{current.crumb ?? current.label}</span>
               </>
             )}
           </nav>

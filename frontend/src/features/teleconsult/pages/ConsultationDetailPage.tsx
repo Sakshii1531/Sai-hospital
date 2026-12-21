@@ -209,7 +209,12 @@ function Detail({ consultation: c }: { consultation: Consultation }) {
       {c.hasPrescription && (
         <Panel title="Prescription">
           <div className="py-2">
-            <QueryState query={prescription}>{(p) => <PrescriptionView prescription={p} bookTests onDownload={() => teleconsultApi.downloadPrescription(c.id)} />}</QueryState>
+            <QueryState query={prescription}>{(p) => <PrescriptionView
+                  prescription={p}
+                  bookTests
+                  onDownload={() => teleconsultApi.downloadPrescription(c.id)}
+                  onView={() => teleconsultApi.viewPrescription(c.id)}
+                />}</QueryState>
           </div>
         </Panel>
       )}

@@ -19,6 +19,7 @@ import {
   UserRound,
   UserX,
   Video,
+  Pencil,
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
@@ -508,11 +509,13 @@ function RecordCard({ appointment: a }: { appointment: Appointment }) {
   return (
     <Card
       title={v.canEdit || v.doctorNotes ? 'Prescription & notes' : 'Prescription'}
+      // With a prescription, Edit sits with View and Download (below); without one, up here.
       aside={
         v.canEdit &&
-        !editing && (
+        !editing &&
+        !v.prescription && (
           <Button size="sm" variant="secondary" onClick={() => setEditing(true)}>
-            {v.prescription ? 'Edit' : 'Write prescription'}
+            Write prescription
           </Button>
         )
       }
@@ -539,6 +542,15 @@ function RecordCard({ appointment: a }: { appointment: Appointment }) {
             <PrescriptionView
               prescription={v.prescription}
               onDownload={() => appointmentsApi.downloadPrescription(a.id)}
+              onView={() => appointmentsApi.viewPrescription(a.id)}
+              actions={
+                v.canEdit && (
+                  <Button size="sm" variant="secondary" onClick={() => setEditing(true)}>
+                    <Pencil className="size-4" aria-hidden="true" />
+                    Edit
+                  </Button>
+                )
+              }
             />
           ) : (
             <p className="text-slate-600">No prescription has been written for this visit.</p>

@@ -36,7 +36,7 @@ export function AppointmentCard({
   const validDay = (date: string) =>
     date === today ? 'today' : formatDate(date, { weekday: 'short', day: 'numeric', month: 'short' });
   return (
-    <article className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+    <article className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
       <div className="flex gap-3.5 p-4 sm:p-5">
         <div
           className={cn(
@@ -163,7 +163,11 @@ export function AppointmentCard({
         </div>
       </div>
       <LiveQueue appointment={a} className="mx-4 mb-4 sm:mx-5 sm:mb-5" />
-      {actions && <div className="border-t border-slate-100 bg-slate-50/60 px-4 py-3 sm:px-5">{actions}</div>}
+      {/* The visit moved on since the list was loaded (checked in, with the doctor...): its actions
+          were for before, and come back as they are now once the list is loaded again. */}
+      {actions && live.status === a.status && (
+        <div className="border-t border-slate-100 bg-slate-50/60 px-4 py-3 sm:px-5">{actions}</div>
+      )}
     </article>
   );
 }

@@ -24,6 +24,7 @@ import { QueryState } from '@/components/feedback';
 import { Alert, Badge, Button, buttonStyles, PageHeader } from '@/components/ui';
 import {
   AppointmentCard,
+  AppointmentStatusBadge,
   appointmentsApi,
   PrescriptionModal,
   RescheduleModal,
@@ -31,6 +32,8 @@ import {
 } from '@/features/appointments';
 import { formatTurnaround } from '@/features/diagnostics';
 import { ForMemberTag } from '@/features/family';
+import { BookingStatusBadge } from '@/features/home-collection';
+import { HomeVisitStatusBadge } from '@/features/home-visits';
 import {
   LAB_ORDER_STATUS,
   OrderProgress,
@@ -40,6 +43,8 @@ import {
 } from '@/features/lab-orders';
 import { ItemPaymentBadge, ReceiptButton, REFUND_STATUS } from '@/features/payments';
 import { getErrorMessage } from '@/lib/api-error';
+import { bookAgainState } from '@/lib/booking-draft';
+import { cn } from '@/lib/cn';
 import { clockTime, formatCurrency, formatDate, formatMoment, formatTimeOfDay } from '@/lib/format';
 import { hospitalToday } from '@/lib/hospital-date';
 import type { CombinedBooking, LabOrder } from '@/types/api';
@@ -47,21 +52,26 @@ import type { CombinedBooking, LabOrder } from '@/types/api';
 import { useBooking } from '../api';
 import { CancelDialog, type Cancelling } from '../components/CancelDialog';
 import { bookingPath } from '../paths';
-import { BOOKING_STATUS, countTests, heldUntil } from '../status';
-import { isDue, useContinueToBill } from '../use-continue-to-bill';
+import { billItems, BOOKING_STATUS, countTests, DOCTOR_PART, heldUntil, TESTS_PART } from '../status';
+import { useContinueToBill } from '../use-continue-to-bill';
+
+/** Why the server let an unpaid app booking go (appointment.model HOLD_EXPIRED_REASON). */
+const HOLD_EXPIRED_REASON = 'Payment not completed in time';
 
 const day = (date: string) => formatDate(date, { weekday: 'short', day: 'numeric', month: 'short' });
 
 /**
- * A doctor visit and lab tests booked together. Each part has its own live status and actions, so
- * one can be moved, cancelled or finished without touching the other.
+ * A doctor and lab tests booked together: the doctor at the hospital, by video or at home, the
+ * tests at the lab or at home. Each part has its own live status and actions, so one can be moved,
+ * cancelled or finished without touching the other. A visit and tests at the hospital are handled
+ * here; video calls, home visits and home collections on their own pages, linked from here.
  */
 export function BookingPage() {
   const { id = '' } = useParams();
   const query = useBooking(id);
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <PageHeader title="Your booking" description="Doctor visit and lab tests, each with its live status." />
+      <PageHeader title="Your booking" description="Doctor and lab tests, each with its live status." />
       <QueryState query={query}>{(booking) => <Booking booking={booking} />}</QueryState>
     </div>
   );
@@ -78,52 +88,72 @@ function Booking({ booking: b }: { booking: CombinedBooking }) {
 
   return (
     <>
-      <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
-        <div className="min-w-0 space-y-1.5">
-          <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span className="tabular inline-flex items-center gap-1.5 font-semibold text-slate-900">
-              <Ticket className="size-4 text-brand-600" aria-hidden="true" />
-              {b.bookingNo}
+      <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-4 bg-gradient-to-r from-brand-50 via-brand-50/40 to-white p-4 sm:p-5">
+          <div className="flex min-w-0 items-center gap-3.5">
+            <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-white shadow-sm">
+              <Ticket className="size-6" aria-hidden="true" />
             </span>
-            <Badge tone={status.tone} icon={status.icon}>
-              {status.label}
-            </Badge>
-          </p>
-          <p className="flex items-center gap-1.5 text-sm text-slate-600">
+            <div className="min-w-0 space-y-1">
+              <p className="text-xs font-medium tracking-wide text-slate-500 uppercase">Booking ID</p>
+              <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                <span className="tabular text-lg font-semibold tracking-tight text-slate-900">
+                  {b.bookingNo}
+                </span>
+                <Badge tone={status.tone} icon={status.icon}>
+                  {status.label}
+                </Badge>
+              </p>
+            </div>
+          </div>
+          {/* The reception's QR is for confirmed bookings only. */}
+          {open && !heldUntil(b) && <BookingQrButton bookingNo={b.bookingNo} />}
+        </div>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-slate-100 px-4 py-3 text-sm text-slate-600 sm:px-5">
+          <span className="inline-flex items-center gap-1.5">
+            <Stethoscope className="size-4 text-slate-400" aria-hidden="true" />
+            {DOCTOR_PART[b.doctorAt]} + {TESTS_PART[b.testsAt].toLowerCase()}
+          </span>
+          <span className="inline-flex items-center gap-1.5">
             <MapPin className="size-4 text-slate-400" aria-hidden="true" />
             {b.branch.name}
-          </p>
+          </span>
           {b.forMember && <ForMemberTag member={b.forMember} />}
         </div>
-        {/* The reception's QR is for confirmed bookings only. */}
-        {open && !heldUntil(b) && <BookingQrButton bookingNo={b.bookingNo} />}
       </section>
 
       {news && <Alert tone="success">{news}</Alert>}
       <NextStep booking={b} />
 
-      <Section icon={Stethoscope} title="Doctor consultation">
-        <AppointmentCard
-          appointment={a}
-          actions={
-            (a.status === 'completed' || a.canReschedule || b.cancel.appointment.allowed) && (
-              <VisitActions
-                booking={b}
-                onMove={() => setMoving(true)}
-                onViewPrescription={() => setPrescriptionOpen(true)}
-                onCancel={setCancelling}
-              />
-            )
-          }
-        />
+      <Section icon={Stethoscope} title={DOCTOR_PART[b.doctorAt]}>
+        {b.doctorAt === 'hospital' ? (
+          <>
+            <AppointmentCard
+              appointment={a}
+              actions={
+                (a.status === 'completed' || a.canReschedule || b.cancel.appointment.allowed) && (
+                  <VisitActions
+                    booking={b}
+                    onMove={() => setMoving(true)}
+                    onViewPrescription={() => setPrescriptionOpen(true)}
+                    onCancel={setCancelling}
+                  />
+                )
+              }
+            />
+            <VisitReleased booking={b} />
+          </>
+        ) : (
+          <DoctorElsewhere booking={b} />
+        )}
       </Section>
 
       <Section
         icon={FlaskConical}
-        title="Lab tests"
-        aside={o.status !== 'cancelled' && o.total > 0 && <ItemPaymentBadge status={o.paymentStatus} />}
+        title={TESTS_PART[b.testsAt]}
+        aside={o && o.status !== 'cancelled' && o.total > 0 && <ItemPaymentBadge status={o.paymentStatus} />}
       >
-        <LabCard booking={b} onCancel={setCancelling} />
+        {o ? <LabCard booking={b} order={o} onCancel={setCancelling} /> : <CollectionCard booking={b} />}
       </Section>
 
       <Money booking={b} />
@@ -141,7 +171,7 @@ function Booking({ booking: b }: { booking: CombinedBooking }) {
         onDone={(moved) =>
           setNews(
             `Your doctor visit is now on ${day(moved.date)}, ${formatTimeOfDay(moved.time)} (token ${moved.token}).` +
-              (o.status === 'ordered' ? ` Your lab tests stay on ${day(o.date)}.` : ''),
+              (o?.status === 'ordered' ? ` Your lab tests stay on ${day(o.date)}.` : ''),
           )
         }
       />
@@ -175,6 +205,8 @@ function NextStep({ booking: b }: { booking: CombinedBooking }) {
         booking, or it is released.
       </Note>
     );
+  // Tests collected at home: their own page has what to do before the technician comes.
+  if (!o) return null;
   const fasting = Math.max(0, ...o.items.filter((i) => !i.cancelledAt).map((i) => i.fastingHours ?? 0));
   const samplePending = o.status === 'ordered';
   const visitPending = a.status === 'booked' || a.status === 'checked_in';
@@ -227,10 +259,12 @@ function Section({
   children: ReactNode;
 }) {
   return (
-    <section aria-label={title} className="space-y-2">
+    <section aria-label={title} className="space-y-2.5 pt-2">
       <div className="flex items-center justify-between gap-3 px-1">
-        <h2 className="flex items-center gap-2 font-semibold text-slate-900">
-          <Icon className="size-4 text-brand-600" aria-hidden="true" />
+        <h2 className="flex items-center gap-2.5 font-semibold text-slate-900">
+          <span className="flex size-8 items-center justify-center rounded-lg bg-brand-50 text-brand-700 ring-1 ring-brand-100">
+            <Icon className="size-4" aria-hidden="true" />
+          </span>
           {title}
         </h2>
         {aside}
@@ -240,8 +274,43 @@ function Section({
   );
 }
 
+/** The visit's time was let go because it wasn't paid in time: say so, and offer the same doctor again. */
+function VisitReleased({ booking: b }: { booking: CombinedBooking }) {
+  const a = b.appointment;
+  if (a.status !== 'cancelled' || a.cancelReason !== HOLD_EXPIRED_REASON) return null;
+  const again = `/book-appointment?${new URLSearchParams({
+    branchId: a.branch.id,
+    departmentId: a.department.id,
+    doctorId: a.doctor.id,
+  })}`;
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
+      <p className="flex min-w-0 flex-1 items-start gap-2 text-sm text-amber-900">
+        <Clock3 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+        <span>
+          This visit was released because it wasn&apos;t paid in time. No money was taken for it.
+          {testsKept(b) && ` ${testsKept(b)}`}
+        </span>
+      </p>
+      {/* The form starts from this booking's details: only the time is new. */}
+      <Link to={again} state={bookAgainState(a)} className={buttonStyles({ size: 'sm' })}>
+        <CalendarPlus className="size-4" aria-hidden="true" />
+        Book {a.doctor.name} again
+      </Link>
+    </div>
+  );
+}
+
+/** What stays booked when the doctor visit is cancelled. */
+function testsKept({ labOrder: o, homeCollection: c }: CombinedBooking) {
+  if (o) return o.status === 'cancelled' ? undefined : `Your lab tests stay booked for ${day(o.date)}.`;
+  if (c && !['cancelled', 'rejected', 'expired'].includes(c.status))
+    return `Your home sample collection stays booked for ${day(c.date)}.`;
+  return undefined;
+}
+
 function VisitActions({
-  booking: { appointment: a, labOrder: o, cancel },
+  booking,
   onMove,
   onViewPrescription,
   onCancel,
@@ -251,6 +320,7 @@ function VisitActions({
   onViewPrescription: () => void;
   onCancel: (item: Cancelling) => void;
 }) {
+  const { appointment: a, cancel } = booking;
   const cancelVisit = useCancelAppointment();
   const download = useMutation({ mutationFn: () => appointmentsApi.downloadPrescription(a.id) });
 
@@ -304,7 +374,7 @@ function VisitActions({
             onCancel({
               title: 'Cancel the doctor visit?',
               what: `Your visit to ${a.doctor.name}`,
-              keeps: o.status === 'cancelled' ? undefined : `Your lab tests stay booked for ${day(o.date)}.`,
+              keeps: testsKept(booking),
               refund: cancel.appointment.refund,
               saves: a.paymentStatus === 'unpaid' ? a.fee : 0,
               run: () => cancelVisit.mutateAsync({ id: a.id }),
@@ -334,10 +404,12 @@ function testNote(o: LabOrder, i: LabOrder['items'][number]) {
 }
 
 function LabCard({
-  booking: { appointment: a, labOrder: o, cancel },
+  booking: { appointment: a, cancel },
+  order: o,
   onCancel,
 }: {
   booking: CombinedBooking;
+  order: LabOrder;
   onCancel: (item: Cancelling) => void;
 }) {
   const cancelTest = useCancelLabTest();
@@ -429,7 +501,7 @@ function LabCard({
         </ul>
         {o.status !== 'cancelled' && <Reports order={o} />}
       </div>
-      {cancel.labOrder.allowed && active.length > 1 && (
+      {cancel.labOrder?.allowed && active.length > 1 && (
         <footer className="flex justify-end border-t border-slate-100 bg-slate-50/60 px-4 py-3 sm:px-5">
           <Button
             size="sm"
@@ -440,7 +512,7 @@ function LabCard({
                 title: 'Cancel all lab tests?',
                 what: `All ${active.length} lab tests`,
                 keeps: visitKept || undefined,
-                refund: cancel.labOrder.refund,
+                refund: cancel.labOrder?.refund ?? 0,
                 saves: o.paymentStatus === 'unpaid' ? o.total : 0,
                 run: () => cancelOrder.mutateAsync({ id: o.id }),
               })
@@ -488,38 +560,38 @@ function Reports({ order: o }: { order: LabOrder }) {
 }
 
 function Money({ booking: b }: { booking: CombinedBooking }) {
-  const { appointment: a, labOrder: o, money: m } = b;
+  const { appointment: a, labOrder: o, homeVisit: v, homeCollection: c, money: m } = b;
   const bill = useContinueToBill({ to: bookingPath(b.id) });
-  const visitOn = !['cancelled', 'no_show', 'expired'].includes(a.status);
+  const visitOn = v
+    ? !['cancelled', 'expired'].includes(v.status)
+    : !['cancelled', 'no_show', 'expired'].includes(a.status);
   // Booked in the app: confirmed by the online payment, held until then.
   const holdUntil = heldUntil(b);
-  const pay = () =>
-    bill.go(
-      [
-        { purpose: 'appointment', referenceId: a.id, due: visitOn && isDue(a, a.fee) },
-        { purpose: 'lab_order', referenceId: o.id, due: o.status !== 'cancelled' && isDue(o, o.total) },
-      ],
-      bookingPath(b.id),
-    );
+  // Everything still to pay, in one payment.
+  const pay = () => bill.go(billItems(b), bookingPath(b.id));
   const lines = [
-    visitOn && { label: 'Doctor consultation', amount: a.fee },
-    o.status !== 'cancelled' && {
-      label: `Lab tests${o.discount > 0 ? ` (${formatCurrency(o.discount)} off)` : ''}`,
-      amount: o.total,
-    },
-  ].filter((l) => l !== false);
+    visitOn && { label: DOCTOR_PART[b.doctorAt], amount: v ? v.total : a.fee },
+    o &&
+      o.status !== 'cancelled' && {
+        label: `Lab tests${o.discount > 0 ? ` (${formatCurrency(o.discount)} off)` : ''}`,
+        amount: o.total,
+      },
+    c &&
+      !['cancelled', 'rejected', 'expired'].includes(c.status) && { label: TESTS_PART.home, amount: c.total },
+  ].filter((l): l is { label: string; amount: number } => Boolean(l));
 
   return (
     <Section icon={Receipt} title="Payment & refunds">
       <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 text-sm sm:p-5">
-        <dl className="space-y-2">
+        <dl className="space-y-2.5">
           {lines.map((l) => (
             <Amount key={l.label} label={l.label} amount={l.amount} />
           ))}
-          <div className="border-t border-dashed border-slate-200 pt-2">
-            <Amount label="Total" amount={m.total} strong />
+          <div className="flex items-center justify-between gap-4 rounded-lg bg-brand-50 px-3.5 py-2.5 font-semibold text-brand-900 ring-1 ring-brand-100">
+            <dt>Total</dt>
+            <dd className="tabular text-base">{formatCurrency(m.total)}</dd>
           </div>
-          {m.paid > 0 && <Amount label="Paid" amount={m.paid} />}
+          {m.paid > 0 && <Amount label="Paid" amount={m.paid} tone="text-emerald-700" />}
           {m.refunded > 0 && <Amount label="Refunded" amount={m.refunded} />}
           {m.refundPending > 0 && <Amount label="Refund on its way" amount={m.refundPending} />}
           {m.due > 0 && <Amount label="Still to pay" amount={m.due} strong />}
@@ -569,7 +641,10 @@ function Money({ booking: b }: { booking: CombinedBooking }) {
               Not confirmed yet. Pay by {clockTime(holdUntil)} to confirm, or the booking is released.
             </p>
           ) : (
-            <p className="text-right text-xs text-slate-500">Or pay at the reception when you arrive.</p>
+            b.doctorAt === 'hospital' &&
+            b.testsAt === 'lab' && (
+              <p className="text-right text-xs text-slate-500">Or pay at the reception when you arrive.</p>
+            )
           ))}
         {bill.error && <Alert tone="error">{getErrorMessage(bill.error)}</Alert>}
         {b.status === 'cancelled' && (
@@ -583,14 +658,97 @@ function Money({ booking: b }: { booking: CombinedBooking }) {
   );
 }
 
-function Amount({ label, amount, strong }: { label: string; amount: number; strong?: boolean }) {
+/** A video call or home visit: shown here, joined, moved or cancelled on its own page. */
+function DoctorElsewhere({ booking: b }: { booking: CombinedBooking }) {
+  const { appointment: a, homeVisit: v } = b;
+  return (
+    <PartCard
+      badge={v ? <HomeVisitStatusBadge visit={v} /> : <AppointmentStatusBadge appointment={a} forPatient />}
+      facts={[
+        a.doctor.name,
+        `${day(a.date)}, ${formatTimeOfDay(a.time)}`,
+        v ? `Home visit ${v.visitNo}` : 'By video call: join from the consultation page',
+      ]}
+      to={v ? `/my-home-visits/${v.id}` : b.consultationId && `/my-consultations/${b.consultationId}`}
+      action={v ? 'Open home visit' : 'Open consultation'}
+    />
+  );
+}
+
+/** Tests collected at home: shown here, moved or cancelled on their own page. */
+function CollectionCard({ booking: b }: { booking: CombinedBooking }) {
+  const c = b.homeCollection;
+  if (!c) return null;
+  return (
+    <PartCard
+      badge={<BookingStatusBadge status={c.status} patient />}
+      facts={[
+        `${day(c.date)}, ${formatTimeOfDay(c.slotStart)} to ${formatTimeOfDay(c.slotEnd)}`,
+        c.address,
+        `${c.bookingNo} · ${c.tests.map((t) => t.name).join(', ')}`,
+      ]}
+      to={`/my-home-collections/${c.id}`}
+      action="Open home collection"
+    />
+  );
+}
+
+function PartCard({
+  badge,
+  facts,
+  to,
+  action,
+}: {
+  badge: ReactNode;
+  facts: string[];
+  to?: string;
+  action: string;
+}) {
+  return (
+    <article className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+      <div className="flex items-start justify-between gap-3">
+        <ul className="min-w-0 space-y-1 text-sm">
+          {facts.map((f, i) => (
+            <li key={f} className={i === 0 ? 'font-medium text-slate-900' : 'text-slate-600'}>
+              {f}
+            </li>
+          ))}
+        </ul>
+        {badge}
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs text-slate-500">
+          Move or cancel it from its own page: the other part stays booked.
+        </p>
+        {to && (
+          <Link to={to} className={buttonStyles({ variant: 'secondary', size: 'sm' })}>
+            {action}
+          </Link>
+        )}
+      </div>
+    </article>
+  );
+}
+
+function Amount({
+  label,
+  amount,
+  strong,
+  tone,
+}: {
+  label: string;
+  amount: number;
+  strong?: boolean;
+  /** A text colour for the row (e.g. paid in green). */
+  tone?: string;
+}) {
   return (
     <div
-      className={
-        strong
-          ? 'flex justify-between gap-4 font-semibold text-slate-900'
-          : 'flex justify-between gap-4 text-slate-600'
-      }
+      className={cn(
+        'flex justify-between gap-4 px-0.5',
+        strong ? 'font-semibold text-slate-900' : 'text-slate-600',
+        tone,
+      )}
     >
       <dt>{label}</dt>
       <dd className="tabular">{formatCurrency(amount)}</dd>

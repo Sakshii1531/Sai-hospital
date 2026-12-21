@@ -1,7 +1,14 @@
 import type { AppointmentDto } from '../appointments/index.js';
 import type { LabOrder } from '../lab-orders/index.js';
 
-export const BOOKING_STATUSES = ['upcoming', 'in_progress', 'partly_done', 'completed', 'cancelled'] as const;
+export const BOOKING_STATUSES = [
+  'upcoming',
+  'in_progress',
+  'partly_done',
+  'partly_cancelled',
+  'completed',
+  'cancelled',
+] as const;
 export type BookingStatus = (typeof BOOKING_STATUSES)[number];
 
 /** Older orders without a validUntil: let go this many days after their date (the sweep expires them sooner). */
@@ -34,13 +41,32 @@ export function labProgress(
   return daysLate > LAB_VALID_DAYS ? 'dropped' : 'pending';
 }
 
+/** A doctor's home visit: under way once the doctor sets off. */
+export function homeVisitProgress(status: string): Progress {
+  if (status === 'completed') return 'finished';
+  if (status === 'cancelled' || status === 'expired' || status === 'missed') return 'dropped';
+  return status === 'on_the_way' || status === 'reached' ? 'active' : 'pending';
+}
+
+/** Tests collected at home: under way once the technician sets off, finished with every report. */
+export function homeCollectionProgress(status: string): Progress {
+  if (status === 'completed') return 'finished';
+  // Moved to a lab visit: that lab order carries on, apart from this booking.
+  if (['cancelled', 'rejected', 'expired', 'moved_to_lab'].includes(status)) return 'dropped';
+  if (['pending_payment', 'confirmed', 'approved', 'assigned', 'reschedule_required'].includes(status))
+    return 'pending';
+  return 'active';
+}
+
 /** The booking as a whole: closed only when neither part has anything left to happen. */
 export function bookingStatus(parts: Progress[]): BookingStatus {
   if (parts.every((p) => p === 'dropped')) return 'cancelled';
   const open = parts.some((p) => p === 'pending' || p === 'active');
   if (!open) return 'completed';
   if (parts.includes('finished')) return 'partly_done';
-  return parts.includes('active') ? 'in_progress' : 'upcoming';
+  if (parts.includes('active')) return 'in_progress';
+  // One part cancelled (or its time let go unpaid), the other still to come: not simply "upcoming".
+  return parts.includes('dropped') ? 'partly_cancelled' : 'upcoming';
 }
 
 export const isClosed = (status: BookingStatus) => status === 'completed' || status === 'cancelled';

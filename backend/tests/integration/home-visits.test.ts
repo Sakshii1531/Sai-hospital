@@ -10,10 +10,11 @@ import { hashPassword } from '../../src/modules/auth/password.js';
 import { HomeVisitModel } from '../../src/modules/home-visits/home-visit.model.js';
 import { homeVisitService } from '../../src/modules/home-visits/index.js';
 import { InboxModel } from '../../src/modules/inbox/inbox.model.js';
+import { LeadModel } from '../../src/modules/leads/lead.model.js';
 import { UserModel } from '../../src/modules/users/user.model.js';
 import { newMobile, signIn } from '../helpers/auth.js';
 import { useTestDatabase } from '../helpers/db.js';
-import { payInApp } from '../helpers/pay.js';
+import { payBillInApp, payInApp } from '../helpers/pay.js';
 
 vi.mock('../../src/modules/notifications/index.js', () => ({
   notificationService: { sendWelcomeEmail: vi.fn() },
@@ -666,6 +667,245 @@ describe('doctor home visits', () => {
     expect(await get(id)).toMatchObject({ status: 'completed' });
     const again = await call(doctor, 'post', `/home-visits/${id}/complete`).expect(400);
     expect(again.body.error.message).toMatch(/already marked done/);
+  });
+
+  it('books a home visit and a home collection as one booking, paid once, each going its own way', async () => {
+    const testId = await make('/diagnostics/tests', {
+      name: 'Complete blood count',
+      code: 'CBC',
+      category: 'Pathology',
+      price: 400,
+      sampleType: 'Blood (EDTA)',
+      turnaroundHours: 12,
+      branchIds: [branchId],
+      homeCollection: true,
+    });
+    await call(admin, 'patch', '/home-collection/settings', {
+      areas: [
+        { pincode: '411001', area: 'Koregaon Park', city: 'Pune', branchId, extraCharge: 0, isActive: true },
+      ],
+    }).expect(200);
+    await make('/home-collection/technicians', {
+      name: 'Suresh Patil',
+      phone: '+91 90000 00001',
+      employeeCode: 'PHL-01',
+      branchId,
+      schedule: [0, 1, 2, 3, 4, 5, 6].map((day) => ({ day, start: '06:00', end: '20:00' })),
+    });
+    const collection = (
+      await call(patient, 'post', '/home-collection/bookings', {
+        idempotencyKey: crypto.randomUUID(),
+        testIds: [testId],
+        patientDetails: { name: 'Asha Rao', phone: '+91 98765 43210', gender: 'female', dateOfBirth: '1960-05-01' },
+        address,
+        date: tomorrow,
+        slotStart: '08:00',
+        paymentMode: 'online',
+        preparationAcknowledged: true,
+      }).expect(201)
+    ).body.data;
+    expect(collection.status).toBe('pending_payment');
+    const visit = (await book().expect(201)).body.data;
+
+    const both = (
+      await call(patient, 'post', '/bookings', {
+        appointmentId: visit.appointmentId,
+        homeCollectionId: collection.id,
+      }).expect(201)
+    ).body.data;
+    const total = visit.pricing.total + collection.pricing.total;
+    expect(both).toMatchObject({
+      doctorAt: 'home',
+      testsAt: 'home',
+      homeVisit: { id: visit.id, paymentStatus: 'unpaid' },
+      homeCollection: { id: collection.id, tests: [{ id: testId }], paymentStatus: 'unpaid' },
+      money: { total, due: total, paid: 0 },
+    });
+    expect(both.labOrder).toBeUndefined();
+    // Once only.
+    await call(patient, 'post', '/bookings', {
+      appointmentId: visit.appointmentId,
+      homeCollectionId: collection.id,
+    }).expect(409);
+
+    // One online payment for both.
+    await payBillInApp(app, patient.token, [
+      { purpose: 'home_visit', referenceId: visit.id },
+      { purpose: 'home_collection', referenceId: collection.id },
+    ]);
+    const paid = (await call(patient, 'get', `/bookings/${both.id}`).expect(200)).body.data;
+    expect(paid).toMatchObject({
+      homeVisit: { paymentStatus: 'paid' },
+      homeCollection: { status: 'confirmed', paymentStatus: 'paid' },
+      money: { total, paid: total, due: 0 },
+    });
+    expect((await call(patient, 'get', '/bookings/mine').expect(200)).body.data).toHaveLength(1);
+
+    // The collection alone is called off: its own share comes back, the visit stays.
+    const home = await call(patient, 'get', `/home-collection/bookings/${collection.id}`).expect(200);
+    expect(home.body.data.paidAmount).toBe(collection.pricing.total);
+    await call(patient, 'post', `/home-collection/bookings/${collection.id}/cancel`, { reason: 'Plans changed' }).expect(
+      200,
+    );
+    const after = (await call(patient, 'get', `/bookings/${both.id}`).expect(200)).body.data;
+    expect(after.homeCollection.status).toBe('cancelled');
+    expect(after.money.refunded + after.money.refundPending).toBeGreaterThan(0);
+    expect(after.homeVisit.status).not.toBe('cancelled');
+  });
+
+  it('books a doctor at the hospital with tests collected at home, as one booking paid once', async () => {
+    const testId = await make('/diagnostics/tests', {
+      name: 'Complete blood count',
+      code: 'CBC',
+      category: 'Pathology',
+      price: 400,
+      sampleType: 'Blood (EDTA)',
+      turnaroundHours: 12,
+      branchIds: [branchId],
+      homeCollection: true,
+    });
+    await call(admin, 'patch', '/home-collection/settings', {
+      areas: [
+        { pincode: '411001', area: 'Koregaon Park', city: 'Pune', branchId, extraCharge: 0, isActive: true },
+      ],
+    }).expect(200);
+    await make('/home-collection/technicians', {
+      name: 'Suresh Patil',
+      phone: '+91 90000 00001',
+      employeeCode: 'PHL-01',
+      branchId,
+      schedule: [0, 1, 2, 3, 4, 5, 6].map((day) => ({ day, start: '06:00', end: '20:00' })),
+    });
+    // The collection first, as the booking page does, then the clinic visit.
+    const collection = (
+      await call(patient, 'post', '/home-collection/bookings', {
+        idempotencyKey: crypto.randomUUID(),
+        testIds: [testId],
+        patientDetails: { name: 'Asha Rao', phone: '+91 98765 43210', gender: 'female', dateOfBirth: '1960-05-01' },
+        address,
+        date: tomorrow,
+        slotStart: '08:00',
+        paymentMode: 'online',
+        preparationAcknowledged: true,
+      }).expect(201)
+    ).body.data;
+    const visit = (
+      await call(patient, 'post', '/appointments', { doctorId: clinicOnlyId, date: tomorrow, time: '10:00' }).expect(
+        201,
+      )
+    ).body.data;
+
+    const both = (
+      await call(patient, 'post', '/bookings', { appointmentId: visit.id, homeCollectionId: collection.id }).expect(
+        201,
+      )
+    ).body.data;
+    const total = visit.fee + collection.pricing.total;
+    expect(both).toMatchObject({
+      doctorAt: 'hospital',
+      testsAt: 'home',
+      appointment: { id: visit.id },
+      homeCollection: { id: collection.id, paymentStatus: 'unpaid' },
+      money: { total },
+    });
+    expect(both.labOrder).toBeUndefined();
+
+    // One online payment for both: the bill takes a home part beside a clinic visit.
+    await payBillInApp(app, patient.token, [
+      ...(visit.status === 'pending_payment' ? [{ purpose: 'appointment' as const, referenceId: visit.id }] : []),
+      { purpose: 'home_collection', referenceId: collection.id },
+    ]);
+    const paid = (await call(patient, 'get', `/bookings/${both.id}`).expect(200)).body.data;
+    expect(paid).toMatchObject({
+      homeCollection: { status: 'confirmed', paymentStatus: 'paid' },
+      money: { total, due: 0 },
+    });
+
+    // The collection alone is called off: the clinic visit stays.
+    await call(patient, 'post', `/home-collection/bookings/${collection.id}/cancel`, { reason: 'Plans changed' }).expect(
+      200,
+    );
+    const after = (await call(patient, 'get', `/bookings/${both.id}`).expect(200)).body.data;
+    expect(after.homeCollection.status).toBe('cancelled');
+    expect(after.appointment.status).not.toBe('cancelled');
+  });
+
+  it('lets visitors check a PIN code and see free times before signing in, but nothing personal', async () => {
+    const guest = (path: string) => request(app).get(`/api/v1${path}`);
+    expect((await guest('/home-visits/config').expect(200)).body.data.enabled).toBe(true);
+    const covered = (await guest('/home-visits/serviceability?pincode=411001').expect(200)).body.data;
+    expect(covered).toMatchObject({ serviceable: true, branches: [expect.objectContaining({ id: branchId })] });
+    const slots = (await guest(`/home-visits/availability?doctorId=${doctorId}&date=${tomorrow}`).expect(200)).body
+      .data.slots as { time: string; available: boolean }[];
+    expect(slots.some((s) => s.available)).toBe(true);
+
+    const id = await bookPaid();
+    // Times around a booked visit, the price and the visit itself are for signed-in people.
+    await guest(`/home-visits/availability?doctorId=${doctorId}&date=${tomorrow}&visitId=${id}`).expect(401);
+    await guest(`/home-visits/quote?doctorId=${doctorId}&date=${tomorrow}&pincode=411001`).expect(401);
+    await guest(`/home-visits/${id}`).expect(401);
+    await guest('/home-visits/mine').expect(401);
+    await request(app).post('/api/v1/home-visits').send({}).expect(401);
+  });
+
+  it('books from the booking form: details, membership choice and the lead go with it, lab tests linked and paid once', async () => {
+    const testId = await make('/diagnostics/tests', {
+      name: 'Complete blood count',
+      code: 'CBC',
+      category: 'Pathology',
+      price: 400,
+      sampleType: 'Blood (EDTA)',
+      turnaroundHours: 12,
+      branchIds: [branchId],
+    });
+    const sessionId = crypto.randomUUID();
+    const me = { mobile: (await UserModel.findById(patient.id).lean().exec())!.mobile! };
+    await call(patient, 'put', '/leads/session', {
+      sessionId,
+      name: 'Asha Rao',
+      phone: me.mobile,
+      step: 'membership',
+      serviceType: 'home_visit',
+    }).expect(200);
+
+    const tests = (
+      await call(patient, 'post', '/diagnostics/orders', { branchId, testIds: [testId], date: tomorrow }).expect(201)
+    ).body.data;
+    const visit = (
+      await book('14:00', {
+        intake: {
+          name: 'Asha Rao',
+          fatherName: 'Mohan Rao',
+          age: 66,
+          phone: me.mobile,
+          address: 'Flat 4B, Lane 5, Koregaon Park, Pune',
+          illness: 'Fever and weakness for 3 days',
+        },
+        membership: 'none',
+        leadSessionId: sessionId,
+      }).expect(201)
+    ).body.data;
+    expect(visit).toMatchObject({ status: 'pending_payment', pricing: { consultationFee: 800, homeVisitFee: 500 } });
+    const appointment = await AppointmentModel.findById(visit.appointmentId).lean().exec();
+    expect(appointment?.intake).toMatchObject({ fatherName: 'Mohan Rao', age: 66 });
+    const lead = await LeadModel.findOne({ sessionId }).lean().exec();
+    expect(lead?.booking).toMatchObject({ purpose: 'home_visit', amount: 1300 });
+
+    // A doctor at home with tests at the hospital lab: one booking, two parts.
+    const both = (
+      await call(patient, 'post', '/bookings', { appointmentId: visit.appointmentId, labOrderId: tests.id }).expect(201)
+    ).body.data;
+    expect(both).toMatchObject({ doctorAt: 'home', testsAt: 'lab', money: { total: 1300 + tests.total } });
+
+    await payBillInApp(app, patient.token, [
+      { purpose: 'home_visit', referenceId: visit.id },
+      { purpose: 'lab_order', referenceId: tests.id },
+    ]);
+    expect(await get(visit.id)).toMatchObject({ status: 'booked', paymentStatus: 'paid' });
+    expect((await LeadModel.findOne({ sessionId }).lean().exec())?.status).toBe('converted');
+    // Not a front-desk pair: the doctor is not at the hospital.
+    const paid = (await call(patient, 'get', `/bookings/${both.id}`).expect(200)).body.data;
+    expect(paid.money).toMatchObject({ due: 0 });
   });
 
   it("links the patient's own home sample collection, and unlinks it", async () => {

@@ -288,7 +288,11 @@ function PrescriptionPanel({ consultation: c, isDoctor }: { consultation: Consul
               editing ? (
                 <PrescriptionForm consultationId={c.id} saved={p} symptoms={c.symptoms} branchId={c.appointment.branch.id} onSaved={() => setEditing(false)} />
               ) : (
-                <PrescriptionView prescription={p} onDownload={() => teleconsultApi.downloadPrescription(c.id)} />
+                <PrescriptionView
+                  prescription={p}
+                  onDownload={() => teleconsultApi.downloadPrescription(c.id)}
+                  onView={() => teleconsultApi.viewPrescription(c.id)}
+                />
               )
             }
           </QueryState>

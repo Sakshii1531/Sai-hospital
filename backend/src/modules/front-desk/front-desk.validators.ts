@@ -172,6 +172,13 @@ export const DeskTodaySchema = z.object({
 });
 export type DeskTodayDto = z.infer<typeof DeskTodaySchema>;
 
+/** A branch the account may work the desk of, with how many are booked there today. */
+export const DeskBranchSchema = nameRefSchema.extend({
+  /** Bookings on today's list, cancelled ones left out (the desk's "Today" figure). */
+  today: z.number().int(),
+});
+export type DeskBranchDto = z.infer<typeof DeskBranchSchema>;
+
 /** Only accounts that see every branch anyway (administrators) may say which one. */
 export const deskQuerySchema = z.object({ branchId: objectIdSchema.optional() });
 export const deskTodayQuerySchema = deskQuerySchema.extend({

@@ -1,11 +1,12 @@
-import { Download, ExternalLink, FilePlus2, FileText, RefreshCw, Trash2, Upload } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Download, FilePlus2, FileText, RefreshCw, Trash2, Upload } from 'lucide-react';
+import { useRef, useState } from 'react';
 
 import { Alert, Button, Modal, Spinner } from '@/components/ui';
 import { getErrorMessage } from '@/lib/api-error';
 import { cn } from '@/lib/cn';
 import { REPORT_ACCEPT, reportFileProblem } from '@/lib/files';
 import { formatMoment } from '@/lib/format';
+import { useObjectUrl } from '@/lib/use-object-url';
 import type { LabOrder } from '@/types/api';
 
 import { useRemoveReport, useReportFile, useUploadReport } from '../api';
@@ -16,13 +17,6 @@ const sizeOf = (bytes: number) =>
   bytes < 1024 * 1024
     ? `${Math.max(1, Math.round(bytes / 1024))} KB`
     : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-
-/** A blob as a page-local URL, freed when it changes or the viewer closes. */
-function useObjectUrl(blob: Blob | undefined) {
-  const url = useMemo(() => (blob ? URL.createObjectURL(blob) : undefined), [blob]);
-  useEffect(() => () => (url ? URL.revokeObjectURL(url) : undefined), [url]);
-  return url;
-}
 
 /**
  * Report viewer: shows the uploaded file (PDF or image) in the page. For the lab, a wrong file can
@@ -171,15 +165,6 @@ function Viewer({
             <div className="flex flex-wrap gap-2">
               {url && (
                 <>
-                  <a
-                    href={url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium text-slate-700 hover:bg-slate-100"
-                  >
-                    <ExternalLink className="size-4" aria-hidden="true" />
-                    Open
-                  </a>
                   <a
                     href={url}
                     download={shown.fileName}

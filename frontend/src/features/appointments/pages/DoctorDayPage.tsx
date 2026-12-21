@@ -222,7 +222,12 @@ function Day({
           value={b.entries.length + video.length}
           note={`${b.entries.length} hospital · ${video.length} video`}
         />
-        <Stat label="Checked in, waiting" value={waiting.length} note="Here, ready for you" />
+        {/* The one with the doctor is checked in too: counted here, so the tiles add up. */}
+        <Stat
+          label="Checked in"
+          value={waiting.length + (serving ? 1 : 0)}
+          note={serving ? `1 with you now · ${waiting.length} waiting` : 'Here, ready for you'}
+        />
         <Stat
           label={isToday ? 'Not arrived yet' : 'Booked'}
           value={expected.length}
@@ -275,7 +280,12 @@ function Day({
                   )}
                   <LabTag appointment={serving} className="mt-1 text-brand-100" />
                   {serving.calledAt && (
-                    <ConsultationProgress calledAt={serving.calledAt} slotMinutes={b.slotMinutes} now={now} />
+                    <ConsultationProgress
+                      calledAt={serving.calledAt}
+                      slotMinutes={b.slotMinutes}
+                      now={now}
+                      remind={whoFor(serving)}
+                    />
                   )}
                   {serving.notes && (
                     <p className="mt-3 rounded-lg bg-white/10 px-3 py-2 text-sm break-words whitespace-pre-wrap">
@@ -393,7 +403,8 @@ function Day({
               ))}
             </Group>
           )}
-          {(isToday || waiting.length > 0) && b.entries.length > 0 && (
+          {/* Nobody waiting while someone is with the doctor: the "Next" card says so already. */}
+          {(waiting.length > 0 || (isToday && !serving)) && b.entries.length > 0 && (
             <Group icon={Hourglass} title="Checked in, waiting for you" count={waiting.length} tone="brand">
               {waiting.length === 0 && (
                 <p className="px-4 py-3.5 text-sm text-slate-500">No one is waiting right now.</p>

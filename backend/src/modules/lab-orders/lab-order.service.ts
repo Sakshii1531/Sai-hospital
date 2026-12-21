@@ -454,10 +454,11 @@ registerPayable('lab_order', {
     if (!o) return null;
     const pending = o.status === 'pending_payment';
     const holdOver = pending && (!o.holdExpiresAt || o.holdExpiresAt <= new Date());
+    const released = holdOver || (o.status === 'cancelled' && o.cancelReason === LAB_HOLD_EXPIRED_REASON);
     const reason =
       o.paymentStatus !== 'unpaid'
         ? 'This order is already paid'
-        : holdOver || (o.status === 'cancelled' && o.cancelReason === LAB_HOLD_EXPIRED_REASON)
+        : released
           ? 'These tests were released because the payment was not completed in time. Please book again.'
           : o.status === 'cancelled'
             ? 'This order was cancelled'
@@ -478,8 +479,15 @@ registerPayable('lab_order', {
       // Booked in the app and waiting for its payment: confirmed online only.
       ...(pending && { onlineOnly: true }),
       ...(pending && !holdOver && o.holdExpiresAt && { holdUntil: o.holdExpiresAt }),
+      ...(released && o.paymentStatus === 'unpaid' && { released: true }),
       ...(reason && { notPayableReason: reason }),
     };
+  },
+  async shortenHold(id, until) {
+    await LabOrderModel.updateOne(
+      { _id: id, status: 'pending_payment' },
+      { $min: { holdExpiresAt: until } },
+    ).exec();
   },
   async markPaid(id) {
     const o = await repository.findById(id);

@@ -26,6 +26,8 @@ export interface DatePickerProps {
   withToday?: boolean;
   /** The date whose month opens while nothing is picked. */
   openAt?: string;
+  /** The month and year dropdowns change the picked date too, and the calendar stays open. */
+  jumpMovesDate?: boolean;
   className?: string;
   disabled?: boolean;
   ref?: Ref<HTMLButtonElement>;
@@ -47,6 +49,7 @@ export function DatePicker({
   clearable = false,
   withToday = true,
   openAt,
+  jumpMovesDate = false,
   className,
   disabled,
   ref,
@@ -162,6 +165,7 @@ export function DatePicker({
             min={min}
             max={max}
             openAt={openAt}
+            onJump={jumpMovesDate ? onChange : undefined}
             autoFocus
           />
           {(showToday || showClear) && (

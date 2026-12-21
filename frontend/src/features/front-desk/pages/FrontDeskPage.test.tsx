@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { Route, Routes, useLocation } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { http } from '@/lib/api-client';
@@ -9,9 +10,30 @@ import { renderWithProviders } from '@/test/render';
 import type { DeskArrival, DeskLab, DeskVisit } from '@/types/api';
 
 import { completeMobile, inTab } from '../desk';
-import { FrontDeskPage } from './FrontDeskPage';
+import { FrontDeskHome, FrontDeskPage } from './FrontDeskPage';
 
 const ref = (name: string) => ({ id: name, name });
+
+function Address() {
+  return <p data-testid="address">{useLocation().pathname}</p>;
+}
+/** The desk at its address, `/admin/front-desk/<branch>` (the branch "Main" unless said). */
+const renderDesk = (branch = 'Main') =>
+  renderWithProviders(
+    <Routes>
+      <Route path="/admin/front-desk" element={<FrontDeskHome />} />
+      <Route
+        path="/admin/front-desk/:branchId"
+        element={
+          <>
+            <FrontDeskPage />
+            <Address />
+          </>
+        }
+      />
+    </Routes>,
+    { route: branch ? `/admin/front-desk/${branch}` : '/admin/front-desk' },
+  );
 const visit = (token: number, o: Partial<DeskVisit> = {}): DeskVisit => ({
   id: `v${token}`,
   bookingNo: `APT-0000000${token}`,
@@ -101,6 +123,7 @@ beforeEach(() => {
           },
         ],
         '/front-desk/patient': { patient },
+        '/front-desk/branches': [{ ...ref('Main'), today: 3 }],
         '/front-desk/quote': { baseFee: 500, fee: 500 },
       }[url],
     ),
@@ -111,7 +134,7 @@ beforeEach(() => {
 
 it('checks a patient in with one click, then offers to take the fee', async () => {
   const post = vi.spyOn(http, 'post').mockResolvedValue(arrival(1, visit(1, here)) as never);
-  renderWithProviders(<FrontDeskPage />);
+  renderDesk();
 
   // Who hasn't arrived comes first; the others are in their own tabs.
   expect(await screen.findByText('Patient 1')).toBeInTheDocument();
@@ -178,7 +201,7 @@ it('shows the details of a booking, and checks in from there', async () => {
       : listed(url),
   );
   const post = vi.spyOn(http, 'post').mockResolvedValue(arrival(1, visit(1, here)) as never);
-  renderWithProviders(<FrontDeskPage />);
+  renderDesk();
   await userEvent.click(await screen.findByRole('button', { name: 'View details of Patient 1' }));
   const dialog = within(screen.getByRole('dialog', { name: 'Booking details' }));
   expect(await dialog.findByText(/taken by Riya/)).toBeInTheDocument();
@@ -200,7 +223,7 @@ describe('a doctor visit and lab tests in one booking', () => {
 
   it('is one card, checked in once for the doctor and the lab', async () => {
     const post = vi.spyOn(http, 'post').mockResolvedValue(atBoth() as never);
-    renderWithProviders(<FrontDeskPage />);
+    renderDesk();
     expect(await screen.findAllByText('Patient 5')).toHaveLength(1);
     expect(screen.getByText('2 lab tests')).toBeInTheDocument();
     expect(screen.getByText(/10 h fasting/)).toBeInTheDocument();
@@ -220,7 +243,7 @@ describe('a doctor visit and lab tests in one booking', () => {
     const post = vi
       .spyOn(http, 'post')
       .mockResolvedValue(arrival(5, visit(5), lab({ ...here, ticketNo: 3 })) as never);
-    renderWithProviders(<FrontDeskPage />);
+    renderDesk();
     await userEvent.click(await screen.findByRole('button', { name: 'Check in Patient 5 for the lab only' }));
     expect(post).toHaveBeenCalledWith(
       '/front-desk/arrivals/a5/check-in',
@@ -241,7 +264,7 @@ describe('a doctor visit and lab tests in one booking', () => {
     const post = vi
       .spyOn(http, 'post')
       .mockResolvedValue(arrival(5, visit(5), lab({ payment: 'paid' })) as never);
-    renderWithProviders(<FrontDeskPage />);
+    renderDesk();
     await userEvent.click(await screen.findByRole('button', { name: 'Collect ₹1,400 from Patient 5' }));
     expect(screen.getByRole('button', { name: 'Mark ₹1,400 as paid' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('radio', { name: /2 lab tests/ }));
@@ -260,7 +283,7 @@ describe('a doctor visit and lab tests in one booking', () => {
     arrivals = [arrival(5, visit(5), lab(), { refundDue: 400 })];
     const post = vi.spyOn(http, 'post').mockResolvedValue(arrival(5, visit(5), lab()) as never);
     const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
-    renderWithProviders(<FrontDeskPage />);
+    renderDesk();
     const button = await screen.findByRole('button', { name: 'Give ₹400 back to Patient 5' });
     await userEvent.click(button);
     expect(post).not.toHaveBeenCalled();
@@ -283,7 +306,7 @@ it('puts a booking in the list its parts call for', () => {
 });
 
 it('searches every list at once', async () => {
-  renderWithProviders(<FrontDeskPage />);
+  renderDesk();
   await screen.findByText('Patient 1');
   const box = screen.getByRole('searchbox', { name: 'Name, phone or booking ID' });
   await userEvent.type(box, 'apt-0000');
@@ -291,7 +314,7 @@ it('searches every list at once', async () => {
   expect(screen.getByText('Patient 2')).toBeInTheDocument();
   expect(box).toHaveFocus(); // the list changes, the typing goes on
   expect(get).toHaveBeenCalledWith('/front-desk/today', {
-    params: { branchId: undefined, search: 'apt-0000' },
+    params: { branchId: 'Main', search: 'apt-0000' },
   });
 });
 
@@ -299,7 +322,7 @@ it('books a new walk-in: name, doctor, next free time and cash', async () => {
   const post = vi
     .spyOn(http, 'post')
     .mockResolvedValue(arrival(4, visit(4, { ...here, payment: 'paid' })) as never);
-  renderWithProviders(<FrontDeskPage />);
+  renderDesk();
   await screen.findByText('Patient 1');
   await userEvent.click(screen.getByRole('button', { name: 'New walk-in' }));
   await userEvent.click(screen.getByRole('button', { name: 'Book & check in' }));
@@ -336,7 +359,7 @@ it('books a new walk-in: name, doctor, next free time and cash', async () => {
 it('knows a registered patient and their family', async () => {
   patient = { id: 'p1', name: 'Asha Rao', family: [{ id: 'm1', name: 'Mini Rao', relation: 'child' }] };
   const post = vi.spyOn(http, 'post').mockResolvedValue(arrival(4, visit(4, here)) as never);
-  renderWithProviders(<FrontDeskPage />);
+  renderDesk();
   await screen.findByText('Patient 1');
   await userEvent.click(screen.getByRole('button', { name: 'New walk-in' }));
   await userEvent.type(screen.getByLabelText('Mobile number'), '+91 9876543210');
@@ -354,11 +377,23 @@ it('knows a registered patient and their family', async () => {
   );
 });
 
+it("shows the branch's name in the header, and opens the first branch from /admin/front-desk", async () => {
+  renderDesk('');
+  expect(await screen.findByRole('heading', { name: 'Front desk — Main' })).toBeInTheDocument();
+  expect(screen.getByTestId('address')).toHaveTextContent('/admin/front-desk/Main');
+});
+
+it("takes the reception to its own branch's desk when the address is another's", async () => {
+  renderDesk('City'); // the server answers with the account's own branch, Main
+  expect(await screen.findByText('Patient 1')).toBeInTheDocument();
+  expect(screen.getByTestId('address')).toHaveTextContent('/admin/front-desk/Main');
+});
+
 it('says what is missing when the account has no branch', async () => {
   get.mockRejectedValue(
     new ApiError({ status: 403, code: 'FORBIDDEN', message: 'Your account has no branch yet.' }),
   );
-  renderWithProviders(<FrontDeskPage />);
+  renderDesk();
   expect(await screen.findByText(/no branch yet/)).toBeInTheDocument();
 });
 

@@ -1,5 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
-import { Download, MapPin, Pill } from 'lucide-react';
+import { Download, Eye, MapPin, Pill } from 'lucide-react';
+import type { ReactNode } from 'react';
 
 import { Alert, Button } from '@/components/ui';
 import { getErrorMessage } from '@/lib/api-error';
@@ -13,11 +14,17 @@ export function PrescriptionView({
   prescription: p,
   bookTests,
   onDownload,
+  onView,
+  actions,
 }: {
   prescription: Omit<Prescription, 'consultationId'>;
   /** The patient's own view: the hospital's tests can be booked from here. */
   bookTests?: boolean;
   onDownload: () => Promise<void>;
+  /** Shows the PDF in the file viewer, as it is printed. */
+  onView?: () => void;
+  /** More buttons for this prescription (e.g. Edit), in the same row as View and Download. */
+  actions?: ReactNode;
 }) {
   const download = useMutation({ mutationFn: onDownload });
   return (
@@ -35,16 +42,26 @@ export function PrescriptionView({
           </p>
           <p className="mt-1 text-xs text-slate-500">For {p.patientName}</p>
         </div>
-        <Button
-          variant="secondary"
-          size="sm"
-          isLoading={download.isPending}
-          onClick={() => download.mutate()}
-        >
-          <Download className="size-4" aria-hidden="true" />
-          Download PDF
-        </Button>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {onView && (
+            <Button variant="secondary" size="sm" onClick={onView}>
+              <Eye className="size-4" aria-hidden="true" />
+              View prescription
+            </Button>
+          )}
+          <Button
+            variant="secondary"
+            size="sm"
+            isLoading={download.isPending}
+            onClick={() => download.mutate()}
+          >
+            <Download className="size-4" aria-hidden="true" />
+            Download PDF
+          </Button>
+          {actions}
+        </div>
       </div>
+      {download.isError && <Alert tone="error">{getErrorMessage(download.error)}</Alert>}
 
       <div>
         <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">Diagnosis</p>
@@ -105,7 +122,6 @@ export function PrescriptionView({
           </span>
         </p>
       )}
-      {download.isError && <Alert tone="error">{getErrorMessage(download.error)}</Alert>}
     </div>
   );
 }

@@ -6,10 +6,12 @@ import {
   authenticate,
   authorize,
   currentUser,
+  optionalAuthenticate,
   requireAnyPermission,
   requirePermission,
 } from '../../core/middleware/authenticate.js';
 import { validate } from '../../core/middleware/validate.js';
+import { leadService } from '../leads/index.js';
 import { homeVisitService } from './home-visit.service.js';
 import { homeVisitSettingsService } from './home-visit.settings.js';
 import {
@@ -47,7 +49,6 @@ import {
  * doctor), who see and run their own. The service decides what each may do with a visit.
  */
 export const homeVisitRouter = Router();
-homeVisitRouter.use(authenticate);
 
 const id = (req: Request) => String(req.params.id);
 const params = validate({ params: idParamsSchema });
@@ -56,9 +57,31 @@ const panel = requireAnyPermission('home_visits.view', 'home_visits.manage', 'te
 const patientOrPanel = (req: Request, res: Response, next: NextFunction) =>
   req.user?.role === 'patient' ? next() : panel(req, res, next);
 
+// Public: visitors choose a doctor's home visit, check their PIN code and pick a time before
+// signing in (at the last step of the booking form). Free and taken times only, nothing personal.
 homeVisitRouter.get('/config', async (_req: Request, res: Response) => {
   sendSuccess(res, await homeVisitService.config());
 });
+homeVisitRouter.get(
+  '/serviceability',
+  validate({ query: serviceabilityQuerySchema }),
+  async (req: Request, res: Response) => {
+    sendSuccess(res, await homeVisitService.serviceability(req.query as unknown as ServiceabilityQuery));
+  },
+);
+homeVisitRouter.get(
+  '/availability',
+  optionalAuthenticate,
+  // Signed in: the patient, or the panel's home-visit people (moving a visit asks for its id).
+  (req: Request, res: Response, next: NextFunction) => (req.user ? patientOrPanel(req, res, next) : next()),
+  validate({ query: homeAvailabilityQuerySchema }),
+  async (req: Request, res: Response) => {
+    const query = req.query as unknown as HomeAvailabilityQuery;
+    sendSuccess(res, await homeVisitService.availability(query, req.user));
+  },
+);
+
+homeVisitRouter.use(authenticate);
 homeVisitRouter.get(
   '/settings',
   requireAnyPermission('home_visits.view', 'home_visits.manage'),
@@ -75,22 +98,6 @@ homeVisitRouter.patch(
   },
 );
 homeVisitRouter.get(
-  '/serviceability',
-  validate({ query: serviceabilityQuerySchema }),
-  async (req: Request, res: Response) => {
-    sendSuccess(res, await homeVisitService.serviceability(req.query as unknown as ServiceabilityQuery));
-  },
-);
-homeVisitRouter.get(
-  '/availability',
-  patientOrPanel,
-  validate({ query: homeAvailabilityQuerySchema }),
-  async (req: Request, res: Response) => {
-    const query = req.query as unknown as HomeAvailabilityQuery;
-    sendSuccess(res, await homeVisitService.availability(query, currentUser(req)));
-  },
-);
-homeVisitRouter.get(
   '/quote',
   authorize('patient'),
   validate({ query: homeQuoteQuerySchema }),
@@ -103,9 +110,21 @@ homeVisitRouter.post(
   authorize('patient'),
   validate({ body: bookHomeVisitSchema }),
   async (req: Request, res: Response) => {
-    sendSuccess(res, await homeVisitService.book(req.body as BookHomeVisitInput, currentUser(req)), {
-      status: 201,
-    });
+    const input = req.body as BookHomeVisitInput;
+    const visit = await homeVisitService.book(input, currentUser(req));
+    // Booked from the booking form: its unfinished booking now waits for this payment.
+    await leadService.attachBooking(
+      input.leadSessionId,
+      {
+        purpose: 'home_visit',
+        referenceId: visit.id,
+        amount: visit.pricing.total,
+        ...(visit.holdExpiresAt && { holdUntil: visit.holdExpiresAt }),
+        confirmed: visit.status !== 'pending_payment',
+      },
+      currentUser(req),
+    );
+    sendSuccess(res, visit, { status: 201 });
   },
 );
 homeVisitRouter.get(

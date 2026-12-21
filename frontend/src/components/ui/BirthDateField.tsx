@@ -12,7 +12,8 @@ const USUAL_AGE = 30;
 /**
  * Date of birth: a calendar with month and year dropdowns, up to today. The value is
  * "YYYY-MM-DD", "" when empty, or only a year ("1990--") when the form worked that out from an
- * age; the calendar then opens on that year for the day and month to be added.
+ * age; the calendar then opens on that year for the day and month to be added. Once a full date
+ * is chosen, changing the month or year in the dropdowns changes it, keeping the day.
  */
 export function BirthDateField({
   value,
@@ -37,6 +38,8 @@ export function BirthDateField({
       openAt={`${year || Number(today.slice(0, 4)) - USUAL_AGE}-01-01`}
       placeholder={year ? `${year}: choose the day` : undefined}
       withToday={false}
+      // "31 Jan 1996", then Jul and 2002: the field says 31 Jul 2002 at once.
+      jumpMovesDate
       clearable
     />
   );

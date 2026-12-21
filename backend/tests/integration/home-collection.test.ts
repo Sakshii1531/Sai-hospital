@@ -8,6 +8,8 @@ import { createApp } from '../../src/app.js';
 import { hospitalToday } from '../../src/core/time/hospital-time.js';
 import { hashPassword } from '../../src/modules/auth/password.js';
 import { HomeCollectionBookingModel } from '../../src/modules/home-collection/booking.model.js';
+import { slotService } from '../../src/modules/home-collection/slot.service.js';
+import { InboxModel } from '../../src/modules/inbox/inbox.model.js';
 import { UserModel } from '../../src/modules/users/user.model.js';
 import { signIn } from '../helpers/auth.js';
 import { useTestDatabase } from '../helpers/db.js';
@@ -355,6 +357,32 @@ describe('home sample collection', () => {
     expect(verify.status).toBe(200);
     const after = await request(app).get(`/api/v1/home-collection/bookings/${id}`).set(as(patient.token));
     expect(after.body.data).toMatchObject({ status: 'confirmed', paymentStatus: 'paid' });
+  });
+
+  it('asks for a new time when a late payment finds the slot full, and tells the staff', async () => {
+    const created = await book(patient.token, { paymentMode: 'online' });
+    const id = created.body.data.id as string;
+    const checkout = await request(app)
+      .post('/api/v1/payments/checkout')
+      .set(as(patient.token))
+      .send({ purpose: 'home_collection', referenceId: id });
+    await HomeCollectionBookingModel.updateOne({ _id: id }, { holdExpiresAt: new Date(Date.now() - 1000) });
+    await request(app).get(`/api/v1/home-collection/slots?pincode=${PIN}&date=${date}`).set(as(patient.token));
+    expect((await HomeCollectionBookingModel.findById(id))!.status).toBe('expired');
+
+    // Someone else took the last place meanwhile.
+    vi.spyOn(slotService, 'reserve').mockResolvedValueOnce(false);
+    const orderId = checkout.body.data.razorpayOrderId as string;
+    await request(app)
+      .post('/api/v1/payments/verify')
+      .set(as(patient.token))
+      .send({ razorpayOrderId: orderId, razorpayPaymentId: 'pay_late2', razorpaySignature: signature(orderId, 'pay_late2') })
+      .expect(200);
+    // Never two bookings in one place: paid, and waiting for a new time (or a full refund).
+    const after = await request(app).get(`/api/v1/home-collection/bookings/${id}`).set(as(patient.token));
+    expect(after.body.data).toMatchObject({ status: 'reschedule_required', paymentStatus: 'paid' });
+    const alert = await InboxModel.findOne({ event: 'staff.home_collection_slot_lost', userId: admin.id }).lean().exec();
+    expect(alert?.title).toBe('Late payment: home collection slot is full');
   });
 
   it('refunds by policy on cancellation, and records refunds that fail', async () => {

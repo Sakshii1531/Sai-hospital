@@ -14,8 +14,11 @@ export const PAYMENT_PURPOSES = [
 ] as const;
 export type PaymentPurpose = (typeof PAYMENT_PURPOSES)[number];
 
-/** What a combined bill may hold. Home visits are booked and paid on their own. */
-export const BILLABLE_PURPOSES = ['appointment', 'lab_order'] as const;
+/**
+ * What a combined bill may hold: a doctor (at the hospital, by video or at home) with lab tests at
+ * the hospital or collected at home.
+ */
+export const BILLABLE_PURPOSES = ['appointment', 'lab_order', 'home_collection', 'home_visit'] as const;
 export type BillablePurpose = (typeof BILLABLE_PURPOSES)[number];
 
 /** One item paid by a combined payment, with its share of the amount (whole rupees). */

@@ -60,6 +60,10 @@ const PUBLIC = [
   // The booking form before signing in: free times, and saving how far the visitor got
   'get /appointments/availability',
   'get /home-collection/slots',
+  // A doctor's home visit in the booking form: whether doctors visit the PIN code, and free times
+  'get /home-visits/config',
+  'get /home-visits/serviceability',
+  'get /home-visits/availability',
   'put /leads/session',
   'get /payments/config',
   'post /newsletter/subscribers',

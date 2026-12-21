@@ -41,7 +41,7 @@ export async function payInApp(
 export async function payBillInApp(
   app: Express,
   token: string,
-  items: { purpose: 'appointment' | 'lab_order'; referenceId: string }[],
+  items: { purpose: 'appointment' | 'lab_order' | 'home_collection' | 'home_visit'; referenceId: string }[],
 ) {
   const bill = await request(app)
     .post('/api/v1/payments/bills')

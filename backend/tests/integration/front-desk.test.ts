@@ -302,6 +302,26 @@ describe('front desk and doctor OPD', () => {
     await call(patient, 'get', '/front-desk/today').expect(403);
   });
 
+  it("lists the branches an account may work the desk of, with today's bookings at each", async () => {
+    await booking(doctorId, 60);
+    await booking(otherDoctorId, 60);
+    await booking(otherDoctorId, 120);
+    const branches = async (who: Who) => (await call(who, 'get', '/front-desk/branches').expect(200)).body.data;
+
+    // The reception sees only its own branch.
+    expect(await branches(desk)).toEqual([{ id: branchId, name: 'Main', today: 1 }]);
+    // A Super Admin sees every active branch.
+    expect(await branches(admin)).toEqual(
+      expect.arrayContaining([
+        { id: branchId, name: 'Main', today: 1 },
+        { id: otherBranchId, name: 'City', today: 2 },
+      ]),
+    );
+    await call(admin, 'patch', `/branches/${otherBranchId}`, { isActive: false }).expect(200);
+    expect((await branches(admin)).map((b: { id: string }) => b.id)).toEqual([branchId]);
+    await call(doctor, 'get', '/front-desk/branches').expect(403);
+  });
+
   it('finds a booking by name, phone or booking ID, without anything clinical', async () => {
     const id = await booking(doctorId, 60, today, { notes: 'Chest pain since Monday' });
     const { visits, summary } = await deskToday();

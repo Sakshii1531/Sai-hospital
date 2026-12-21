@@ -1,4 +1,5 @@
 import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it, vi } from 'vitest';
 
 import { http } from '@/lib/api-client';
@@ -98,8 +99,13 @@ it('says "It\'s your turn" when called in, then that they are with the doctor', 
   answer(queue({ phase: 'your_turn', checkedIn: true, startedAt: minutes(-1), slotMinutes: 20 }));
   const { unmount } = renderWithProviders(<AppointmentCard appointment={called} />);
   expect(await screen.findByText("It's your turn!")).toBeInTheDocument();
-  expect(screen.getByText('Please go in to see Dr. Rohan Mehta.')).toBeInTheDocument();
+  expect(screen.getByText('Dr. Rohan Mehta has called you in. Please go in.')).toBeInTheDocument();
+  // Already inside: says so at once.
+  await userEvent.click(screen.getByRole('button', { name: "I'm in" }));
+  expect(screen.getByText("You're with Dr. Rohan Mehta")).toBeInTheDocument();
+  expect(screen.queryByText("It's your turn!")).not.toBeInTheDocument();
   unmount();
+  sessionStorage.clear();
 
   vi.restoreAllMocks();
   const started = minutes(-6);

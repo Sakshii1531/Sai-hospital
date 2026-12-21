@@ -13,6 +13,7 @@ import { userService } from '../users/index.js';
 import { arrivalsAt, findArrival, matches, onTodaysList, toArrivalDtos, type Arrival } from './arrivals.js';
 import type {
   DeskArrivalDetailsDto,
+  DeskBranchDto,
   DeskArrivalDto,
   DeskDoctorDto,
   DeskPaidDto,
@@ -89,6 +90,22 @@ export const frontDeskService = {
       );
     const branch = await branchService.getById(id);
     return { id: branch.id, name: branch.name };
+  },
+
+  /**
+   * The branches whose desk an account may work, each with today's bookings: every active branch
+   * for whoever may stand in at any of them, otherwise only the account's own.
+   */
+  async branches(actor: AuthUser): Promise<DeskBranchDto[]> {
+    const all = hasPermissions(actor, ['appointments.manage'])
+      ? (await branchService.list({ page: 1, limit: 100, isActive: true })).items.map((b) => ({
+          id: b.id,
+          name: b.name,
+        }))
+      : [await this.branchFor(actor)];
+    return Promise.all(
+      all.map(async (branch) => ({ ...branch, today: (await this.today(branch)).summary.total })),
+    );
   },
 
   async today(branch: { id: string; name: string }, search?: string): Promise<DeskTodayDto> {

@@ -19,6 +19,7 @@ export interface DeskActionInput {
 export const deskKeys = {
   all: ['front-desk'] as const,
   today: (branchId?: string, search?: string) => [...deskKeys.all, 'today', branchId, search] as const,
+  branches: () => [...deskKeys.all, 'branches'] as const,
   doctors: (branchId?: string) => [...deskKeys.all, 'doctors', branchId] as const,
   arrival: (id: string, branchId?: string) => [...deskKeys.all, 'arrival', id, branchId] as const,
   patient: (mobile: string) => [...deskKeys.all, 'patient', mobile] as const,
@@ -26,6 +27,7 @@ export const deskKeys = {
 };
 
 export const deskApi = {
+  branches: () => http.get<Schemas['DeskBranch'][]>('/front-desk/branches'),
   today: (branchId?: string, search?: string) =>
     http.get<Schemas['DeskToday']>('/front-desk/today', { params: { branchId, search } }),
   doctors: (branchId?: string) => http.get<DeskDoctor[]>('/front-desk/doctors', { params: { branchId } }),
@@ -48,6 +50,19 @@ export const deskApi = {
   invoice: (branchId: string | undefined, id: string) =>
     downloadFile(`/front-desk/arrivals/${id}/invoice.pdf`, 'invoice.pdf', { branchId }),
 };
+
+/**
+ * The branches whose desk the account may work (every one for an administrator, else its own),
+ * each with today's bookings: the sidebar's Front desk subsections. Kept live like the desk itself.
+ */
+export function useDeskBranches({ enabled = true } = {}) {
+  return useQuery({
+    queryKey: deskKeys.branches(),
+    queryFn: deskApi.branches,
+    enabled,
+    refetchInterval: 30_000,
+  });
+}
 
 /** Today's arrivals, or what a search finds; refreshed every 15 seconds. */
 export function useDeskToday(branchId?: string, search?: string, { enabled = true } = {}) {

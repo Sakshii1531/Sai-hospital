@@ -186,6 +186,7 @@ const SERVICES: Partial<Record<PaymentOutcome['purpose'], LeadService[]>> = {
   appointment: ['doctor', 'hospital', 'video'],
   lab_order: ['lab_test'],
   home_collection: ['home_sample'],
+  home_visit: ['home_visit'],
 };
 
 const converted = (now = new Date()) => ({

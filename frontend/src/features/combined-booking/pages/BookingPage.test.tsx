@@ -72,6 +72,8 @@ const no = { allowed: false, refund: 0, reason: 'The sample is already taken' };
 const booking = (o: Partial<CombinedBooking> = {}): CombinedBooking => ({
   id: 'b1',
   bookingNo: 'BK-7KQ2XABC',
+  doctorAt: 'hospital',
+  testsAt: 'lab',
   status: 'upcoming',
   branch: { id: 'm', name: 'Main' },
   appointment: visit(),
@@ -240,6 +242,29 @@ describe('the booking page', () => {
     expect(screen.getByRole('button', { name: 'Reschedule' })).toBeInTheDocument();
   });
 
+  it('says when the doctor visit was let go for not being paid in time, and offers the same doctor again', async () => {
+    current = booking({
+      appointment: visit({
+        status: 'cancelled',
+        paymentStatus: 'unpaid',
+        canReschedule: false,
+        cancelReason: 'Payment not completed in time',
+      }),
+    });
+    render();
+    await screen.findByText('BK-7KQ2XABC');
+    const doctor = part('Doctor consultation');
+    expect(
+      await doctor.findByText(
+        /This visit was released because it wasn.t paid in time. No money was taken for it./,
+      ),
+    ).toBeInTheDocument();
+    expect(doctor.getByRole('link', { name: 'Book Dr. Meera Iyer again' })).toHaveAttribute(
+      'href',
+      '/book-appointment?branchId=m&departmentId=x1&doctorId=d1',
+    );
+  });
+
   it('report ready: downloads it, or asks for the payment first', async () => {
     const ready = { status: 'report_ready' as const };
     current = booking({ labOrder: order({ ...ready, reportsLocked: true, paymentStatus: 'unpaid' }) });
@@ -272,6 +297,61 @@ describe('the booking page', () => {
     await waitFor(() => expect(where.at).toBe('/pay/combined/bill1'));
     expect(where.state).toEqual({ back: '/my-bookings/b1' });
   });
+
+  it('a home visit with a home collection: each opens its own page, both paid in one bill', async () => {
+    current = booking({
+      doctorAt: 'home',
+      testsAt: 'home',
+      appointment: visit({ mode: 'home_visit', paymentStatus: 'unpaid' }),
+      homeVisit: {
+        id: 'hv1',
+        visitNo: 'HV-1',
+        status: 'pending_payment',
+        date: tomorrow,
+        time: '10:00',
+        total: 900,
+        paymentStatus: 'unpaid',
+        holdExpiresAt: addDays(hospitalToday(), 1) + 'T10:00:00.000Z',
+      },
+      labOrder: undefined,
+      homeCollection: {
+        id: 'hc1',
+        bookingNo: 'HC-1',
+        status: 'pending_payment',
+        date: tomorrow,
+        slotStart: '08:00',
+        slotEnd: '09:00',
+        tests: [{ id: 't1', name: 'CBC' }],
+        address: '12 MG Road, Pune, 411001',
+        total: 450,
+        paymentStatus: 'unpaid',
+      },
+      cancel: { appointment: no, tests: {} },
+      money: { ...booking().money, total: 1350, paid: 0, due: 1350, invoices: [] },
+    });
+    post.mockResolvedValue({ id: 'bill2' });
+    render();
+    expect(await screen.findByText('BK-7KQ2XABC')).toBeInTheDocument();
+    expect(part('Doctor home visit').getByRole('link', { name: 'Open home visit' })).toHaveAttribute(
+      'href',
+      '/my-home-visits/hv1',
+    );
+    expect(
+      part('Home sample collection').getByRole('link', { name: 'Open home collection' }),
+    ).toHaveAttribute('href', '/my-home-collections/hc1');
+    expect(part('Home sample collection').getByText('12 MG Road, Pune, 411001')).toBeInTheDocument();
+    // Nothing is paid at the hospital desk for these.
+    expect(screen.queryByText(/pay at the reception/i)).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Pay ₹1,350' }));
+    await waitFor(() => expect(where.at).toBe('/pay/combined/bill2'));
+    expect(post).toHaveBeenCalledWith('/payments/bills', {
+      items: [
+        { purpose: 'home_visit', referenceId: 'hv1' },
+        { purpose: 'home_collection', referenceId: 'hc1' },
+      ],
+    });
+  });
 });
 
 it('adding tests to a visit makes one booking of the two', async () => {
@@ -294,6 +374,27 @@ it('adding tests to a visit makes one booking of the two', async () => {
     branchId: 'm',
     lab: { testIds: ['t1'], date: tomorrow },
   });
+});
+
+it('says on the card what was paid for, and what was not charged', async () => {
+  const partly = booking({
+    status: 'partly_cancelled',
+    appointment: visit({ status: 'cancelled', paymentStatus: 'unpaid', canReschedule: false }),
+    labOrder: order({ total: 350 }),
+  });
+  vi.spyOn(http, 'getPage').mockImplementation(
+    (url: string) =>
+      Promise.resolve({
+        items:
+          url === '/bookings/mine'
+            ? [{ ...partly, money: { ...partly.money, due: 0, refundPending: 0 } }]
+            : [],
+        meta: { page: 1, limit: 10, total: 1, totalPages: 1 },
+      }) as never,
+  );
+  render('/my-appointments');
+  expect(await screen.findByText('Partly cancelled')).toBeInTheDocument();
+  expect(screen.getByLabelText('Payment')).toHaveTextContent('Doctor visit not charged·Lab tests ₹350 paid');
 });
 
 it('keeps a half-done booking on top of the upcoming appointments', async () => {

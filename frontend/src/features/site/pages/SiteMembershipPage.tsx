@@ -169,14 +169,7 @@ function SitePlanCard({
   const perMonth = months > 1 ? Math.round(plan.price / months) : undefined;
 
   return (
-    <article
-      className={cn(
-        'relative flex flex-col rounded-2xl bg-white p-5 transition-shadow sm:p-6',
-        featured
-          ? 'shadow-xl shadow-brand-900/10 ring-2 ring-brand-600'
-          : 'border border-slate-200 shadow-sm hover:shadow-md',
-      )}
-    >
+    <article className="relative flex flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-shadow hover:shadow-md sm:p-6">
       {featured && (
         <span className="absolute -top-3 left-5 inline-flex items-center gap-1 rounded-full bg-brand-600 px-2.5 py-1 text-xs font-semibold text-white shadow-sm sm:left-6">
           <Sparkles className="size-3.5" aria-hidden="true" />

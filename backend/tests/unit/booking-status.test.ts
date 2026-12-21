@@ -44,7 +44,7 @@ describe('combined booking status', () => {
       ['active', 'active', 'in_progress'],
       ['finished', 'pending', 'partly_done'],
       ['finished', 'active', 'partly_done'],
-      ['dropped', 'pending', 'upcoming'],
+      ['dropped', 'pending', 'partly_cancelled'],
       ['dropped', 'active', 'in_progress'],
       ['finished', 'finished', 'completed'],
       ['finished', 'dropped', 'completed'],

@@ -4,7 +4,7 @@ import { payPath, useCreateBill } from '@/features/payments';
 
 /** A booked item and whether it still has something to pay. */
 export interface BillItem {
-  purpose: 'appointment' | 'lab_order';
+  purpose: 'appointment' | 'lab_order' | 'home_collection' | 'home_visit';
   referenceId: string;
   due: boolean;
 }

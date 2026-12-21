@@ -20,7 +20,7 @@ const sameItem = (
 ) => r.purpose === purpose && r.referenceId.toString() === id;
 
 /** What this payment paid for the item: all of it, or the item's share of a combined bill. */
-function shareOf(payment: Payment, purpose: PaymentPurpose, referenceId: string) {
+export function shareOf(payment: Payment, purpose: PaymentPurpose, referenceId: string) {
   if (payment.parts?.length)
     return payment.parts
       .filter((p) => sameItem(p, purpose, referenceId))

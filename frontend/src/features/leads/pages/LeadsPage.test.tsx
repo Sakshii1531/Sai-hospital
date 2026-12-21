@@ -48,7 +48,7 @@ it('lists people who left before paying, with how far they got', async () => {
   const row = (await screen.findByText('Asha Rao')).closest('tr')!;
   expect(row).toHaveTextContent('Left unfinished');
   expect(row).toHaveTextContent('Choosing a time');
-  expect(row).toHaveTextContent('Doctor Appointment');
+  expect(row).toHaveTextContent('Hospital Visit');
   expect(within(row).getByRole('link', { name: '+91 98765 43210' })).toHaveAttribute(
     'href',
     'tel:9876543210',

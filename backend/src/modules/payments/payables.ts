@@ -56,6 +56,8 @@ export interface PayableInfo {
   video?: boolean;
   /** No longer takes place (cancelled, or its time was let go). */
   cancelled?: boolean;
+  /** Let go because its payment didn't come in time (or its wait for it is over): book again. */
+  released?: boolean;
 }
 
 /**
@@ -115,6 +117,11 @@ export interface PayableHandler {
   markPaid(referenceId: string): Promise<void>;
   /** Called when the gateway reports a failed attempt. The patient may still try again. */
   markFailed?(referenceId: string): Promise<void>;
+  /**
+   * Ends the item's wait for its payment no later than `until` (never later than it would end
+   * anyway). Used to give the items paid together one deadline, so they are let go together.
+   */
+  shortenHold?(referenceId: string, until: Date): Promise<void>;
   /** Called once all the money for a cancelled item is back with the patient. Must be idempotent. */
   markRefunded?(referenceId: string): Promise<void>;
   /** Line items for the invoice. Without it the invoice has one line: the payment's description. */

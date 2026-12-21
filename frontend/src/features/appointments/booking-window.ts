@@ -17,3 +17,24 @@ export function lastBookingDay(chosen: string, today = hospitalToday()) {
   const last = [addDays(today, USUAL_DAYS - 1), chosen ? addDays(chosen, 3) : ''].sort().at(-1)!;
   return clampDate(last, today, addDays(today, MAX_DAYS_AHEAD));
 }
+
+/**
+ * A hospital visit booked in the app waits this long for its online payment (the server's
+ * APP_BOOKING_NOTICE_MINUTES): times starting sooner are not offered, leaving time to pay.
+ */
+export const APP_BOOKING_NOTICE_MINUTES = 15;
+
+/** The day of the week of a date (YYYY-MM-DD), 0 for Sunday. */
+export const weekday = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay();
+
+/** The first day from `date` on (within two months) that is one of `workDays`, or `date` itself. */
+export function firstWorkDay(date: string, workDays: number[]) {
+  if (!workDays.length) return date;
+  let d = new Date(`${date}T00:00:00Z`);
+  for (let i = 0; i < 62; i++) {
+    const iso = d.toISOString().slice(0, 10);
+    if (workDays.includes(weekday(iso))) return iso;
+    d = new Date(d.getTime() + 86_400_000);
+  }
+  return date;
+}

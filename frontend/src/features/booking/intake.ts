@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { hospitalToday } from '@/lib/hospital-date';
-import { birthDate, personName, phoneNumber } from '@/lib/schemas';
+import { birthDate, personName } from '@/lib/schemas';
 import type { Schemas } from '@/types/api';
 
 export type Intake = NonNullable<Schemas['BookAppointmentRequest']['intake']>;
@@ -61,10 +61,34 @@ export function withAge(
   return { age, dateOfBirth: `${Number(today.slice(0, 4)) - Number(age)}--` };
 }
 
+/**
+ * A name as it is typed: only what a name can hold (letters, spaces, . ' -), no leading or double
+ * spaces, and a capital at the start of each word ("dipesh kumar" → "Dipesh Kumar"). The rest is
+ * left as typed, so "McDonald" stays.
+ */
+export const nameInput = (typed: string) =>
+  typed
+    .replace(/[^\p{L}\p{M} .'-]/gu, '')
+    .replace(/^\s+/, '')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/(^|[\s.'-])(\p{Ll})/gu, (_, before: string, letter: string) => before + letter.toLocaleUpperCase());
+
+/** Free text (address, symptoms): no leading spaces, and a capital first letter. */
+export const sentenceInput = (typed: string) =>
+  typed.replace(/^\s+/, '').replace(/^\p{Ll}/u, (letter) => letter.toLocaleUpperCase());
+
+/** A mobile number as it is typed: digits only, ten at most; a pasted +91 or 0 in front is dropped. */
+export const mobileInput = (typed: string) => {
+  const digits = typed.replace(/\D/g, '');
+  return (digits.length > 10 ? digits.replace(/^(91|0)(?=\d{10}$)/, '') : digits).slice(0, 10);
+};
+
+const fullName = personName.transform(nameInput);
+
 export const patientSchema = z
   .object({
-    name: personName,
-    fatherName: personName,
+    name: fullName,
+    fatherName: fullName,
     age: z
       .string()
       .trim()
@@ -82,9 +106,27 @@ export const patientSchema = z
       const issue = birthDate.safeParse(value).error?.issues[0];
       if (issue) ctx.addIssue({ code: 'custom', message: issue.message });
     }),
-    phone: phoneNumber,
-    address: z.string().trim().min(5, 'Enter the full address').max(300),
-    illness: z.string().trim().min(3, 'Tell us the illness or symptoms').max(500),
+    // A mobile: the OTP to confirm the booking goes to it.
+    phone: z
+      .string()
+      .trim()
+      .min(1, 'Enter the contact number')
+      .refine((v) => indianMobile(v) !== '', 'Enter a valid 10-digit mobile number (starting 6, 7, 8 or 9)')
+      .transform(indianMobile),
+    address: z
+      .string()
+      .trim()
+      .min(5, 'Enter the full address')
+      .max(300)
+      .refine((v) => /\p{L}/u.test(v), 'Enter the full address')
+      .transform(sentenceInput),
+    illness: z
+      .string()
+      .trim()
+      .min(3, 'Tell us the illness or symptoms')
+      .max(500)
+      .refine((v) => /\p{L}/u.test(v), 'Describe the illness or symptoms in words')
+      .transform(sentenceInput),
   })
   .transform(({ dateOfBirth, ...rest }): Intake => ({
     ...rest,

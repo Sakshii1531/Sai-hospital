@@ -2,6 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 
 import { http } from '@/lib/api-client';
 import { downloadFile } from '@/lib/download';
+import { apiFile, viewFile } from '@/lib/file-viewer';
 import type {
   Appointment,
   AppointmentQuote,
@@ -69,6 +70,13 @@ export const appointmentsApi = {
   updateVisit: ({ id, ...body }: { id: string } & Schemas['UpdateVisitRequest']) =>
     http.patch<Visit>(`/visits/${id}`, body),
   downloadPrescription: (id: string) => downloadFile(`/visits/${id}/prescription.pdf`, 'prescription.pdf'),
+  /** Opens the prescription PDF in a new tab, to read. */
+  viewPrescription: (id: string) =>
+    viewFile({
+      title: 'Prescription',
+      fileName: 'prescription.pdf',
+      load: apiFile(`/visits/${id}/prescription.pdf`),
+    }),
   setStatus: ({ id, ...body }: { id: string } & Schemas['UpdateAppointmentStatusRequest']) =>
     http.patch<Appointment>(`/appointments/${id}/status`, body),
 };

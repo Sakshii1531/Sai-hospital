@@ -789,6 +789,17 @@ async function announceBooked(v: HomeVisit) {
   );
 }
 
+/** Ends a home visit's wait for its payment no later than `until`, its appointment's too. */
+async function shortenVisitHold(id: string, until: Date) {
+  const v = await HomeVisitModel.findOneAndUpdate(
+    { _id: id, status: 'pending_payment' },
+    { $min: { holdExpiresAt: until } },
+  )
+    .lean<HomeVisit>()
+    .exec();
+  if (v) await appointmentService.shortenHold(v.appointmentId.toString(), until);
+}
+
 registerPayable('home_visit', {
   async describe(id) {
     const v = Types.ObjectId.isValid(id) ? await load({ _id: id }) : null;
@@ -796,10 +807,11 @@ registerPayable('home_visit', {
     const now = new Date();
     const closed = v.status === 'cancelled' || v.status === 'expired';
     const holdOver = v.status === 'pending_payment' && (!v.holdExpiresAt || v.holdExpiresAt <= now);
+    const released = holdOver || (v.status === 'cancelled' && v.cancellation?.reason === HOLD_EXPIRED_REASON);
     const reason =
       v.paymentStatus !== 'unpaid'
         ? `This home visit is ${v.paymentStatus === 'paid' ? 'already paid' : 'not payable'}`
-        : holdOver || (v.status === 'cancelled' && v.cancellation?.reason === HOLD_EXPIRED_REASON)
+        : released
           ? 'The time you picked was released because the payment was not completed in time. Please book again.'
           : closed
             ? 'This home visit was cancelled'
@@ -817,21 +829,14 @@ registerPayable('home_visit', {
       onlineOnly: true,
       ...(closed && { cancelled: true }),
       ...(v.status === 'pending_payment' && !holdOver && v.holdExpiresAt && { holdUntil: v.holdExpiresAt }),
+      ...(released && v.paymentStatus === 'unpaid' && { released: true }),
       ...(reason && { notPayableReason: reason }),
     };
   },
   markPaid: (id) => confirmPaid(id),
   /** Refused: the doctor's time is let go sooner, leaving a moment to try again. */
-  async markFailed(id) {
-    const until = retryHoldUntil();
-    const v = await HomeVisitModel.findOneAndUpdate(
-      { _id: id, status: 'pending_payment' },
-      { $min: { holdExpiresAt: until } },
-    )
-      .lean<HomeVisit>()
-      .exec();
-    if (v) await appointmentService.shortenHold(v.appointmentId.toString(), until);
-  },
+  markFailed: (id) => shortenVisitHold(id, retryHoldUntil()),
+  shortenHold: (id, until) => shortenVisitHold(id, until),
   async markRefunded(id) {
     const v = await HomeVisitModel.findOneAndUpdate(
       { _id: id, paymentStatus: 'paid' },
@@ -964,13 +969,15 @@ export const homeVisitService = {
   /** The doctor's home-visit times on a date, travel and notice applied. */
   async availability(
     { doctorId, date, visitId }: HomeAvailabilityQuery,
-    actor: AuthUser,
+    /** Absent: a visitor choosing a time before signing in. */
+    actor?: AuthUser,
   ): Promise<HomeAvailabilityDto> {
     const rules = await homeVisitSettingsService.rules();
     if (date > addHospitalDays(hospitalToday(), rules.maxDaysAhead))
       throw AppError.badRequest(`Home visits can be booked up to ${rules.maxDaysAhead} days ahead`);
     let exceptId: string | undefined;
     if (visitId) {
+      if (!actor) throw AppError.unauthorized();
       const v = await getVisit(visitId);
       await viewerOf(v, actor);
       exceptId = v.appointmentId.toString();
@@ -988,14 +995,14 @@ export const homeVisitService = {
 
   /** What the visit would cost: the consultation (follow-up or membership prices apply) and the home-visit fee. */
   async quote(
-    { doctorId, date, pincode, latitude, longitude, familyMemberId }: HomeQuoteQuery,
+    { doctorId, date, pincode, latitude, longitude, familyMemberId, membership }: HomeQuoteQuery,
     actor: AuthUser,
   ): Promise<HomeQuoteDto> {
     const rules = await homeVisitSettingsService.rules();
     const doctor = await doctorService.getBookable(doctorId);
     const location = latitude !== undefined && longitude !== undefined ? { latitude, longitude } : undefined;
     const covers = await coversOf(rules, { pincode, ...(location && { location }) });
-    const consult = await appointmentService.quote({ doctorId, date, familyMemberId }, actor);
+    const consult = await appointmentService.quote({ doctorId, date, familyMemberId, membership }, actor);
     const { fee, source } = feeFor(doctor, covers, rules);
     return {
       consultationBase: consult.baseFee,
@@ -1466,6 +1473,15 @@ export const homeVisitService = {
   },
 
   /** A home sample collection of the same person's, kept alongside this visit (each goes its own way). */
+  /** The home visits holding these appointments, by appointment id (combined bookings). */
+  async byAppointments(appointmentIds: string[]) {
+    if (!appointmentIds.length) return new Map<string, HomeVisit>();
+    const found = await HomeVisitModel.find({ appointmentId: { $in: appointmentIds } })
+      .lean<HomeVisit[]>()
+      .exec();
+    return new Map(found.map((v) => [v.appointmentId.toString(), v]));
+  },
+
   async assertLinkable(bookingId: string, patientId: string, familyMemberId?: string) {
     const c = await homeCollectionService.linkSummary(bookingId);
     if (!c || c.patientId !== patientId) throw AppError.notFound('Home collection booking not found');

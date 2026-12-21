@@ -4,7 +4,7 @@ import { Link, Navigate, useParams } from 'react-router';
 
 import { QueryState } from '@/components/feedback';
 import { Alert, Button, buttonStyles, DateAndTimes, PageHeader, StickyActionBar } from '@/components/ui';
-import { DayCalendar, SlotGrid, useBookingPrice } from '@/features/appointments';
+import { APP_BOOKING_NOTICE_MINUTES, DayCalendar, SlotGrid, useBookingPrice } from '@/features/appointments';
 import { useLabOrder } from '@/features/lab-orders';
 import { getErrorMessage } from '@/lib/api-error';
 import { cn } from '@/lib/cn';
@@ -162,7 +162,13 @@ function AddDoctor({ order: o }: { order: LabOrder }) {
             />
             <div className="space-y-3">
               {price?.hint && <p className="text-sm text-amber-800">{price.hint}</p>}
-              <SlotGrid doctorId={doctor.id} date={date} value={time} onChange={setTime} />
+              <SlotGrid
+                doctorId={doctor.id}
+                date={date}
+                value={time}
+                onChange={setTime}
+                noticeMinutes={APP_BOOKING_NOTICE_MINUTES}
+              />
             </div>
           </DateAndTimes>
         </section>

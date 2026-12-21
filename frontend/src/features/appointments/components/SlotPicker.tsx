@@ -7,7 +7,7 @@ import { formatTimeOfDay } from '@/lib/format';
 import { hospitalToday } from '@/lib/hospital-date';
 
 import { useAvailability } from '../api';
-import { lastBookingDay } from '../booking-window';
+import { lastBookingDay, weekday } from '../booking-window';
 
 const tile = (selected: boolean) =>
   cn(
@@ -22,11 +22,14 @@ export function DayCalendar({
   value,
   onChange,
   until,
+  workDays,
 }: {
   value: string;
   onChange: (date: string) => void;
   /** The last day that can be picked (a missed booking's last valid day). */
   until?: string;
+  /** Days of the week the doctor works (0 Sunday): the others can't be picked. */
+  workDays?: number[];
 }) {
   // The day chosen on arrival (a follow-up may be weeks away) decides how far ahead it goes.
   const [last] = useState(() => lastBookingDay(value));
@@ -37,6 +40,7 @@ export function DayCalendar({
       onChange={onChange}
       min={hospitalToday()}
       max={until && until < last ? until : last}
+      {...(workDays && { isOpen: (date: string) => workDays.includes(weekday(date)) })}
     />
   );
 }

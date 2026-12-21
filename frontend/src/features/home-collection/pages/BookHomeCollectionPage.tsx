@@ -173,12 +173,7 @@ export function BookHomeCollectionPage() {
     const options: Array<{ value: 'online' | 'cash_on_collection'; label: string; hint: string }> = [];
     if (c?.allowOnlinePayment && paymentConfig.data?.onlineEnabled)
       options.push({ value: 'online', label: 'Pay online now', hint: 'UPI, cards, net banking or wallets' });
-    if (c?.allowCashOnCollection)
-      options.push({
-        value: 'cash_on_collection',
-        label: 'Pay on collection',
-        hint: 'Cash, UPI or card to the technician',
-      });
+    // Paid online in full when booking: no cash to the technician.
     return options;
   }, [config.data, paymentConfig.data]);
   const mode = paymentMode || paymentOptions[0]?.value || '';
@@ -297,7 +292,8 @@ export function BookHomeCollectionPage() {
             <SearchInput
               value={search}
               onChange={setSearch}
-              placeholder="Search tests (CBC, thyroid, lipid…)"
+              placeholder="Search tests or packages, e.g. CBC, thyroid, lipid"
+              className="sm:w-full sm:max-w-lg"
             />
             <div className="max-h-[26rem] divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-200">
               {tests.isPending ? (

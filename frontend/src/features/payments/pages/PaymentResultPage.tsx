@@ -31,7 +31,6 @@ export function PaymentResultPage() {
 
 function Result({ payment: p }: { payment: Payment }) {
   const payable = usePayable({ purpose: p.purpose, referenceId: p.referenceId });
-  // Video consultations live under Video consultations.
   // Video consultations live under Video consultations; a home visit opens itself (with its code).
   const page = payable.data?.video
     ? { ...PAYABLE_PAGES[p.purpose], listPath: '/my-consultations', listLabel: 'Video consultations' }

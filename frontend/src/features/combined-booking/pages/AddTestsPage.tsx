@@ -67,8 +67,9 @@ function AddTests({ appointment: a }: { appointment: Appointment }) {
       list.some((t) => t.id === test.id) ? list.filter((t) => t.id !== test.id) : [...list, test],
     );
 
+  // Booked with tests at the lab, so it has a lab order.
   const billFor = ({ id, labOrder: o }: CombinedBooking) =>
-    bill.go([visit, { purpose: 'lab_order', referenceId: o.id, due: isDue(o, o.total) }], bookingPath(id));
+    bill.go([visit, { purpose: 'lab_order', referenceId: o!.id, due: isDue(o!, o!.total) }], bookingPath(id));
   const orderAndBill = () => {
     // Already booked, only the bill didn't work: try that again.
     if (combine.data) return billFor(combine.data);

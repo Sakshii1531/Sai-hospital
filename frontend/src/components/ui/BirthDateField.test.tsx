@@ -46,3 +46,16 @@ it('opens on the year known from an age, and offers no future day', async () => 
   expect(document.querySelector(`[data-date="${addDays(today, 1)}"]:enabled`)).toBeNull();
   expect(screen.getByRole('button', { name: 'Next month' })).toBeDisabled();
 });
+
+it('moves a chosen date with the month and year dropdowns, keeping the calendar open', async () => {
+  render(<Form initial="1996-01-31" />);
+  await open();
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Month' }), 'Jul');
+  expect(screen.getByRole('status')).toHaveTextContent('1996-07-31');
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Year' }), '2002');
+  expect(screen.getByRole('status')).toHaveTextContent('2002-07-31');
+  // A shorter month takes its last day.
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Month' }), 'Feb');
+  expect(screen.getByRole('status')).toHaveTextContent('2002-02-28');
+  expect(screen.getByRole('combobox', { name: 'Year' })).toBeInTheDocument();
+});

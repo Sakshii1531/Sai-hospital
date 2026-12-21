@@ -1,5 +1,6 @@
 export {
   newEventId,
+  useCancelHomeCollection,
   useCreateHomeCollection,
   useHomeCollectionConfig,
   useHomeCollections,

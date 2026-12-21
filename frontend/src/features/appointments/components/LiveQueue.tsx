@@ -1,5 +1,7 @@
 import { AlarmClock, BellRing, Clock, Hourglass, Stethoscope, Users } from 'lucide-react';
 
+import { useState } from 'react';
+
 import { cn } from '@/lib/cn';
 import { clockTime as clock } from '@/lib/format';
 import type { Appointment, QueueStatus } from '@/types/api';
@@ -33,8 +35,19 @@ function PulseDot({ className }: { className?: string }) {
  */
 const GO_IN_MINUTES = 2;
 
+/** "I'm in", tapped on this visit: remembered for the tab, so the card doesn't ask again. */
+const insideKey = (id: string) => `with-doctor:${id}`;
+const saidInside = (id: string) => {
+  try {
+    return sessionStorage.getItem(insideKey(id)) === '1';
+  } catch {
+    return false;
+  }
+};
+
 /**
  * Called in by the doctor: first "It's your turn, please go in", then "You're with the doctor".
+ * Already inside before that? "I'm in" says so at once.
  * A usual length and end, never a countdown: the patient shouldn't feel rushed. Once the usual
  * end has passed only the length is left.
  */
@@ -50,10 +63,20 @@ function YourTurn({
   className?: string;
 }) {
   const { startedAt, slotMinutes } = q;
+  const [inside, setInside] = useState(() => saidInside(a.id));
   const running =
     startedAt && slotMinutes && Date.parse(startedAt) + slotMinutes * 60_000 > Date.parse(q.updatedAt);
   // Both times are the server's, so a wrong clock on the phone changes nothing.
-  const goIn = !startedAt || Date.parse(q.updatedAt) - Date.parse(startedAt) < GO_IN_MINUTES * 60_000;
+  const goIn =
+    !inside && (!startedAt || Date.parse(q.updatedAt) - Date.parse(startedAt) < GO_IN_MINUTES * 60_000);
+  const imIn = () => {
+    setInside(true);
+    try {
+      sessionStorage.setItem(insideKey(a.id), '1');
+    } catch {
+      // Storage switched off: the card still changes until the page is left.
+    }
+  };
   return (
     <div
       role="status"
@@ -80,7 +103,9 @@ function YourTurn({
         {goIn ? (
           <>
             <p className="font-semibold">It&apos;s your turn!</p>
-            <p className="truncate text-sm text-emerald-50">Please go in to see {a.doctor.name}.</p>
+            <p className="truncate text-sm text-emerald-50">
+              {a.doctor.name} has called you in. Please go in.
+            </p>
           </>
         ) : (
           <>
@@ -101,6 +126,15 @@ function YourTurn({
           </p>
         )}
       </div>
+      {goIn && (
+        <button
+          type="button"
+          onClick={imIn}
+          className="ml-auto shrink-0 rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-emerald-700 shadow-sm hover:bg-emerald-50"
+        >
+          I&apos;m in
+        </button>
+      )}
     </div>
   );
 }

@@ -52,6 +52,7 @@ it('asks for an app booking to be paid online by the time it is held, with no "p
     await screen.findByRole('heading', { name: `Pay by ${clockTime(holdUntil)} to confirm your booking` }),
   ).toBeInTheDocument();
   expect(screen.getByText(/If it isn.t paid by then, the booking is released/)).toBeInTheDocument();
+  expect(screen.getByText(/^\d+:\d\d left$/)).toBeInTheDocument();
   expect(await screen.findByRole('button', { name: 'Pay ₹700 now' })).toBeInTheDocument();
   expect(screen.queryByText(/Pay at the hospital/i)).not.toBeInTheDocument();
   expect(screen.queryByText(/reception/i)).not.toBeInTheDocument();
@@ -66,6 +67,49 @@ it('says a booking made before can also be paid at the reception, without offeri
   ).toBeInTheDocument();
   expect(screen.queryByRole('link', { name: /Pay at the hospital/i })).not.toBeInTheDocument();
   expect(screen.queryByText(/to confirm your booking/)).not.toBeInTheDocument();
+});
+
+const combined = (visit: boolean, lab: boolean) =>
+  ({
+    purpose: 'combined',
+    referenceId: 'b1',
+    description: 'Consultation · Dr. Asha Rao + Lab order LAB-1 · 1 test',
+    amount: 850,
+    payable: false,
+    released: true,
+    reason:
+      'The time you picked was released because the payment was not completed in time. Please book again.',
+    parts: [
+      { purpose: 'appointment', referenceId: 'a1', description: 'Consultation', amount: 500, payable: visit },
+      { purpose: 'lab_order', referenceId: 'l1', description: 'Lab order', amount: 350, payable: lab },
+    ],
+  }) as Schemas['Payable'];
+
+it('says plainly when a booking was let go for not being paid in time, and offers to book again', async () => {
+  payable = combined(false, false);
+  renderPay();
+  expect(await screen.findByRole('heading', { name: 'Time to pay ran out' })).toBeInTheDocument();
+  expect(
+    screen.getByText("This booking wasn't paid in time, so it was released. No money was taken."),
+  ).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Book again' })).toHaveAttribute('href', '/book-appointment');
+  expect(screen.queryByRole('button', { name: /Pay ₹/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: /Pay ₹/ })).not.toBeInTheDocument();
+});
+
+it('names the part of a bill that was let go before offering to pay for the rest alone', async () => {
+  payable = combined(false, true);
+  renderPay();
+  expect(
+    await screen.findByText(
+      "The appointment was released because it wasn't paid in time. No money was taken for it.",
+    ),
+  ).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Pay ₹350 for the lab order only' })).toHaveAttribute(
+    'href',
+    '/pay/lab_order/l1',
+  );
+  expect(screen.getByRole('link', { name: 'Book again' })).toBeInTheDocument();
 });
 
 it('cannot confirm an app booking while online payment is off', async () => {

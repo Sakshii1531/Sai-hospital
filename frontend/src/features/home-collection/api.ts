@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { http } from '@/lib/api-client';
+import { linkedFile, viewFile } from '@/lib/file-viewer';
 import type { QueryOf, Schemas } from '@/types/api';
 
 export type HomeCollection = Schemas['HomeCollectionBooking'];
@@ -38,7 +39,8 @@ export const hcKeys = {
   list: (params: QueryOf<'/home-collection/bookings'>) => ['home-collection', 'list', params] as const,
   summary: ['home-collection', 'summary'] as const,
   settings: ['home-collection', 'settings'] as const,
-  technicians: (params: QueryOf<'/home-collection/technicians'>) => ['home-collection', 'technicians', params] as const,
+  technicians: (params: QueryOf<'/home-collection/technicians'>) =>
+    ['home-collection', 'technicians', params] as const,
   options: (id: string) => ['home-collection', 'options', id] as const,
   activity: (id: string) => ['home-collection', 'activity', id] as const,
   refunds: (params: QueryOf<'/home-collection/refunds'>) => ['home-collection', 'refunds', params] as const,
@@ -65,7 +67,8 @@ export const hcApi = {
 
   slots: (params: QueryOf<'/home-collection/slots'>) => http.get<SlotDay>(`${BASE}/slots`, { params }),
   quote: (body: Schemas['HomeCollectionQuoteRequest']) => http.post<Quote>(`${BASE}/quote`, body),
-  create: (body: Schemas['CreateHomeCollectionRequest']) => http.post<HomeCollection>(`${BASE}/bookings`, body),
+  create: (body: Schemas['CreateHomeCollectionRequest']) =>
+    http.post<HomeCollection>(`${BASE}/bookings`, body),
   mine: (params: QueryOf<'/home-collection/bookings/mine'>) =>
     http.getPage<HomeCollection>(`${BASE}/bookings/mine`, { params }),
   get: (id: string) => http.get<HomeCollection>(`${BASE}/bookings/${id}`),
@@ -81,7 +84,8 @@ export const hcApi = {
     http.get<Schemas['HomeCollectionReportLink']>(`${BASE}/bookings/${id}/reports/${reportId}/link`),
 
   // Admin
-  list: (params: QueryOf<'/home-collection/bookings'>) => http.getPage<HomeCollection>(`${BASE}/bookings`, { params }),
+  list: (params: QueryOf<'/home-collection/bookings'>) =>
+    http.getPage<HomeCollection>(`${BASE}/bookings`, { params }),
   summary: () => http.get<Schemas['HomeCollectionSummary']>(`${BASE}/summary`),
   activity: (id: string) => http.get<HomeCollectionActivity[]>(`${BASE}/bookings/${id}/activity`),
   technicianOptions: (id: string) => http.get<TechnicianOption[]>(`${BASE}/bookings/${id}/technicians`),
@@ -97,7 +101,8 @@ export const hcApi = {
     http.patch<Schemas['HomeCollectionSettingsSaved']>(`${BASE}/settings`, body),
   technicians: (params: QueryOf<'/home-collection/technicians'>) =>
     http.getPage<Technician>(`${BASE}/technicians`, { params }),
-  createTechnician: (body: Schemas['CreateTechnicianRequest']) => http.post<Technician>(`${BASE}/technicians`, body),
+  createTechnician: (body: Schemas['CreateTechnicianRequest']) =>
+    http.post<Technician>(`${BASE}/technicians`, body),
   updateTechnician: ({ id, ...body }: { id: string } & Schemas['UpdateTechnicianRequest']) =>
     http.patch<Schemas['TechnicianUpdated']>(`${BASE}/technicians/${id}`, body),
   refunds: (params: QueryOf<'/home-collection/refunds'>) =>
@@ -111,7 +116,8 @@ export const hcApi = {
     http.post<HomeCollection>(`${BASE}/bookings/${id}/visit/${action}`, body),
 
   // Laboratory
-  samples: (params: QueryOf<'/home-collection/samples'>) => http.getPage<LabSample>(`${BASE}/samples`, { params }),
+  samples: (params: QueryOf<'/home-collection/samples'>) =>
+    http.getPage<LabSample>(`${BASE}/samples`, { params }),
   sampleStatus: ({ id, ...body }: { id: string } & Schemas['SampleStatusRequest']) =>
     http.post<LabSample>(`${BASE}/samples/${id}/status`, body),
   rejectSample: ({ id, ...body }: { id: string } & Schemas['RejectSampleRequest']) =>
@@ -132,7 +138,11 @@ export type VisitAction =
   | { id: string; action: 'status'; body: Schemas['VisitStatusRequest'] }
   | { id: string; action: 'delay'; body: Schemas['VisitDelayRequest'] }
   | { id: string; action: 'collect'; body: CollectInput }
-  | { id: string; action: 'fail'; body: { reason: FailureReason; note?: string; clientEventId: string; occurredAt?: string } }
+  | {
+      id: string;
+      action: 'fail';
+      body: { reason: FailureReason; note?: string; clientEventId: string; occurredAt?: string };
+    }
   | { id: string; action: 'handover'; body: { clientEventId: string; occurredAt?: string } };
 
 // ─── Queries ──────────────────────────────────────────────────────────────────
@@ -168,7 +178,11 @@ export const useQuote = (body: Schemas['HomeCollectionQuoteRequest'], enabled: b
   });
 
 export const useMyHomeCollections = (params: QueryOf<'/home-collection/bookings/mine'>) =>
-  useQuery({ queryKey: hcKeys.mine(params), queryFn: () => hcApi.mine(params), placeholderData: keepPreviousData });
+  useQuery({
+    queryKey: hcKeys.mine(params),
+    queryFn: () => hcApi.mine(params),
+    placeholderData: keepPreviousData,
+  });
 
 export const useHomeCollection = (id: string | undefined, options: { refetchInterval?: number } = {}) =>
   useQuery({
@@ -198,7 +212,8 @@ export const useBookingActivity = (id: string) =>
 export const useTechnicianOptions = (id: string, enabled: boolean) =>
   useQuery({ queryKey: hcKeys.options(id), queryFn: () => hcApi.technicianOptions(id), enabled });
 
-export const useHomeCollectionSettings = () => useQuery({ queryKey: hcKeys.settings, queryFn: hcApi.settings });
+export const useHomeCollectionSettings = () =>
+  useQuery({ queryKey: hcKeys.settings, queryFn: hcApi.settings });
 
 export const useTechnicians = (params: QueryOf<'/home-collection/technicians'>) =>
   useQuery({
@@ -208,7 +223,11 @@ export const useTechnicians = (params: QueryOf<'/home-collection/technicians'>) 
   });
 
 export const useRefunds = (params: QueryOf<'/home-collection/refunds'>) =>
-  useQuery({ queryKey: hcKeys.refunds(params), queryFn: () => hcApi.refunds(params), placeholderData: keepPreviousData });
+  useQuery({
+    queryKey: hcKeys.refunds(params),
+    queryFn: () => hcApi.refunds(params),
+    placeholderData: keepPreviousData,
+  });
 
 export const useLabSamples = (params: QueryOf<'/home-collection/samples'>) =>
   useQuery({
@@ -259,23 +278,10 @@ export const useReleaseReport = () => useHcMutation(hcApi.releaseReport);
 export const useVisitAction = () => useHcMutation(hcApi.visit);
 export const useRejectReport = () => useHcMutation(hcApi.rejectReport);
 
-/** Opens a report (tab opened first, inside the click, so popup blockers allow it). */
+/** Shows a report in the file viewer (fetched through a short-lived signed link). */
 export function useOpenHcReport() {
   return useMutation({
-    mutationFn: async (ids: { id: string; reportId: string }) => {
-      const tab = window.open('', '_blank');
-      try {
-        const { url } = await hcApi.reportLink(ids);
-        if (tab) {
-          tab.opener = null;
-          tab.location.href = url;
-        } else {
-          window.location.href = url;
-        }
-      } catch (error) {
-        tab?.close();
-        throw error;
-      }
-    },
+    mutationFn: async (ids: { id: string; reportId: string }) =>
+      viewFile({ title: 'Lab report', load: linkedFile(async () => (await hcApi.reportLink(ids)).url) }),
   });
 }

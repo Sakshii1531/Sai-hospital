@@ -25,6 +25,8 @@ export function Calendar({
   min,
   max,
   openAt,
+  isOpen,
+  onJump,
   autoFocus = false,
   className,
 }: {
@@ -37,6 +39,13 @@ export function Calendar({
   max?: string;
   /** The date whose month shows first while nothing is picked (default: today). */
   openAt?: string;
+  /** Days that can't be picked within the range (e.g. a doctor's days off). */
+  isOpen?: (date: string) => boolean;
+  /**
+   * With a day picked, the month and year dropdowns move it too (same day, or the month's last),
+   * not only the page: a date of birth is changed by its year alone.
+   */
+  onJump?: (date: string) => void;
   /** Move focus to the day, for a calendar that has just been opened. */
   autoFocus?: boolean;
   className?: string;
@@ -61,6 +70,16 @@ export function Calendar({
   }, [cursor]);
 
   const show = (date: string) => setCursor(clampDate(date, min, max));
+  /** A month or year chosen from the dropdowns: `months` on from the one shown. */
+  const jump = (months: number) => {
+    const shown = clampDate(addMonths(cursor, months), min, max);
+    show(shown);
+    if (!onJump || !picked) return;
+    const from = Number(picked.slice(0, 4)) * 12 + Number(picked.slice(5, 7));
+    const to = Number(shown.slice(0, 4)) * 12 + Number(shown.slice(5, 7));
+    const moved = clampDate(addMonths(picked, to - from), min, max);
+    if (moved !== picked && (!isOpen || isOpen(moved))) onJump(moved);
+  };
   const onKeyDown = (e: KeyboardEvent) => {
     const moves: Record<string, () => string> = {
       ArrowLeft: () => addDays(cursor, -1),
@@ -108,7 +127,7 @@ export function Calendar({
               aria-label="Month"
               className={jumpClass}
               value={month.slice(5)}
-              onChange={(e) => show(addMonths(cursor, Number(e.target.value) - Number(month.slice(5))))}
+              onChange={(e) => jump(Number(e.target.value) - Number(month.slice(5)))}
             >
               {Array.from({ length: 12 }, (_, i) => {
                 const m = String(i + 1).padStart(2, '0');
@@ -124,9 +143,7 @@ export function Calendar({
               aria-label="Year"
               className={jumpClass}
               value={month.slice(0, 4)}
-              onChange={(e) =>
-                show(addMonths(cursor, (Number(e.target.value) - Number(month.slice(0, 4))) * 12))
-              }
+              onChange={(e) => jump((Number(e.target.value) - Number(month.slice(0, 4))) * 12)}
             >
               {Array.from({ length: lastYear - firstYear + 1 }, (_, i) => (
                 <option key={i} value={lastYear - i}>
@@ -179,7 +196,7 @@ export function Calendar({
                       })}
                       aria-current={date === today ? 'date' : undefined}
                       tabIndex={date === cursor ? 0 : -1}
-                      disabled={!inRange(date, min, max)}
+                      disabled={!inRange(date, min, max) || (isOpen !== undefined && !isOpen(date))}
                       onClick={() => {
                         setCursor(date);
                         onChange(date);

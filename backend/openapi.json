@@ -5105,12 +5105,28 @@
           "bookingNo": {
             "type": "string"
           },
+          "doctorAt": {
+            "type": "string",
+            "enum": [
+              "hospital",
+              "video",
+              "home"
+            ]
+          },
+          "testsAt": {
+            "type": "string",
+            "enum": [
+              "lab",
+              "home"
+            ]
+          },
           "status": {
             "type": "string",
             "enum": [
               "upcoming",
               "in_progress",
               "partly_done",
+              "partly_cancelled",
               "completed",
               "cancelled"
             ]
@@ -5471,6 +5487,64 @@
               "createdAt"
             ]
           },
+          "consultationId": {
+            "type": "string"
+          },
+          "homeVisit": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "visitNo": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "pending_payment",
+                  "booked",
+                  "confirmed",
+                  "on_the_way",
+                  "reached",
+                  "completed",
+                  "missed",
+                  "cancelled",
+                  "expired"
+                ]
+              },
+              "date": {
+                "type": "string"
+              },
+              "time": {
+                "type": "string"
+              },
+              "total": {
+                "type": "integer"
+              },
+              "paymentStatus": {
+                "type": "string",
+                "enum": [
+                  "unpaid",
+                  "paid",
+                  "waived",
+                  "refunded"
+                ]
+              },
+              "holdExpiresAt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "visitNo",
+              "status",
+              "date",
+              "time",
+              "total",
+              "paymentStatus"
+            ]
+          },
           "labOrder": {
             "type": "object",
             "properties": {
@@ -5800,6 +5874,99 @@
               "createdAt"
             ]
           },
+          "homeCollection": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "bookingNo": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "pending_payment",
+                  "confirmed",
+                  "approved",
+                  "assigned",
+                  "on_the_way",
+                  "reached",
+                  "collected",
+                  "partially_collected",
+                  "collection_failed",
+                  "at_lab",
+                  "processing",
+                  "recollection_required",
+                  "partial_report",
+                  "completed",
+                  "reschedule_required",
+                  "moved_to_lab",
+                  "cancelled",
+                  "rejected",
+                  "expired"
+                ]
+              },
+              "date": {
+                "type": "string"
+              },
+              "slotStart": {
+                "type": "string"
+              },
+              "slotEnd": {
+                "type": "string"
+              },
+              "tests": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ]
+                }
+              },
+              "address": {
+                "type": "string"
+              },
+              "total": {
+                "type": "integer"
+              },
+              "paymentStatus": {
+                "type": "string",
+                "enum": [
+                  "unpaid",
+                  "paid",
+                  "refund_pending",
+                  "partially_refunded",
+                  "refunded"
+                ]
+              },
+              "holdExpiresAt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "bookingNo",
+              "status",
+              "date",
+              "slotStart",
+              "slotEnd",
+              "tests",
+              "address",
+              "total",
+              "paymentStatus"
+            ]
+          },
           "cancel": {
             "type": "object",
             "properties": {
@@ -5863,7 +6030,6 @@
             },
             "required": [
               "appointment",
-              "labOrder",
               "tests"
             ]
           },
@@ -6002,10 +6168,11 @@
         "required": [
           "id",
           "bookingNo",
+          "doctorAt",
+          "testsAt",
           "status",
           "branch",
           "appointment",
-          "labOrder",
           "cancel",
           "money",
           "createdAt"
@@ -6014,6 +6181,71 @@
       "CreateCombinedBookingRequest": {
         "type": "object",
         "properties": {
+          "intake": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 100,
+                "pattern": "^\\p{L}[\\p{L}\\p{M} .'-]*$/u"
+              },
+              "fatherName": {
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 100,
+                "pattern": "^\\p{L}[\\p{L}\\p{M} .'-]*$/u"
+              },
+              "age": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 130
+              },
+              "dateOfBirth": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              "phone": {
+                "type": "string",
+                "pattern": "^\\+?[\\d\\s-]{7,20}$"
+              },
+              "address": {
+                "type": "string",
+                "minLength": 5,
+                "maxLength": 300
+              },
+              "illness": {
+                "type": "string",
+                "minLength": 3,
+                "maxLength": 500
+              }
+            },
+            "required": [
+              "name",
+              "fatherName",
+              "age",
+              "phone",
+              "address",
+              "illness"
+            ]
+          },
+          "membership": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "none"
+                ]
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "leadSessionId": {
+            "type": "string",
+            "pattern": "^[\\w-]{16,64}$"
+          },
           "appointmentId": {
             "type": "string",
             "pattern": "^[a-f\\d]{24}$/i"
@@ -6048,6 +6280,10 @@
             "type": "string",
             "pattern": "^[a-f\\d]{24}$/i"
           },
+          "homeCollectionId": {
+            "type": "string",
+            "pattern": "^[a-f\\d]{24}$/i"
+          },
           "lab": {
             "type": "object",
             "properties": {
@@ -6063,6 +6299,13 @@
               "date": {
                 "type": "string",
                 "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              "collectionWindow": {
+                "type": "string",
+                "enum": [
+                  "fasting_morning",
+                  "anytime"
+                ]
               },
               "notes": {
                 "type": "string",
@@ -6563,6 +6806,7 @@
               "doctor",
               "video",
               "hospital",
+              "home_visit",
               "lab_test",
               "home_sample"
             ]
@@ -6724,6 +6968,7 @@
               "doctor",
               "video",
               "hospital",
+              "home_visit",
               "lab_test",
               "home_sample"
             ]
@@ -7246,6 +7491,25 @@
           "due",
           "refundDue",
           "canCheckIn"
+        ]
+      },
+      "DeskBranch": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "today": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "today"
         ]
       },
       "DeskToday": {
@@ -10828,6 +11092,71 @@
           "homeCollectionBookingId": {
             "type": "string",
             "pattern": "^[a-f\\d]{24}$/i"
+          },
+          "intake": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 100,
+                "pattern": "^\\p{L}[\\p{L}\\p{M} .'-]*$/u"
+              },
+              "fatherName": {
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 100,
+                "pattern": "^\\p{L}[\\p{L}\\p{M} .'-]*$/u"
+              },
+              "age": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 130
+              },
+              "dateOfBirth": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              "phone": {
+                "type": "string",
+                "pattern": "^\\+?[\\d\\s-]{7,20}$"
+              },
+              "address": {
+                "type": "string",
+                "minLength": 5,
+                "maxLength": 300
+              },
+              "illness": {
+                "type": "string",
+                "minLength": 3,
+                "maxLength": 500
+              }
+            },
+            "required": [
+              "name",
+              "fatherName",
+              "age",
+              "phone",
+              "address",
+              "illness"
+            ]
+          },
+          "membership": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "none"
+                ]
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "leadSessionId": {
+            "type": "string",
+            "pattern": "^[\\w-]{16,64}$"
           }
         },
         "required": [
@@ -12604,7 +12933,9 @@
                   "type": "string",
                   "enum": [
                     "appointment",
-                    "lab_order"
+                    "lab_order",
+                    "home_collection",
+                    "home_visit"
                   ]
                 },
                 "referenceId": {
@@ -13041,7 +13372,9 @@
                   "type": "string",
                   "enum": [
                     "appointment",
-                    "lab_order"
+                    "lab_order",
+                    "home_collection",
+                    "home_visit"
                   ]
                 },
                 "referenceId": {
@@ -13076,6 +13409,9 @@
             "type": "string"
           },
           "video": {
+            "type": "boolean"
+          },
+          "released": {
             "type": "boolean"
           }
         },
@@ -13117,7 +13453,9 @@
                   "type": "string",
                   "enum": [
                     "appointment",
-                    "lab_order"
+                    "lab_order",
+                    "home_collection",
+                    "home_visit"
                   ]
                 },
                 "referenceId": {
@@ -13160,7 +13498,9 @@
                   "type": "string",
                   "enum": [
                     "appointment",
-                    "lab_order"
+                    "lab_order",
+                    "home_collection",
+                    "home_visit"
                   ]
                 },
                 "referenceId": {
@@ -26968,6 +27308,7 @@
                 "doctor",
                 "video",
                 "hospital",
+                "home_visit",
                 "lab_test",
                 "home_sample"
               ]
@@ -27102,6 +27443,79 @@
           },
           "409": {
             "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/front-desk/branches": {
+      "get": {
+        "tags": [
+          "Front desk"
+        ],
+        "summary": "The branches whose desk this account may work (every active one for administrators), with today's bookings (front_desk.use, own branch)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/DeskBranch"
+                      }
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
             "content": {
               "application/json": {
                 "schema": {
@@ -31115,6 +31529,24 @@
             },
             "required": false,
             "name": "familyMemberId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "none"
+                  ]
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "required": false,
+            "name": "membership",
             "in": "query"
           }
         ],

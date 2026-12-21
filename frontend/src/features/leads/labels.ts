@@ -26,10 +26,12 @@ export const LEAD_STEP: Record<LeadStep, string> = {
   payment: 'Payment',
 };
 
+/** The services, as the booking form offers them. A hospital visit is with a chosen doctor or any free one. */
 export const SERVICE_LABEL: Record<LeadService, string> = {
-  doctor: 'Doctor Appointment',
+  doctor: 'Hospital Visit',
+  hospital: 'Hospital Visit (any available doctor)',
+  home_visit: 'Doctor Home Visit',
   video: 'Video Consultation',
-  hospital: 'Hospital Visit',
   lab_test: 'Lab Test',
   home_sample: 'Home Sample Collection',
 };

@@ -26,6 +26,7 @@ export function PrescriptionModal({
                 prescription={visit.prescription}
                 bookTests={bookTests}
                 onDownload={() => appointmentsApi.downloadPrescription(visit.appointment.id)}
+                onView={() => appointmentsApi.viewPrescription(visit.appointment.id)}
               />
             ) : (
               <p className="text-sm text-slate-600">No prescription was written in the app for this visit.</p>

@@ -7,6 +7,7 @@ import { useAuth } from '@/features/auth';
 import { useDoctor } from '@/features/doctors';
 import { RELATION_OPTIONS, useFamily } from '@/features/family';
 import { PriceBreakdown, useCollectionQuote, useHomeCollectionConfig } from '@/features/home-collection';
+import { useHomeQuote } from '@/features/home-visits';
 import { SERVICE_LABEL } from '@/features/leads';
 import { discountFor, findBenefit } from '@/features/memberships';
 import { usePaymentConfig } from '@/features/payments';
@@ -14,7 +15,7 @@ import { getErrorMessage } from '@/lib/api-error';
 import { cn } from '@/lib/cn';
 import { formatCurrency, formatDate, formatTimeOfDay } from '@/lib/format';
 
-import type { BookingDraft } from '../draft';
+import { addOnAtHome, addOnCollectedAtHome, addOnDate, chosenAddOn, type BookingDraft } from '../draft';
 import { patientSchema } from '../intake';
 import { useMembershipChoice } from '../membership-choice';
 import { whoIsIt } from '../person';
@@ -22,7 +23,6 @@ import { useSubmitBooking, type Booked } from '../use-submit-booking';
 import { MembershipCheck } from './MembershipCheck';
 import { StepActions } from './StepActions';
 
-type PaymentMode = 'online' | 'cash_on_collection';
 
 /** Step 4, signed in: membership, the price, and on to the payment. */
 export function ReviewStep({
@@ -48,11 +48,12 @@ export function ReviewStep({
   const family = useFamily();
   const [tried, setTried] = useState(false);
   const [acknowledged, setAcknowledged] = useState(false);
-  const [paymentMode, setPaymentMode] = useState<PaymentMode>();
 
   const { service, patient: p } = draft;
   const isDoctor = service === 'doctor' || service === 'hospital' || service === 'video';
   const isHome = service === 'home_sample';
+  // A doctor's home visit: priced with its home-visit fee, at the address given.
+  const isVisit = service === 'home_visit';
   const person = whoIsIt(draft, user?.name ?? '', family.data ?? []);
   const forFamily = person.kind === 'member' || person.kind === 'new';
   const memberId = person.kind === 'member' ? { familyMemberId: person.member.id } : {};
@@ -60,51 +61,103 @@ export function ReviewStep({
   const plan = membership.check.data?.plan;
   const choice = { membership: membership.choice ?? 'none' };
 
-  const doctor = useDoctor(isDoctor ? draft.doctorId : undefined).data;
+  const doctor = useDoctor(isDoctor || isVisit ? draft.doctorId : undefined).data;
   // Someone not in the family yet has no earlier visit to follow up on: the doctor's fee.
   const quote = useAppointmentQuote(
     doctor && (person.kind === 'self' || person.kind === 'member')
       ? { doctorId: doctor.id, date: draft.date, ...memberId, ...choice }
       : undefined,
   );
+  // Someone not in the family yet: no membership of theirs, nor an earlier visit.
+  const visitQuote = useHomeQuote(
+    doctor && isVisit
+      ? {
+          doctorId: doctor.id,
+          date: draft.date,
+          pincode: draft.collectAt.pincode,
+          ...memberId,
+          ...(person.kind === 'new' ? { membership: 'none' } : choice),
+        }
+      : undefined,
+  );
+  // A home collection, booked as the service or added to a doctor: one of the two at most.
+  const extraCollected = addOnCollectedAtHome(draft);
+  const collects = isHome || extraCollected;
+  const collected = isHome ? draft.tests : draft.addOn.tests;
   const collection = useCollectionQuote(
-    { testIds: draft.tests.map((t) => t.id), pincode: draft.collectAt.pincode, ...memberId, ...choice },
-    isHome,
+    { testIds: collected.map((t) => t.id), pincode: draft.collectAt.pincode, ...memberId, ...choice },
+    collects,
   );
   const config = useHomeCollectionConfig().data;
   const payments = usePaymentConfig().data;
 
-  const modes: PaymentMode[] = [
-    ...(config?.allowOnlinePayment && payments?.onlineEnabled ? (['online'] as const) : []),
-    ...(config?.allowCashOnCollection ? (['cash_on_collection'] as const) : []),
-  ];
-  const mode = paymentMode ?? modes[0];
+  // Everything is paid online, in one payment: a home collection too (no cash at the door).
+  const online = Boolean(payments?.onlineEnabled && (!collects || config?.allowOnlinePayment));
 
+  const labBenefit = findBenefit(membership.membership?.benefits, 'diagnostics_discount');
   const subtotal = draft.tests.reduce((sum, t) => sum + t.price, 0);
-  const labDiscount = discountFor(
-    subtotal,
-    findBenefit(membership.membership?.benefits, 'diagnostics_discount'),
+  const labDiscount = discountFor(subtotal, labBenefit);
+
+  // The service added to it: priced on its own, with its own membership benefit.
+  const extra = chosenAddOn(draft);
+  const extraDate = addOnDate(draft);
+  const extraDoctor = useDoctor(extra === 'doctor' ? draft.addOn.doctorId : undefined).data;
+  const extraHome = addOnAtHome(draft);
+  const extraQuote = useAppointmentQuote(
+    extraDoctor && !extraHome && (person.kind === 'self' || person.kind === 'member')
+      ? { doctorId: extraDoctor.id, date: extraDate, ...memberId, ...choice }
+      : undefined,
   );
+  // A home visit: the consultation and the home-visit fee, with the patient's membership applied.
+  const homeQuote = useHomeQuote(
+    extraDoctor && extraHome
+      ? { doctorId: extraDoctor.id, date: extraDate, pincode: draft.collectAt.pincode, ...memberId, ...choice }
+      : undefined,
+  );
+  const extraTests = extra === 'lab' ? draft.addOn.tests : [];
+  const extraSubtotal = extraTests.reduce((sum, t) => sum + t.price, 0);
+  const extraLabDiscount = discountFor(extraSubtotal, labBenefit);
+  const extraTotal =
+    extra === 'lab'
+      ? extraCollected
+        ? collection.data?.pricing.total
+        : extraSubtotal - extraLabDiscount
+      : extraHome
+        ? homeQuote.data?.total
+        : extra === 'doctor'
+          ? (extraQuote.data?.fee ?? (extraQuote.isLoading ? undefined : extraDoctor?.consultationFee))
+          : 0;
   // The server's price, except for lab tests, which have no quote: the same rule, and it has the last word.
   const total = isDoctor
     ? (quote.data?.fee ?? (quote.isLoading ? undefined : doctor?.consultationFee))
-    : isHome
+    : isVisit
+      ? visitQuote.data?.total
+      : isHome
       ? collection.data?.pricing.total
       : subtotal - labDiscount;
 
   const submit = useSubmitBooking();
-  const ready = family.isSuccess && total !== undefined && (!isHome || (acknowledged && Boolean(mode)));
+  // Each service's own price, under its name, when two are paid together. Any free doctor is still a
+  // hospital visit (the doctor is named on the line once a time is picked).
+  const primaryTitle =
+    extra && service ? (service === 'hospital' ? 'Hospital Visit' : SERVICE_LABEL[service]) : undefined;
+  const grandTotal = total !== undefined && extraTotal !== undefined ? total + extraTotal : undefined;
+  const ready =
+    family.isSuccess &&
+    grandTotal !== undefined &&
+    (!(collects || isVisit || extraHome) || online) &&
+    (!collects || acknowledged);
   const book = () => {
     setTried(true);
     const intake = patientSchema.safeParse(p).data;
     if (!intake) return onFixDetails();
     if (!ready || person.kind === 'unknown' || !membership.choice) return;
     submit.mutate(
-      { draft, intake, person, branchId, membership: membership.choice, paymentMode: mode ?? 'online' },
+      { draft, intake, person, branchId, membership: membership.choice },
       { onSuccess: onBooked },
     );
   };
-  const paysNow = total !== 0 && !(isHome && mode === 'cash_on_collection');
+  const paysNow = (grandTotal ?? 0) > 0;
   // Nothing to ask when the name says it, unless the patient answered already (they may change it).
   const askWho = family.isSuccess && (person.kind === 'unknown' || draft.relation !== '');
 
@@ -116,7 +169,7 @@ export function ReviewStep({
             {p.name.trim()}, {p.age} y · {p.phone.trim()}
           </Fact>
           <Fact label="Service">{service && SERVICE_LABEL[service]}</Fact>
-          {isDoctor ? (
+          {isDoctor || isVisit ? (
             <Fact label="Doctor">{doctor && `${doctor.name} · ${doctor.department.name}`}</Fact>
           ) : (
             <Fact label="Tests">{draft.tests.map((t) => t.name).join(', ')}</Fact>
@@ -126,16 +179,38 @@ export function ReviewStep({
             {service !== 'lab_test' && `, ${formatTimeOfDay(draft.time)}`}
             {isHome && ' onwards'}
           </Fact>
-          {isHome && (
-            <Fact label="Where">
+          {(collects || isVisit) && (
+            <Fact label={isHome || isVisit ? 'Where' : 'Collected at'}>
               {(['houseNo', 'street', 'locality', 'city', 'pincode'] as const)
                 .map((key) => draft.collectAt[key].trim())
                 .join(', ')}
             </Fact>
           )}
-          {!isHome && service !== 'video' && branchName && <Fact label="Where">{branchName}</Fact>}
+          {!isHome && !isVisit && service !== 'video' && branchName && <Fact label="Where">{branchName}</Fact>}
+          {extra === 'lab' && (
+            <Fact label={extraCollected ? 'Added: home sample collection' : 'Added: lab tests'}>
+              {draft.addOn.tests.map((t) => t.name).join(', ')} ·{' '}
+              {formatDate(extraDate, { weekday: 'short', day: 'numeric', month: 'short' })}
+              {extraCollected && `, ${formatTimeOfDay(draft.addOn.time)} onwards`}
+            </Fact>
+          )}
+          {extra === 'doctor' && (
+            <Fact label={extraHome ? 'Added: doctor home visit' : 'Added: doctor consultation'}>
+              {extraDoctor && `${extraDoctor.name} · ${extraDoctor.department.name} · `}
+              {formatDate(extraDate, { weekday: 'short', day: 'numeric', month: 'short' })},{' '}
+              {formatTimeOfDay(draft.addOn.time)}
+            </Fact>
+          )}
+          {extra && (isHome || isVisit || service === 'video') && !extraCollected && branchName && (
+            <Fact label={extra === 'lab' ? 'Lab tests at' : 'Doctor at'}>{branchName}</Fact>
+          )}
           <Fact label="Illness / symptoms">{p.illness.trim()}</Fact>
         </dl>
+        {extra && (
+          <p className="text-sm text-slate-600">
+            Saved as two linked bookings, paid together. Each can be moved or cancelled on its own.
+          </p>
+        )}
       </BookingStep>
 
       {askWho && (
@@ -171,7 +246,7 @@ export function ReviewStep({
         }
       />
 
-      {isHome && collection.data && (
+      {collects && collection.data && (
         <BookingStep icon={ListChecks} title="Before the technician arrives">
           {collection.data.fastingHours > 0 && (
             <Alert tone="info" title={`Fast for ${collection.data.fastingHours} hours`}>
@@ -211,14 +286,33 @@ export function ReviewStep({
             <Spinner className="size-5 text-brand-600" />
           ) : (
             <Bill
+              title={primaryTitle}
               lines={[{ label: `Consultation · ${doctor.name}`, amount: doctor.consultationFee }]}
               discount={doctor.consultationFee - total}
               note={quote.data && priceNote(quote.data, plan)}
               total={total}
             />
           ))}
+        {isVisit &&
+          (visitQuote.isError ? (
+            <Alert tone="error">{getErrorMessage(visitQuote.error)}</Alert>
+          ) : !visitQuote.data || !doctor ? (
+            <Spinner className="size-5 text-brand-600" />
+          ) : (
+            <Bill
+              title={primaryTitle}
+              lines={[
+                { label: `Consultation · ${doctor.name}`, amount: visitQuote.data.consultationBase },
+                { label: 'Home-visit fee', amount: visitQuote.data.homeVisitFee },
+              ]}
+              discount={visitQuote.data.discount}
+              note={visitQuote.data.discountReason}
+              total={visitQuote.data.total}
+            />
+          ))}
         {service === 'lab_test' && (
           <Bill
+            title={primaryTitle}
             lines={draft.tests.map((t) => ({ label: t.name, amount: t.price }))}
             discount={labDiscount}
             note={`${plan ?? 'Membership'} discount`}
@@ -233,31 +327,71 @@ export function ReviewStep({
           ) : (
             <Spinner className="size-5 text-brand-600" />
           ))}
-        {isHome && modes.length === 0 && config && payments && (
-          <Alert tone="error">No payment method is available right now. Please try later.</Alert>
+        {extraCollected &&
+          (collection.isError ? (
+            <Alert tone="error">{getErrorMessage(collection.error)}</Alert>
+          ) : collection.data ? (
+            <div className="space-y-2">
+              <PartTitle>Home Sample Collection</PartTitle>
+              <PriceBreakdown items={collection.data.items} pricing={collection.data.pricing} />
+            </div>
+          ) : (
+            <Spinner className="size-5 text-brand-600" />
+          ))}
+        {extra === 'lab' && !extraCollected && (
+          <Bill
+            title={branchName ? `Lab Test · ${branchName}` : 'Lab Test'}
+            lines={extraTests.map((t) => ({ label: t.name, amount: t.price }))}
+            discount={extraLabDiscount}
+            note={`${plan ?? 'Membership'} discount`}
+            total={extraSubtotal - extraLabDiscount}
+          />
         )}
-        {isHome && modes.length > 1 && (
-          <fieldset className="space-y-2">
-            <legend className="mb-2 text-sm font-medium text-slate-700">How would you like to pay?</legend>
-            {modes.map((m) => (
-              <label
-                key={m}
-                className={cn(
-                  'flex cursor-pointer items-center gap-3 rounded-lg border p-3 text-sm font-medium',
-                  mode === m ? 'border-brand-600 bg-brand-50' : 'border-slate-200',
-                )}
-              >
-                <input
-                  type="radio"
-                  name="payment"
-                  className="accent-brand-600"
-                  checked={mode === m}
-                  onChange={() => setPaymentMode(m)}
-                />
-                {m === 'online' ? 'Pay online now' : 'Pay the technician on collection'}
-              </label>
-            ))}
-          </fieldset>
+        {extraHome &&
+          (homeQuote.isError ? (
+            <Alert tone="error">{getErrorMessage(homeQuote.error)}</Alert>
+          ) : !homeQuote.data || !extraDoctor ? (
+            <Spinner className="size-5 text-brand-600" />
+          ) : (
+            <Bill
+              title="Doctor Home Visit"
+              lines={[
+                { label: `Consultation · ${extraDoctor.name}`, amount: homeQuote.data.consultationBase },
+                { label: 'Home-visit fee', amount: homeQuote.data.homeVisitFee },
+              ]}
+              discount={homeQuote.data.discount}
+              note={homeQuote.data.discountReason}
+              total={homeQuote.data.total}
+            />
+          ))}
+        {extra === 'doctor' &&
+          !extraHome &&
+          (extraTotal === undefined || !extraDoctor ? (
+            <Spinner className="size-5 text-brand-600" />
+          ) : (
+            <Bill
+              title="Hospital Visit"
+              lines={[{ label: `Consultation · ${extraDoctor.name}`, amount: extraDoctor.consultationFee }]}
+              discount={extraDoctor.consultationFee - extraTotal}
+              note={extraQuote.data && priceNote(extraQuote.data, plan)}
+              total={extraTotal}
+            />
+          ))}
+        {extra && grandTotal !== undefined && (
+          <p className="flex items-baseline justify-between gap-3 rounded-lg border border-brand-200 bg-brand-50 px-3.5 py-3 text-brand-900">
+            <span className="text-sm font-semibold">Total to pay</span>
+            <span className="text-lg font-semibold tabular-nums">{formatCurrency(grandTotal)}</span>
+          </p>
+        )}
+        {(collects || isVisit || extraHome) && payments && (!collects || config) && !online && (
+          <Alert tone="error">Online payment isn&apos;t available right now, so this can&apos;t be booked. Please try later.</Alert>
+        )}
+        {(grandTotal ?? 0) > 0 && (
+          <p className="text-sm text-slate-600">
+            {extra
+              ? 'Paid online in one payment. Each booking can still be moved or cancelled on its own.'
+              : 'Paid online in one payment to confirm the booking.'}
+          </p>
         )}
       </BookingStep>
 
@@ -289,9 +423,9 @@ export function ReviewStep({
           )
         }
         summary={
-          total !== undefined && (
+          grandTotal !== undefined && (
             <span className="text-base font-semibold text-slate-900">
-              {total === 0 ? 'Free' : formatCurrency(total)}
+              {grandTotal === 0 ? 'Free' : formatCurrency(grandTotal)}
             </span>
           )
         }
@@ -309,20 +443,31 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
+/** The name of one service's price, when two are paid together. */
+function PartTitle({ children }: { children: ReactNode }) {
+  return <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">{children}</p>;
+}
+
 function Bill({
+  title,
   lines,
   discount,
   note,
   total,
 }: {
+  /** One of two services paid together: its name above its price. */
+  title?: string;
   lines: Array<{ label: string; amount: number }>;
   discount: number;
   note?: string;
   total: number;
 }) {
   const row = 'flex justify-between gap-3 px-3.5 py-2';
-  return (
-    <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200 text-sm" aria-label="Price">
+  // Alone, the total always shows. As part of two, its own subtotal only when it adds something
+  // (several lines, or a discount): the total to pay follows below.
+  const sumRow = !title || lines.length > 1 || discount > 0;
+  const list = (
+    <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200 text-sm" aria-label={title ?? 'Price'}>
       {lines.map((l) => (
         <li key={l.label} className={cn(row, 'text-slate-700')}>
           <span>{l.label}</span>
@@ -335,10 +480,19 @@ function Bill({
           <span className="tabular-nums">−{formatCurrency(discount)}</span>
         </li>
       )}
-      <li className={cn(row, 'bg-slate-50 py-2.5 font-semibold text-slate-900')}>
-        <span>Total</span>
-        <span className="tabular-nums">{formatCurrency(total)}</span>
-      </li>
+      {sumRow && (
+        <li className={cn(row, 'bg-slate-50 py-2.5 font-semibold text-slate-900')}>
+          <span>{title ? 'Subtotal' : 'Total to pay'}</span>
+          <span className="tabular-nums">{formatCurrency(total)}</span>
+        </li>
+      )}
     </ul>
+  );
+  if (!title) return list;
+  return (
+    <div className="space-y-2">
+      <PartTitle>{title}</PartTitle>
+      {list}
+    </div>
   );
 }

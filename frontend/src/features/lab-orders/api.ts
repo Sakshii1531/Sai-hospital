@@ -2,7 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 
 import { apiClient, http } from '@/lib/api-client';
 import { downloadFile } from '@/lib/download';
-import { openInNewTab } from '@/lib/open-tab';
+import { linkedFile, viewFile } from '@/lib/file-viewer';
 import type { DoctorLab, LabOrder, LabQueue, QueryOf, SampleCard, Schemas } from '@/types/api';
 
 const BASE = '/diagnostics/orders';
@@ -142,10 +142,13 @@ export function useDownloadReport() {
   });
 }
 
-/** Opens a report in a new tab. */
+/** Shows a report in the file viewer. */
 export function useOpenReport() {
   return useMutation({
-    mutationFn: (ids: { id: string; reportId: string }) =>
-      openInNewTab(async () => (await labOrdersApi.reportLink(ids)).url),
+    mutationFn: async (ids: { id: string; reportId: string }) =>
+      viewFile({
+        title: 'Lab report',
+        load: linkedFile(async () => (await labOrdersApi.reportLink(ids)).url),
+      }),
   });
 }

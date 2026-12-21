@@ -7,7 +7,17 @@ import { ForWhomPicker, useFamily } from '@/features/family';
 import { useFieldErrors } from '@/hooks/use-field-errors';
 
 import type { BookingDraft } from '../draft';
-import { isFullDate, patientSchema, sameName, withAge, withBirthDate, type PatientFields } from '../intake';
+import {
+  isFullDate,
+  mobileInput,
+  nameInput,
+  patientSchema,
+  sameName,
+  sentenceInput,
+  withAge,
+  withBirthDate,
+  type PatientFields,
+} from '../intake';
 import { StepActions } from './StepActions';
 
 /** Step 1: who the booking is for, how to reach them, and what is wrong. */
@@ -53,15 +63,16 @@ export function PatientStep({
             placeholder="e.g. Asha Rao"
             maxLength={100}
             value={p.name}
-            onChange={(e) => onChange({ patient: { ...p, name: e.target.value }, relation: '' })}
+            onChange={(e) => onChange({ patient: { ...p, name: nameInput(e.target.value) }, relation: '' })}
             error={errors.name}
           />
           <TextField
             label="Father's name"
+            autoComplete="off"
             autoCapitalize="words"
             maxLength={100}
             value={p.fatherName}
-            onChange={(e) => set({ fatherName: e.target.value })}
+            onChange={(e) => set({ fatherName: nameInput(e.target.value) })}
             error={errors.fatherName}
           />
           <TextField
@@ -90,12 +101,13 @@ export function PatientStep({
           <TextField
             label="Contact no."
             type="tel"
-            inputMode="tel"
-            autoComplete="tel"
+            inputMode="numeric"
+            autoComplete="tel-national"
             placeholder="10-digit mobile number"
-            maxLength={20}
+            maxLength={14}
             value={p.phone}
-            onChange={(e) => set({ phone: e.target.value })}
+            onChange={(e) => set({ phone: mobileInput(e.target.value) })}
+            hint="We send the OTP to confirm the booking to this number"
             error={errors.phone}
           />
         </div>
@@ -105,7 +117,7 @@ export function PatientStep({
           autoComplete="street-address"
           maxLength={300}
           value={p.address}
-          onChange={(e) => set({ address: e.target.value })}
+          onChange={(e) => set({ address: sentenceInput(e.target.value) })}
           error={errors.address}
         />
         <p className="text-xs text-slate-500">
@@ -120,7 +132,7 @@ export function PatientStep({
           maxLength={500}
           placeholder="Fever and sore throat for 3 days…"
           value={p.illness}
-          onChange={(e) => set({ illness: e.target.value })}
+          onChange={(e) => set({ illness: sentenceInput(e.target.value) })}
           error={errors.illness}
           hint='For a routine visit or test, write "Check-up".'
         />

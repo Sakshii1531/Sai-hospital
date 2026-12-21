@@ -5,9 +5,19 @@ import { loadPayable, payableHandler, registerPayable, type InvoiceDetails, type
 import { PaymentBillModel, type BillablePurpose, type PaymentBill } from './payment.model.js';
 import type { BillDto, CreateBillInput } from './payment.validators.js';
 
-const NOUN: Record<BillablePurpose, string> = { appointment: 'The appointment', lab_order: 'The lab order' };
+const NOUN: Record<BillablePurpose, string> = {
+  appointment: 'The appointment',
+  lab_order: 'The lab order',
+  home_collection: 'The home sample collection',
+  home_visit: 'The doctor home visit',
+};
 const addUp = (lines: { amount: number }[]) => lines.reduce((sum, l) => sum + l.amount, 0);
-const LINE_LABEL: Record<BillablePurpose, string> = { appointment: 'Doctor consultation', lab_order: 'Lab tests' };
+const LINE_LABEL: Record<BillablePurpose, string> = {
+  appointment: 'Doctor consultation',
+  lab_order: 'Lab tests',
+  home_collection: 'Home sample collection',
+  home_visit: 'Doctor home visit',
+};
 
 const loadBill = (id: string) => PaymentBillModel.findById(id).lean<PaymentBill>().exec();
 
@@ -34,7 +44,9 @@ function notPayableReason(parts: Part[]) {
     : blocked.info.notPayableReason
       ? `${blocked.info.notPayableReason.replace(/\.$/, '')}.`
       : `${NOUN[blocked.purpose]} has nothing to pay.`;
-  return `${why} Pay for the rest on its own.`;
+  // The rest can still be paid on its own only when something of it is still payable.
+  const rest = parts.some((p) => p !== blocked && p.info && !p.info.notPayableReason && p.info.amount > 0);
+  return rest ? `${why} Pay for the rest on its own.` : why;
 }
 
 registerPayable('combined', {
@@ -56,6 +68,7 @@ registerPayable('combined', {
       settled: known.some((p) => p.info.settled),
       ...(known.some((p) => p.info.onlineOnly) && { onlineOnly: true }),
       ...(holdUntil && { holdUntil }),
+      ...(known.some((p) => p.info.released) && { released: true }),
       ...(reason && { notPayableReason: reason }),
     };
   },
@@ -100,12 +113,16 @@ registerPayable('combined', {
 
 export const billService = {
   /**
-   * Groups a patient's unpaid doctor visit and lab order into one bill to pay together.
+   * Groups a patient's unpaid doctor visit and lab tests (at the lab or at home) into one bill to pay together.
    * Every item must be the patient's own, unpaid and with something to pay.
    */
   async create({ items }: CreateBillInput, patientId: string): Promise<BillDto> {
     const infos = await Promise.all(items.map((i) => loadPayable(i.purpose, i.referenceId, patientId)));
-    if (new Set(infos.map((i) => i.branchId)).size > 1)
+    // What the patient comes to the hospital for is at one branch. A video consultation, a home
+    // collection or a home visit is not, so it can be paid with a visit or tests at any branch.
+    const atHome = (n: number) => items[n]!.purpose === 'home_collection' || items[n]!.purpose === 'home_visit';
+    const atBranch = infos.filter((info, n) => !atHome(n) && !info.video);
+    if (new Set(atBranch.map((i) => i.branchId)).size > 1)
       throw AppError.badRequest('The appointment and the lab tests are at different branches, so they are paid separately');
     if (new Set(infos.map((i) => i.memberId ?? '')).size > 1)
       throw AppError.badRequest('The appointment and the lab tests are for different people, so they are paid separately');
@@ -113,6 +130,13 @@ export const billService = {
       patientId,
       parts: items.map((i) => ({ purpose: i.purpose, referenceId: i.referenceId as unknown as Types.ObjectId })),
     });
+    // One bill, one deadline: each item waits for the payment only as long as the first of them,
+    // so they are let go together and never one without the other.
+    const holds = infos.flatMap((i) => (i.holdUntil ? [i.holdUntil.getTime()] : []));
+    if (holds.length) {
+      const until = new Date(Math.min(...holds));
+      for (const i of items) await payableHandler(i.purpose).shortenHold?.(i.referenceId, until);
+    }
     return {
       id: bill._id.toString(),
       items: items.map((i, n) => ({ ...i, description: infos[n]!.description, amount: infos[n]!.amount })),

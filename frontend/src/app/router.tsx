@@ -8,6 +8,7 @@ import { AuthLayout } from '@/layouts/AuthLayout';
 import { useIsAppMode } from '@/hooks/use-installed-app';
 import { AccountFrame, AccountLayout, ActionFrame } from '@/layouts/AccountLayout';
 import { AppAuthLayout } from '@/layouts/AppAuthLayout';
+import { CheckoutLayout } from '@/layouts/CheckoutLayout';
 import { adminNav, type NavItem } from '@/layouts/navigation';
 import { ContainedPage, SiteLayout } from '@/layouts/SiteLayout';
 import { enterPath } from '@/lib/api-client';
@@ -213,6 +214,19 @@ export const router = createBrowserRouter([
             }),
           },
           {
+            // Checkout: a focused page without the website menu (see CheckoutLayout).
+            element: <CheckoutLayout />,
+            children: [
+              {
+                // Pay for an item: right after booking a visit, or from "Pay" on an unpaid one.
+                path: '/pay/:purpose/:referenceId',
+                lazy: async () => ({
+                  Component: (await import('@/features/payments/pages/PayPage')).PayPage,
+                }),
+              },
+            ],
+          },
+          {
             element: <AccountLayout />,
             children: [
               {
@@ -358,13 +372,6 @@ export const router = createBrowserRouter([
                     }),
                   },
                   {
-                    // Pay for an item: right after booking a visit, or from "Pay" on an unpaid one.
-                    path: '/pay/:purpose/:referenceId',
-                    lazy: async () => ({
-                      Component: (await import('@/features/payments/pages/PayPage')).PayPage,
-                    }),
-                  },
-                  {
                     // Checkout for one membership plan ("Join" on a plan): summary, then payment.
                     path: '/membership/join/:planId',
                     lazy: async () => ({
@@ -507,6 +514,12 @@ export const router = createBrowserRouter([
                   },
                   {
                     path: '/admin/front-desk',
+                    lazy: async () => ({
+                      Component: (await import('@/features/front-desk')).FrontDeskHome,
+                    }),
+                  },
+                  {
+                    path: '/admin/front-desk/:branchId',
                     lazy: async () => ({
                       Component: (await import('@/features/front-desk')).FrontDeskPage,
                     }),

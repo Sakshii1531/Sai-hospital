@@ -67,18 +67,23 @@ async function send(
  * Home collection staff: a booking is confirmed (paid, or pay at collection) and waits for their
  * approval, or the patient cancelled one.
  */
-export async function notifyStaffOf(b: BookingLike, what: 'to_approve' | 'cancelled') {
+export async function notifyStaffOf(b: BookingLike, what: 'to_approve' | 'cancelled' | 'slot_lost') {
   const when = `${formatHospitalDate(new Date(`${b.date}T06:30:00Z`))}, ${formatSlot(b.slotStart, b.slotEnd)}`;
   const tests = b.items.map((i) => i.name).join(', ');
   await notifyStaff({
     permissions: ['home_collection.manage'],
     ...(b.branchId && { branchId: b.branchId }),
     event: `staff.home_collection_${what}`,
-    title: what === 'to_approve' ? 'New home collection to approve' : 'Home collection cancelled by patient',
-    body:
-      what === 'to_approve'
-        ? `${b.bookingNo}: ${b.patientDetails.name}, ${when} at ${b.address.locality}. Tests: ${tests}. Approve it and assign a technician.`
-        : `${b.bookingNo}: ${b.patientDetails.name} cancelled the collection of ${when}.`,
+    title: {
+      to_approve: 'New home collection to approve',
+      cancelled: 'Home collection cancelled by patient',
+      slot_lost: 'Late payment: home collection slot is full',
+    }[what],
+    body: {
+      to_approve: `${b.bookingNo}: ${b.patientDetails.name}, ${when} at ${b.address.locality}. Tests: ${tests}. Approve it and assign a technician.`,
+      cancelled: `${b.bookingNo}: ${b.patientDetails.name} cancelled the collection of ${when}.`,
+      slot_lost: `${b.bookingNo}: ${b.patientDetails.name} paid after the hold ran out and ${when} is now full. It is paid and needs a new time (or a full refund if they cancel). Call the patient.`,
+    }[what],
     link: '/admin/home-collections',
     refId: b._id.toString(),
   });

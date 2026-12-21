@@ -12,6 +12,7 @@ import { hospitalDayRange, hospitalToday } from '../../core/time/hospital-time.j
 import { escapeRegex } from '../../infra/crud-repository.js';
 import { env } from '../../config/env.js';
 import { isRazorpayConfigured, razorpay } from '../../infra/razorpay.js';
+import { notifyStaff } from '../inbox/index.js';
 import { userService } from '../users/index.js';
 import {
   announceOutcome,
@@ -31,7 +32,7 @@ import {
 } from './payment.model.js';
 import { hasReceipt, invoiceContext, receiptFileName, renderReceiptPdf } from './payment.receipt.js';
 import { paymentRepository } from './payment.repository.js';
-import { refunds, sendBack } from './refunds.js';
+import { refunds, sendBack, shareOf } from './refunds.js';
 import type {
   CheckoutDto,
   CheckoutInput,
@@ -256,6 +257,7 @@ export const paymentService = {
       ...(info.onlineOnly && { onlineOnly: true }),
       ...(info.holdUntil && !reason && { holdUntil: info.holdUntil.toISOString() }),
       ...(info.video && { video: true }),
+      ...(info.released && { released: true }),
     };
   },
 
@@ -450,11 +452,29 @@ export const paymentService = {
   },
 
   /** A visit or test cancelled, or paid another way, while its payment was on the way: that money goes back. */
-  async refundCancelledMeanwhile(payment: Pick<Payment, 'purpose' | 'referenceId' | 'parts'>) {
-    for (const item of itemsOf(payment))
-      await refunds.excess(item.purpose, item.referenceId, {
+  async refundCancelledMeanwhile(
+    payment: Pick<Payment, 'purpose' | 'referenceId' | 'parts'> &
+      Partial<Pick<Payment, '_id' | 'receiptNo' | 'description' | 'branchId'>>,
+  ) {
+    for (const item of itemsOf(payment)) {
+      const refunded = await refunds.excess(item.purpose, item.referenceId, {
         label: 'Paid more than was due',
       });
+      // Paid after its time was released and taken (or it was cancelled meanwhile): never booked
+      // twice, the money goes back, and the hospital is told so it can call the patient.
+      if (refunded > 0)
+        await notifyStaff({
+          permissions: ['payments.view'],
+          ...(payment.branchId && { branchId: payment.branchId }),
+          event: 'staff.late_payment_refunded',
+          title: 'Late payment refunded',
+          body: `A payment${payment.receiptNo ? ` (${payment.receiptNo})` : ''} for ${
+            payment.description ?? 'a booking'
+          } arrived after the booking was released or cancelled: ₹${refunded} is being refunded. Call the patient to book again.`,
+          link: '/admin/payments',
+          ...(payment._id && { refId: payment._id.toString() }),
+        }).catch((err: unknown) => logger.error({ err }, 'Could not alert staff of a late payment'));
+    }
   },
 
   /** Front desk: cash / card machine / UPI QR at the counter. */
@@ -531,10 +551,17 @@ export const paymentService = {
     return payment ? getDto(payment._id) : null;
   },
 
-  /** The settled payment of an item, if any (e.g. to refund it). */
+  /**
+   * The settled payment of an item, if any (e.g. to refund it): its own, or a combined bill it was
+   * paid in. Then `amount` is the item's share of that bill, the most that can go back for it.
+   */
   async findPaid(purpose: PaymentPurpose, referenceId: string) {
-    const payment = await paymentRepository.findOne({ purpose, referenceId, status: 'paid' });
-    return payment ? toPaymentDto(payment) : null;
+    const payment =
+      (await paymentRepository.findOne({ purpose, referenceId, status: 'paid' })) ??
+      (await paymentRepository.findOne({ status: 'paid', parts: { $elemMatch: { purpose, referenceId } } }));
+    if (!payment) return null;
+    const dto = toPaymentDto(payment);
+    return payment.parts?.length ? { ...dto, amount: shareOf(payment, purpose, referenceId) } : dto;
   },
 
   /**

@@ -7,6 +7,7 @@ import { addHospitalDays, hospitalToday } from '../../src/core/time/hospital-tim
 import { appointmentService } from '../../src/modules/appointments/index.js';
 import { AppointmentModel } from '../../src/modules/appointments/appointment.model.js';
 import { hashPassword } from '../../src/modules/auth/password.js';
+import { InboxModel } from '../../src/modules/inbox/inbox.model.js';
 import { LabOrderModel } from '../../src/modules/lab-orders/lab-order.model.js';
 import { UserModel } from '../../src/modules/users/user.model.js';
 import { newMobile, signIn } from '../helpers/auth.js';
@@ -223,6 +224,9 @@ describe('app bookings are paid online first', () => {
     expect((await visit(second.id)).status).toBe('cancelled');
     const refunded = await payment(late);
     expect(refunded.refundedAmount ?? refunded.refunds?.[0]?.amount).toBe(700);
+    // Never booked twice; the hospital is told, to call the patient.
+    const alert = await InboxModel.findOne({ event: 'staff.late_payment_refunded' }).lean().exec();
+    expect(alert?.body).toMatch(/₹700 is being refunded/);
   });
 
   it('holds lab tests booked in the app until they are paid, and lets them go when not', async () => {
@@ -306,5 +310,85 @@ describe('app bookings are paid online first', () => {
       date: tomorrow,
       time: '10:00',
     }).expect(201);
+  });
+
+  it('lists the patient\'s upcoming visits with the latest booked first', async () => {
+    const later = (await bookVisit('11:00').expect(201)).body.data.id as string;
+    await new Promise((r) => setTimeout(r, 5)); // booked a moment after
+    const sooner = (await bookVisit('10:00').expect(201)).body.data.id as string;
+    const upcoming = (await call(patient, 'get', '/appointments/mine?scope=upcoming').expect(200)).body.data;
+    expect(upcoming.map((a: { id: string }) => a.id)).toEqual([sooner, later]);
+    // The hospital's list too.
+    const all = (await call(admin, 'get', '/appointments').expect(200)).body.data;
+    expect(all.map((a: { id: string }) => a.id)).toEqual([sooner, later]);
+  });
+
+  it('does not book in the app a time starting too soon to pay for it; the hospital still can', async () => {
+    // A doctor with a slot every 5 minutes, so one starts 5 to 10 minutes from now.
+    const quick = await make('/doctors', {
+      name: 'Dr. Meera Iyer',
+      branchId,
+      departmentId: (await make('/departments', { name: 'Paediatrics' })) as string,
+      qualification: 'MBBS',
+      experienceYears: 5,
+      consultationFee: 700,
+      slotMinutes: 5,
+      schedule: [0, 1, 2, 3, 4, 5, 6].map((day) => ({ day, start: '00:00', end: '23:59' })),
+    });
+    const FIVE = 5 * 60_000;
+    let startsAt = new Date(Math.ceil(Date.now() / FIVE) * FIVE + FIVE);
+    // 23:55 is no slot (it would end after 23:59): the next is 00:05, still within the notice.
+    const ist = (d: Date) => new Date(d.getTime() + 330 * 60_000).toISOString().slice(11, 16);
+    if (ist(startsAt) === '23:55') startsAt = new Date(startsAt.getTime() + 2 * FIVE);
+    const soon = { doctorId: quick, date: hospitalToday(startsAt), time: ist(startsAt) };
+
+    const refused = await call(patient, 'post', '/appointments', soon).expect(400);
+    expect(refused.body.error.message).toBe(
+      "Bookings in the app need at least 15 minutes' notice. Please pick a later time.",
+    );
+    // The app lists it as taken, given the same notice.
+    const day = (
+      await call(
+        patient,
+        'get',
+        `/appointments/availability?doctorId=${quick}&date=${soon.date}&noticeMinutes=15`,
+      ).expect(200)
+    ).body.data.slots as { time: string; available: boolean }[];
+    expect(day.find((s) => s.time === soon.time)?.available).toBe(false);
+    // The front desk books it for someone standing there.
+    await call(admin, 'post', '/appointments', { ...soon, patientId: patient.id }).expect(201);
+  });
+
+  it('gives a doctor visit and lab tests paid together one deadline, and lets both go together', async () => {
+    const booked = (await bookVisit('10:00').expect(201)).body.data;
+    const tests = (await orderTests().expect(201)).body.data;
+    // The visit's wait is the shorter one (its slot starts soon, say).
+    const soon = new Date(Date.now() + 1500);
+    await AppointmentModel.updateOne({ _id: booked.id }, { holdExpiresAt: soon });
+
+    const billId = (
+      await call(patient, 'post', '/payments/bills', {
+        items: [
+          { purpose: 'appointment', referenceId: booked.id },
+          { purpose: 'lab_order', referenceId: tests.id },
+        ],
+      }).expect(201)
+    ).body.data.id as string;
+    // The tests now wait only as long as the visit.
+    const lab = await LabOrderModel.findById(tests.id).lean().exec();
+    expect(lab?.holdExpiresAt?.getTime()).toBe(soon.getTime());
+    expect(await payable('combined', billId)).toMatchObject({ payable: true, holdUntil: soon.toISOString() });
+
+    await new Promise((r) => setTimeout(r, 1700));
+    // Both let go: the bill says so, and offers neither part on its own.
+    const after = await payable('combined', billId);
+    expect(after).toMatchObject({ payable: false, released: true });
+    expect(after.reason).toBe(
+      'The time you picked was released because the payment was not completed in time. Please book again.',
+    );
+    expect(after.parts.map((p: { payable: boolean }) => p.payable)).toEqual([false, false]);
+    expect(after.holdUntil).toBeUndefined();
+    expect(await appointmentService.sweep()).toMatchObject({ released: 1 });
+    expect(await order(tests.id)).toMatchObject({ status: 'cancelled', cancelReason: RELEASED });
   });
 });

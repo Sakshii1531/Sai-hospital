@@ -12,12 +12,23 @@ import { appointmentService, type Appointment } from '../appointments/index.js';
 import { diagnosticTestService } from '../diagnostics/index.js';
 import { doctorService } from '../doctors/index.js';
 import { familyService, toForMemberDto } from '../family/index.js';
+import { homeCollectionService, type HomeCollectionBooking } from '../home-collection/index.js';
+import { homeVisitService, type HomeVisit } from '../home-visits/index.js';
 import { activeItems, expectedAt, labOrderService, withoutTest, type LabOrder } from '../lab-orders/index.js';
 import { paymentService } from '../payments/index.js';
 import { settingsService } from '../settings/index.js';
+import { teleconsultService } from '../teleconsult/index.js';
 import { userService } from '../users/index.js';
 import { CombinedBookingModel, type CombinedBooking } from './booking.model.js';
-import { bookingStatus, isClosed, labProgress, visitProgress } from './booking.status.js';
+import {
+  bookingStatus,
+  homeCollectionProgress,
+  homeVisitProgress,
+  isClosed,
+  labProgress,
+  visitProgress,
+  type Progress,
+} from './booking.status.js';
 import type {
   BookingDto,
   CancelDto,
@@ -33,12 +44,25 @@ import type {
 /** A booking missing one of its parts after this long was cut short while being made: let its parts go. */
 const UNFINISHED_AFTER_MS = 60_000;
 
-/** A booking with both of its parts as they are now. */
-export interface LoadedBooking {
+/** A booking with both of its parts as they are now, whatever kind they are. */
+interface AnyBooking {
   booking: CombinedBooking;
+  /** At the hospital, by video, or the appointment of a home visit. */
   visit: Appointment;
+  homeVisit?: HomeVisit;
+  consultationId?: string;
+  /** One of the two. */
+  order?: LabOrder;
+  collection?: HomeCollectionBooking;
+}
+
+/** A visit at the hospital with tests at its lab: one arrival at the reception, one lab ticket. */
+export interface LoadedBooking extends AnyBooking {
   order: LabOrder;
 }
+
+const atHospital = (a: Appointment) => (a.mode ?? 'in_person') === 'in_person';
+const isClinic = (g: AnyBooking): g is LoadedBooking => Boolean(g.order) && atHospital(g.visit);
 
 /** No 0/O or 1/I: it is read out at the reception. */
 const ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -46,36 +70,52 @@ const newBookingNo = () => `BK-${[...randomBytes(8)].map((b) => ALPHABET[b % 32]
 
 const memberIdOf = (x: { forPerson?: { memberId: Types.ObjectId } }) => x.forPerson?.memberId.toString();
 const branchOf = (x: { branchId: Types.ObjectId }) => toRef(x.branchId as Parameters<typeof toRef>[0]).id;
+const ids = (values: (Types.ObjectId | undefined)[]) => values.flatMap((v) => (v ? [v.toString()] : []));
 
-/** Adds the visits and orders; a booking left half-made (the server stopped) gives its part back. */
-async function withParts(bookings: CombinedBooking[]): Promise<LoadedBooking[]> {
+/** Adds the parts; a booking left half-made (the server stopped) gives its parts back. */
+async function withParts(bookings: CombinedBooking[]): Promise<AnyBooking[]> {
   if (!bookings.length) return [];
-  const [visits, orders] = await Promise.all([
-    appointmentService.getRecords(bookings.map((b) => b.appointmentId.toString())),
-    labOrderService.getRecords(bookings.map((b) => b.labOrderId.toString())),
+  const appointmentIds = bookings.map((b) => b.appointmentId.toString());
+  const [visits, orders, collections, homeVisits, consultations] = await Promise.all([
+    appointmentService.getRecords(appointmentIds),
+    labOrderService.getRecords(ids(bookings.map((b) => b.labOrderId))),
+    homeCollectionService.parts(ids(bookings.map((b) => b.homeCollectionId))),
+    homeVisitService.byAppointments(appointmentIds),
+    teleconsultService.idsByAppointment(appointmentIds),
   ]);
-  const loaded: LoadedBooking[] = [];
+  const loaded: AnyBooking[] = [];
   for (const booking of bookings) {
     const visit = visits.get(booking.appointmentId.toString());
-    const order = orders.get(booking.labOrderId.toString());
-    if (visit && order) loaded.push({ booking, visit, order });
-    else if (booking.createdAt.getTime() < Date.now() - UNFINISHED_AFTER_MS) await ungroup(booking);
+    const order = booking.labOrderId && orders.get(booking.labOrderId.toString());
+    const collection = booking.homeCollectionId && collections.get(booking.homeCollectionId.toString());
+    if (visit && (order || collection)) {
+      const id = visit._id.toString();
+      const homeVisit = homeVisits.get(id);
+      const consultationId = consultations.get(id);
+      loaded.push({
+        booking,
+        visit,
+        ...(order && { order }),
+        ...(collection && { collection }),
+        ...(homeVisit && { homeVisit }),
+        ...(consultationId && { consultationId }),
+      });
+    } else if (booking.createdAt.getTime() < Date.now() - UNFINISHED_AFTER_MS) await ungroup(booking);
   }
   return loaded;
 }
 
 async function ungroup(booking: CombinedBooking) {
   await appointmentService.leave(booking.appointmentId.toString(), booking._id);
-  await labOrderService.leave(booking.labOrderId.toString(), booking._id);
+  if (booking.labOrderId) await labOrderService.leave(booking.labOrderId.toString(), booking._id);
+  if (booking.homeCollectionId) await homeCollectionService.leave(booking.homeCollectionId.toString(), booking._id);
   await CombinedBookingModel.deleteOne({ _id: booking._id }).exec();
 }
 
-/** The patient's own visit that tests can be added to. */
+/** The patient's own doctor appointment that tests can be added to: still to come. */
 async function existingVisit(id: string, actor: AuthUser) {
   await appointmentService.getById(id, actor); // 404 unless it is theirs
   const a = await appointmentService.getRecord(id);
-  if (a.mode === 'video' || a.mode === 'home_visit')
-    throw AppError.badRequest('Lab tests can only be added to a hospital visit');
   // Just booked in the app, its payment still to come: the tests join it and are paid together.
   const waiting = a.status === 'pending_payment' && (a.holdExpiresAt?.getTime() ?? 0) > Date.now();
   if ((a.status !== 'booked' && !waiting) || a.startsAt <= new Date())
@@ -91,6 +131,15 @@ async function existingOrder(id: string, actor: AuthUser) {
   if ((o.status !== 'ordered' && !waiting) || o.date < hospitalToday())
     throw AppError.badRequest('A doctor visit can only be added to lab tests still to be done');
   return o;
+}
+
+/** The patient's own home collection that a doctor can be added to: not under way yet. */
+async function existingCollection(id: string, actor: AuthUser) {
+  const c = await homeCollectionService.part(id, actor.id);
+  if (!c) throw AppError.notFound('Home collection booking not found');
+  if (homeCollectionProgress(c.status) !== 'pending' || c.status === 'reschedule_required')
+    throw AppError.badRequest('A doctor can only be added to a home collection still to come');
+  return c;
 }
 
 function assertSameBranch(a: string, b: string) {
@@ -110,7 +159,11 @@ async function reserve(
     } catch (err) {
       if (!isDuplicateKeyError(err)) throw err;
       const other = await CombinedBookingModel.findOne({
-        $or: [{ appointmentId: data.appointmentId }, { labOrderId: data.labOrderId }],
+        $or: [
+          { appointmentId: data.appointmentId },
+          ...(data.labOrderId ? [{ labOrderId: data.labOrderId }] : []),
+          ...(data.homeCollectionId ? [{ homeCollectionId: data.homeCollectionId }] : []),
+        ],
       })
         .lean<CombinedBooking>()
         .exec();
@@ -125,22 +178,51 @@ async function reserve(
 
 const no = (reason: string): CancelDto => ({ allowed: false, refund: 0, reason });
 
-async function toDto({ booking, visit, order }: LoadedBooking, validityDays: number): Promise<BookingDto> {
-  const today = hospitalToday();
+/** Where each part stands, the doctor first. */
+function progressOf(g: AnyBooking, validityDays: number, today = hospitalToday()): Progress[] {
+  const doctor = g.homeVisit
+    ? homeVisitProgress(g.homeVisit.status)
+    : visitProgress(appointmentService.toDto(g.visit, validityDays), today);
+  const tests = g.order ? labProgress(g.order, today) : homeCollectionProgress(g.collection!.status);
+  return [doctor, tests];
+}
+
+const iso = (d?: Date) => d?.toISOString();
+
+async function toDto(g: AnyBooking, validityDays: number): Promise<BookingDto> {
+  const { booking, visit, order, collection, homeVisit } = g;
   const a = appointmentService.toDto(visit, validityDays);
-  const o = labOrderService.toDto(order, { forPatient: true });
+  const o = order && labOrderService.toDto(order, { forPatient: true });
+  const doctorPart = homeVisit
+    ? { purpose: 'home_visit' as const, id: homeVisit._id.toString() }
+    : { purpose: 'appointment' as const, id: a.id };
   const [visitMoney, labMoney] = await Promise.all([
-    paymentService.moneyFor('appointment', a.id),
-    paymentService.moneyFor('lab_order', o.id),
+    paymentService.moneyFor(doctorPart.purpose, doctorPart.id),
+    o
+      ? paymentService.moneyFor('lab_order', o.id)
+      : paymentService.moneyFor('home_collection', collection!._id.toString()),
   ]);
   const held = (m: typeof visitMoney) => m.paid - m.refunds.reduce((sum, r) => sum + r.amount, 0);
   const refunds = [...visitMoney.refunds, ...labMoney.refunds];
   const refundSum = (done: boolean) =>
     refunds.filter((r) => (r.status === 'done') === done).reduce((sum, r) => sum + r.amount, 0);
-  const visitLive = a.status !== 'cancelled' && a.status !== 'no_show' && a.status !== 'expired';
-  const labLive = o.status !== 'cancelled' && o.status !== 'expired';
+  // A home collection keeps its own refunds, not on the payment.
+  const homeBack = collection?.refundedAmount ?? 0;
+  const homeBackDone = collection?.paymentStatus === 'refunded';
+
+  const doctorFee = homeVisit ? homeVisit.pricing.total : a.fee;
+  const doctorLive = homeVisit
+    ? !['cancelled', 'expired'].includes(homeVisit.status)
+    : a.status !== 'cancelled' && a.status !== 'no_show' && a.status !== 'expired';
+  const doctorUnpaid = (homeVisit?.paymentStatus ?? a.paymentStatus) === 'unpaid';
+  const testsTotal = o ? o.total : collection!.pricing.total;
+  const testsLive = o
+    ? o.status !== 'cancelled' && o.status !== 'expired'
+    : !['cancelled', 'rejected', 'expired'].includes(collection!.status);
+  const testsUnpaid = (o ? o.paymentStatus : collection!.paymentStatus) === 'unpaid';
 
   const visitCancel = (): CancelDto => {
+    if (!atHospital(visit)) return no('Move or cancel it from its own page');
     if (a.status === 'cancelled') return no('Already cancelled');
     if (a.status === 'missed') return no('This visit was missed: pick a new time instead');
     if (a.status === 'expired') return no('This visit expired');
@@ -149,8 +231,9 @@ async function toDto({ booking, visit, order }: LoadedBooking, validityDays: num
     if (visit.startsAt <= new Date()) return no('The appointment time has passed');
     return { allowed: true, refund: held(visitMoney) };
   };
-  const labBlocked =
-    o.status === 'cancelled'
+  const labBlocked = !o
+    ? null
+    : o.status === 'cancelled'
       ? no('Already cancelled')
       : o.status === 'expired'
         ? no('These lab tests expired')
@@ -158,37 +241,69 @@ async function toDto({ booking, visit, order }: LoadedBooking, validityDays: num
           ? no('The sample is already taken')
           : null;
   const labHeld = held(labMoney);
-  const lastTest = activeItems(order).length === 1; // it takes the whole order with it
+  const lastTest = order ? activeItems(order).length === 1 : false; // it takes the whole order with it
   const testCancel = (i: LabOrder['items'][number]): CancelDto => {
     if (i.cancelledAt) return no('Already cancelled');
     if (labBlocked) return labBlocked;
     return {
       allowed: true,
-      refund: lastTest ? labHeld : labHeld > 0 ? withoutTest(order, i.price).off : 0,
+      refund: lastTest ? labHeld : labHeld > 0 ? withoutTest(order!, i.price).off : 0,
     };
   };
+  const c = collection;
 
   return {
     id: booking._id.toString(),
     bookingNo: booking.bookingNo,
-    status: bookingStatus([visitProgress(a, today), labProgress(order, today)]),
-    branch: a.branch,
+    doctorAt: homeVisit ? 'home' : visit.mode === 'video' ? 'video' : 'hospital',
+    testsAt: o ? 'lab' : 'home',
+    status: bookingStatus(progressOf(g, validityDays)),
+    // Where the patient goes: the lab for tests there, else the doctor's branch.
+    branch: o ? o.branch : a.branch,
     ...(booking.forPerson && { forMember: toForMemberDto(booking.forPerson) }),
     appointment: a,
-    labOrder: o,
+    ...(g.consultationId && { consultationId: g.consultationId }),
+    ...(homeVisit && {
+      homeVisit: {
+        id: homeVisit._id.toString(),
+        visitNo: homeVisit.visitNo,
+        status: homeVisit.status,
+        date: a.date,
+        time: a.time,
+        total: homeVisit.pricing.total,
+        paymentStatus: homeVisit.paymentStatus,
+        ...(homeVisit.holdExpiresAt && { holdExpiresAt: iso(homeVisit.holdExpiresAt) }),
+      },
+    }),
+    ...(o && { labOrder: o }),
+    ...(c && {
+      homeCollection: {
+        id: c._id.toString(),
+        bookingNo: c.bookingNo,
+        status: c.status,
+        date: c.date,
+        slotStart: c.slotStart,
+        slotEnd: c.slotEnd,
+        tests: c.items.map((i) => ({ id: i.testId.toString(), name: i.name })),
+        address: [c.address.houseNo, c.address.street, c.address.locality, c.address.city, c.address.pincode]
+          .filter(Boolean)
+          .join(', '),
+        total: c.pricing.total,
+        paymentStatus: c.paymentStatus,
+        ...(c.status === 'pending_payment' && c.holdExpiresAt && { holdExpiresAt: iso(c.holdExpiresAt) }),
+      },
+    }),
     cancel: {
       appointment: visitCancel(),
-      labOrder: labBlocked ?? { allowed: true, refund: labHeld },
-      tests: Object.fromEntries(order.items.map((i) => [i.testId.toString(), testCancel(i)])),
+      ...(o && { labOrder: labBlocked ?? { allowed: true, refund: labHeld } }),
+      tests: order ? Object.fromEntries(order.items.map((i) => [i.testId.toString(), testCancel(i)])) : {},
     },
     money: {
-      total: (visitLive ? a.fee : 0) + (labLive ? o.total : 0),
+      total: (doctorLive ? doctorFee : 0) + (testsLive ? testsTotal : 0),
       paid: visitMoney.paid + labMoney.paid,
-      refunded: refundSum(true),
-      refundPending: refundSum(false),
-      due:
-        (visitLive && a.paymentStatus === 'unpaid' ? a.fee : 0) +
-        (labLive && o.paymentStatus === 'unpaid' ? o.total : 0),
+      refunded: refundSum(true) + (homeBackDone ? homeBack : 0),
+      refundPending: refundSum(false) + (homeBackDone ? 0 : homeBack),
+      due: (doctorLive && doctorUnpaid ? doctorFee : 0) + (testsLive && testsUnpaid ? testsTotal : 0),
       invoices: [
         ...new Map([...visitMoney.invoices, ...labMoney.invoices].map((i) => [i.paymentId, i])).values(),
       ],
@@ -290,17 +405,23 @@ export const bookingService = {
   async create(input: CreateBookingInput, actor: AuthUser): Promise<BookingDto> {
     const visit = input.appointmentId ? await existingVisit(input.appointmentId, actor) : null;
     const order = input.labOrderId ? await existingOrder(input.labOrderId, actor) : null;
+    const collection = input.homeCollectionId ? await existingCollection(input.homeCollectionId, actor) : null;
 
-    // One branch...
-    const branchId = visit
+    // A visit at the hospital and tests at its lab are at one branch; the others need not be.
+    const doctorBranch = visit
       ? branchOf(visit)
       : (await doctorService.getBookable(input.appointment!.doctorId)).branch.id;
-    if (order) assertSameBranch(branchId, branchOf(order));
-    if (input.branchId) assertSameBranch(branchId, input.branchId);
+    const atLab = Boolean(order || input.lab);
+    const clinic = atLab && (!visit || atHospital(visit));
+    const branchId = order && !clinic ? branchOf(order) : doctorBranch;
+    if (clinic) {
+      if (order) assertSameBranch(branchId, branchOf(order));
+      if (input.branchId) assertSameBranch(branchId, input.branchId);
+    }
     if (input.lab) await diagnosticTestService.orderable(input.lab.testIds, branchId);
 
     // ...and one person.
-    const people = [visit, order].filter((x) => x !== null).map(memberIdOf);
+    const people = [visit, order, collection].filter((x) => x !== null).map(memberIdOf);
     if (input.familyMemberId !== undefined || !people.length) people.push(input.familyMemberId);
     if (new Set(people).size > 1)
       throw AppError.badRequest(
@@ -308,7 +429,7 @@ export const bookingService = {
       );
     const memberId = people[0];
     const forPerson = memberId
-      ? ((visit ?? order)?.forPerson ?? (await familyService.forPerson(actor.id, memberId)))
+      ? ((visit ?? order ?? collection)?.forPerson ?? (await familyService.forPerson(actor.id, memberId)))
       : undefined;
 
     const booking = await reserve({
@@ -316,26 +437,32 @@ export const bookingService = {
       ...(forPerson && { forPerson }),
       branchId: new Types.ObjectId(branchId),
       appointmentId: visit?._id ?? new Types.ObjectId(),
-      labOrderId: order?._id ?? new Types.ObjectId(),
+      ...(atLab && { labOrderId: order?._id ?? new Types.ObjectId() }),
+      ...(collection && { homeCollectionId: collection._id }),
     });
     const appointmentId = booking.appointmentId.toString();
-    const labOrderId = booking.labOrderId.toString();
     let bookedVisit = false;
+    const form = {
+      ...(input.intake && { intake: input.intake }),
+      ...(input.membership && { membership: input.membership }),
+    };
     try {
-      if (visit && !(await appointmentService.join(appointmentId, booking._id)))
+      if (visit && !(await appointmentService.join(appointmentId, booking._id, !atHospital(visit))))
         throw AppError.conflict('This appointment was changed meanwhile, please try again');
-      if (order && !(await labOrderService.join(labOrderId, booking._id)))
+      if (order && !(await labOrderService.join(order._id.toString(), booking._id)))
         throw AppError.conflict('This lab order was changed meanwhile, please try again');
+      if (collection && !(await homeCollectionService.join(collection._id.toString(), booking._id)))
+        throw AppError.conflict('This home collection was changed meanwhile, please try again');
       if (input.appointment) {
-        await appointmentService.book({ ...input.appointment, familyMemberId: memberId }, actor, {
+        await appointmentService.book({ ...input.appointment, ...form, familyMemberId: memberId }, actor, {
           _id: booking.appointmentId,
           combinedBookingId: booking._id,
         });
         bookedVisit = true;
       }
       if (input.lab)
-        await labOrderService.create({ ...input.lab, branchId, familyMemberId: memberId }, actor, {
-          _id: booking.labOrderId,
+        await labOrderService.create({ ...input.lab, ...form, branchId, familyMemberId: memberId }, actor, {
+          _id: booking.labOrderId!,
           combinedBookingId: booking._id,
         });
     } catch (err) {
@@ -377,18 +504,17 @@ export const bookingService = {
     const today = hospitalToday();
     const validityDays = await settingsService.appointmentValidityDays();
     // Whether a booking is open depends on both parts, so it is worked out here, not in the query.
-    const matching = (await withParts(bookings)).filter(({ visit, order }) => {
-      const status = bookingStatus([
-        visitProgress(appointmentService.toDto(visit, validityDays), today),
-        labProgress(order, today),
-      ]);
+    const matching = (await withParts(bookings)).filter((g) => {
+      const status = bookingStatus(progressOf(g, validityDays, today));
       return isClosed(status) === (scope === 'closed');
     });
     if (scope === 'open') {
-      const next = ({ visit, order }: LoadedBooking) =>
+      const next = ({ visit, order, collection }: AnyBooking) =>
         visit.status === 'booked' || visit.status === 'checked_in'
           ? visit.startsAt.getTime()
-          : Date.parse(order.date);
+          : order
+            ? Date.parse(order.date)
+            : collection!.startsAt.getTime();
       matching.sort((x, y) => next(x) - next(y));
     }
     const shown = matching.slice((page - 1) * limit, page * limit);
@@ -398,24 +524,27 @@ export const bookingService = {
     };
   },
 
-  /** Bookings by id, with their parts (the front desk shows each as one arrival). */
-  async byIds(ids: Types.ObjectId[]) {
-    if (!ids.length) return [];
-    return withParts(
-      await CombinedBookingModel.find({ _id: { $in: ids } })
-        .lean<CombinedBooking[]>()
-        .exec(),
-    );
+  /**
+   * Visits at the hospital booked with tests at its lab, by booking id, with their parts: the front
+   * desk shows each as one arrival. Other pairs (video, home) are not the hospital's arrivals.
+   */
+  async byIds(bookingIds: Types.ObjectId[]): Promise<LoadedBooking[]> {
+    if (!bookingIds.length) return [];
+    const found = await CombinedBookingModel.find({ _id: { $in: bookingIds }, labOrderId: { $exists: true } })
+      .lean<CombinedBooking[]>()
+      .exec();
+    return (await withParts(found)).filter(isClinic);
   },
 
-  /** By its own id, or that of its visit or lab order. */
-  async findFor(id: string) {
+  /** By its own id, or that of its visit or lab order: a visit at the hospital with tests at its lab. */
+  async findFor(id: string): Promise<LoadedBooking | null> {
     const booking = await CombinedBookingModel.findOne({
       $or: [{ _id: id }, { appointmentId: id }, { labOrderId: id }],
     })
       .lean<CombinedBooking>()
       .exec();
-    return booking ? ((await withParts([booking]))[0] ?? null) : null;
+    const [loaded] = booking ? await withParts([booking]) : [];
+    return loaded && isClinic(loaded) ? loaded : null;
   },
 
   /** The lab's day: who is waiting to give a sample, who is expected, and what is done. */

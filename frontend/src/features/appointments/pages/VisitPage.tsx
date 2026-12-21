@@ -56,6 +56,7 @@ function VisitDetails({ visit }: { visit: Visit }) {
               prescription={prescription}
               bookTests
               onDownload={() => appointmentsApi.downloadPrescription(a.id)}
+              onView={() => appointmentsApi.viewPrescription(a.id)}
             />
           ) : (
             <p className="text-sm text-slate-600">

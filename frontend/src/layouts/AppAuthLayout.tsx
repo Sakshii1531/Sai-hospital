@@ -1,5 +1,5 @@
-import { CalendarCheck, FileText, Globe, Receipt, ShieldCheck, Stethoscope } from 'lucide-react';
-import { Link, Outlet } from 'react-router';
+import { CalendarCheck, FileText, Receipt, ShieldCheck, Stethoscope } from 'lucide-react';
+import { Outlet } from 'react-router';
 
 import { BrandMark, useSiteLogo, useSiteName } from '@/features/settings';
 
@@ -93,19 +93,10 @@ export function AppAuthLayout() {
             {/* Phones: the form sits in a card, centred on the screen. */}
             <div className="my-auto rounded-3xl bg-white px-5 py-6 shadow-xl ring-1 shadow-brand-900/5 ring-slate-200/70 sm:my-0 sm:rounded-none sm:p-0 sm:shadow-none sm:ring-0">
               <Outlet />
-              <div className="mt-5 space-y-3 border-t border-slate-100 pt-4 text-center text-xs lg:mt-8 lg:pt-5 lg:text-sm">
-                <p className="flex items-center justify-center gap-1.5 text-slate-500 lg:hidden">
-                  <ShieldCheck className="size-3.5 text-emerald-600" aria-hidden="true" />
-                  Your medical information is private and secure.
-                </p>
-                <Link
-                  to="/"
-                  className="hidden items-center gap-1.5 rounded-full px-3 py-1.5 font-medium text-brand-700 transition-colors hover:bg-brand-50 hover:text-brand-800 lg:inline-flex"
-                >
-                  <Globe className="size-4" aria-hidden="true" />
-                  Visit the hospital website
-                </Link>
-              </div>
+              <p className="mt-5 flex items-center justify-center gap-1.5 border-t border-slate-100 pt-4 text-center text-xs text-slate-500 lg:hidden">
+                <ShieldCheck className="size-3.5 text-emerald-600" aria-hidden="true" />
+                Your medical information is private and secure.
+              </p>
             </div>
           </div>
         </main>

@@ -135,6 +135,8 @@ export const PayableSchema = z.object({
   holdUntil: z.string().optional(),
   /** A video consultation: the app lists it under Video consultations. */
   video: z.boolean().optional(),
+  /** Let go (all of it, or a part of a combined bill) because it wasn't paid in time: book again. */
+  released: z.boolean().optional(),
 });
 export type PayableDto = z.infer<typeof PayableSchema>;
 

@@ -596,6 +596,15 @@ async function discardDraft(c: Consultation) {
 // --- The service ---------------------------------------------------------------------------
 
 export const teleconsultService = {
+  /** The consultations holding these appointments: consultation id by appointment id. */
+  async idsByAppointment(appointmentIds: string[]) {
+    if (!appointmentIds.length) return new Map<string, string>();
+    const found = await ConsultationModel.find({ appointmentId: { $in: appointmentIds } }, { appointmentId: 1 })
+      .lean<Pick<Consultation, '_id' | 'appointmentId'>[]>()
+      .exec();
+    return new Map(found.map((c) => [c.appointmentId.toString(), c._id.toString()]));
+  },
+
   iceServers,
 
   /** Patient: books a video consultation (held while they pay, or confirmed at once if free). */

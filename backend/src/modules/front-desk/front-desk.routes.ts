@@ -34,6 +34,9 @@ const branchOf = (req: Request) =>
 const onArrival = validate({ params: idParamsSchema, query: deskQuerySchema });
 const onParts = validate({ params: idParamsSchema, query: deskQuerySchema, body: deskPartsSchema });
 
+frontDeskRouter.get('/branches', async (req: Request, res: Response) => {
+  sendSuccess(res, await frontDeskService.branches(currentUser(req)));
+});
 frontDeskRouter.get(
   '/today',
   validate({ query: deskTodayQuerySchema }),

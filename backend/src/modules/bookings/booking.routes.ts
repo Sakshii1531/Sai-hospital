@@ -10,6 +10,7 @@ import {
   requirePermission,
 } from '../../core/middleware/authenticate.js';
 import { validate } from '../../core/middleware/validate.js';
+import { leadService } from '../leads/index.js';
 import { bookingService } from './booking.service.js';
 import {
   createBookingSchema,
@@ -34,9 +35,25 @@ bookingRouter.post(
   authorize('patient'),
   validate({ body: createBookingSchema }),
   async (req: Request, res: Response) => {
-    sendSuccess(res, await bookingService.create(req.body as CreateBookingInput, currentUser(req)), {
-      status: 201,
-    });
+    const input = req.body as CreateBookingInput;
+    const actor = currentUser(req);
+    const booking = await bookingService.create(input, actor);
+    // Booked here from the form: the unfinished booking follows the payment of the visit, which
+    // the tests are paid with. Parts booked first already told it.
+    const { appointment: a, labOrder: o } = booking;
+    if (input.appointment)
+      await leadService.attachBooking(
+        input.leadSessionId,
+        {
+          purpose: 'appointment',
+          referenceId: a.id,
+          amount: a.fee + (o?.total ?? 0),
+          ...(a.holdExpiresAt && { holdUntil: a.holdExpiresAt }),
+          confirmed: a.status !== 'pending_payment' && o?.status !== 'pending_payment',
+        },
+        actor,
+      );
+    sendSuccess(res, booking, { status: 201 });
   },
 );
 bookingRouter.get(

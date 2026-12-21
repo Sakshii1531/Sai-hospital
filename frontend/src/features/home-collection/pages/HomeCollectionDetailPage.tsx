@@ -5,11 +5,10 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { QueryState } from '@/components/feedback';
 import { Alert, Button, PageHeader, Panel } from '@/components/ui';
 import { PayOnlineButton } from '@/features/payments';
-import { getErrorMessage } from '@/lib/api-error';
 import { formatCurrency, formatDate } from '@/lib/format';
 import { hospitalToday } from '@/lib/hospital-date';
 
-import { useHomeCollection, useHomeCollectionConfig, usePayOnCollection, type HomeCollection } from '../api';
+import { useHomeCollection, useHomeCollectionConfig, type HomeCollection } from '../api';
 import { CancelDialog, RescheduleDialog, VisitLabDialog } from '../components/BookingDialogs';
 import {
   BookingStatusBadge,
@@ -152,7 +151,6 @@ export function HomeCollectionDetailPage() {
   // Live while a technician is out: refresh every 30 s.
   const query = useHomeCollection(id, { refetchInterval: 30_000 });
   const config = useHomeCollectionConfig();
-  const payLater = usePayOnCollection();
   const justBooked = (useLocation().state as { booked?: boolean } | null)?.booked;
   const navigate = useNavigate();
   const [dialog, setDialog] = useState<'cancel' | 'reschedule' | 'lab' | null>(null);
@@ -222,16 +220,11 @@ export function HomeCollectionDetailPage() {
                       purpose="home_collection"
                       referenceId={b.id}
                       amount={b.pricing.total}
-                      offlineHint="Pay the technician by cash, UPI or card at collection."
+                      // Paid online in full: no cash to the technician.
+                      offlineHint="Online payment isn't available right now. Please try again later."
                     />
-                    {b.status === 'pending_payment' && config.data?.allowCashOnCollection && (
-                      <Button variant="secondary" isLoading={payLater.isPending} onClick={() => payLater.mutate(b.id)}>
-                        Pay on collection instead
-                      </Button>
-                    )}
                   </div>
                 )}
-                {payLater.isError && <Alert tone="error">{getErrorMessage(payLater.error)}</Alert>}
               </Panel>
             </div>
 

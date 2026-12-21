@@ -10,6 +10,7 @@ import {
   timeSchema,
   titleSchema,
 } from '../../core/http/schemas.js';
+import { bookingFormFields } from '../appointments/index.js';
 import { ForMemberSchema } from '../family/index.js';
 import {
   FEE_REASONS,
@@ -135,6 +136,8 @@ export const homeQuoteQuerySchema = z
     pincode: pincodeSchema,
     ...locationQuery,
     familyMemberId: objectIdSchema.optional(),
+    /** The member ID to price with, or "none" (as the booking form chose it). */
+    membership: bookingFormFields.membership,
   })
   .refine(wholeLocation, wholeLocationIssue);
 export type HomeQuoteQuery = z.infer<typeof homeQuoteQuerySchema>;
@@ -182,6 +185,8 @@ export const bookHomeVisitSchema = z
     notes: text(1000).optional(),
     /** A home sample collection of the patient's to keep alongside (each keeps its own status). */
     homeCollectionBookingId: objectIdSchema.optional(),
+    // From the booking form: the patient's details, the membership chosen, its unfinished booking.
+    ...bookingFormFields,
   })
   .refine((v) => Boolean(v.addressId) !== Boolean(v.address), {
     message: 'Choose a saved address or enter one',

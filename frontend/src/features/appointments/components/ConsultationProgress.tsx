@@ -1,7 +1,12 @@
+import { AlarmClock } from 'lucide-react';
+
 import { cn } from '@/lib/cn';
 import { clockTime } from '@/lib/format';
 
 import { minutesSince, spanLabel } from '../doctor-day';
+
+/** A visit this many times its usual length is likely over and simply not closed: ask the doctor. */
+const REMIND_AFTER = 2;
 
 /**
  * For staff, on the dark "now serving" cards: how long the current consultation has lasted against
@@ -11,14 +16,21 @@ export function ConsultationProgress({
   calledAt,
   slotMinutes,
   now,
+  remind,
 }: {
   calledAt: string;
   slotMinutes: number;
   /** When the data on the page was last refreshed. */
   now: number;
+  /**
+   * The doctor's own card: who is with them, to ask (gently, never closing it for them) whether a
+   * visit running far over is still going, or was finished and not closed.
+   */
+  remind?: string;
 }) {
   const spent = minutesSince(calledAt, now);
   const over = spent - slotMinutes;
+  const stillOpen = remind && spent >= slotMinutes * REMIND_AFTER;
   return (
     <div className="mt-3">
       <div
@@ -45,6 +57,18 @@ export function ConsultationProgress({
             : `until about ${clockTime(new Date(Date.parse(calledAt) + slotMinutes * 60_000).toISOString())}`}
         </span>
       </p>
+      {stillOpen && (
+        <p
+          role="status"
+          className="mt-3 flex items-start gap-2 rounded-lg bg-amber-300/15 px-3 py-2 text-sm text-amber-50 ring-1 ring-amber-200/40"
+        >
+          <AlarmClock className="mt-0.5 size-4 shrink-0 text-amber-200" aria-hidden="true" />
+          <span>
+            <span className="font-semibold">Still with {remind}?</span> Finish with a prescription, or mark
+            the visit done if it is over.
+          </span>
+        </p>
+      )}
     </div>
   );
 }

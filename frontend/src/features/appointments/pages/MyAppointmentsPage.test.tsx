@@ -54,6 +54,38 @@ beforeEach(() => {
   vi.spyOn(http, 'get').mockResolvedValue([] as never);
 });
 
+it('lists the latest booking first, and points out the soonest visit', async () => {
+  const at = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString();
+  const visit = (id: string, doctor: string, startsAt: string, createdAt: string, token: number) =>
+    ({
+      ...appointment,
+      id,
+      bookingNo: `APT-${id}`,
+      doctor: { id, name: doctor },
+      status: 'booked',
+      date: startsAt.slice(0, 10),
+      time: '10:00',
+      startsAt,
+      endsAt: startsAt,
+      token,
+      createdAt,
+    }) as Appointment;
+  const soonest = visit('v1', 'Dr. Meera Iyer', at(24), at(-2), 3);
+  const latest = visit('v2', 'Dr. Asha Rao', at(48), at(-1), 7);
+  getPage.mockImplementation((url: string) =>
+    Promise.resolve({
+      items: url === '/appointments/mine' ? [soonest, latest] : [],
+      meta: { page: 1, limit: 10, total: 2, totalPages: 1 },
+    }),
+  );
+  renderWithProviders(<MyAppointmentsPage />);
+  await screen.findByText('Dr. Asha Rao');
+  const names = screen.getAllByText(/^Dr\. (Asha Rao|Meera Iyer)$/).map((n) => n.textContent);
+  expect(names).toEqual(['Dr. Asha Rao', 'Dr. Meera Iyer']);
+  expect(screen.getByText('Your next visit').parentElement).toHaveTextContent(/Dr\. Meera Iyer/);
+  expect(screen.getByText('Your next visit').closest('div')?.parentElement).toHaveTextContent('Token 3');
+});
+
 it('has completed visits in their own tab, with the invoice to download', async () => {
   renderWithProviders(<MyAppointmentsPage />);
   expect(await screen.findByText('No upcoming appointments')).toBeInTheDocument();

@@ -23,7 +23,7 @@ export { RescheduleModal } from './components/RescheduleModal';
 export { AppointmentStatusBadge } from './components/AppointmentStatusBadge';
 export { LiveQueue, LiveQueueLine } from './components/LiveQueue';
 export { FollowUpCard } from './components/FollowUpCard';
-export { bookableDate } from './booking-window';
+export { APP_BOOKING_NOTICE_MINUTES, bookableDate, firstWorkDay } from './booking-window';
 export { feeReason } from './fee-reason';
 export { priceNote, useAppointmentQuote, useBookingPrice } from './booking-price';
 export { isLiveToday } from './queue';

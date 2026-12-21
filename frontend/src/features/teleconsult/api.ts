@@ -2,6 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 
 import { http } from '@/lib/api-client';
 import { downloadFile } from '@/lib/download';
+import { apiFile, linkedFile, viewFile } from '@/lib/file-viewer';
 import type {
   Consultation,
   JoinRoom,
@@ -92,6 +93,9 @@ export const teleconsultApi = {
   savePrescription: ({ id, ...body }: { id: string } & Schemas['SavePrescriptionRequest']) =>
     http.put<Prescription>(`${base}/${id}/prescription`, body),
   downloadPrescription: (id: string) => downloadFile(`${base}/${id}/prescription.pdf`, 'prescription.pdf'),
+  /** Opens the prescription PDF in a new tab, to read. */
+  viewPrescription: (id: string) =>
+    viewFile({ title: 'Prescription', fileName: 'prescription.pdf', load: apiFile(`${base}/${id}/prescription.pdf`) }),
   myPrescriptions: (params: PrescriptionParams) =>
     http.getPage<PrescriptionListItem>('/visits/prescriptions/mine', { params }),
 };
@@ -183,13 +187,14 @@ export const useConfirmRefund = () => useTeleconsultMutation(teleconsultApi.conf
 export const useSavePrescription = () => useTeleconsultMutation(teleconsultApi.savePrescription);
 export const useUpdateTeleconsultSettings = () => useTeleconsultMutation(teleconsultApi.updateSettings);
 
-/** Opens an uploaded document through a short-lived signed link. */
+/** Shows an uploaded document in the file viewer (fetched through a short-lived signed link). */
 export function useOpenAttachment() {
   return useMutation({
-    mutationFn: async (vars: { id: string; attachmentId: string }) => {
-      const { url } = await teleconsultApi.attachmentLink(vars);
-      window.open(url, '_blank', 'noopener');
-    },
+    mutationFn: async (vars: { id: string; attachmentId: string }) =>
+      viewFile({
+        title: 'Document',
+        load: linkedFile(async () => (await teleconsultApi.attachmentLink(vars)).url),
+      }),
   });
 }
 

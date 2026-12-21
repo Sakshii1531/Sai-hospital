@@ -13,8 +13,9 @@ export const PAYABLE_PAGES: Record<
   },
   lab_order: {
     noun: 'Lab order',
+    // A lab order just paid has no report yet: the page lists the orders (and their reports, once ready).
     listPath: '/my-reports',
-    listLabel: 'My reports',
+    listLabel: 'Lab tests',
     counterHint: 'Pay at the lab counter when you give your sample.',
   },
   home_collection: {

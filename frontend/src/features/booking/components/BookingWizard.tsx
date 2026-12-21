@@ -12,7 +12,7 @@ import { cn } from '@/lib/cn';
 import type { User } from '@/types/api';
 
 import { emptyDraft, loadDraft, STEPS, storeDraft, type BookingDraft } from '../draft';
-import { sameName, withBirthDate } from '../intake';
+import { indianMobile, sameName, withBirthDate } from '../intake';
 import { useSaveLead } from '../use-save-lead';
 import { PatientStep } from './PatientStep';
 import { ReviewStep } from './ReviewStep';
@@ -38,7 +38,8 @@ function filledIn(draft: BookingDraft, person: User | FamilyMember, user: User):
       fatherName: same || !old.name ? old.fatherName : '',
       ...(!same && { age: '', dateOfBirth: '' }),
       ...(dateOfBirth && withBirthDate(dateOfBirth)),
-      phone: person.phone ?? user.phone ?? user.mobile ?? old.phone,
+      // As the field takes it: the ten digits of a mobile (+91 or spaces on record are dropped).
+      phone: ((p) => indianMobile(p) || p)(person.phone ?? user.phone ?? user.mobile ?? old.phone),
       address: old.address || (user.address ?? ''),
     },
   };
@@ -72,8 +73,16 @@ export function BookingWizard() {
   const branchId = draft.branchId || selection.branchId;
   // Doctors, tests and times chosen at the old branch mean nothing at another.
   useBranchPicked(() => {
-    if (draft.service === 'video' || draft.service === 'home_sample') return;
-    change({ branchId: '', doctorId: '', tests: [], time: '', step: Math.min(draft.step, 1) });
+    // Nor the tests or doctor added to them, which are at the same branch; what is added at home
+    // (tests collected there, a doctor's home visit) has no branch and stays.
+    const atHome = draft.addOn.where === 'home';
+    const addOn = atHome ? draft.addOn : { ...draft.addOn, tests: [], doctorId: '', time: '' };
+    // No branch of their own: only what was added at the branch goes.
+    if (draft.service === 'video' || draft.service === 'home_sample' || draft.service === 'home_visit') {
+      if (draft.addOn.wanted && !atHome) change({ addOn, step: Math.min(draft.step, 1) });
+      return;
+    }
+    change({ branchId: '', doctorId: '', tests: [], time: '', addOn, step: Math.min(draft.step, 1) });
   });
 
   const done = useRef(false);
@@ -97,6 +106,11 @@ export function BookingWizard() {
       <div className="rounded-xl border border-slate-200 bg-white px-4 py-3">
         <Stepper step={draft.step} onGo={goTo} />
       </div>
+      {draft.againOf && draft.step <= 2 && (
+        <Alert tone="info" title="Booking again">
+          We&apos;ve filled in the details from your last booking. Pick a new time to continue.
+        </Alert>
+      )}
       {draft.replacesId && draft.step === 0 && (
         <Alert tone="info" title="Select another time">
           The time to pay for your last one ran out. Check your details, then pick a new date and time.
@@ -159,7 +173,7 @@ export function BookingWizard() {
         <Button
           variant="ghost"
           size="sm"
-          onClick={() => setDraft({ ...emptyDraft(), from: draft.from, prefilled: true })}
+          onClick={() => setDraft({ ...emptyDraft(), from: draft.from, prefilled: true, againOf: '' })}
         >
           Clear the form
         </Button>

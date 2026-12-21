@@ -157,6 +157,8 @@ export interface HomeCollectionBooking {
   /** moved_to_lab: the hospital lab order that took over. */
   labOrderId?: Types.ObjectId;
   labOrderNo?: string;
+  /** Booked together with a doctor (see bookings): one payment, each part its own way. */
+  combinedBookingId?: Types.ObjectId;
   cancellation?: { reason: string; by: 'patient' | 'admin' | 'system'; at: Date };
   /** When every report should be ready (latest turnaround after collection). */
   expectedReportAt?: Date;
@@ -240,6 +242,7 @@ const bookingSchema = new Schema<HomeCollectionBooking>(
     status: { type: String, enum: BOOKING_STATUSES, required: true },
     paymentMode: { type: String, enum: PAYMENT_MODES, required: true },
     paymentStatus: { type: String, enum: BOOKING_PAYMENT_STATUSES, default: 'unpaid' },
+    combinedBookingId: { type: Schema.Types.ObjectId, ref: 'CombinedBooking' },
     paidAmount: { type: Number, default: 0, min: 0 },
     refundedAmount: { type: Number, default: 0, min: 0 },
     technicianId: { type: Schema.Types.ObjectId, ref: 'Technician' },

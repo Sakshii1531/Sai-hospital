@@ -20,13 +20,19 @@ export const isLiveToday = (a: Pick<Appointment, 'date' | 'status'> & Partial<Pi
 export function useLiveVisit(a: Appointment): Appointment {
   const q = useQueueStatus(a.id, { enabled: isLiveToday(a) }).data;
   const queryClient = useQueryClient();
-  const missedNow = q?.phase === 'missed' && a.status !== 'missed';
+  const live = liveOf(a, q);
+  // Checked in, called, finished or missed since the list was loaded: load it again, so what it
+  // offers (reschedule, cancel, pay) and how long a missed visit stays valid are as they are now.
+  const moved = live.status !== a.status;
   useEffect(() => {
-    // Marked missed since the list was loaded: load it again, with how long it stays valid.
-    if (!missedNow) return;
+    if (!moved) return;
     void queryClient.invalidateQueries({ queryKey: [...appointmentKeys.all, 'mine'] });
     void queryClient.invalidateQueries({ queryKey: ['bookings'] });
-  }, [missedNow, queryClient]);
+  }, [moved, queryClient]);
+  return live;
+}
+
+function liveOf(a: Appointment, q: ReturnType<typeof useQueueStatus>['data']): Appointment {
   if (!q || !isLiveToday(a)) return a;
   if (q.phase === 'missed') return { ...a, status: 'missed' };
   if (q.phase === 'done') return { ...a, status: 'completed' };

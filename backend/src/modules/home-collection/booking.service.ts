@@ -37,6 +37,7 @@ import {
   BOOKING_POPULATE,
   cancelOpenSamples,
   CLOSED_STATUSES,
+  LAB_PHASE,
   createSamples,
   expireHolds,
   loadBooking,
@@ -283,10 +284,14 @@ registerPayable('home_collection', {
   async describe(id) {
     const b = await HomeCollectionBookingModel.findById(id).lean<HomeCollectionBooking>().exec();
     if (!b) return null;
+    const pending = b.status === 'pending_payment';
+    // Its wait for the payment is over, though not yet marked expired.
+    const holdOver = pending && (!b.holdExpiresAt || b.holdExpiresAt <= new Date());
+    const released = b.paymentStatus === 'unpaid' && (b.status === 'expired' || holdOver);
     const reason =
       b.status === 'cancelled' || b.status === 'rejected'
         ? 'This booking was cancelled'
-        : b.status === 'expired'
+        : released
           ? 'The time to pay for this booking has passed. Please book again.'
           : b.status === 'moved_to_lab'
             ? 'These tests moved to a hospital lab visit: pay for them at the lab'
@@ -296,12 +301,21 @@ registerPayable('home_collection', {
     return {
       patientId: b.patientId.toString(),
       branchId: b.branchId.toString(),
+      ...(b.forPerson && { memberId: b.forPerson.memberId.toString() }),
       amount: b.pricing.total,
       description: `Home collection ${b.bookingNo} · ${plural(b.items.length, 'test')}${b.forPerson ? ` · for ${b.forPerson.name}` : ''}`,
       ...(['cancelled', 'rejected', 'expired'].includes(b.status) && { cancelled: true }),
-      ...(b.status === 'pending_payment' && b.holdExpiresAt && { holdUntil: b.holdExpiresAt }),
+      ...(pending && !holdOver && b.holdExpiresAt && { holdUntil: b.holdExpiresAt }),
+      ...(released && { released: true }),
       ...(reason && { notPayableReason: reason }),
     };
+  },
+
+  async shortenHold(id, until) {
+    await HomeCollectionBookingModel.updateOne(
+      { _id: id, status: 'pending_payment', paymentStatus: 'unpaid' },
+      { $min: { holdExpiresAt: until } },
+    ).exec();
   },
 
   /** Refused: the visit time is let go sooner, leaving a moment to try again. */
@@ -1104,6 +1118,7 @@ export const bookingService = {
     await notifyPatient(b, 'reschedule_required', {
       reason: 'your slot was taken while the payment was pending',
     });
+    await notifyStaffOf(b, 'slot_lost').catch(() => undefined);
   },
 
   /**
@@ -1176,6 +1191,38 @@ export const bookingService = {
       pincode: b.address.pincode,
       closed: CLOSED_STATUSES.includes(b.status),
     };
+  },
+
+  /** Joins a booking with a doctor: only one of the patient's still to come, and once. */
+  async join(id: string, combinedBookingId: Types.ObjectId) {
+    const res = await HomeCollectionBookingModel.updateOne(
+      {
+        _id: id,
+        status: { $nin: [...CLOSED_STATUSES, ...LAB_PHASE] },
+        combinedBookingId: { $exists: false },
+      },
+      { $set: { combinedBookingId } },
+    ).exec();
+    return res.modifiedCount === 1;
+  },
+  async leave(id: string, combinedBookingId: Types.ObjectId) {
+    await HomeCollectionBookingModel.updateOne(
+      { _id: id, combinedBookingId },
+      { $unset: { combinedBookingId: 1 } },
+    ).exec();
+  },
+
+  /** The patient's own booking, as a part of a combined booking. Null when it is not theirs. */
+  async part(id: string, patientId?: string) {
+    const b = await HomeCollectionBookingModel.findById(id).lean<HomeCollectionBooking>().exec();
+    if (!b || (patientId && b.patientId.toString() !== patientId)) return null;
+    return b;
+  },
+  async parts(ids: string[]) {
+    const found = await HomeCollectionBookingModel.find({ _id: { $in: ids } })
+      .lean<HomeCollectionBooking[]>()
+      .exec();
+    return new Map(found.map((b) => [b._id.toString(), b]));
   },
 
   /** For account deletion: the patient's bookings still in progress. */

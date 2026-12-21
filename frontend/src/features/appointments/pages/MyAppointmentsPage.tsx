@@ -14,7 +14,7 @@ import { getErrorMessage } from '@/lib/api-error';
 import { cn } from '@/lib/cn';
 import { formatDate, formatTimeOfDay } from '@/lib/format';
 import { hospitalToday } from '@/lib/hospital-date';
-import type { Appointment } from '@/types/api';
+import type { Appointment, CombinedBooking } from '@/types/api';
 import { ReviewAction } from '@/features/reviews';
 
 import { useCancelAppointment, useMyAppointments } from '../api';
@@ -111,15 +111,6 @@ function AppointmentList({ scope }: { scope: Scope }) {
       )}
 
       {upcoming && combined.isError && <Alert tone="error">{getErrorMessage(combined.error)}</Alert>}
-      {bookings.length > 0 && (
-        <ul className="grid grid-cols-1 gap-3 xl:grid-cols-2" aria-label="Doctor visits with lab tests">
-          {bookings.map((b) => (
-            <li key={b.id}>
-              <BookingCard booking={b} />
-            </li>
-          ))}
-        </ul>
-      )}
 
       <QueryState
         query={query}
@@ -144,113 +135,126 @@ function AppointmentList({ scope }: { scope: Scope }) {
       >
         {({ items, meta }) => (
           <div className="space-y-3">
-            <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
-              {items.map((a) => (
-                <AppointmentCard
-                  key={a.id}
-                  appointment={a}
-                  actions={
-                    (a.combinedBookingId && a.status !== 'completed' && (
-                      <div className="flex justify-end">
-                        <Link
-                          to={bookingPath(a.combinedBookingId)}
-                          className={buttonStyles({ variant: 'secondary', size: 'sm' })}
-                        >
-                          View booking with lab tests
-                        </Link>
-                      </div>
-                    )) ||
-                    (a.status === 'completed' && (
-                      <CompletedVisitActions
-                        appointment={a}
-                        onViewPrescription={() => setPrescriptionId(a.id)}
-                      />
-                    )) ||
-                    (scope === 'upcoming' && a.status === 'pending_payment' && (
-                      <div className="flex flex-wrap items-end justify-between gap-2">
-                        <AwaitingPayment
-                          purpose="appointment"
-                          referenceId={a.id}
-                          amount={a.fee}
-                          holdUntil={a.holdExpiresAt}
-                        />
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="text-red-700 hover:bg-red-50"
-                          isLoading={cancel.isPending && cancel.variables.id === a.id}
-                          onClick={() => onCancel(a.id)}
-                        >
-                          Cancel
-                        </Button>
-                      </div>
-                    )) ||
-                    (scope === 'upcoming' && a.status === 'missed' && a.canReschedule && (
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        {a.paymentStatus === 'unpaid' ? (
-                          <PayOnlineButton
-                            size="sm"
-                            purpose="appointment"
-                            referenceId={a.id}
-                            amount={a.fee}
-                            offlineHint="Or pay at the reception when you come."
+            {upcoming && page === 1 && (
+              <NextVisit visits={[...items, ...bookings.map((b) => b.appointment)]} />
+            )}
+            <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-2">
+              {/* Upcoming: visits and visits with lab tests together, the latest booked first. */}
+              {[...bookings, ...items]
+                .sort((x, y) => (upcoming ? y.createdAt.localeCompare(x.createdAt) : 0))
+                .map((a) =>
+                  isBooking(a) ? (
+                    <BookingCard key={a.id} booking={a} />
+                  ) : (
+                    <AppointmentCard
+                      key={a.id}
+                      appointment={a}
+                      actions={
+                        (a.combinedBookingId && a.status !== 'completed' && (
+                          <div className="flex justify-end">
+                            <Link
+                              to={bookingPath(a.combinedBookingId)}
+                              className={buttonStyles({ variant: 'secondary', size: 'sm' })}
+                            >
+                              View booking with lab tests
+                            </Link>
+                          </div>
+                        )) ||
+                        (a.status === 'completed' && (
+                          <CompletedVisitActions
+                            appointment={a}
+                            onViewPrescription={() => setPrescriptionId(a.id)}
                           />
-                        ) : (
-                          <span className="text-xs text-slate-500">No extra charge for a new time.</span>
-                        )}
-                        <Button size="sm" onClick={() => setMoving(a)}>
-                          <CalendarClock className="size-3.5" aria-hidden="true" />
-                          Reschedule (valid till {validTill(a.validUntil ?? a.checkInUntil ?? a.date)})
-                        </Button>
-                      </div>
-                    )) ||
-                    (scope === 'cancelled' && (
-                      <div className="flex justify-end">
-                        <Link to={rebookPath(a)} className={buttonStyles({ variant: 'secondary', size: 'sm' })}>
-                          <CalendarPlus className="size-3.5" aria-hidden="true" />
-                          Book again
-                        </Link>
-                      </div>
-                    )) ||
-                    (scope === 'upcoming' &&
-                      a.status === 'booked' &&
-                      (a.paymentStatus !== 'paid' || a.canReschedule) && (
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          {a.paymentStatus === 'unpaid' ? (
-                            <PayOnlineButton
-                              size="sm"
+                        )) ||
+                        (scope === 'upcoming' && a.status === 'pending_payment' && (
+                          <div className="flex flex-wrap items-end justify-between gap-2">
+                            <AwaitingPayment
                               purpose="appointment"
                               referenceId={a.id}
                               amount={a.fee}
-                              offlineHint="Pay at the reception when you arrive."
+                              holdUntil={a.holdExpiresAt}
                             />
-                          ) : (
-                            <span />
-                          )}
-                          <div className="flex flex-wrap gap-1">
-                            {a.canReschedule && (
-                              <Button size="sm" variant="secondary" onClick={() => setMoving(a)}>
-                                <CalendarClock className="size-3.5" aria-hidden="true" />
-                                Reschedule
-                              </Button>
-                            )}
-                            {a.paymentStatus !== 'paid' && (
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                className="text-red-700 hover:bg-red-50"
-                                isLoading={cancel.isPending && cancel.variables.id === a.id}
-                                onClick={() => onCancel(a.id)}
-                              >
-                                Cancel
-                              </Button>
-                            )}
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="text-red-700 hover:bg-red-50"
+                              isLoading={cancel.isPending && cancel.variables.id === a.id}
+                              onClick={() => onCancel(a.id)}
+                            >
+                              Cancel
+                            </Button>
                           </div>
-                        </div>
-                      ))
-                  }
-                />
-              ))}
+                        )) ||
+                        (scope === 'upcoming' && a.status === 'missed' && a.canReschedule && (
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            {a.paymentStatus === 'unpaid' ? (
+                              <PayOnlineButton
+                                size="sm"
+                                purpose="appointment"
+                                referenceId={a.id}
+                                amount={a.fee}
+                                offlineHint="Or pay at the reception when you come."
+                              />
+                            ) : (
+                              <span className="text-xs text-slate-500">No extra charge for a new time.</span>
+                            )}
+                            <Button size="sm" onClick={() => setMoving(a)}>
+                              <CalendarClock className="size-3.5" aria-hidden="true" />
+                              Reschedule (valid till {validTill(a.validUntil ?? a.checkInUntil ?? a.date)})
+                            </Button>
+                          </div>
+                        )) ||
+                        (scope === 'cancelled' && (
+                          <div className="flex justify-end">
+                            <Link
+                              to={rebookPath(a)}
+                              className={buttonStyles({ variant: 'secondary', size: 'sm' })}
+                            >
+                              <CalendarPlus className="size-3.5" aria-hidden="true" />
+                              Book again
+                            </Link>
+                          </div>
+                        )) ||
+                        (scope === 'upcoming' &&
+                          a.status === 'booked' &&
+                          (a.paymentStatus !== 'paid' || a.canReschedule) && (
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              {a.paymentStatus === 'unpaid' ? (
+                                <PayOnlineButton
+                                  size="sm"
+                                  purpose="appointment"
+                                  referenceId={a.id}
+                                  amount={a.fee}
+                                  offlineHint="Pay at the reception when you arrive."
+                                />
+                              ) : (
+                                <span />
+                              )}
+                              <div className="flex flex-wrap gap-1">
+                                {a.canReschedule && (
+                                  <Button size="sm" variant="secondary" onClick={() => setMoving(a)}>
+                                    <CalendarClock className="size-3.5" aria-hidden="true" />
+                                    Reschedule
+                                  </Button>
+                                )}
+                                {a.paymentStatus !== 'paid' && (
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    className="text-red-700 hover:bg-red-50"
+                                    isLoading={cancel.isPending && cancel.variables.id === a.id}
+                                    onClick={() => onCancel(a.id)}
+                                  >
+                                    Cancel
+                                  </Button>
+                                )}
+                              </div>
+                            </div>
+                          ))
+                      }
+                    />
+                  ),
+                )}
             </div>
             {meta.totalPages > 1 && (
               <Pagination meta={meta} onPageChange={(p) => set({ page: p })} noun="appointments" />
@@ -264,6 +268,33 @@ function AppointmentList({ scope }: { scope: Scope }) {
         onDone={(updated) => setMoved(updated)}
       />
       <PrescriptionModal appointmentId={prescriptionId} onClose={() => setPrescriptionId(null)} />
+    </div>
+  );
+}
+
+const isBooking = (x: Appointment | CombinedBooking): x is CombinedBooking => 'doctorAt' in x;
+
+/** The soonest visit still to come, when the list is in the order they were booked. */
+function NextVisit({ visits }: { visits: Appointment[] }) {
+  const now = new Date().toISOString();
+  const next = visits
+    .filter((a) => (a.status === 'booked' || a.status === 'checked_in') && a.endsAt > now)
+    .sort((x, y) => x.startsAt.localeCompare(y.startsAt))[0];
+  if (!next) return null;
+  const today = next.date === hospitalToday();
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl bg-gradient-to-r from-brand-600 to-brand-700 px-4 py-3.5 text-white shadow-sm sm:px-5">
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-white/15">
+        <CalendarClock className="size-5" aria-hidden="true" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-xs font-medium tracking-wide text-white/75 uppercase">Your next visit</p>
+        <p className="font-semibold">
+          {today ? 'Today' : formatDate(next.date, { weekday: 'short', day: 'numeric', month: 'short' })},{' '}
+          {formatTimeOfDay(next.time)} · {next.doctor.name}
+        </p>
+      </div>
+      <span className="rounded-full bg-white/15 px-3 py-1 text-sm font-medium">Token {next.token}</span>
     </div>
   );
 }
@@ -289,10 +320,19 @@ function CompletedVisitActions({
         {/* On a phone: the prescription on its own row, the rest side by side below it. */}
         <div className="flex items-start gap-1.5 max-sm:w-full max-sm:flex-wrap">
           {a.fee > 0 && a.paymentStatus === 'paid' && (
-            <ItemInvoiceButton purpose="appointment" referenceId={a.id} wrapperClassName="max-sm:flex-1" variant="ghost" className="max-sm:w-full" />
+            <ItemInvoiceButton
+              purpose="appointment"
+              referenceId={a.id}
+              wrapperClassName="max-sm:flex-1"
+              variant="ghost"
+              className="max-sm:w-full"
+            />
           )}
           {a.followUpDate && (
-            <Link to={followUpPath(a)} className={cn(buttonStyles({ variant: 'ghost', size: 'sm' }), 'max-sm:flex-1')}>
+            <Link
+              to={followUpPath(a)}
+              className={cn(buttonStyles({ variant: 'ghost', size: 'sm' }), 'max-sm:flex-1')}
+            >
               <CalendarPlus className="size-3.5" aria-hidden="true" />
               Book follow-up
             </Link>
@@ -310,7 +350,10 @@ function CompletedVisitActions({
           ) : (
             <Link
               to={`/my-appointments/${a.id}`}
-              className={cn(buttonStyles({ variant: 'secondary', size: 'sm' }), 'max-sm:order-first max-sm:w-full')}
+              className={cn(
+                buttonStyles({ variant: 'secondary', size: 'sm' }),
+                'max-sm:order-first max-sm:w-full',
+              )}
             >
               View visit
             </Link>

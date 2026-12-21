@@ -16,6 +16,7 @@ import {
   deskQuoteQuerySchema,
   DeskQuoteSchema,
   deskTodayQuerySchema,
+  DeskBranchSchema,
   DeskTodaySchema,
   DeskVisitSchema,
   walkInSchema,
@@ -40,6 +41,12 @@ export function registerFrontDeskDocs() {
       request: { query },
       responses: { 200: successResponse(data), ...errors },
     });
+  get(
+    '/branches',
+    "The branches whose desk this account may work (every active one for administrators), with today's bookings",
+    z.object({}),
+    z.array(registry.register('DeskBranch', DeskBranchSchema)),
+  );
   get(
     '/today',
     "Today's arrivals (doctor visits, lab tests, or both in one booking), or a search by name, phone or booking ID. No clinical details",

@@ -78,12 +78,13 @@ export const appointmentRepository = {
   },
 
   /** Puts a booked visit (or one waiting for its payment) under a combined booking, if it isn't under one yet. */
-  async join(id: string, combinedBookingId: Types.ObjectId) {
+  /** `anyMode`: a video consultation or home visit may join too (paired with tests, not at the desk). */
+  async join(id: string, combinedBookingId: Types.ObjectId, anyMode = false) {
     const res = await AppointmentModel.updateOne(
       {
         _id: id,
         status: { $in: ['booked', 'pending_payment'] },
-        mode: CLINIC_ONLY,
+        ...(!anyMode && { mode: CLINIC_ONLY }),
         combinedBookingId: { $exists: false },
       },
       { $set: { combinedBookingId } },

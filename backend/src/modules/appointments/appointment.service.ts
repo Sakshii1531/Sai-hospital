@@ -24,7 +24,13 @@ import {
   registerMembershipUsage,
   type MembershipChoice,
 } from '../memberships/index.js';
-import { paymentService, prepayHoldUntil, registerPayable, retryHoldUntil } from '../payments/index.js';
+import {
+  PREPAY_HOLD_MINUTES,
+  paymentService,
+  prepayHoldUntil,
+  registerPayable,
+  retryHoldUntil,
+} from '../payments/index.js';
 import { settingsService } from '../settings/index.js';
 import { userService } from '../users/index.js';
 import {
@@ -388,12 +394,22 @@ async function computeHomeSlots(
   return { doctor, slots };
 }
 
+/**
+ * A hospital visit booked in the app waits up to this long for its online payment: a slot starting
+ * sooner would leave the patient (almost) no time to pay, so the app doesn't offer it. The front
+ * desk can still book it.
+ */
+export const APP_BOOKING_NOTICE_MINUTES = PREPAY_HOLD_MINUTES;
+
 /** Refuses an online slot that starts too soon for the doctor to prepare and the patient to pay. */
-function assertNotice(startsAt: Date, noticeMinutes: number, now = new Date()) {
+function assertNotice(
+  startsAt: Date,
+  noticeMinutes: number,
+  now = new Date(),
+  what = 'Online consultations need',
+) {
   if (noticeMinutes > 0 && startsAt.getTime() < now.getTime() + noticeMinutes * 60_000)
-    throw AppError.badRequest(
-      `Online consultations need at least ${noticeMinutes} minutes' notice. Please pick a later time.`,
-    );
+    throw AppError.badRequest(`${what} at least ${noticeMinutes} minutes' notice. Please pick a later time.`);
 }
 
 /** The follow-up price holds for a limited time: patients can't move the visit past it. */
@@ -621,10 +637,11 @@ registerPayable('appointment', {
       };
     const pending = a.status === 'pending_payment';
     const holdOver = pending && (!a.holdExpiresAt || a.holdExpiresAt <= new Date());
+    const released = holdOver || (a.cancelReason === HOLD_EXPIRED_REASON && a.status === 'cancelled');
     const reason =
       a.paymentStatus !== 'unpaid'
         ? `This appointment is ${a.paymentStatus === 'paid' ? 'already paid' : 'not payable'}`
-        : holdOver || (a.cancelReason === HOLD_EXPIRED_REASON && a.status === 'cancelled')
+        : released
           ? 'The time you picked was released because the payment was not completed in time. Please book again.'
           : a.status === 'cancelled' || a.status === 'no_show'
             ? 'This appointment was cancelled'
@@ -645,9 +662,11 @@ registerPayable('appointment', {
       ...(pending && !holdOver && a.holdExpiresAt && { holdUntil: a.holdExpiresAt }),
       ...(video && { video: true }),
       ...(a.status === 'cancelled' && { cancelled: true }),
+      ...(released && a.paymentStatus === 'unpaid' && { released: true }),
       ...(reason && { notPayableReason: reason }),
     };
   },
+  shortenHold: (id, until) => appointmentRepository.shortenHold(id, until),
   async markPaid(id) {
     const a = await appointmentRepository.findById(id);
     const waited =
@@ -759,6 +778,9 @@ export const appointmentService = {
     const { doctor, slots } = await computeSlots(input.doctorId, input.date);
     const slot = slots.find((s) => s.time === input.time);
     if (!slot) throw AppError.badRequest('The doctor does not consult at this time');
+    // Booked in the app: time to pay before the visit (see APP_BOOKING_NOTICE_MINUTES).
+    if (!isAdmin)
+      assertNotice(new Date(slot.startsAt), APP_BOOKING_NOTICE_MINUTES, undefined, 'Bookings in the app need');
     if (!slot.available) throw AppError.conflict('This slot is no longer available, please pick another');
 
     const startsAt = new Date(slot.startsAt);
@@ -781,7 +803,8 @@ export const appointmentService = {
     });
   },
 
-  join: (id: string, bookingId: Types.ObjectId) => appointmentRepository.join(id, bookingId),
+  join: (id: string, bookingId: Types.ObjectId, anyMode = false) =>
+    appointmentRepository.join(id, bookingId, anyMode),
   leave: (id: string, bookingId: Types.ObjectId) => appointmentRepository.leave(id, bookingId),
 
   /**
@@ -931,10 +954,12 @@ export const appointmentService = {
         byScope[scope],
       ],
     };
+    // Upcoming: the latest booked first, so a booking just made is at the top. The others: the
+    // latest visit first.
     const { items, total } = await appointmentRepository.list(
       filter,
       { page, limit },
-      { startsAt: scope === 'upcoming' ? 1 : -1 },
+      scope === 'upcoming' ? { createdAt: -1 } : { startsAt: -1 },
     );
     return {
       items: items.map((a) => toAppointmentDto(a, validityDays)),
@@ -947,7 +972,8 @@ export const appointmentService = {
     const filter = { ...rest, mode: mode === 'in_person' ? CLINIC_ONLY : mode };
     await settle();
     const [{ items, total }, validityDays] = await Promise.all([
-      appointmentRepository.list(filter, { page, limit }),
+      // The latest booked first: a booking just made (or made again) is at the top.
+      appointmentRepository.list(filter, { page, limit }, { createdAt: -1 }),
       settingsService.appointmentValidityDays(),
     ]);
     return {
@@ -1587,6 +1613,9 @@ export const appointmentService = {
       time: string;
       familyMemberId?: string;
       notes?: string;
+      intake?: Intake;
+      /** The member ID chosen on the booking form, or "none"; left out, their own applies. */
+      membership?: MembershipChoice;
     },
     rules: HomeSlotRules,
     { holdUntil, bookedBy }: { holdUntil: (startsAt: Date) => Date; bookedBy: 'patient' | 'admin' },
@@ -1606,7 +1635,10 @@ export const appointmentService = {
     const forPerson = input.familyMemberId
       ? await familyService.forPerson(input.patientId, input.familyMemberId)
       : undefined;
-    const membership = forPerson ? null : await membershipService.activeFor(input.patientId);
+    const membership = await membershipService.forBooking(input.patientId, {
+      forFamily: Boolean(forPerson),
+      choice: input.membership,
+    });
     const followUp = await findFollowUp({
       patientId: input.patientId,
       doctorId: doctor.id,
@@ -1617,6 +1649,7 @@ export const appointmentService = {
       .create({
         patientId: input.patientId as unknown as Types.ObjectId,
         ...(forPerson && { forPerson }),
+        ...(input.intake && { intake: input.intake }),
         doctorId: doctor.id as unknown as Types.ObjectId,
         branchId: doctor.branch.id as unknown as Types.ObjectId,
         departmentId: doctor.department.id as unknown as Types.ObjectId,

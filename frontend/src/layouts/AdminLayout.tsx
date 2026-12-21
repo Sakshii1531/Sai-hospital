@@ -1,27 +1,47 @@
-import { MessagesSquare } from 'lucide-react';
+import { Building2, MessagesSquare } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router';
 
 import { useMissedAppointments, useMyDay } from '@/features/appointments';
 import { usePermissions } from '@/features/auth';
+import { useDeskBranches } from '@/features/front-desk';
 import { NotificationsBell } from '@/features/inbox';
 import { useNewMessageAlert, useSupportUnread } from '@/features/support';
 import { useConsultations, useMyDoctor } from '@/features/teleconsult';
 import { cn } from '@/lib/cn';
 
-import { ADMIN_NOTIFICATIONS_PATH, adminNav, navForPermissions } from './navigation';
+import { ADMIN_NOTIFICATIONS_PATH, adminNav, navForPermissions, type NavItem } from './navigation';
 import { PanelLayout } from './PanelLayout';
 
 const SUPPORT_PATH = '/admin/support';
 const MY_PATIENTS_PATH = '/admin/my-patients';
 const APPOINTMENTS_PATH = '/admin/appointments';
 const CONSULTATIONS_PATH = '/admin/consultations';
+const FRONT_DESK_PATH = '/admin/front-desk';
 
 export function AdminLayout() {
   const navigate = useNavigate();
   const onSupport = useLocation().pathname.startsWith(SUPPORT_PATH);
   const { role, permissions, can, canAny } = usePermissions();
   const myDay = useMyDay(undefined, { enabled: canAny('appointments.view', 'teleconsult.conduct') }).data;
-  const nav = navForPermissions(adminNav, permissions, { isDoctor: Boolean(myDay?.doctor) });
+  // Front desk opens out into the branches the account may work: every one for a Super Admin, only
+  // its own for the reception. Each shows today's bookings there, kept live.
+  const deskBranches = useDeskBranches({ enabled: can('front_desk.use') }).data;
+  const nav = navForPermissions(adminNav, permissions, { isDoctor: Boolean(myDay?.doctor) }).map(
+    (item): NavItem =>
+      item.to === FRONT_DESK_PATH && deskBranches?.length
+        ? {
+            ...item,
+            children: deskBranches.map((b) => ({
+              to: `${FRONT_DESK_PATH}/${b.id}`,
+              label: b.name,
+              crumb: `Front desk — ${b.name}`,
+              icon: Building2,
+              keywords: 'front desk reception branch',
+              countLabel: 'booked today',
+            })),
+          }
+        : item,
+  );
   const canSupport = can('support.manage');
   const unread = useSupportUnread(canSupport).data;
   const waiting = unread?.conversations;
@@ -94,6 +114,7 @@ export function AdminLayout() {
         [SUPPORT_PATH]: count,
         [APPOINTMENTS_PATH]: missed ?? 0,
         [CONSULTATIONS_PATH]: inWaitingRoom ?? 0,
+        ...Object.fromEntries((deskBranches ?? []).map((b) => [`${FRONT_DESK_PATH}/${b.id}`, b.today])),
       }}
       headerActions={
         <>

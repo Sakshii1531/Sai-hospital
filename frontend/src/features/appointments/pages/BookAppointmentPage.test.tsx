@@ -169,10 +169,10 @@ describe('a visitor', () => {
         .getAllByRole('option')
         .map((o) => o.textContent),
     ).toEqual([
+      // Doctor Home Visit is switched off here (see the config above).
       'Choose a service',
-      'Doctor Appointment',
-      'Video Consultation',
       'Hospital Visit',
+      'Video Consultation',
       'Lab Test',
       'Home Sample Collection',
     ]);
@@ -219,6 +219,10 @@ describe('a visitor', () => {
     await fillPatient();
     await next();
     await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Speciality' }), 'Heart');
+    // Who may see them, before they pick a time.
+    expect(await screen.findByText(/Doctors who may see you/)).toBeInTheDocument();
+    expect(screen.getByText(/Dr\. Ravi \(₹500\)/)).toBeInTheDocument();
+    expect(screen.queryByText(/Dr\. Asha \(/)).not.toBeInTheDocument();
     await next();
     await userEvent.click(await screen.findByRole('button', { name: '10:00 AM' }));
     expect(screen.getByText(/You will see/)).toHaveTextContent(
@@ -277,6 +281,11 @@ describe('a signed-in patient', () => {
   it('without a membership: no, then straight to the payment', async () => {
     signIn();
     await toReview();
+    // One service: its price, the total to pay, and how it is paid.
+    const price = within(screen.getByRole('list', { name: 'Price' }));
+    expect(price.getByText('Consultation · Dr. Asha')).toBeInTheDocument();
+    expect(price.getByText('Total to pay')).toBeInTheDocument();
+    expect(screen.getByText('Paid online in one payment to confirm the booking.')).toBeInTheDocument();
     await pay();
     expect(screen.getByText('Choose yes or no')).toBeInTheDocument();
     expect(post).not.toHaveBeenCalled();
@@ -304,8 +313,9 @@ describe('a signed-in patient', () => {
         }),
       ),
     );
-    // Booked: nothing of it stays in the tab.
-    expect(sessionStorage.getItem('booking-draft')).toBeNull();
+    // Booked: nothing of it stays in the tab. (Here the page stays mounted after leaving for the
+    // payment, so a fresh, empty form may be saved again; what was booked must not be in it.)
+    await waitFor(() => expect(sessionStorage.getItem('booking-draft') ?? '').not.toContain('Mohan Rao'));
   }, 30_000);
 
   it('a membership number that can’t be used says why, and lets them go on without it', async () => {
@@ -348,4 +358,89 @@ it('sends staff to the front desk', () => {
   renderWithProviders(<BookAppointmentPage />);
   expect(screen.getByRole('link', { name: 'Open the front desk' })).toBeInTheDocument();
   expect(screen.queryByRole('textbox', { name: 'Name' })).not.toBeInTheDocument();
+});
+
+describe('a doctor home visit', () => {
+  beforeEach(() => {
+    const get = http.get as unknown as { getMockImplementation: () => (u: string, c?: unknown) => unknown };
+    const before = get.getMockImplementation();
+    vi.spyOn(http, 'get').mockImplementation(((url: string, config?: { params?: { pincode?: string } }) => {
+      if (url === '/home-visits/config') return Promise.resolve({ enabled: true });
+      if (url === '/home-visits/serviceability') {
+        // Branch 2's doctors visit 452001; nobody goes to 411001.
+        const covered = config?.params?.pincode === '452001';
+        return Promise.resolve({
+          pincode: config?.params?.pincode,
+          serviceable: covered,
+          branches: covered ? [{ id: 'b2', name: 'Branch 2', by: 'pincode' }] : [],
+          message: covered ? '' : "Our doctors don't make home visits at this PIN code yet.",
+          alternatives: ['hospital_visit', 'video_consultation'],
+        });
+      }
+      return before(url, config);
+    }) as never);
+  });
+
+  it('is one of the services: a PIN code nobody visits offers video or the hospital, one that is visited shows its doctors', async () => {
+    renderWithProviders(<BookAppointmentPage />, { route: '/book-appointment?type=home' });
+    await fillPatient();
+    await next();
+    const service = await screen.findByRole('combobox', { name: 'Service type' });
+    expect(within(service).getAllByRole('option').map((o) => o.textContent)).toEqual([
+      'Choose a service',
+      'Hospital Visit',
+      'Doctor Home Visit',
+      'Video Consultation',
+      'Lab Test',
+      'Home Sample Collection',
+    ]);
+    expect(service).toHaveValue('home_visit');
+
+    await userEvent.type(field('PIN code'), '411001');
+    expect(await screen.findByText('No doctor visits this PIN code yet')).toBeInTheDocument();
+    // Nothing to book here: on to Step 3 is refused.
+    await next();
+    expect(screen.getByRole('combobox', { name: 'Service type' })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Video Consultation' }));
+    expect(service).toHaveValue('video');
+    await userEvent.selectOptions(service, 'home_visit');
+
+    await userEvent.clear(field('PIN code'));
+    await userEvent.type(field('PIN code'), '452001');
+    expect(await screen.findByText(/Doctors from Branch 2 visit here/)).toBeInTheDocument();
+    // Only the doctors of the branches that visit there.
+    expect(await screen.findByRole('button', { name: /Dr. Ravi/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Dr. Asha/ })).not.toBeInTheDocument();
+  }, 30_000);
+});
+
+describe('a doctor’s card link', () => {
+  it('asks how to see the doctor only in Service type, and keeps the doctor where they offer it', async () => {
+    const get = http.get as unknown as { getMockImplementation: () => (u: string, c?: unknown) => unknown };
+    const before = get.getMockImplementation();
+    vi.spyOn(http, 'get').mockImplementation(((url: string, config?: unknown) =>
+      url === '/doctors/1'
+        ? Promise.resolve({ ...DOCTORS[0], offersVideo: true, offersHomeVisit: false })
+        : before(url, config)) as never);
+    renderWithProviders(<BookAppointmentPage />, {
+      route: '/book-appointment?branchId=b1&departmentId=Skin&doctorId=1',
+    });
+    await fillPatient();
+    await next();
+    const yourDoctor = async () =>
+      within((await screen.findByRole('heading', { name: 'Your doctor' })).closest('section')!);
+    expect(await (await yourDoctor()).findByText('Dr. Asha')).toBeInTheDocument();
+    // Not asked twice: no second "how" inside the card.
+    expect(screen.queryByText('How do you want to see the doctor?')).not.toBeInTheDocument();
+
+    const service = screen.getByRole('combobox', { name: 'Service type' });
+    await userEvent.selectOptions(service, 'video');
+    // Dr. Asha consults by video: still the doctor.
+    expect(await (await yourDoctor()).findByText('Dr. Asha')).toBeInTheDocument();
+
+    // Not for a lab test: the doctor goes.
+    await userEvent.selectOptions(service, 'lab_test');
+    expect(screen.queryByRole('heading', { name: 'Your doctor' })).not.toBeInTheDocument();
+  }, 30_000);
 });

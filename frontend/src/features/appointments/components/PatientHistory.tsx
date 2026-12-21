@@ -6,7 +6,7 @@ import { Alert, Button, Spinner } from '@/components/ui';
 import { getErrorMessage } from '@/lib/api-error';
 import { cn } from '@/lib/cn';
 import { formatDate } from '@/lib/format';
-import { openInNewTab } from '@/lib/open-tab';
+import { linkedFile, viewFile } from '@/lib/file-viewer';
 import type { VisitHistory } from '@/types/api';
 
 import { appointmentsApi, useVisitHistory } from '../api';
@@ -22,8 +22,11 @@ export function PatientHistory({ visitId, className }: { visitId: string; classN
   const query = useVisitHistory(visitId);
   const [all, setAll] = useState(false);
   const open = useMutation({
-    mutationFn: (ids: { orderId: string; reportId: string }) =>
-      openInNewTab(async () => (await appointmentsApi.historyReportLink({ id: visitId, ...ids })).url),
+    mutationFn: async (ids: { orderId: string; reportId: string }) =>
+      viewFile({
+        title: 'Lab report',
+        load: linkedFile(async () => (await appointmentsApi.historyReportLink({ id: visitId, ...ids })).url),
+      }),
   });
   const h = query.data;
   const facts = h && [

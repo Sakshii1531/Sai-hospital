@@ -10,6 +10,7 @@ import { razorpay } from '../../src/infra/razorpay.js';
 import { AppointmentModel } from '../../src/modules/appointments/appointment.model.js';
 import { hashPassword } from '../../src/modules/auth/password.js';
 import { CombinedBookingModel } from '../../src/modules/bookings/booking.model.js';
+import { bookingService } from '../../src/modules/bookings/booking.service.js';
 import { LabOrderModel } from '../../src/modules/lab-orders/lab-order.model.js';
 import { invoiceContext } from '../../src/modules/payments/payment.receipt.js';
 import { UserModel } from '../../src/modules/users/user.model.js';
@@ -292,6 +293,88 @@ describe('a doctor visit and lab tests booked together', () => {
       expect(await list('?standalone=true')).toHaveLength(0);
     });
 
+    it('books from the booking form: details, membership answer and lab window go to both parts', async () => {
+      const planId = await make('/memberships/plans', {
+        name: 'Care',
+        price: 1000,
+        validityDays: 365,
+        benefits: [{ key: 'diagnostics_discount', type: 'percent', value: 10 }],
+      });
+      await call(admin, 'post', '/memberships', { planId, patientId: patient.id, method: 'cash' }).expect(
+        201,
+      );
+      const intake = {
+        name: 'Asha Rao',
+        fatherName: 'Mohan Rao',
+        age: 30,
+        phone: '9876543210',
+        address: '12 MG Road, Pune',
+        illness: 'Fever for 3 days',
+      };
+      const lab = { testIds: [cbc], date: tomorrow, collectionWindow: 'anytime' };
+
+      // "No" to the membership: neither part takes its benefit.
+      const without = (
+        await book({ intake, membership: 'none', appointment: await visitInput(), lab }).expect(201)
+      ).body.data;
+      expect(without.appointment.intake).toMatchObject({ fatherName: 'Mohan Rao', age: 30 });
+      expect(without.labOrder).toMatchObject({
+        intake: { illness: 'Fever for 3 days' },
+        collectionWindow: 'anytime',
+        subtotal: 600,
+        total: 600,
+      });
+
+      // Checked: each part takes its own benefit (here only the tests have one).
+      const memberNo = (await call(patient, 'get', '/memberships/mine').expect(200)).body.data[0].memberNo;
+      const withIt = (
+        await book({ intake, membership: memberNo, appointment: await visitInput(), lab }).expect(201)
+      ).body.data;
+      expect(withIt.labOrder).toMatchObject({ subtotal: 600, discount: 60, total: 540 });
+    });
+
+    it('pairs a video consultation with lab tests at any branch, paid once, kept off the reception', async () => {
+      await call(admin, 'patch', `/doctors/${doctorId}`, { offersVideo: true }).expect(200);
+      const order = (
+        await call(patient, 'post', '/diagnostics/orders', {
+          branchId: otherBranchId,
+          testIds: [elsewhere],
+          date: tomorrow,
+        }).expect(201)
+      ).body.data;
+      const video = (
+        await call(patient, 'post', '/teleconsult/consultations', {
+          ...(await visitInput()),
+          symptoms: 'Fever for 3 days',
+        }).expect(201)
+      ).body.data;
+      const both = (
+        await book({ appointmentId: video.appointment.id, labOrderId: order.id }).expect(201)
+      ).body.data;
+      expect(both).toMatchObject({
+        doctorAt: 'video',
+        testsAt: 'lab',
+        consultationId: video.id,
+        branch: { id: otherBranchId },
+        labOrder: { id: order.id },
+        money: { due: video.appointment.fee + order.total },
+      });
+      await payBillInApp(app, patient.token, [
+        { purpose: 'appointment', referenceId: video.appointment.id },
+        { purpose: 'lab_order', referenceId: order.id },
+      ]);
+      expect((await booking(both.id)).money.due).toBe(0);
+      // Not one arrival at the hospital: the reception and the lab see the tests alone.
+      expect(await bookingService.findFor(order.id)).toBeNull();
+
+      // Cancelling the call refunds it from the one payment.
+      await call(patient, 'post', `/teleconsult/consultations/${video.id}/cancel`, { reason: 'Better now' }).expect(
+        200,
+      );
+      const call2 = (await call(patient, 'get', `/teleconsult/consultations/${video.id}`).expect(200)).body.data;
+      expect(call2.refund?.status ?? 'none').not.toBe('failed');
+    });
+
     it('refuses parts at different branches, for different people, or not bookable together', async () => {
       const visit = (await call(patient, 'post', '/appointments', await visitInput()).expect(201)).body.data;
       const lab1 = { testIds: [cbc], date: tomorrow };
@@ -322,6 +405,20 @@ describe('a doctor visit and lab tests booked together', () => {
           { purpose: 'lab_order', referenceId: away.id },
         ],
       }).expect(400);
+      // A video call has no branch to come to: it is paid with tests at any branch.
+      await call(admin, 'patch', `/doctors/${doctorId}`, { offersVideo: true }).expect(200);
+      const call1 = (
+        await call(patient, 'post', '/teleconsult/consultations', {
+          ...(await visitInput()),
+          symptoms: 'Fever for 3 days',
+        }).expect(201)
+      ).body.data;
+      await call(patient, 'post', '/payments/bills', {
+        items: [
+          { purpose: 'appointment', referenceId: call1.appointment.id },
+          { purpose: 'lab_order', referenceId: away.id },
+        ],
+      }).expect(201);
 
       const child = await call(patient, 'post', '/family', { name: 'Mini Rao', relation: 'child' }).expect(
         201,
@@ -797,7 +894,7 @@ describe('a doctor visit and lab tests booked together', () => {
       expect(visit.body.data).toMatchObject({ status: 'cancelled', paymentStatus: 'refunded' });
       const after = await booking(b.id);
       expect(after).toMatchObject({
-        status: 'upcoming',
+        status: 'partly_cancelled',
         labOrder: { status: 'ordered', paymentStatus: 'paid' },
         money: { total: 1000, paid: 1500, refunded: 500 },
         cancel: { appointment: { allowed: false, reason: 'Already cancelled' } },

@@ -1,8 +1,10 @@
 import { Types } from 'mongoose';
 
+import { isDuplicateKeyError } from '../../core/errors.js';
 import { crudRepository } from '../../infra/crud-repository.js';
 import {
   AppointmentModel,
+  TokenCounterModel,
   CLINIC_ONLY,
   HOLD_EXPIRED_REASON,
   type AppointmentMode,
@@ -382,6 +384,30 @@ export const appointmentRepository = {
       .lean()
       .exec();
     return last?.token ?? 0;
+  },
+
+  /**
+   * The next queue token for a doctor's day. Counted up in one atomic step, so bookings made at
+   * the same moment never share a number. A booking that then fails leaves a gap, which is harmless.
+   */
+  async nextToken(doctorId: string, date: string) {
+    const _id = `${doctorId}:${date}`;
+    const bump = () =>
+      TokenCounterModel.findOneAndUpdate({ _id }, { $inc: { seq: 1 } }, { returnDocument: 'after' })
+        .lean()
+        .exec();
+    const counted = await bump();
+    if (counted) return counted.seq;
+    // First token of the day: the counter starts after any token already given (visits booked
+    // before the counter existed, or moved here). Of two first bookings at once, one creates it.
+    try {
+      await TokenCounterModel.create({ _id, seq: await this.lastToken(doctorId, date) });
+    } catch (err) {
+      if (!isDuplicateKeyError(err)) throw err;
+    }
+    const started = await bump();
+    if (!started) throw new Error(`Token counter ${_id} is missing`);
+    return started.seq;
   },
 
   async statusCounts(filter: Record<string, unknown>): Promise<Partial<Record<AppointmentStatus, number>>> {

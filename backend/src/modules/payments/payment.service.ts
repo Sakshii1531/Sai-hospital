@@ -79,7 +79,12 @@ export function toPaymentDto(p: Payment): PaymentDto {
     receiptNo: p.receiptNo.startsWith(PENDING_PREFIX) ? '' : p.receiptNo,
     patient:
       'name' in patient
-        ? { id: patient._id.toString(), name: patient.name, email: patient.email ?? '', ...(patient.phone && { phone: patient.phone }) }
+        ? {
+            id: patient._id.toString(),
+            name: patient.name,
+            email: patient.email ?? '',
+            ...(patient.phone && { phone: patient.phone }),
+          }
         : { id: patient.toString(), name: '', email: '' },
     purpose: p.purpose,
     referenceId: p.referenceId.toString(),
@@ -131,7 +136,10 @@ const pendingRef = () => `${PENDING_PREFIX}${randomBytes(8).toString('hex')}`;
 /** Gives a payment its invoice number once it is paid (only if it has none yet). */
 async function issueInvoiceNo(id: Types.ObjectId) {
   const receiptNo = await newReceiptNo();
-  await PaymentModel.updateOne({ _id: id, receiptNo: { $regex: `^${PENDING_PREFIX}` } }, { receiptNo }).exec();
+  await PaymentModel.updateOne(
+    { _id: id, receiptNo: { $regex: `^${PENDING_PREFIX}` } },
+    { receiptNo },
+  ).exec();
   return receiptNo;
 }
 
@@ -149,6 +157,23 @@ export function paymentGateway(): PaymentGateway | null {
 }
 
 const MOCK_ORDER_PREFIX = 'mock_order_';
+
+/** Reconciliation looks at open online payments started between these ages, at most this many a run. */
+const RECONCILE_MIN_AGE_MS = 10 * 60_000;
+const RECONCILE_MAX_AGE_MS = 2 * 24 * 60 * 60_000;
+const RECONCILE_BATCH = 200;
+/** A repeated "Pay" within this time reuses the open payment and its order. */
+const CHECKOUT_REUSE_MS = 60 * 60_000;
+
+/** Whether two combined bills cover the same items at the same amounts (both undefined: not combined). */
+const sameParts = (a: PaymentPart[] | undefined, b: PaymentPart[] | undefined) => {
+  const key = (parts: PaymentPart[] | undefined) =>
+    (parts ?? [])
+      .map((p) => `${p.purpose}:${p.referenceId.toString()}:${p.amount}`)
+      .sort()
+      .join('|');
+  return key(a) === key(b);
+};
 const randomHex = () => randomBytes(8).toString('hex');
 
 async function getDto(id: Types.ObjectId | string) {
@@ -158,11 +183,18 @@ async function getDto(id: Types.ObjectId | string) {
 }
 
 /** For a combined bill: what each item costs now, to record on its payment. */
-async function paymentParts(purpose: PaymentPurpose, referenceId: string): Promise<{ parts?: PaymentPart[] }> {
+async function paymentParts(
+  purpose: PaymentPurpose,
+  referenceId: string,
+): Promise<{ parts?: PaymentPart[] }> {
   if (purpose !== 'combined') return {};
   const parts = await billService.parts(referenceId);
   return {
-    parts: parts.map((p) => ({ purpose: p.purpose, referenceId: oid(p.referenceId), amount: p.info?.amount ?? 0 })),
+    parts: parts.map((p) => ({
+      purpose: p.purpose,
+      referenceId: oid(p.referenceId),
+      amount: p.info?.amount ?? 0,
+    })),
   };
 }
 
@@ -177,7 +209,10 @@ const itemsOf = ({ purpose, referenceId, parts }: Pick<Payment, 'purpose' | 'ref
 async function billLines(purpose: PaymentPurpose, referenceId: string, amount: number) {
   const details = await invoiceDetails(purpose, referenceId).catch(() => null);
   if (!details?.items.length) return undefined;
-  const lines = [...details.items, ...details.adjustments.map((a) => ({ description: a.label, amount: a.amount }))];
+  const lines = [
+    ...details.items,
+    ...details.adjustments.map((a) => ({ description: a.label, amount: a.amount })),
+  ];
   return lines.reduce((sum, l) => sum + l.amount, 0) === amount ? lines : undefined;
 }
 
@@ -188,7 +223,13 @@ function groupTests(items: InvoiceDetails['items']) {
   const first = items.indexOf(tests[0]!);
   return items.flatMap((item, n) =>
     n === first
-      ? [{ description: `Lab tests (${tests.length})`, amount: tests.reduce((sum, t) => sum + t.amount, 0), lab: true }]
+      ? [
+          {
+            description: `Lab tests (${tests.length})`,
+            amount: tests.reduce((sum, t) => sum + t.amount, 0),
+            lab: true,
+          },
+        ]
       : item.lab
         ? []
         : [item],
@@ -289,9 +330,14 @@ export const paymentService = {
   },
 
   /** The PDF invoice of one item (a visit, a lab order...), paid on its own or within a combined bill. */
-  async invoiceFor({ purpose, referenceId }: ItemInvoiceQuery, actor: AuthUser, options?: { hideTests?: boolean }) {
+  async invoiceFor(
+    { purpose, referenceId }: ItemInvoiceQuery,
+    actor: AuthUser,
+    options?: { hideTests?: boolean },
+  ) {
     const payment = await paymentRepository.settledFor(purpose, referenceId);
-    if (!payment) throw AppError.notFound('There is no invoice for this yet: it is issued once the payment is made');
+    if (!payment)
+      throw AppError.notFound('There is no invoice for this yet: it is issued once the payment is made');
     return this.receipt(payment._id.toString(), actor, options);
   },
 
@@ -316,6 +362,30 @@ export const paymentService = {
     if (!gateway) throw AppError.badRequest('Online payment is not available right now');
     const item = await loadPayable(purpose, referenceId, actor.id);
     const patient = await userService.getById(actor.id);
+    const { parts } = await paymentParts(purpose, referenceId);
+    const started = (paymentId: string, razorpayOrderId: string): CheckoutDto => ({
+      paymentId,
+      gateway,
+      razorpayKeyId: gateway === 'mock' ? '' : razorpay.keyId!,
+      razorpayOrderId,
+      amountPaise: item.amount * 100,
+      currency: 'INR',
+      description: item.description,
+      prefill: checkoutPrefill(patient),
+    });
+
+    // "Pay" pressed again (the window closed, the page reloaded): carry on with the payment still
+    // open for the same bill rather than open another. Razorpay takes new tries on the same order.
+    const open = await paymentRepository.openCheckout({
+      patientId: item.patientId,
+      purpose,
+      referenceId,
+      amount: item.amount,
+      mock: gateway === 'mock',
+      since: new Date(Date.now() - CHECKOUT_REUSE_MS),
+    });
+    if (open?.razorpayOrderId && sameParts(open.parts, parts))
+      return started(open._id.toString(), open.razorpayOrderId);
 
     const payment = await paymentRepository.create({
       receiptNo: pendingRef(),
@@ -325,43 +395,24 @@ export const paymentService = {
       ...(item.branchId && { branchId: oid(item.branchId) }),
       description: item.description,
       amount: item.amount,
-      ...(await paymentParts(purpose, referenceId)),
+      ...(parts && { parts }),
       method: 'online',
       status: 'pending',
     });
+    const paymentId = payment._id.toString();
 
-    if (gateway === 'mock') {
-      const orderId = `${MOCK_ORDER_PREFIX}${randomHex()}`;
-      await paymentRepository.updateById(payment._id.toString(), { razorpayOrderId: orderId });
-      return {
-        paymentId: payment._id.toString(),
-        gateway,
-        razorpayKeyId: '',
-        razorpayOrderId: orderId,
-        amountPaise: item.amount * 100,
-        currency: 'INR',
-        description: item.description,
-        prefill: checkoutPrefill(patient),
-      };
-    }
-
-    const order = await razorpay.createOrder({
-      amountPaise: item.amount * 100,
-      receipt: payment._id.toString(),
-      notes: { paymentId: payment._id.toString(), purpose },
-    });
-    await paymentRepository.updateById(payment._id.toString(), { razorpayOrderId: order.id });
-
-    return {
-      paymentId: payment._id.toString(),
-      gateway,
-      razorpayKeyId: razorpay.keyId!,
-      razorpayOrderId: order.id,
-      amountPaise: order.amount,
-      currency: 'INR',
-      description: item.description,
-      prefill: checkoutPrefill(patient),
-    };
+    const orderId =
+      gateway === 'mock'
+        ? `${MOCK_ORDER_PREFIX}${randomHex()}`
+        : (
+            await razorpay.createOrder({
+              amountPaise: item.amount * 100,
+              receipt: paymentId,
+              notes: { paymentId, purpose },
+            })
+          ).id;
+    await paymentRepository.updateById(paymentId, { razorpayOrderId: orderId });
+    return started(paymentId, orderId);
   },
 
   /** Step 2: Checkout's success callback, verified by its signature before we trust it. */
@@ -402,6 +453,73 @@ export const paymentService = {
     }
   },
 
+  /**
+   * The safety net under the safety net: asks Razorpay about recent online payments still open
+   * here, and settles those it took money for. Catches a browser closed before step 2 when a
+   * webhook was missed (not set up, or not delivered). Settling is idempotent, as for the webhook.
+   */
+  async reconcile(now = new Date()) {
+    const removed = await this.removeAbandoned(now);
+    if (!isRazorpayConfigured()) return { checked: 0, settled: 0, removed };
+    const open = await PaymentModel.find({
+      method: 'online',
+      status: { $in: ['pending', 'failed'] },
+      razorpayOrderId: { $exists: true, $not: new RegExp(`^${MOCK_ORDER_PREFIX}`) },
+      // Younger ones may still be in Checkout; older ones are long abandoned.
+      createdAt: {
+        $gte: new Date(now.getTime() - RECONCILE_MAX_AGE_MS),
+        $lt: new Date(now.getTime() - RECONCILE_MIN_AGE_MS),
+      },
+    })
+      .sort({ createdAt: -1 })
+      .limit(RECONCILE_BATCH)
+      .lean<Payment[]>()
+      .exec();
+    let settled = 0;
+    for (const payment of open) if ((await this.settleIfCaptured(payment)) === 'settled') settled += 1;
+    return { checked: open.length, settled, removed };
+  },
+
+  /** Asks Razorpay whether it took money on this payment's order, and settles it if so. */
+  async settleIfCaptured(payment: Payment): Promise<'settled' | 'nothing' | 'unknown'> {
+    try {
+      const attempts = await razorpay.orderPayments(payment.razorpayOrderId!);
+      const captured = attempts.find((a) => a.status === 'captured');
+      if (!captured) return 'nothing';
+      await this.settleOnline(payment, captured.id);
+      logger.warn(
+        { paymentId: payment._id.toString() },
+        'Online payment found by reconciliation, not by verify or webhook',
+      );
+      return 'settled';
+    } catch (err) {
+      logger.error({ err, paymentId: payment._id.toString() }, 'Could not reconcile an online payment');
+      return 'unknown';
+    }
+  },
+
+  /**
+   * Deletes online payments opened and never paid (the patient left Checkout), once too old to be
+   * paid still. They hold no money and no invoice number. A Razorpay one is asked about one last
+   * time first; one that can't be checked (no keys now, or Razorpay down) is kept for later.
+   */
+  async removeAbandoned(now = new Date()) {
+    const stale = await paymentRepository.abandoned(
+      new Date(now.getTime() - RECONCILE_MAX_AGE_MS),
+      RECONCILE_BATCH,
+    );
+    let removed = 0;
+    for (const payment of stale) {
+      const mock = payment.razorpayOrderId?.startsWith(MOCK_ORDER_PREFIX) ?? true;
+      if (!mock) {
+        if (!isRazorpayConfigured()) continue;
+        if ((await this.settleIfCaptured(payment)) !== 'nothing') continue;
+      }
+      if (await paymentRepository.removeAbandoned(payment._id)) removed += 1;
+    }
+    return removed;
+  },
+
   /** A failed attempt. Ignored once the payment is settled (events can arrive late or twice). */
   async failOnline(payment: Payment) {
     const moved = await paymentRepository.setStatus(payment._id, ['pending'], { status: 'failed' });
@@ -438,6 +556,7 @@ export const paymentService = {
       const moved = await paymentRepository.setStatus(payment._id, ['pending', 'failed'], {
         status: 'refund_due',
         razorpayPaymentId,
+        paidAt: new Date(),
       });
       if (moved.modifiedCount) await issueInvoiceNo(payment._id);
       logger.warn({ paymentId: payment._id.toString() }, 'Duplicate payment received: refund due');
@@ -591,12 +710,17 @@ export const paymentService = {
     return {
       paid: dtos.reduce(
         (sum, p) =>
-          sum + (p.parts ? p.parts.filter((x) => x.referenceId === referenceId).reduce((n, x) => n + x.amount, 0) : p.amount),
+          sum +
+          (p.parts
+            ? p.parts.filter((x) => x.referenceId === referenceId).reduce((n, x) => n + x.amount, 0)
+            : p.amount),
         0,
       ),
       invoices: dtos.map((p) => ({ paymentId: p.id, receiptNo: p.receiptNo })),
       refunds: dtos.flatMap((p) =>
-        (p.refunds ?? []).filter((r) => r.referenceId === referenceId).map((r) => ({ ...r, paymentId: p.id, method: p.method })),
+        (p.refunds ?? [])
+          .filter((r) => r.referenceId === referenceId)
+          .map((r) => ({ ...r, paymentId: p.id, method: p.method })),
       ),
     };
   },

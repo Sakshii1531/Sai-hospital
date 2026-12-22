@@ -58,6 +58,9 @@ export async function openRazorpayCheckout(options: {
 }): Promise<CheckoutSuccess> {
   await loadScript();
   return new Promise((resolve, reject) => {
+    // A failed attempt leaves Checkout open so the patient can try again, maybe with another
+    // method: only closing the window ends it. Then the last failure, if any, is what to show.
+    let failure: string | undefined;
     const checkout = new window.Razorpay!({
       key: options.keyId,
       order_id: options.orderId,
@@ -68,11 +71,11 @@ export async function openRazorpayCheckout(options: {
       prefill: options.prefill,
       theme: { color: '#0E7490' },
       handler: (response: CheckoutSuccess) => resolve(response),
-      modal: { ondismiss: () => reject(new CheckoutDismissed()) },
+      modal: { ondismiss: () => reject(failure ? new Error(failure) : new CheckoutDismissed()) },
     });
-    checkout.on('payment.failed', (response) =>
-      reject(new Error(response.error.description ?? 'The payment failed. No money was taken.')),
-    );
+    checkout.on('payment.failed', (response) => {
+      failure = response.error.description ?? 'The payment failed. No money was taken.';
+    });
     checkout.open();
   });
 }

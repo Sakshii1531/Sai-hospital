@@ -144,36 +144,6 @@ export function ContactBar({ start }: { start?: ReactNode }) {
   );
 }
 
-/** Phones and tablets (app header): chat and call icons that open bottom sheets. */
-export function ContactIconButtons() {
-  const [panel, setPanel] = useState<Panel>(null);
-  const unread = useReplyAlert(panel === 'chat', () => setPanel('chat'));
-  const icon = (key: Exclude<Panel, null>, label: string, Icon: typeof Phone, count = 0) => (
-    <button
-      type="button"
-      aria-label={`${label}${unreadLabel(count)}`}
-      aria-haspopup="dialog"
-      onClick={() => setPanel(key)}
-      className="relative inline-flex size-10 items-center justify-center rounded-full text-brand-700 active:bg-brand-50"
-    >
-      <Icon className="size-5" aria-hidden="true" />
-      <UnreadDot count={count} className="top-1 right-0.5" />
-    </button>
-  );
-  return (
-    <>
-      {icon('chat', 'Contact us (chat)', MessageSquareText, unread)}
-      {icon('call', 'Click to call', Phone)}
-      <BottomSheet open={panel !== null} onClose={() => setPanel(null)} title={panel ? TITLES[panel] : ''}>
-        <div className="theme-site">
-          {panel === 'chat' && <SupportChat open />}
-          {panel === 'call' && <CallSupport />}
-        </div>
-      </BottomSheet>
-    </>
-  );
-}
-
 /**
  * Mobile app's Profile page: "Chat with us" and "Call support" as list rows (`<li>`s, for a
  * grouped list), opening the same chat and call sheets. Shows the unread-reply count; alerts

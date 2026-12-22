@@ -17,7 +17,6 @@ import { CollectionReportModel, type CollectionReport } from './report.model.js'
 import { SampleModel, type Sample } from './sample.model.js';
 import { homeCollectionSettingsService } from './settings.service.js';
 import { slotService } from './slot.service.js';
-import { TechnicianModel, type Technician } from './technician.model.js';
 
 export const BOOKING_POPULATE = [
   { path: 'patientId', select: 'name email phone' },
@@ -311,10 +310,6 @@ export async function expireHolds(now = new Date()) {
     });
   }
 }
-
-/** Technicians who work at the branch, for availability and assignment. */
-export const branchTechnicians = (branchId: string) =>
-  TechnicianModel.find({ branchId }).lean<Technician[]>().exec();
 
 /**
  * Once samples are with the lab, the booking's status follows them:

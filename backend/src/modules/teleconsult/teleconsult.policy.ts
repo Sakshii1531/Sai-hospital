@@ -284,15 +284,3 @@ export function rescheduleDecision(
   }
   return over(`A ${c.status.replace('_', ' ')} consultation can't be moved`);
 }
-
-/** The appointment status that goes with a consultation status. */
-export const APPOINTMENT_STATUS_FOR: Partial<
-  Record<ConsultationStatus, 'pending_payment' | 'booked' | 'completed' | 'cancelled' | 'no_show'>
-> = {
-  awaiting_payment: 'pending_payment',
-  scheduled: 'booked',
-  completed: 'completed',
-  cancelled: 'cancelled',
-  expired: 'cancelled',
-  missed: 'no_show',
-};

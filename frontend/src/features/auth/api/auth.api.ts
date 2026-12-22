@@ -5,9 +5,11 @@ type AuthResult = Schemas['AuthResult'];
 
 export const authApi = {
   /** Patients, step 1: text a sign-in code to this mobile. */
-  requestOtp: (input: Schemas['RequestOtpRequest']) => http.post<Schemas['OtpSent']>('/auth/otp/request', input),
+  requestOtp: (input: Schemas['RequestOtpRequest']) =>
+    http.post<Schemas['OtpSent']>('/auth/otp/request', input),
   /** Patients, step 2: the code. Signs in, or (new number) returns a token to finish signing up. */
-  verifyOtp: (input: Schemas['VerifyOtpRequest']) => http.post<Schemas['VerifyOtpResult']>('/auth/otp/verify', input),
+  verifyOtp: (input: Schemas['VerifyOtpRequest']) =>
+    http.post<Schemas['VerifyOtpResult']>('/auth/otp/verify', input),
   /** Patients, step 3 for a new number: name, optional email, terms. */
   completeSignup: (input: Schemas['CompleteSignupRequest']) =>
     http.post<AuthResult>('/auth/otp/complete-signup', input),

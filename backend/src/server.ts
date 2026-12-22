@@ -15,7 +15,9 @@ await connectDatabase(env.MONGODB_URI);
 // Accounts without an email (patients signing in by mobile) need the partial unique index.
 await ensureUserIndexes().catch((err: unknown) => logger.error({ err }, 'Could not update user indexes'));
 // Combined bookings with a home collection have no lab order: its unique index must allow that.
-await ensureBookingIndexes().catch((err: unknown) => logger.error({ err }, 'Could not update booking indexes'));
+await ensureBookingIndexes().catch((err: unknown) =>
+  logger.error({ err }, 'Could not update booking indexes'),
+);
 
 if (env.APP_ENV === 'production' && env.OTP_TEST_NUMBERS.size > 0) {
   logger.warn(

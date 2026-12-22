@@ -183,17 +183,28 @@ describe('the booking form: leads, memberships and refused payments', () => {
   it('converts by itself once paid, and shows a refused payment until then', async () => {
     const session = randomUUID();
     await save(session, { serviceType: 'doctor', doctorId }).expect(200);
-    const booked = (
-      await book({ intake: intake(), membership: 'none', leadSessionId: session }).expect(201)
-    ).body.data;
-    expect(booked).toMatchObject({ status: 'pending_payment', fee: 700, intake: { fatherName: 'Mohan Rao', age: 34 } });
-    expect((await leads())[0]).toMatchObject({ status: 'payment_pending', step: 'payment', amount: 700, hasAccount: true });
+    const booked = (await book({ intake: intake(), membership: 'none', leadSessionId: session }).expect(201))
+      .body.data;
+    expect(booked).toMatchObject({
+      status: 'pending_payment',
+      fee: 700,
+      intake: { fatherName: 'Mohan Rao', age: 34 },
+    });
+    expect((await leads())[0]).toMatchObject({
+      status: 'payment_pending',
+      step: 'payment',
+      amount: 700,
+      hasAccount: true,
+    });
 
     await complete(await checkout(booked.id), 'failure');
     expect((await leads('?status=payment_failed'))[0].status).toBe('payment_failed');
 
     await complete(await checkout(booked.id), 'success');
-    expect((await leads('?status=converted'))[0]).toMatchObject({ status: 'converted', convertedAt: expect.any(String) });
+    expect((await leads('?status=converted'))[0]).toMatchObject({
+      status: 'converted',
+      convertedAt: expect.any(String),
+    });
     expect(await leads('?status=open')).toEqual([]);
 
     // A save still on its way doesn't bring it back; a new booking is a new lead.
@@ -207,7 +218,10 @@ describe('the booking form: leads, memberships and refused payments', () => {
     await call(admin, 'patch', `/memberships/plans/${goldId}`, {
       benefits: [{ key: 'consultation_discount', type: 'flat', value: 5000 }],
     }).expect(200);
-    await MembershipModel.updateMany({}, { benefits: [{ key: 'consultation_discount', type: 'flat', value: 5000 }] });
+    await MembershipModel.updateMany(
+      {},
+      { benefits: [{ key: 'consultation_discount', type: 'flat', value: 5000 }] },
+    );
     const session = randomUUID();
     await save(session, { serviceType: 'doctor' }).expect(200);
     const free = (await book({ membership: memberNo, leadSessionId: session }).expect(201)).body.data;
@@ -217,7 +231,9 @@ describe('the booking form: leads, memberships and refused payments', () => {
 
     await save(randomUUID(), { serviceType: 'lab_test' }, patient).expect(200);
     const order = (
-      await call(patient, 'post', '/diagnostics/orders', { branchId, testIds: [cbc], date: tomorrow }).expect(201)
+      await call(patient, 'post', '/diagnostics/orders', { branchId, testIds: [cbc], date: tomorrow }).expect(
+        201,
+      )
     ).body.data;
     await complete(await checkout(order.id, 'lab_order'), 'success');
     expect(await leads('?status=converted')).toHaveLength(2);
@@ -251,7 +267,10 @@ describe('the booking form: leads, memberships and refused payments', () => {
       }).expect(201)
     ).body.data;
     expect(video.appointment.intake.illness).toBe('Fever for 3 days');
-    await ConsultationModel.updateOne({ _id: video.id }, { holdExpiresAt: new Date(Date.now() + 10 * 60_000) });
+    await ConsultationModel.updateOne(
+      { _id: video.id },
+      { holdExpiresAt: new Date(Date.now() + 10 * 60_000) },
+    );
     await complete(await checkout(video.appointment.id), 'failure');
     const consultation = await ConsultationModel.findById(video.id).lean();
     expect(consultation!.holdExpiresAt!.getTime()).toBeLessThanOrEqual(Date.now() + 5 * 60_000);
@@ -260,12 +279,20 @@ describe('the booking form: leads, memberships and refused payments', () => {
   it('checks a membership number: valid, someone else’s, unknown, ended or for a relative', async () => {
     const check = async (body: object, who = patient) =>
       (await call(who, 'post', '/memberships/check', body).expect(200)).body.data;
-    expect(await check({ memberNo: ` ${memberNo.toLowerCase()} ` })).toMatchObject({ valid: true, plan: 'Gold' });
+    expect(await check({ memberNo: ` ${memberNo.toLowerCase()} ` })).toMatchObject({
+      valid: true,
+      plan: 'Gold',
+    });
     expect(await check({ memberNo, forFamily: true })).toMatchObject({ valid: false, reason: 'family' });
     expect(await check({ memberNo: 'MEM-AAAA-2222' })).toMatchObject({ valid: false, reason: 'not_found' });
     await call(patient, 'post', '/memberships/check', { memberNo: 'abc' }).expect(422);
 
-    await UserModel.create({ name: 'Vikram Joshi', email: 'v@example.com', role: 'patient', mobile: newMobile() });
+    await UserModel.create({
+      name: 'Vikram Joshi',
+      email: 'v@example.com',
+      role: 'patient',
+      mobile: newMobile(),
+    });
     const other = await login('v@example.com');
     const mismatch = await check({ memberNo }, other);
     expect(mismatch).toMatchObject({ valid: false, reason: 'mismatch' });
@@ -275,7 +302,10 @@ describe('the booking form: leads, memberships and refused payments', () => {
       call(patient, 'get', `/appointments/quote?doctorId=${doctorId}&date=${tomorrow}${q}`);
     expect((await quote('').expect(200)).body.data.fee).toBe(560);
     expect((await quote(`&membership=${memberNo}`).expect(200)).body.data.fee).toBe(560);
-    expect((await quote('&membership=none').expect(200)).body.data).toMatchObject({ fee: 700, reason: 'standard' });
+    expect((await quote('&membership=none').expect(200)).body.data).toMatchObject({
+      fee: 700,
+      reason: 'standard',
+    });
     // The server checks again when booking, whatever the form said.
     const refused = await call(other, 'post', '/appointments', {
       doctorId,

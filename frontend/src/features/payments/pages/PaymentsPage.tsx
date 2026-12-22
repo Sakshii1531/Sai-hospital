@@ -47,7 +47,9 @@ export function PaymentsPage() {
       header: 'Invoice',
       cell: (p) => (
         <>
-          <p className="font-mono text-xs font-medium">{p.receiptNo || <span className="text-slate-400">Not paid</span>}</p>
+          <p className="font-mono text-xs font-medium">
+            {p.receiptNo || <span className="text-slate-400">Not paid</span>}
+          </p>
           <p className="text-xs text-slate-500">
             {formatDate(p.paidAt ?? p.createdAt, {
               day: 'numeric',
@@ -166,7 +168,12 @@ export function PaymentsPage() {
       </StatGroup>
 
       <div className="filter-bar flex flex-wrap gap-2">
-        <SearchInput value={get('search')} onChange={(search) => set({ search })} placeholder="Invoice no." maxLength={50} />
+        <SearchInput
+          value={get('search')}
+          onChange={(search) => set({ search })}
+          placeholder="Invoice no."
+          maxLength={50}
+        />
         <FilterSelect
           label="All branches"
           value={get('branchId')}
@@ -218,7 +225,8 @@ export function PaymentsPage() {
           <DataTable
             columns={columns}
             rows={items}
-            phoneColumns={['Patient', 'Amount']} rowKey={(p) => p.id}
+            phoneColumns={['Patient', 'Amount']}
+            rowKey={(p) => p.id}
             minWidth={1000}
             dimmed={query.isPlaceholderData}
             footer={<Pagination meta={meta} onPageChange={(p) => set({ page: p })} noun="payments" />}

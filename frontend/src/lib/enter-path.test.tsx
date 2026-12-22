@@ -16,7 +16,14 @@ afterEach(() => {
   setActivePanel('patient');
 });
 
-const user = (role: Role): User => ({ id: role, name: role, role, isActive: true, createdAt: '', updatedAt: '' });
+const user = (role: Role): User => ({
+  id: role,
+  name: role,
+  role,
+  isActive: true,
+  createdAt: '',
+  updatedAt: '',
+});
 
 it('switches a tab between the patient and the staff session as it crosses panels', async () => {
   const signedIn = { patient: true, admin: false };
@@ -24,7 +31,9 @@ it('switches a tab between the patient and the staff session as it crosses panel
     const panel = (config!.headers as Record<string, 'patient' | 'admin'>)['X-Panel']!;
     return signedIn[panel]
       ? Promise.resolve({ data: { data: { accessToken: `${panel}-token`, user: user(panel) } } })
-      : Promise.reject(new AxiosError('401', undefined, undefined, undefined, { status: 401 } as AxiosResponse));
+      : Promise.reject(
+          new AxiosError('401', undefined, undefined, undefined, { status: 401 } as AxiosResponse),
+        );
   });
   useAuthStore.getState().setSession({ accessToken: 'patient-token', user: user('patient') });
   const router = createMemoryRouter([

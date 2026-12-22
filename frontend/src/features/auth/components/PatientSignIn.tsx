@@ -52,7 +52,8 @@ export function PatientSignIn({
 
   useEffect(() => onStepChange?.(step), [step, onStepChange]);
 
-  if (signup) return <DetailsStep signupToken={signup.token} mobile={signup.mobile} initialName={initialName} />;
+  if (signup)
+    return <DetailsStep signupToken={signup.token} mobile={signup.mobile} initialName={initialName} />;
   if (sent) {
     return (
       <CodeStep
@@ -172,7 +173,10 @@ function MobileStep({
       <Button type="submit" size="lg" className={primaryButton} isLoading={request.isPending}>
         Get code
         {!request.isPending && (
-          <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+          <ArrowRight
+            className="size-4 transition-transform group-hover:translate-x-0.5"
+            aria-hidden="true"
+          />
         )}
       </Button>
     </form>
@@ -229,7 +233,11 @@ function CodeStep({
         <MessageSquareText className="mt-0.5 size-4 shrink-0 text-brand-700" aria-hidden="true" />
         <p>
           We texted a 6-digit code to <span className="font-semibold text-slate-900">{sent.mobile}</span>.{' '}
-          <button type="button" onClick={onChangeNumber} className="font-semibold text-brand-700 hover:underline">
+          <button
+            type="button"
+            onClick={onChangeNumber}
+            className="font-semibold text-brand-700 hover:underline"
+          >
             Change
           </button>
         </p>
@@ -387,8 +395,8 @@ function DetailsStep({
             {...register('acceptTerms')}
           />
           <span>
-            I agree to the <LegalLink doc="terms" /> and <LegalLink doc="privacy" />, and consent to {siteName}{' '}
-            using my details to provide care.
+            I agree to the <LegalLink doc="terms" /> and <LegalLink doc="privacy" />, and consent to{' '}
+            {siteName} using my details to provide care.
           </span>
         </label>
         {errors.acceptTerms && (
@@ -400,7 +408,10 @@ function DetailsStep({
       <Button type="submit" size="lg" className={`mt-2 ${primaryButton}`} isLoading={complete.isPending}>
         Create account
         {!complete.isPending && (
-          <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+          <ArrowRight
+            className="size-4 transition-transform group-hover:translate-x-0.5"
+            aria-hidden="true"
+          />
         )}
       </Button>
     </form>

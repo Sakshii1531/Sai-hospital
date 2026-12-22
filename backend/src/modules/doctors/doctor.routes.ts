@@ -35,7 +35,12 @@ export const doctorRouter = Router();
 doctorRouter.use(optionalAuthenticate);
 doctorRouter.get('/', validate({ query: listDoctorsQuerySchema }), doctorController.list);
 doctorRouter.get('/:id', validate({ params: idParamsSchema }), doctorController.getById);
-doctorRouter.post('/', requirePermission('doctors.manage'), validate({ body: createDoctorSchema }), doctorController.create);
+doctorRouter.post(
+  '/',
+  requirePermission('doctors.manage'),
+  validate({ body: createDoctorSchema }),
+  doctorController.create,
+);
 doctorRouter.patch(
   '/:id',
   requirePermission('doctors.manage'),

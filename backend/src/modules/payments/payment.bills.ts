@@ -1,7 +1,13 @@
 import type { Types } from 'mongoose';
 
 import { AppError } from '../../core/errors.js';
-import { loadPayable, payableHandler, registerPayable, type InvoiceDetails, type PayableInfo } from './payables.js';
+import {
+  loadPayable,
+  payableHandler,
+  registerPayable,
+  type InvoiceDetails,
+  type PayableInfo,
+} from './payables.js';
 import { PaymentBillModel, type BillablePurpose, type PaymentBill } from './payment.model.js';
 import type { BillDto, CreateBillInput } from './payment.validators.js';
 
@@ -63,7 +69,11 @@ registerPayable('combined', {
       patientId: bill.patientId.toString(),
       ...(known[0]?.info.branchId && { branchId: known[0].info.branchId }),
       amount: known.reduce((sum, p) => sum + p.info.amount, 0),
-      description: known.map((p) => p.info.description).join(' + ').slice(0, 250) || 'Combined bill',
+      description:
+        known
+          .map((p) => p.info.description)
+          .join(' + ')
+          .slice(0, 250) || 'Combined bill',
       // Any part already paid means money for it arrived some other way: refund this payment.
       settled: known.some((p) => p.info.settled),
       ...(known.some((p) => p.info.onlineOnly) && { onlineOnly: true }),
@@ -82,7 +92,8 @@ registerPayable('combined', {
   async markFailed(id) {
     const bill = await loadBill(id);
     if (!bill) return;
-    for (const part of bill.parts) await payableHandler(part.purpose).markFailed?.(part.referenceId.toString());
+    for (const part of bill.parts)
+      await payableHandler(part.purpose).markFailed?.(part.referenceId.toString());
   },
 
   /** The items of every part, each part's lines under its own heading. */
@@ -104,7 +115,9 @@ registerPayable('combined', {
       const billed = part.info.billed ?? part.info.amount;
       const adds = addUp(lines) === billed;
       merged.items.push(
-        ...(adds ? lines : [{ description: LINE_LABEL[part.purpose], detail: part.info.description, amount: billed }]),
+        ...(adds
+          ? lines
+          : [{ description: LINE_LABEL[part.purpose], detail: part.info.description, amount: billed }]),
       );
     }
     return merged;
@@ -120,15 +133,23 @@ export const billService = {
     const infos = await Promise.all(items.map((i) => loadPayable(i.purpose, i.referenceId, patientId)));
     // What the patient comes to the hospital for is at one branch. A video consultation, a home
     // collection or a home visit is not, so it can be paid with a visit or tests at any branch.
-    const atHome = (n: number) => items[n]!.purpose === 'home_collection' || items[n]!.purpose === 'home_visit';
+    const atHome = (n: number) =>
+      items[n]!.purpose === 'home_collection' || items[n]!.purpose === 'home_visit';
     const atBranch = infos.filter((info, n) => !atHome(n) && !info.video);
     if (new Set(atBranch.map((i) => i.branchId)).size > 1)
-      throw AppError.badRequest('The appointment and the lab tests are at different branches, so they are paid separately');
+      throw AppError.badRequest(
+        'The appointment and the lab tests are at different branches, so they are paid separately',
+      );
     if (new Set(infos.map((i) => i.memberId ?? '')).size > 1)
-      throw AppError.badRequest('The appointment and the lab tests are for different people, so they are paid separately');
+      throw AppError.badRequest(
+        'The appointment and the lab tests are for different people, so they are paid separately',
+      );
     const bill = await PaymentBillModel.create({
       patientId,
-      parts: items.map((i) => ({ purpose: i.purpose, referenceId: i.referenceId as unknown as Types.ObjectId })),
+      parts: items.map((i) => ({
+        purpose: i.purpose,
+        referenceId: i.referenceId as unknown as Types.ObjectId,
+      })),
     });
     // One bill, one deadline: each item waits for the payment only as long as the first of them,
     // so they are let go together and never one without the other.

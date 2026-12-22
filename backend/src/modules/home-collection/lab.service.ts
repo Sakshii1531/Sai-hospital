@@ -102,7 +102,8 @@ async function moveReport(report: CollectionReport, from: ReportStatus[], update
   )
     .lean<CollectionReport>()
     .exec();
-  if (!updated) throw AppError.conflict('This report was changed by someone else. Refresh to see the latest.');
+  if (!updated)
+    throw AppError.conflict('This report was changed by someone else. Refresh to see the latest.');
   return updated;
 }
 
@@ -167,7 +168,9 @@ export const labService = {
       .exec();
     const byId = new Map(bookings.map((b) => [b._id.toString(), b]));
     return {
-      items: items.filter((s) => byId.has(s.bookingId.toString())).map((s) => toLabSample(s, byId.get(s.bookingId.toString())!)),
+      items: items
+        .filter((s) => byId.has(s.bookingId.toString()))
+        .map((s) => toLabSample(s, byId.get(s.bookingId.toString())!)),
       meta: buildPaginationMeta({ page, limit }, total),
     };
   },
@@ -178,8 +181,13 @@ export const labService = {
     if (sample.replacedById) throw AppError.badRequest('This sample was replaced by a newer one');
     const booking = await loadBooking(sample.bookingId.toString());
     // Received straight from the technician's bag (they forgot to tap "handed over").
-    if (status === 'received' && (booking.status === 'collected' || booking.status === 'partially_collected')) {
-      await transition(booking._id, ['collected', 'partially_collected'], { status: 'at_lab' }).catch(() => undefined);
+    if (
+      status === 'received' &&
+      (booking.status === 'collected' || booking.status === 'partially_collected')
+    ) {
+      await transition(booking._id, ['collected', 'partially_collected'], { status: 'at_lab' }).catch(
+        () => undefined,
+      );
     }
     const updated = await SampleModel.findOneAndUpdate(
       { _id: id, status: { $in: SAMPLE_STEPS[status] } },
@@ -189,7 +197,9 @@ export const labService = {
       .lean<Sample>()
       .exec();
     if (!updated) {
-      throw AppError.conflict(`Sample ${sample.sampleCode} is ${sample.status.replaceAll('_', ' ')}: it can't be marked ${status.replaceAll('_', ' ')}`);
+      throw AppError.conflict(
+        `Sample ${sample.sampleCode} is ${sample.status.replaceAll('_', ' ')}: it can't be marked ${status.replaceAll('_', ' ')}`,
+      );
     }
     await activityService.log({
       bookingId: sample.bookingId,
@@ -212,7 +222,13 @@ export const labService = {
       { _id: id, status: { $in: REJECTABLE_SAMPLE }, replacedById: { $exists: false } },
       {
         status: 'rejected',
-        rejection: { reason: input.reason, ...(input.note && { note: input.note }), recollect: input.recollect, at: new Date(), by: actor.id },
+        rejection: {
+          reason: input.reason,
+          ...(input.note && { note: input.note }),
+          recollect: input.recollect,
+          at: new Date(),
+          by: actor.id,
+        },
       },
       { returnDocument: 'after' },
     )
@@ -230,7 +246,8 @@ export const labService = {
       note: `${sample.sampleCode}: ${REJECTION_LABEL[input.reason]}${input.note ? ` (${input.note})` : ''}${input.recollect ? '. A new sample will be collected.' : ''}`,
       visibleToPatient: true,
     });
-    const booking = (await syncLabStatus(sample.bookingId, actor)) ?? (await loadBooking(sample.bookingId.toString()));
+    const booking =
+      (await syncLabStatus(sample.bookingId, actor)) ?? (await loadBooking(sample.bookingId.toString()));
     if (input.recollect) {
       await notifyPatient(booking, 'recollection_required', {
         tests: sample.testNames.join(', '),
@@ -252,11 +269,16 @@ export const labService = {
     if (!kind) throw AppError.badRequest('Upload a PDF, JPG or PNG file');
 
     const booking = await loadBooking(bookingId);
-    if (!LAB_PHASE.includes(booking.status) || booking.status === 'collected' || booking.status === 'partially_collected')
+    if (
+      !LAB_PHASE.includes(booking.status) ||
+      booking.status === 'collected' ||
+      booking.status === 'partially_collected'
+    )
       throw AppError.badRequest('Reports can be added once the samples are at the laboratory');
     const items = new Map(booking.items.map((i) => [i.testId.toString(), i]));
     const unknown = testIds.filter((t) => !items.has(t));
-    if (unknown.length) throw AppError.badRequest('Some tests are not part of this booking', { testIds: unknown });
+    if (unknown.length)
+      throw AppError.badRequest('Some tests are not part of this booking', { testIds: unknown });
     const existing = await CollectionReportModel.find({ bookingId, status: { $ne: 'rejected' } })
       .lean<CollectionReport[]>()
       .exec();
@@ -268,7 +290,10 @@ export const labService = {
       );
     }
 
-    const stored = await storage.save(file.buffer, { folder: 'home-collection-reports', extension: kind.extension });
+    const stored = await storage.save(file.buffer, {
+      folder: 'home-collection-reports',
+      extension: kind.extension,
+    });
     const report = await CollectionReportModel.create({
       bookingId: booking._id,
       testIds,
@@ -298,7 +323,11 @@ export const labService = {
    */
   async approveReport(id: string, actor: AuthUser) {
     const report = await loadReport(id);
-    const updated = await moveReport(report, ['uploaded'], { status: 'approved', approvedBy: actor.id, approvedAt: new Date() });
+    const updated = await moveReport(report, ['uploaded'], {
+      status: 'approved',
+      approvedBy: actor.id,
+      approvedAt: new Date(),
+    });
     await activityService.log({
       bookingId: report.bookingId,
       action: 'report_approved',
@@ -306,7 +335,8 @@ export const labService = {
       note: `Report ready: ${updated.testNames.join(', ')}`,
       visibleToPatient: true,
     });
-    const booking = (await syncLabStatus(report.bookingId, actor)) ?? (await loadBooking(report.bookingId.toString()));
+    const booking =
+      (await syncLabStatus(report.bookingId, actor)) ?? (await loadBooking(report.bookingId.toString()));
     await notifyPatient(booking, 'report_ready', { tests: updated.testNames.join(', ') });
     return toReportDto(updated, { staff: true });
   },
@@ -346,7 +376,11 @@ export const labService = {
       const b = byId.get(r.bookingId.toString());
       return {
         ...toReportDto(r, { staff: true }),
-        booking: { id: r.bookingId.toString(), bookingNo: b?.bookingNo ?? '', patientName: b?.patientDetails.name ?? '' },
+        booking: {
+          id: r.bookingId.toString(),
+          bookingNo: b?.bookingNo ?? '',
+          patientName: b?.patientDetails.name ?? '',
+        },
       };
     });
   },
@@ -388,16 +422,27 @@ export const labService = {
       .lean<CollectionReport>()
       .exec();
     if (!report) throw AppError.notFound('Report not found');
-    return storage.downloadLink({ key: report.storageKey, provider: report.provider }, report.fileName, apiBaseUrl);
+    return storage.downloadLink(
+      { key: report.storageKey, provider: report.provider },
+      report.fileName,
+      apiBaseUrl,
+    );
   },
 
   /** A 5-minute download link. Patients: approved reports of a paid booking only. */
   async reportLink(bookingId: string, reportId: string, actor: AuthUser, apiBaseUrl: string) {
     const { booking, view } = await loadFor(bookingId, actor);
-    const report = await CollectionReportModel.findOne({ _id: reportId, bookingId: booking._id }).lean<CollectionReport>().exec();
-    if (!report || (view === 'patient' && report.status !== 'approved')) throw AppError.notFound('Report not found');
+    const report = await CollectionReportModel.findOne({ _id: reportId, bookingId: booking._id })
+      .lean<CollectionReport>()
+      .exec();
+    if (!report || (view === 'patient' && report.status !== 'approved'))
+      throw AppError.notFound('Report not found');
     if (view === 'patient' && reportsLockedFor(booking))
       throw AppError.forbidden('Reports are available once the booking is paid');
-    return storage.downloadLink({ key: report.storageKey, provider: report.provider }, report.fileName, apiBaseUrl);
+    return storage.downloadLink(
+      { key: report.storageKey, provider: report.provider },
+      report.fileName,
+      apiBaseUrl,
+    );
   },
 };

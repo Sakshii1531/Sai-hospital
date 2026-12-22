@@ -2,7 +2,14 @@ import { ExternalLink, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
 
-import { ActiveToggle, DataTable, FilterSelect, Pagination, SearchInput, type Column } from '@/components/data';
+import {
+  ActiveToggle,
+  DataTable,
+  FilterSelect,
+  Pagination,
+  SearchInput,
+  type Column,
+} from '@/components/data';
 import { EmptyState, QueryState } from '@/components/feedback';
 import { Alert, Badge, Button, buttonStyles, Modal, PageHeader } from '@/components/ui';
 import { orUndefined, useListParams } from '@/hooks/use-list-params';
@@ -38,9 +45,15 @@ export function BlogsAdminPage() {
       header: 'Article',
       cell: (b) => (
         <div className="flex items-center gap-4">
-          <BlogCover blog={b} className="aspect-video w-20 lg:w-32 shrink-0 rounded-lg ring-1 ring-slate-200" />
+          <BlogCover
+            blog={b}
+            className="aspect-video w-20 lg:w-32 shrink-0 rounded-lg ring-1 ring-slate-200"
+          />
           <div className="max-w-md min-w-0">
-            <Link to={`/admin/blogs/${b.id}`} className="line-clamp-2 font-medium text-slate-900 hover:text-brand-700">
+            <Link
+              to={`/admin/blogs/${b.id}`}
+              className="line-clamp-2 font-medium text-slate-900 hover:text-brand-700"
+            >
               {b.title}
             </Link>
             <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
@@ -111,7 +124,11 @@ export function BlogsAdminPage() {
         }
       />
       <div className="filter-bar flex flex-wrap items-center gap-2">
-        <SearchInput value={search} onChange={(v) => set({ search: v })} placeholder="Search title, category or author" />
+        <SearchInput
+          value={search}
+          onChange={(v) => set({ search: v })}
+          placeholder="Search title, category or author"
+        />
         <FilterSelect
           label="Status"
           value={status}
@@ -139,7 +156,8 @@ export function BlogsAdminPage() {
             <DataTable
               columns={columns}
               rows={items}
-              phoneColumns={['Article']} rowKey={(b) => b.id}
+              phoneColumns={['Article']}
+              rowKey={(b) => b.id}
               minWidth={820}
               dimmed={query.isPlaceholderData}
             />
@@ -159,8 +177,8 @@ function DeleteBlogDialog({ blog, onClose }: { blog: BlogSummary | null; onClose
       <div className="space-y-4">
         {blog && <p className="font-medium text-slate-900">{blog.title}</p>}
         <p className="text-sm text-slate-600">
-          The article and its cover picture will be removed for good, and its link will stop working. To take it
-          off the website for now, switch off “On website” instead.
+          The article and its cover picture will be removed for good, and its link will stop working. To take
+          it off the website for now, switch off “On website” instead.
         </p>
         {remove.isError && <Alert tone="error">{getErrorMessage(remove.error)}</Alert>}
         <div className="flex justify-end gap-2">

@@ -457,7 +457,8 @@ describe('hospital setup and booking', () => {
         .send({ doctorId, date, time })
         .expect(201);
       await payInApp(app, token, 'appointment', body.data.id);
-      return (await request(app).get(`/api/v1/appointments/${body.data.id}`).set(as(token)).expect(200)).body.data;
+      return (await request(app).get(`/api/v1/appointments/${body.data.id}`).set(as(token)).expect(200)).body
+        .data;
     };
     const move = (token: string, id: string, date: string, time: string) =>
       request(app).post(`/api/v1/appointments/${id}/reschedule`).set(as(token)).send({ date, time });
@@ -470,7 +471,9 @@ describe('hospital setup and booking', () => {
         .send({ doctorId, date: day2, time: '09:40' })
         .expect(201)
     ).body.data;
-    expect((await move(patient.token, unpaid.id, day2, '09:00').expect(400)).body.error.message).toMatch(/Pay/);
+    expect((await move(patient.token, unpaid.id, day2, '09:00').expect(400)).body.error.message).toMatch(
+      /Pay/,
+    );
     await request(app).post(`/api/v1/appointments/${unpaid.id}/cancel`).set(as(patient.token)).expect(200);
 
     const visit = await book(patient.token, day1, '09:00');
@@ -554,7 +557,11 @@ describe('hospital setup and booking', () => {
 
     // "Did not come" (its older name too) marks it missed: the slot is let go, the booking stays usable
     const marked = (await setStatus(id, 'no_show').expect(200)).body.data;
-    expect(marked).toMatchObject({ status: 'missed', validUntil: hospitalToday(), checkInUntil: hospitalToday() });
+    expect(marked).toMatchObject({
+      status: 'missed',
+      validUntil: hospitalToday(),
+      checkInUntil: hospitalToday(),
+    });
     expect(marked.missedAt).toBeDefined();
     expect(await AppointmentModel.findById(id).lean()).toMatchObject({ holdsSlot: false });
     await setStatus(id, 'missed').expect(400); // already
@@ -579,7 +586,10 @@ describe('hospital setup and booking', () => {
       .send({ doctorId, date, time: '09:00', patientId: patient.id })
       .expect(201);
     await moveTo(other.body.data.id, daysFromToday(-1), new Date(Date.now() - 26 * 60 * 60_000));
-    const gone = await request(app).get(`/api/v1/appointments/${other.body.data.id}`).set(as(admin)).expect(200);
+    const gone = await request(app)
+      .get(`/api/v1/appointments/${other.body.data.id}`)
+      .set(as(admin))
+      .expect(200);
     expect(gone.body.data).toMatchObject({ status: 'expired', canReschedule: false });
     expect((await setStatus(other.body.data.id, 'checked_in').expect(400)).body.error.message).toMatch(
       /expired .* book a new appointment/,

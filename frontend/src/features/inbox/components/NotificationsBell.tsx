@@ -78,7 +78,12 @@ export function NotificationsBell({
           <div className="flex items-center justify-between border-b border-slate-100 px-4 py-2.5">
             <p className="text-sm font-semibold text-slate-900">Notifications</p>
             {unread > 0 && (
-              <Button size="sm" variant="ghost" isLoading={markAll.isPending} onClick={() => markAll.mutate(undefined)}>
+              <Button
+                size="sm"
+                variant="ghost"
+                isLoading={markAll.isPending}
+                onClick={() => markAll.mutate(undefined)}
+              >
                 Mark all read
               </Button>
             )}
@@ -92,7 +97,12 @@ export function NotificationsBell({
               // Never an empty box: say it didn't load, and let them try again.
               <div className="space-y-2 p-4 text-sm" role="alert">
                 <p className="text-slate-600">Couldn't load your notifications.</p>
-                <Button size="sm" variant="secondary" isLoading={list.isFetching} onClick={() => void list.refetch()}>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  isLoading={list.isFetching}
+                  onClick={() => void list.refetch()}
+                >
                   Try again
                 </Button>
               </div>

@@ -9,7 +9,8 @@ import type { Role, RoomPhase } from '../room-protocol';
 import { useVideoRoom } from '../use-video-room';
 
 const PHASE_TEXT: Record<RoomPhase, (peer: string) => string> = {
-  'waiting-for-doctor': () => 'You are in the waiting room. The doctor will join shortly — please stay on this screen.',
+  'waiting-for-doctor': () =>
+    'You are in the waiting room. The doctor will join shortly — please stay on this screen.',
   'waiting-for-patient': () => 'Waiting for the patient to join…',
   connecting: () => 'Connecting the call…',
   connected: () => '',
@@ -19,7 +20,17 @@ const PHASE_TEXT: Record<RoomPhase, (peer: string) => string> = {
   ended: () => 'The consultation has ended.',
 };
 
-function StreamVideo({ stream, muted, mirrored, className }: { stream: MediaStream | null; muted?: boolean; mirrored?: boolean; className?: string }) {
+function StreamVideo({
+  stream,
+  muted,
+  mirrored,
+  className,
+}: {
+  stream: MediaStream | null;
+  muted?: boolean;
+  mirrored?: boolean;
+  className?: string;
+}) {
   const ref = useRef<HTMLVideoElement>(null);
   useEffect(() => {
     if (ref.current) ref.current.srcObject = stream;
@@ -121,7 +132,11 @@ export function VideoRoom({
           aria-pressed={!room.micOn}
           aria-label={room.micOn ? 'Mute microphone' : 'Unmute microphone'}
         >
-          {room.micOn ? <Mic className="size-4" aria-hidden="true" /> : <MicOff className="size-4 text-red-600" aria-hidden="true" />}
+          {room.micOn ? (
+            <Mic className="size-4" aria-hidden="true" />
+          ) : (
+            <MicOff className="size-4 text-red-600" aria-hidden="true" />
+          )}
           {room.micOn ? 'Mute' : 'Unmute'}
         </Button>
         <Button
@@ -131,7 +146,11 @@ export function VideoRoom({
           aria-pressed={!room.cameraOn}
           aria-label={room.cameraOn ? 'Turn camera off' : 'Turn camera on'}
         >
-          {room.cameraOn ? <Video className="size-4" aria-hidden="true" /> : <VideoOff className="size-4 text-red-600" aria-hidden="true" />}
+          {room.cameraOn ? (
+            <Video className="size-4" aria-hidden="true" />
+          ) : (
+            <VideoOff className="size-4 text-red-600" aria-hidden="true" />
+          )}
           {room.cameraOn ? 'Camera off' : 'Camera on'}
         </Button>
         {extraControls}

@@ -4,7 +4,13 @@ import multer from 'multer';
 import { env } from '../../config/env.js';
 import { AppError } from '../../core/errors.js';
 import { idParamsSchema } from '../../core/http/schemas.js';
-import { authenticate, authorize, optionalAuthenticate, patientOr, requirePermission } from '../../core/middleware/authenticate.js';
+import {
+  authenticate,
+  authorize,
+  optionalAuthenticate,
+  patientOr,
+  requirePermission,
+} from '../../core/middleware/authenticate.js';
 import { validate } from '../../core/middleware/validate.js';
 import { homeCollectionController as c } from './home-collection.controller.js';
 import {
@@ -97,8 +103,18 @@ homeCollectionRouter.get('/bookings', view, validate({ query: listBookingsQueryS
 homeCollectionRouter.get('/summary', view, c.summary);
 homeCollectionRouter.get('/settings', view, c.getSettings);
 homeCollectionRouter.patch('/settings', manage, validate({ body: updateSettingsSchema }), c.updateSettings);
-homeCollectionRouter.get('/technicians', view, validate({ query: listTechniciansQuerySchema }), c.listTechnicians);
-homeCollectionRouter.post('/technicians', manage, validate({ body: createTechnicianSchema }), c.createTechnician);
+homeCollectionRouter.get(
+  '/technicians',
+  view,
+  validate({ query: listTechniciansQuerySchema }),
+  c.listTechnicians,
+);
+homeCollectionRouter.post(
+  '/technicians',
+  manage,
+  validate({ body: createTechnicianSchema }),
+  c.createTechnician,
+);
 homeCollectionRouter.get('/technicians/:id', view, params, c.getTechnician);
 homeCollectionRouter.patch(
   '/technicians/:id',
@@ -117,8 +133,18 @@ homeCollectionRouter.post(
 homeCollectionRouter.get('/bookings/:id/activity', view, params, c.activity);
 homeCollectionRouter.get('/bookings/:id/technicians', view, params, c.technicianOptions);
 homeCollectionRouter.post('/bookings/:id/approve', manage, params, c.approve);
-homeCollectionRouter.post('/bookings/:id/reject', manage, validate({ params: idParamsSchema, body: reasonSchema }), c.reject);
-homeCollectionRouter.post('/bookings/:id/assign', manage, validate({ params: idParamsSchema, body: assignSchema }), c.assign);
+homeCollectionRouter.post(
+  '/bookings/:id/reject',
+  manage,
+  validate({ params: idParamsSchema, body: reasonSchema }),
+  c.reject,
+);
+homeCollectionRouter.post(
+  '/bookings/:id/assign',
+  manage,
+  validate({ params: idParamsSchema, body: assignSchema }),
+  c.assign,
+);
 homeCollectionRouter.post(
   '/bookings/:id/refunds',
   manage,
@@ -127,8 +153,17 @@ homeCollectionRouter.post(
 );
 
 // ── Admin: the visit, as the assigned technician reports it ──────────────────
-const visitAction = (path: string, body: Parameters<typeof validate>[0]['body'], handler: typeof c.visitStatus) =>
-  homeCollectionRouter.post(`/bookings/:id/visit/${path}`, manage, validate({ params: idParamsSchema, body }), handler);
+const visitAction = (
+  path: string,
+  body: Parameters<typeof validate>[0]['body'],
+  handler: typeof c.visitStatus,
+) =>
+  homeCollectionRouter.post(
+    `/bookings/:id/visit/${path}`,
+    manage,
+    validate({ params: idParamsSchema, body }),
+    handler,
+  );
 visitAction('status', visitStatusSchema, c.visitStatus);
 visitAction('delay', delaySchema, c.visitDelay);
 visitAction('collect', collectSchema, c.visitCollect);

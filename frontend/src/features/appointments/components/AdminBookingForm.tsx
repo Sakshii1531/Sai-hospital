@@ -62,7 +62,11 @@ export function AdminBookingForm({ onDone }: { onDone: () => void }) {
   return (
     <form onSubmit={submit} className="space-y-5">
       {book.isError && <Alert tone="error">{getErrorMessage(book.error)}</Alert>}
-      <PatientPicker value={form.patientId} onChange={(patientId) => update({ patientId })} error={errors.patientId} />
+      <PatientPicker
+        value={form.patientId}
+        onChange={(patientId) => update({ patientId })}
+        error={errors.patientId}
+      />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <SelectField
           label="Branch"

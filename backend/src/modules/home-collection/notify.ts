@@ -21,7 +21,15 @@ export const addressLine = (a: HomeCollectionBooking['address']) =>
 
 type BookingLike = Pick<
   HomeCollectionBooking,
-  '_id' | 'bookingNo' | 'patientId' | 'patientDetails' | 'date' | 'slotStart' | 'slotEnd' | 'items' | 'address'
+  | '_id'
+  | 'bookingNo'
+  | 'patientId'
+  | 'patientDetails'
+  | 'date'
+  | 'slotStart'
+  | 'slotEnd'
+  | 'items'
+  | 'address'
 > &
   Partial<Pick<HomeCollectionBooking, 'branchId'>>;
 
@@ -90,8 +98,14 @@ export async function notifyStaffOf(b: BookingLike, what: 'to_approve' | 'cancel
 }
 
 /** Messages never fail the action that caused them (the inbox records delivery problems). */
-export const notifyPatient = async (b: BookingLike, event: NotificationEvent, extra: TemplateVariables = {}) => {
-  await send(idOf(b.patientId), b, event, extra, `/my-home-collections/${b._id.toString()}`).catch(() => undefined);
+export const notifyPatient = async (
+  b: BookingLike,
+  event: NotificationEvent,
+  extra: TemplateVariables = {},
+) => {
+  await send(idOf(b.patientId), b, event, extra, `/my-home-collections/${b._id.toString()}`).catch(
+    () => undefined,
+  );
   // Every confirmation (new, paid late, paid at collection) waits for staff to approve it.
   if (event === 'booking_confirmed') await notifyStaffOf(b, 'to_approve');
 };

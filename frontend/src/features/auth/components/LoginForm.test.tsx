@@ -43,7 +43,11 @@ describe('LoginForm', () => {
   });
 
   it('stores the session on success', async () => {
-    vi.mocked(authApi.adminLogin).mockResolvedValue({ user, access: { role: null, permissions: [] }, accessToken: 'token' });
+    vi.mocked(authApi.adminLogin).mockResolvedValue({
+      user,
+      access: { role: null, permissions: [] },
+      accessToken: 'token',
+    });
     renderWithProviders(<LoginForm />);
 
     await fillAndSubmit('asha@example.com', 'secret123');

@@ -17,7 +17,13 @@ import {
   SAMPLE_STATUS,
 } from '../status';
 
-export function BookingStatusBadge({ status, patient = false }: { status: HomeCollectionStatus; patient?: boolean }) {
+export function BookingStatusBadge({
+  status,
+  patient = false,
+}: {
+  status: HomeCollectionStatus;
+  patient?: boolean;
+}) {
   const s = BOOKING_STATUS[status];
   return <Badge tone={s.tone}>{(patient && s.patientLabel) || s.label}</Badge>;
 }
@@ -77,7 +83,12 @@ export function BookingTracker({ status }: { status: HomeCollectionStatus }) {
             >
               {i < reached ? <Check className="size-3.5" aria-hidden="true" /> : i + 1}
             </span>
-            <span className={cn('text-[11px] leading-tight sm:text-xs', done ? 'font-medium text-slate-800' : 'text-slate-400')}>
+            <span
+              className={cn(
+                'text-[11px] leading-tight sm:text-xs',
+                done ? 'font-medium text-slate-800' : 'text-slate-400',
+              )}
+            >
               {step.label}
             </span>
           </li>
@@ -168,7 +179,13 @@ export function SampleList({
   return (
     <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200 text-sm">
       {shown.map((s) => (
-        <li key={s.id} className={cn('flex flex-wrap items-start justify-between gap-2 px-3.5 py-2.5', s.replaced && 'opacity-60')}>
+        <li
+          key={s.id}
+          className={cn(
+            'flex flex-wrap items-start justify-between gap-2 px-3.5 py-2.5',
+            s.replaced && 'opacity-60',
+          )}
+        >
           <div className="flex min-w-0 gap-2.5">
             <TestTube className="mt-0.5 size-4 shrink-0 text-red-500" aria-hidden="true" />
             <div className="min-w-0">
@@ -177,7 +194,9 @@ export function SampleList({
                 {s.attempt > 1 && <span className="ml-1 text-xs text-slate-500">· visit {s.attempt}</span>}
               </p>
               <p className="text-xs text-slate-500">{s.tests.join(', ')}</p>
-              {s.notCollectedReason && <p className="text-xs text-red-700">Not collected: {s.notCollectedReason}</p>}
+              {s.notCollectedReason && (
+                <p className="text-xs text-red-700">Not collected: {s.notCollectedReason}</p>
+              )}
               {s.rejection && (
                 <p className="text-xs text-red-700">
                   Rejected by lab{s.rejection.note ? `: ${s.rejection.note}` : ''}
@@ -213,7 +232,9 @@ export function ReportFiles({ booking: b, staff = false }: { booking: HomeCollec
         {b.expectedReportAt
           ? `Expected by ${formatDate(b.expectedReportAt, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}`
           : 'Reports appear here once the lab releases them.'}
-        {b.reportDelayed && <span className="ml-1 font-medium text-amber-700">· taking longer than usual</span>}
+        {b.reportDelayed && (
+          <span className="ml-1 font-medium text-amber-700">· taking longer than usual</span>
+        )}
       </p>
     );
   }
@@ -235,13 +256,21 @@ export function ReportFiles({ booking: b, staff = false }: { booking: HomeCollec
           {staff && r.rejectionNote && <span className="text-xs text-red-700">{r.rejectionNote}</span>}
         </div>
       ))}
-      {b.status === 'partial_report' && <p className="text-xs text-slate-500">More reports are on the way.</p>}
+      {b.status === 'partial_report' && (
+        <p className="text-xs text-slate-500">More reports are on the way.</p>
+      )}
       {open.isError && <Alert tone="error">{getErrorMessage(open.error)}</Alert>}
     </div>
   );
 }
 
-export type TimelineEntry = { key: string; action: string; at: string; note?: string; actor?: { name: string; role: string } };
+export type TimelineEntry = {
+  key: string;
+  action: string;
+  at: string;
+  note?: string;
+  actor?: { name: string; role: string };
+};
 
 /** What happened, newest first. */
 export function Timeline({ entries }: { entries: TimelineEntry[] }) {
@@ -251,12 +280,16 @@ export function Timeline({ entries }: { entries: TimelineEntry[] }) {
     <ol className="relative space-y-3 border-l border-slate-200 pl-4">
       {sorted.map((e) => (
         <li key={e.key} className="relative">
-          <span className="absolute top-1.5 -left-[21px] size-2.5 rounded-full bg-brand-600 ring-4 ring-white" aria-hidden="true" />
+          <span
+            className="absolute top-1.5 -left-[21px] size-2.5 rounded-full bg-brand-600 ring-4 ring-white"
+            aria-hidden="true"
+          />
           <p className="text-sm font-medium text-slate-800">{activityLabel(e.action)}</p>
           <p className="text-xs text-slate-500">
             {formatDate(e.at, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
             {/* Patients get no staff names (the API sends an empty one): show nothing, not "· (admin)". */}
-            {e.actor?.name && ` · ${e.actor.name}${e.actor.role !== 'patient' ? ` (${e.actor.role.replace('_', ' ')})` : ''}`}
+            {e.actor?.name &&
+              ` · ${e.actor.name}${e.actor.role !== 'patient' ? ` (${e.actor.role.replace('_', ' ')})` : ''}`}
           </p>
           {e.note && <p className="mt-0.5 text-xs text-slate-600">{e.note}</p>}
         </li>

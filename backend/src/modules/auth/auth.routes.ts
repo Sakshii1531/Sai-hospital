@@ -17,8 +17,18 @@ import {
 export const authRouter = Router();
 
 // Patients: mobile number + one-time code (sign-up happens the first time a number is used).
-authRouter.post('/otp/request', authRateLimiter, validate({ body: requestOtpSchema }), authController.requestOtp);
-authRouter.post('/otp/verify', authRateLimiter, validate({ body: verifyOtpSchema }), authController.verifyOtp);
+authRouter.post(
+  '/otp/request',
+  authRateLimiter,
+  validate({ body: requestOtpSchema }),
+  authController.requestOtp,
+);
+authRouter.post(
+  '/otp/verify',
+  authRateLimiter,
+  validate({ body: verifyOtpSchema }),
+  authController.verifyOtp,
+);
 authRouter.post(
   '/otp/complete-signup',
   authRateLimiter,

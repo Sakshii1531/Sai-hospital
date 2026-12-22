@@ -76,7 +76,9 @@ export function BlogsPage() {
           <EmptyState
             title={search || category ? 'No articles match' : 'No articles yet'}
             description={
-              search || category ? 'Try another word or category.' : 'Our health articles will appear here soon.'
+              search || category
+                ? 'Try another word or category.'
+                : 'Our health articles will appear here soon.'
             }
           />
         }

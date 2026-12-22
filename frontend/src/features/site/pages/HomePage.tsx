@@ -705,7 +705,9 @@ function WhyUs() {
       <Container>
         <div className="space-y-8 rounded-3xl border border-slate-200 bg-brand-50 px-10 py-12">
           <div className="mx-auto max-w-2xl text-center">
-            <h2 className="text-4xl font-semibold tracking-tight text-slate-900">Care that respects your time</h2>
+            <h2 className="text-4xl font-semibold tracking-tight text-slate-900">
+              Care that respects your time
+            </h2>
             <p className="mt-2 text-lg text-slate-600">
               From booking to reports, {siteName} keeps your care simple and transparent.
             </p>

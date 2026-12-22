@@ -17,7 +17,16 @@ import {
   storeDraft,
   type BookingDraft,
 } from './draft';
-import { indianMobile, mobileInput, nameInput, patientSchema, sentenceInput, withAge, withBirthDate, type PatientFields } from './intake';
+import {
+  indianMobile,
+  mobileInput,
+  nameInput,
+  patientSchema,
+  sentenceInput,
+  withAge,
+  withBirthDate,
+  type PatientFields,
+} from './intake';
 import { whoIsIt } from './person';
 import { addOnProblems, serviceProblems } from './service';
 
@@ -234,13 +243,22 @@ describe('the draft', () => {
   it('opens on a doctor home visit from its old link', () => {
     sessionStorage.clear();
     expect(open('type=home')).toMatchObject({ service: 'home_visit', step: 0 });
-    expect(open('service=home_visit&departmentId=x')).toMatchObject({ service: 'home_visit', departmentIds: ['x'] });
+    expect(open('service=home_visit&departmentId=x')).toMatchObject({
+      service: 'home_visit',
+      departmentIds: ['x'],
+    });
     sessionStorage.clear();
   });
 });
 
 describe('a doctor home visit', () => {
-  const collectAt = { houseNo: '12', street: 'MG Road', locality: 'Koregaon Park', city: 'Pune', pincode: '411001' };
+  const collectAt = {
+    houseNo: '12',
+    street: 'MG Road',
+    locality: 'Koregaon Park',
+    city: 'Pune',
+    pincode: '411001',
+  };
   const visit = { ...emptyDraft(), service: 'home_visit' as const, collectAt, doctorId: 'd1' };
 
   it('needs a PIN code our doctors visit, the address and a doctor', () => {
@@ -268,9 +286,9 @@ describe('a doctor home visit', () => {
     expect(only.addOnPincode).toMatch(/hospital lab/);
     expect(addOnProblems({ ...withCollection, gender: '' }, true)).toHaveProperty('gender');
     // Yes, but nothing chosen: a clear prompt.
-    expect(addOnProblems({ ...withCollection, addOn: { ...withCollection.addOn, tests: [] } }, true).addOnTests).toMatch(
-      /answer No/,
-    );
+    expect(
+      addOnProblems({ ...withCollection, addOn: { ...withCollection.addOn, tests: [] } }, true).addOnTests,
+    ).toMatch(/answer No/);
   });
 
   it('tells the hospital the PIN code of an unfinished one', () => {
@@ -335,7 +353,6 @@ describe('who a booking is for', () => {
 });
 
 describe('a second service added to the first', () => {
-
   it('offers lab tests with a doctor, and a doctor with lab tests', () => {
     expect(['doctor', 'video', 'hospital'].map((s) => addOnKind(s as BookingDraft['service']))).toEqual([
       'lab',
@@ -359,7 +376,11 @@ describe('a second service added to the first', () => {
     expect(addOnProblems(lab)).toHaveProperty('addOnTests');
     expect(addOnProblems({ ...lab, addOn: { ...lab.addOn, tests: [test] } })).toEqual({});
 
-    const doctor = { ...emptyDraft(), service: 'home_sample' as const, addOn: { ...emptyAddOn(), wanted: true } };
+    const doctor = {
+      ...emptyDraft(),
+      service: 'home_sample' as const,
+      addOn: { ...emptyAddOn(), wanted: true },
+    };
     expect(addOnProblems(doctor)).toHaveProperty('addOnDoctor');
     expect(addOnProblems({ ...doctor, addOn: { ...doctor.addOn, doctorId: 'd1' } })).toEqual({});
   });
@@ -388,7 +409,13 @@ describe('a second service added to the first', () => {
     expect(addOnProblems({ ...draft, addOn: { ...addOn, where: 'hospital' } })).toEqual({});
 
     expect(Object.keys(addOnProblems(draft))).toEqual(expect.arrayContaining(['pincode', 'gender']));
-    const collectAt = { houseNo: '12', street: 'MG Road', locality: 'Indiranagar', city: 'Bengaluru', pincode: '560038' };
+    const collectAt = {
+      houseNo: '12',
+      street: 'MG Road',
+      locality: 'Indiranagar',
+      city: 'Bengaluru',
+      pincode: '560038',
+    };
     const filled = { ...draft, collectAt, gender: 'female' as const };
     expect(addOnProblems(filled, false)).toHaveProperty('pincode');
     expect(addOnProblems(filled, true)).toEqual({});

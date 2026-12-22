@@ -6,7 +6,10 @@ import { AccessSchema } from '../roles/index.js';
 import { UserSchema } from '../users/index.js';
 
 // bcrypt only uses the first 72 bytes
-const newPasswordSchema = z.string().min(8, 'Password must be at least 8 characters').max(72, 'Password is too long');
+const newPasswordSchema = z
+  .string()
+  .min(8, 'Password must be at least 8 characters')
+  .max(72, 'Password is too long');
 
 /**
  * A mobile number: Indian, in any common spelling ("98765 43210", "+91-98765-43210",
@@ -30,7 +33,10 @@ export type RequestOtpInput = z.infer<typeof requestOtpSchema>;
 /** Patients: step 2, the code from the text. */
 export const verifyOtpSchema = z.object({
   mobile: mobileSchema,
-  code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code'),
+  code: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, 'Enter the 6-digit code'),
 });
 export type VerifyOtpInput = z.infer<typeof verifyOtpSchema>;
 

@@ -69,7 +69,9 @@ function resolve(saved: HomeCollectionSettings | null): ResolvedSettings {
 
 export const homeCollectionSettingsService = {
   async get(): Promise<ResolvedSettings> {
-    return resolve(await HomeCollectionSettingsModel.findOne({ key: KEY }).lean<HomeCollectionSettings>().exec());
+    return resolve(
+      await HomeCollectionSettingsModel.findOne({ key: KEY }).lean<HomeCollectionSettings>().exec(),
+    );
   },
 
   /** The active area for a PIN code, or null when the hospital doesn't collect there. */

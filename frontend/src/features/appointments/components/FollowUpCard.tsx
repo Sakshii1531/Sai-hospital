@@ -30,8 +30,8 @@ export function FollowUpCard({ appointment: a }: { appointment: Appointment }) {
       <div className="min-w-0">
         <p className="font-semibold text-slate-900">Follow-up advised</p>
         <p className="text-sm text-slate-700">
-          {a.doctor.name} {date < today ? 'asked' : 'asks'} to see {a.forMember ? a.forMember.name : 'you'} again
-          on{' '}
+          {a.doctor.name} {date < today ? 'asked' : 'asks'} to see {a.forMember ? a.forMember.name : 'you'}{' '}
+          again on{' '}
           <span className="font-medium">
             {formatDate(date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
           </span>

@@ -94,7 +94,13 @@ export function DeviceCheck({
       </div>
 
       <ul className="grid gap-2 text-sm sm:grid-cols-2">
-        <DeviceRow ok={media.camera} icon={media.camera ? Camera : CameraOff} label="Camera" okText="Working" failText="Not available" />
+        <DeviceRow
+          ok={media.camera}
+          icon={media.camera ? Camera : CameraOff}
+          label="Camera"
+          okText="Working"
+          failText="Not available"
+        />
         <li className="flex items-center gap-3 rounded-xl bg-white p-3 ring-1 ring-slate-200">
           {media.microphone ? (
             <Mic className="size-4 text-emerald-600" aria-hidden="true" />
@@ -103,15 +109,23 @@ export function DeviceCheck({
           )}
           <span className="font-medium text-slate-900">Microphone</span>
           {media.microphone ? (
-            <span className="ml-auto flex h-2 w-24 overflow-hidden rounded-full bg-slate-100" aria-label="Microphone level">
-              <span className="bg-emerald-500 transition-[width]" style={{ width: `${Math.round(level * 100)}%` }} />
+            <span
+              className="ml-auto flex h-2 w-24 overflow-hidden rounded-full bg-slate-100"
+              aria-label="Microphone level"
+            >
+              <span
+                className="bg-emerald-500 transition-[width]"
+                style={{ width: `${Math.round(level * 100)}%` }}
+              />
             </span>
           ) : (
             <span className="ml-auto text-red-700">Not available</span>
           )}
         </li>
       </ul>
-      {media.microphone && <p className="text-xs text-slate-500">Say something: the green bar should move.</p>}
+      {media.microphone && (
+        <p className="text-xs text-slate-500">Say something: the green bar should move.</p>
+      )}
 
       {media.problem && (
         <Alert tone={canJoin ? 'info' : 'error'}>
@@ -169,7 +183,9 @@ function DeviceRow({
     <li className="flex items-center gap-3 rounded-xl bg-white p-3 ring-1 ring-slate-200">
       <Icon className={cn('size-4', ok ? 'text-emerald-600' : 'text-red-600')} aria-hidden="true" />
       <span className="font-medium text-slate-900">{label}</span>
-      <span className={cn('ml-auto inline-flex items-center gap-1', ok ? 'text-emerald-700' : 'text-red-700')}>
+      <span
+        className={cn('ml-auto inline-flex items-center gap-1', ok ? 'text-emerald-700' : 'text-red-700')}
+      >
         {ok && <Check className="size-3.5" aria-hidden="true" />}
         {ok ? okText : failText}
       </span>

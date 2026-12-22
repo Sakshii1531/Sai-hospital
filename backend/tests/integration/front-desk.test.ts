@@ -306,7 +306,8 @@ describe('front desk and doctor OPD', () => {
     await booking(doctorId, 60);
     await booking(otherDoctorId, 60);
     await booking(otherDoctorId, 120);
-    const branches = async (who: Who) => (await call(who, 'get', '/front-desk/branches').expect(200)).body.data;
+    const branches = async (who: Who) =>
+      (await call(who, 'get', '/front-desk/branches').expect(200)).body.data;
 
     // The reception sees only its own branch.
     expect(await branches(desk)).toEqual([{ id: branchId, name: 'Main', today: 1 }]);

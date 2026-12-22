@@ -23,7 +23,12 @@ blogRouter.use(optionalAuthenticate);
 blogRouter.get('/', validate({ query: listBlogsQuerySchema }), blogController.list);
 blogRouter.get('/categories', blogController.categories);
 blogRouter.get('/:ref', validate({ params: blogRefParamsSchema }), blogController.get);
-blogRouter.post('/', requirePermission('content.manage'), validate({ body: createBlogSchema }), blogController.create);
+blogRouter.post(
+  '/',
+  requirePermission('content.manage'),
+  validate({ body: createBlogSchema }),
+  blogController.create,
+);
 blogRouter.patch(
   '/:id',
   requirePermission('content.manage'),
@@ -37,4 +42,9 @@ blogRouter.put(
   imageUpload,
   blogController.setImage,
 );
-blogRouter.delete('/:id', requirePermission('content.manage'), validate({ params: idParamsSchema }), blogController.remove);
+blogRouter.delete(
+  '/:id',
+  requirePermission('content.manage'),
+  validate({ params: idParamsSchema }),
+  blogController.remove,
+);

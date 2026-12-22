@@ -98,7 +98,8 @@ describe('Roles & permissions', () => {
   it('patients cannot use the admin sign-in, and sign-up only creates patients', async () => {
     const mobile = '9876543210';
     const code = await requestCode(app, mobile);
-    const { signupToken } = (await request(app).post('/api/v1/auth/otp/verify').send({ mobile, code })).body.data;
+    const { signupToken } = (await request(app).post('/api/v1/auth/otp/verify').send({ mobile, code })).body
+      .data;
     const reg = await request(app)
       .post('/api/v1/auth/otp/complete-signup')
       .send({ signupToken, name: 'Pat', email: 'pat@example.com', acceptTerms: true, role: 'admin' });

@@ -59,7 +59,9 @@ function RescheduleForm({
   const missed = a.status === 'missed';
   // A missed booking (or one given a new time after missing) is valid until a set day.
   const lastDay = a.validUntil;
-  const lastDayText = lastDay && (lastDay === today ? 'today' : formatDate(lastDay, { weekday: 'short', day: 'numeric', month: 'short' }));
+  const lastDayText =
+    lastDay &&
+    (lastDay === today ? 'today' : formatDate(lastDay, { weekday: 'short', day: 'numeric', month: 'short' }));
 
   const confirm = () =>
     reschedule.mutate(

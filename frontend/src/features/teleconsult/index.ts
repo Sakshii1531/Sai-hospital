@@ -1,5 +1,12 @@
 export { draftFromState } from './status';
-export { teleconsultKeys, useBookConsultation, useConsultations, useMyConsultations, useMyDoctor, useTeleconsultSettings } from './api';
+export {
+  teleconsultKeys,
+  useBookConsultation,
+  useConsultations,
+  useMyConsultations,
+  useMyDoctor,
+  useTeleconsultSettings,
+} from './api';
 export { ConsultationStatusBadge } from './components/ConsultationStatusBadge';
 export { OpenConsultationButton } from './components/OpenConsultationButton';
 export { PrescriptionFields } from './components/PrescriptionFields';

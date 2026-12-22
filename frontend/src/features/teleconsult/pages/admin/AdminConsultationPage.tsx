@@ -22,12 +22,22 @@ import {
 } from '../../api';
 import { ActivityPanel } from '../../components/ActivityPanel';
 import { AttachmentsPanel } from '../../components/AttachmentsPanel';
-import { CancelConsultModal, DoctorUnavailableModal, RescheduleConsultModal } from '../../components/ConsultationModals';
+import {
+  CancelConsultModal,
+  DoctorUnavailableModal,
+  RescheduleConsultModal,
+} from '../../components/ConsultationModals';
 import { ConsultationStatusBadge } from '../../components/ConsultationStatusBadge';
 import { PrescriptionForm } from '../../components/PrescriptionForm';
 import { PrescriptionView } from '../../components/PrescriptionView';
 import { RoomScreen } from '../../components/RoomScreen';
-import { canEditPrescription, PAYMENT_STATE_LABEL, PRESCRIPTION_EDIT_HOURS, refundLabel, startsInLabel } from '../../status';
+import {
+  canEditPrescription,
+  PAYMENT_STATE_LABEL,
+  PRESCRIPTION_EDIT_HOURS,
+  refundLabel,
+  startsInLabel,
+} from '../../status';
 
 type ModalKind = 'cancel' | 'reschedule' | 'unavailable' | 'complete' | null;
 
@@ -38,11 +48,16 @@ export function AdminConsultationPage() {
   const query = useConsultation(id, { refetchInterval: inRoom ? 30_000 : 10_000 });
   return (
     <div className="space-y-4">
-      <Link to="/admin/consultations" className="inline-flex items-center gap-1 text-sm text-slate-600 hover:text-slate-900">
+      <Link
+        to="/admin/consultations"
+        className="inline-flex items-center gap-1 text-sm text-slate-600 hover:text-slate-900"
+      >
         <ArrowLeft className="size-4" aria-hidden="true" />
         Video consultations
       </Link>
-      <QueryState query={query}>{(c) => <Detail consultation={c} inRoom={inRoom} setInRoom={setInRoom} />}</QueryState>
+      <QueryState query={query}>
+        {(c) => <Detail consultation={c} inRoom={inRoom} setInRoom={setInRoom} />}
+      </QueryState>
     </div>
   );
 }
@@ -85,8 +100,14 @@ function Detail({
           <div>
             <h1 className="text-lg font-semibold text-slate-900">{c.patient?.name}</h1>
             <p className="text-sm text-slate-600">
-              {formatDate(c.startsAt, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })} ·{' '}
-              {c.doctor.name} · {startsInLabel(c.startsAt)}
+              {formatDate(c.startsAt, {
+                weekday: 'short',
+                day: 'numeric',
+                month: 'short',
+                hour: 'numeric',
+                minute: '2-digit',
+              })}{' '}
+              · {c.doctor.name} · {startsInLabel(c.startsAt)}
             </p>
           </div>
           <ConsultationStatusBadge consultation={c} />
@@ -109,11 +130,17 @@ function Detail({
         {c.unavailableReason && c.status === 'doctor_unavailable' && (
           <p className="mt-2 text-sm text-slate-600">Doctor unavailable: {c.unavailableReason}</p>
         )}
-        {c.cancelReason && <p className="mt-2 text-sm text-slate-600">Cancelled ({c.cancelledBy}): {c.cancelReason}</p>}
+        {c.cancelReason && (
+          <p className="mt-2 text-sm text-slate-600">
+            Cancelled ({c.cancelledBy}): {c.cancelReason}
+          </p>
+        )}
         {refund && (
           <p className="mt-2 text-sm text-slate-700">
             {refund}
-            {c.refund?.status === 'failed' && c.refund.error && <span className="text-red-600"> · {c.refund.error}</span>}
+            {c.refund?.status === 'failed' && c.refund.error && (
+              <span className="text-red-600"> · {c.refund.error}</span>
+            )}
           </p>
         )}
 
@@ -149,7 +176,11 @@ function Detail({
             </Button>
           )}
           {manage && c.refund?.status === 'failed' && (
-            <Button variant="secondary" isLoading={retry.isPending} onClick={() => retry.mutate({ id: c.id })}>
+            <Button
+              variant="secondary"
+              isLoading={retry.isPending}
+              onClick={() => retry.mutate({ id: c.id })}
+            >
               <RotateCcw className="size-4" aria-hidden="true" />
               Retry refund
             </Button>
@@ -159,7 +190,11 @@ function Detail({
               variant="secondary"
               isLoading={confirmRefund.isPending}
               onClick={() => {
-                if (window.confirm(`Confirm that ${formatCurrency(c.refund!.amount)} was handed back to the patient?`))
+                if (
+                  window.confirm(
+                    `Confirm that ${formatCurrency(c.refund!.amount)} was handed back to the patient?`,
+                  )
+                )
                   confirmRefund.mutate({ id: c.id });
               }}
             >
@@ -221,10 +256,19 @@ function PatientPanel({ consultation: c }: { consultation: Consultation }) {
       <dl className="divide-y divide-slate-100">
         <Row label="Name">
           {p?.name}
-          {p?.relation && <span className="text-slate-500"> ({p.relation} of {p.accountHolder})</span>}
+          {p?.relation && (
+            <span className="text-slate-500">
+              {' '}
+              ({p.relation} of {p.accountHolder})
+            </span>
+          )}
         </Row>
         {p?.gender && <Row label="Gender">{p.gender}</Row>}
-        {p?.dateOfBirth && <Row label="Date of birth">{formatDate(p.dateOfBirth, { day: 'numeric', month: 'short', year: 'numeric' })}</Row>}
+        {p?.dateOfBirth && (
+          <Row label="Date of birth">
+            {formatDate(p.dateOfBirth, { day: 'numeric', month: 'short', year: 'numeric' })}
+          </Row>
+        )}
         {p?.bloodGroup && <Row label="Blood group">{p.bloodGroup}</Row>}
         {p?.phone && <Row label="Phone">{p.phone}</Row>}
         {c.appointment.intake && (
@@ -286,7 +330,13 @@ function PrescriptionPanel({ consultation: c, isDoctor }: { consultation: Consul
           <QueryState query={prescription}>
             {(p) =>
               editing ? (
-                <PrescriptionForm consultationId={c.id} saved={p} symptoms={c.symptoms} branchId={c.appointment.branch.id} onSaved={() => setEditing(false)} />
+                <PrescriptionForm
+                  consultationId={c.id}
+                  saved={p}
+                  symptoms={c.symptoms}
+                  branchId={c.appointment.branch.id}
+                  onSaved={() => setEditing(false)}
+                />
               ) : (
                 <PrescriptionView
                   prescription={p}
@@ -315,7 +365,10 @@ function HistoryPanel({ consultation: c }: { consultation: Consultation }) {
               <ul className="space-y-2 text-sm">
                 {items.map((h) => (
                   <li key={h.consultationId}>
-                    <Link to={`/admin/consultations/${h.consultationId}`} className="font-medium text-brand-700 hover:underline">
+                    <Link
+                      to={`/admin/consultations/${h.consultationId}`}
+                      className="font-medium text-brand-700 hover:underline"
+                    >
                       {formatDate(h.date, { day: 'numeric', month: 'short', year: 'numeric' })}
                     </Link>{' '}
                     <span className="text-slate-500">· {h.doctor.name}</span>
@@ -373,7 +426,10 @@ function CompleteModal({
     <Modal open={open} onClose={close} title="Complete the consultation">
       <div className="space-y-4">
         {!c.hasPrescription && (
-          <Alert tone="info">No prescription yet. You can still add one for up to {PRESCRIPTION_EDIT_HOURS} hours after completing.</Alert>
+          <Alert tone="info">
+            No prescription yet. You can still add one for up to {PRESCRIPTION_EDIT_HOURS} hours after
+            completing.
+          </Alert>
         )}
         <TextAreaField
           label="Private notes (not shown to the patient)"

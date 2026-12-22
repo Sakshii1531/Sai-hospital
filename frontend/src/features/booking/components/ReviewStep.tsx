@@ -23,7 +23,6 @@ import { useSubmitBooking, type Booked } from '../use-submit-booking';
 import { MembershipCheck } from './MembershipCheck';
 import { StepActions } from './StepActions';
 
-
 /** Step 4, signed in: membership, the price, and on to the payment. */
 export function ReviewStep({
   draft,
@@ -111,7 +110,13 @@ export function ReviewStep({
   // A home visit: the consultation and the home-visit fee, with the patient's membership applied.
   const homeQuote = useHomeQuote(
     extraDoctor && extraHome
-      ? { doctorId: extraDoctor.id, date: extraDate, pincode: draft.collectAt.pincode, ...memberId, ...choice }
+      ? {
+          doctorId: extraDoctor.id,
+          date: extraDate,
+          pincode: draft.collectAt.pincode,
+          ...memberId,
+          ...choice,
+        }
       : undefined,
   );
   const extraTests = extra === 'lab' ? draft.addOn.tests : [];
@@ -133,8 +138,8 @@ export function ReviewStep({
     : isVisit
       ? visitQuote.data?.total
       : isHome
-      ? collection.data?.pricing.total
-      : subtotal - labDiscount;
+        ? collection.data?.pricing.total
+        : subtotal - labDiscount;
 
   const submit = useSubmitBooking();
   // Each service's own price, under its name, when two are paid together. Any free doctor is still a
@@ -186,7 +191,9 @@ export function ReviewStep({
                 .join(', ')}
             </Fact>
           )}
-          {!isHome && !isVisit && service !== 'video' && branchName && <Fact label="Where">{branchName}</Fact>}
+          {!isHome && !isVisit && service !== 'video' && branchName && (
+            <Fact label="Where">{branchName}</Fact>
+          )}
           {extra === 'lab' && (
             <Fact label={extraCollected ? 'Added: home sample collection' : 'Added: lab tests'}>
               {draft.addOn.tests.map((t) => t.name).join(', ')} ·{' '}
@@ -384,7 +391,9 @@ export function ReviewStep({
           </p>
         )}
         {(collects || isVisit || extraHome) && payments && (!collects || config) && !online && (
-          <Alert tone="error">Online payment isn&apos;t available right now, so this can&apos;t be booked. Please try later.</Alert>
+          <Alert tone="error">
+            Online payment isn&apos;t available right now, so this can&apos;t be booked. Please try later.
+          </Alert>
         )}
         {(grandTotal ?? 0) > 0 && (
           <p className="text-sm text-slate-600">
@@ -467,7 +476,10 @@ function Bill({
   // (several lines, or a discount): the total to pay follows below.
   const sumRow = !title || lines.length > 1 || discount > 0;
   const list = (
-    <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200 text-sm" aria-label={title ?? 'Price'}>
+    <ul
+      className="divide-y divide-slate-100 rounded-lg border border-slate-200 text-sm"
+      aria-label={title ?? 'Price'}
+    >
       {lines.map((l) => (
         <li key={l.label} className={cn(row, 'text-slate-700')}>
           <span>{l.label}</span>

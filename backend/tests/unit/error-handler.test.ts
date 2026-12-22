@@ -15,7 +15,9 @@ describe('errorHandler: database duplicate keys', () => {
     const { status, body } = run({ code: 11000, keyPattern: { email: 1 }, keyValue: { email: 'a@b.c' } });
     expect(status).toBe(409);
     expect(body.error.message).toBe('Another record already uses this email');
-    expect(body.error.details).toEqual([{ path: 'email', message: 'Another record already uses this email' }]);
+    expect(body.error.details).toEqual([
+      { path: 'email', message: 'Another record already uses this email' },
+    ]);
   });
 
   it('falls back to a generic conflict when the field is unknown', () => {

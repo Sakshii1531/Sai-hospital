@@ -44,7 +44,10 @@ export const reportsRepository = {
     const [byPurpose, byMethod, daily] = await Promise.all(
       [
         // A combined payment counts each item it paid for under that item's kind.
-        [...splitByPart, { $group: { _id: '$line.purpose', total: { $sum: '$line.amount' }, count: { $sum: 1 } } }],
+        [
+          ...splitByPart,
+          { $group: { _id: '$line.purpose', total: { $sum: '$line.amount' }, count: { $sum: 1 } } },
+        ],
         [{ $group: { _id: '$method', total: { $sum: '$amount' }, count: { $sum: 1 } } }],
         [
           {

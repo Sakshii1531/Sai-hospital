@@ -64,7 +64,12 @@ export function SpecialitySelect({
           open ? 'border-brand-600 ring-1 ring-brand-600' : 'border-slate-300 hover:border-brand-300',
         )}
       >
-        <span className={cn('min-w-0 flex-1 truncate', names.length ? 'font-medium text-slate-900' : 'text-slate-500')}>
+        <span
+          className={cn(
+            'min-w-0 flex-1 truncate',
+            names.length ? 'font-medium text-slate-900' : 'text-slate-500',
+          )}
+        >
           {names.join(', ') || placeholder}
         </span>
         <ChevronDown

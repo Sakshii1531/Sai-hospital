@@ -4,7 +4,23 @@
  */
 
 /** Countries other than India patients can sign in from: those whose mobiles have 10 digits. */
-export const FOREIGN_COUNTRY_CODES = ['1', '7', '20', '39', '44', '52', '57', '63', '81', '90', '92', '98', '234', '880', '977'];
+export const FOREIGN_COUNTRY_CODES = [
+  '1',
+  '7',
+  '20',
+  '39',
+  '44',
+  '52',
+  '57',
+  '63',
+  '81',
+  '90',
+  '92',
+  '98',
+  '234',
+  '880',
+  '977',
+];
 
 const FOREIGN = new RegExp(`^\\+(?:${FOREIGN_COUNTRY_CODES.join('|')})[1-9]\\d{9}$`);
 const INDIAN = /^(?:\+91|91|0)?([6-9]\d{9})$/;

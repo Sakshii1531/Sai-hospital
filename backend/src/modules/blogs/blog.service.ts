@@ -116,7 +116,9 @@ export const blogService = {
     const blog = await repository.create({
       ...input,
       slug: await uniqueSlug(slug ?? slugify(input.title)),
-      ...(publishedAt ? { publishedAt: dateOf(publishedAt) } : input.isPublished && { publishedAt: new Date() }),
+      ...(publishedAt
+        ? { publishedAt: dateOf(publishedAt) }
+        : input.isPublished && { publishedAt: new Date() }),
     } as Partial<Blog>);
     return toBlogDto(blog);
   },

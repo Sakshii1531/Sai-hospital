@@ -34,7 +34,10 @@ function BookableTests({ prescription: p }: Props) {
     useBranchSelection.getState().choose(p.branch.id);
     saveBasket(tests);
     void navigate('/order-tests', {
-      state: { order: true, ...(p.forMember && { familyMemberId: p.forMember.id }) } satisfies OrderTestsState,
+      state: {
+        order: true,
+        ...(p.forMember && { familyMemberId: p.forMember.id }),
+      } satisfies OrderTestsState,
     });
   };
 
@@ -54,7 +57,9 @@ function BookableTests({ prescription: p }: Props) {
             <span className="font-semibold text-slate-900">
               {tests.length} test{tests.length === 1 ? '' : 's'} · {formatCurrency(total)}
             </span>
-            <span className="block text-xs text-slate-600">At {p.branch.name}, where your doctor sees you</span>
+            <span className="block text-xs text-slate-600">
+              At {p.branch.name}, where your doctor sees you
+            </span>
           </p>
           <Button onClick={book} className="max-sm:w-full">
             <CalendarCheck className="size-4" aria-hidden="true" />

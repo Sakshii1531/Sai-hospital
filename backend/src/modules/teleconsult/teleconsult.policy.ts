@@ -174,7 +174,15 @@ export function dueAction(c: DueState, now: Date, policy: TeleconsultPolicy): Du
  * pending: waiting for the payment · failed: the last attempt failed (can be tried again while the
  * slot is held) · expired: never paid in time · cancelled: cancelled before it was paid
  */
-export const PAYMENT_STATES = ['pending', 'failed', 'expired', 'cancelled', 'paid', 'refunded', 'waived'] as const;
+export const PAYMENT_STATES = [
+  'pending',
+  'failed',
+  'expired',
+  'cancelled',
+  'paid',
+  'refunded',
+  'waived',
+] as const;
 export type PaymentState = (typeof PAYMENT_STATES)[number];
 
 export function paymentStateOf(
@@ -212,7 +220,11 @@ export function cancelDecision(
   staffPercent = 100,
 ): CancelDecision {
   if (FINAL_STATUSES.includes(c.status) || c.status === 'expired')
-    return { allowed: false, reason: `A ${c.status.replace('_', ' ')} consultation can't be cancelled`, percent: 0 };
+    return {
+      allowed: false,
+      reason: `A ${c.status.replace('_', ' ')} consultation can't be cancelled`,
+      percent: 0,
+    };
   if (c.status === 'awaiting_payment') return { allowed: true, percent: 0 };
   if (by === 'staff') return { allowed: true, percent: Math.min(100, Math.max(0, staffPercent)) };
   if (c.status === 'doctor_unavailable') return { allowed: true, percent: 100 };
@@ -221,7 +233,11 @@ export function cancelDecision(
   // scheduled
   const msBefore = c.startsAt.getTime() - now.getTime();
   if (msBefore <= 0)
-    return { allowed: false, reason: 'The consultation time has started: it can no longer be cancelled', percent: 0 };
+    return {
+      allowed: false,
+      reason: 'The consultation time has started: it can no longer be cancelled',
+      percent: 0,
+    };
   if (msBefore >= policy.fullRefundHoursBefore * HOUR) return { allowed: true, percent: 100 };
   return { allowed: true, percent: policy.lateCancelRefundPercent };
 }
@@ -258,7 +274,8 @@ export function rescheduleDecision(
   if (c.status === 'missed') {
     if (refunded) return over('This missed consultation was refunded: please book a new one');
     if (by === 'staff') return { allowed: true, counts: false };
-    if (!policy.rescheduleAfterMissed) return over('Missed consultations cannot be moved: please book a new one');
+    if (!policy.rescheduleAfterMissed)
+      return over('Missed consultations cannot be moved: please book a new one');
     if (now.getTime() - c.startsAt.getTime() > MISSED_RESCHEDULE_DAYS * 24 * HOUR)
       return over(`Missed consultations can be moved within ${MISSED_RESCHEDULE_DAYS} days`);
     if (rescheduleCount >= maxReschedules)

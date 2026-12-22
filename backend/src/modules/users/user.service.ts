@@ -78,7 +78,11 @@ export const userService = {
     if (user) return toUserDto(user);
     const legacy = await userRepository.findLegacyPatientByPhone(mobile);
     if (!legacy) return null;
-    const claimed = await userRepository.setMobile(legacy._id.toString(), mobile, legacy.phone ? undefined : displayPhone);
+    const claimed = await userRepository.setMobile(
+      legacy._id.toString(),
+      mobile,
+      legacy.phone ? undefined : displayPhone,
+    );
     return claimed ? toUserDto(claimed) : null;
   },
 
@@ -242,7 +246,8 @@ export const userService = {
   },
 
   /** Super Admins: admin accounts with the Super Admin role, or with no role at all (seeded). */
-  countActiveSuperAdmins: (superAdminRoleId: string) => userRepository.countActiveSuperAdmins(superAdminRoleId),
+  countActiveSuperAdmins: (superAdminRoleId: string) =>
+    userRepository.countActiveSuperAdmins(superAdminRoleId),
 
   /** The account for an email address (any case), or null. */
   async findByEmail(email: string): Promise<UserDto | null> {

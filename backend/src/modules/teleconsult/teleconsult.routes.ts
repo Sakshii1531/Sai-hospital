@@ -68,7 +68,11 @@ teleconsultRouter.patch(
   validate({ body: updateTeleconsultSettingsSchema }),
   c.updateSettings,
 );
-teleconsultRouter.get('/me/doctor', requireAnyPermission('teleconsult.view', 'teleconsult.conduct'), c.myDoctor);
+teleconsultRouter.get(
+  '/me/doctor',
+  requireAnyPermission('teleconsult.view', 'teleconsult.conduct'),
+  c.myDoctor,
+);
 
 teleconsultRouter.post(
   '/consultations',

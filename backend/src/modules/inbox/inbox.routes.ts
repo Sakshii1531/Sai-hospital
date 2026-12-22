@@ -21,7 +21,11 @@ inboxRouter.post('/read-all', inboxController.markAllRead);
 // Notifications on this phone or computer (Web Push).
 inboxRouter.get('/push', inboxController.pushConfig);
 inboxRouter.post('/push/subscribe', validate({ body: subscribePushSchema }), inboxController.subscribePush);
-inboxRouter.post('/push/unsubscribe', validate({ body: unsubscribePushSchema }), inboxController.unsubscribePush);
+inboxRouter.post(
+  '/push/unsubscribe',
+  validate({ body: unsubscribePushSchema }),
+  inboxController.unsubscribePush,
+);
 inboxRouter.get(
   '/deliveries',
   requirePermission('settings.manage'),

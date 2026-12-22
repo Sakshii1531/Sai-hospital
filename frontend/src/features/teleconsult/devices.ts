@@ -1,12 +1,6 @@
 /** Camera and microphone access for the device check and the call. */
 
-export type DeviceProblem =
-  | 'unsupported'
-  | 'insecure'
-  | 'blocked'
-  | 'not-found'
-  | 'in-use'
-  | 'unknown';
+export type DeviceProblem = 'unsupported' | 'insecure' | 'blocked' | 'not-found' | 'in-use' | 'unknown';
 
 export const DEVICE_PROBLEM_TEXT: Record<DeviceProblem, string> = {
   unsupported: 'This browser cannot make video calls. Please use a recent Chrome, Safari, Edge or Firefox.',
@@ -20,9 +14,10 @@ export const DEVICE_PROBLEM_TEXT: Record<DeviceProblem, string> = {
 
 /** Maps a getUserMedia failure to something the patient can act on. */
 export function describeMediaError(error: unknown): DeviceProblem {
-  const name = error instanceof Error || (typeof error === 'object' && error !== null && 'name' in error)
-    ? String((error as { name: unknown }).name)
-    : '';
+  const name =
+    error instanceof Error || (typeof error === 'object' && error !== null && 'name' in error)
+      ? String((error as { name: unknown }).name)
+      : '';
   switch (name) {
     case 'NotAllowedError':
     case 'PermissionDeniedError':

@@ -47,7 +47,9 @@ export function MyHomeCollectionsPage() {
             onClick={() => set({ view: v.value === 'active' ? undefined : v.value })}
             className={cn(
               'h-8 rounded-full border px-3.5 text-sm font-medium',
-              view === v.value ? 'border-brand-600 bg-brand-600 text-white' : 'border-slate-200 bg-white text-slate-700',
+              view === v.value
+                ? 'border-brand-600 bg-brand-600 text-white'
+                : 'border-slate-200 bg-white text-slate-700',
             )}
           >
             {v.label}
@@ -87,7 +89,8 @@ export function MyHomeCollectionsPage() {
                     <span className="min-w-0 flex-1 space-y-1">
                       <span className="flex flex-wrap items-center gap-2">
                         <span className="font-semibold text-slate-900">
-                          {b.items.length} test{b.items.length === 1 ? '' : 's'} · {formatCurrency(b.pricing.total)}
+                          {b.items.length} test{b.items.length === 1 ? '' : 's'} ·{' '}
+                          {formatCurrency(b.pricing.total)}
                         </span>
                         <BookingStatusBadge status={b.status} patient />
                         <HcPaymentBadge booking={b} />
@@ -100,10 +103,13 @@ export function MyHomeCollectionsPage() {
                         </span>
                         <span className="inline-flex items-center gap-1">
                           <CalendarDays className="size-3.5" aria-hidden="true" />
-                          {formatDate(b.date, { weekday: 'short', day: 'numeric', month: 'short' })}, {formatSlot(b.slot)}
+                          {formatDate(b.date, { weekday: 'short', day: 'numeric', month: 'short' })},{' '}
+                          {formatSlot(b.slot)}
                         </span>
                       </span>
-                      <span className="block truncate text-xs text-slate-500">{b.items.map((i) => i.name).join(', ')}</span>
+                      <span className="block truncate text-xs text-slate-500">
+                        {b.items.map((i) => i.name).join(', ')}
+                      </span>
                     </span>
                     <ChevronRight className="size-4 shrink-0 self-center text-slate-400" aria-hidden="true" />
                   </Link>
@@ -119,7 +125,9 @@ export function MyHomeCollectionsPage() {
                 </li>
               ))}
             </ul>
-            {meta.totalPages > 1 && <Pagination meta={meta} onPageChange={(p) => set({ page: p })} noun="bookings" />}
+            {meta.totalPages > 1 && (
+              <Pagination meta={meta} onPageChange={(p) => set({ page: p })} noun="bookings" />
+            )}
           </div>
         )}
       </QueryState>

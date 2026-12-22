@@ -153,7 +153,10 @@ export const refundService = {
       await RefundModel.updateOne(
         { _id: id },
         {
-          $set: { status: 'failed', failureReason: err instanceof Error ? err.message.slice(0, 200) : 'Failed' },
+          $set: {
+            status: 'failed',
+            failureReason: err instanceof Error ? err.message.slice(0, 200) : 'Failed',
+          },
           $inc: { attempts: 1 },
         },
       ).exec();
@@ -176,7 +179,9 @@ export const refundService = {
       note: `₹${refund.amount} refunded`,
       visibleToPatient: true,
     });
-    const booking = await HomeCollectionBookingModel.findById(refund.bookingId).lean<HomeCollectionBooking>().exec();
+    const booking = await HomeCollectionBookingModel.findById(refund.bookingId)
+      .lean<HomeCollectionBooking>()
+      .exec();
     if (booking) await notifyPatient(booking, 'refund_processed', { amount: String(refund.amount) });
   },
 
@@ -194,7 +199,10 @@ export const refundService = {
   async markProcessed(id: string, reference: string, actor: AuthUser) {
     const updated = await RefundModel.findOneAndUpdate(
       { _id: id, status: { $in: ['pending', 'failed'] } },
-      { $set: { status: 'processed', reference, processedAt: new Date(), processedBy: actor.id }, $unset: { failureReason: 1 } },
+      {
+        $set: { status: 'processed', reference, processedAt: new Date(), processedBy: actor.id },
+        $unset: { failureReason: 1 },
+      },
       { returnDocument: 'after' },
     )
       .lean<Refund>()
@@ -205,7 +213,10 @@ export const refundService = {
   },
 
   async list({ page, limit, status, bookingId }: ListRefundsQuery) {
-    const filter = { ...(status && { status }), ...(bookingId && { bookingId: new Types.ObjectId(bookingId) }) };
+    const filter = {
+      ...(status && { status }),
+      ...(bookingId && { bookingId: new Types.ObjectId(bookingId) }),
+    };
     const [items, total] = await Promise.all([
       RefundModel.find(filter)
         .populate(populate)

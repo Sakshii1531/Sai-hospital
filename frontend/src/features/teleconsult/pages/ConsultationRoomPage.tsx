@@ -20,7 +20,10 @@ export function ConsultationRoomPage() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-4">
-      <Link to={`/my-consultations/${id}`} className="inline-flex items-center gap-1 text-sm text-slate-600 hover:text-slate-900">
+      <Link
+        to={`/my-consultations/${id}`}
+        className="inline-flex items-center gap-1 text-sm text-slate-600 hover:text-slate-900"
+      >
         <ArrowLeft className="size-4" aria-hidden="true" />
         Back to the consultation
       </Link>
@@ -31,7 +34,10 @@ export function ConsultationRoomPage() {
               tone="info"
               title="You can't join this consultation right now"
               action={
-                <Link to={`/my-consultations/${id}`} className={buttonStyles({ variant: 'secondary', size: 'sm' })}>
+                <Link
+                  to={`/my-consultations/${id}`}
+                  className={buttonStyles({ variant: 'secondary', size: 'sm' })}
+                >
                   Back
                 </Link>
               }
@@ -40,7 +46,9 @@ export function ConsultationRoomPage() {
             </Alert>
           ) : (
             <>
-              <h1 className="text-lg font-semibold text-slate-900">Video consultation with {c.doctor.name}</h1>
+              <h1 className="text-lg font-semibold text-slate-900">
+                Video consultation with {c.doctor.name}
+              </h1>
               <RoomScreen
                 consultationId={c.id}
                 role="patient"

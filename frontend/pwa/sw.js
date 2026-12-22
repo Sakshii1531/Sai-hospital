@@ -34,7 +34,9 @@ self.addEventListener('activate', (event) => {
     (async () => {
       const keep = new Set([SHELL_CACHE, DATA_CACHE, IMAGE_CACHE]);
       const names = await caches.keys();
-      await Promise.all(names.filter((n) => n.startsWith('sai-') && !keep.has(n)).map((n) => caches.delete(n)));
+      await Promise.all(
+        names.filter((n) => n.startsWith('sai-') && !keep.has(n)).map((n) => caches.delete(n)),
+      );
       if (self.registration.navigationPreload) await self.registration.navigationPreload.enable();
       await self.clients.claim();
     })(),
@@ -64,7 +66,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  if (url.origin === self.location.origin && (PRECACHE.includes(url.pathname) || url.pathname.startsWith('/assets/'))) {
+  if (
+    url.origin === self.location.origin &&
+    (PRECACHE.includes(url.pathname) || url.pathname.startsWith('/assets/'))
+  ) {
     event.respondWith(cacheFirst(request));
     return;
   }

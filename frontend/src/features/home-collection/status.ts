@@ -34,7 +34,10 @@ export const BOOKING_STATUS: Record<HomeCollectionStatus, Style & { patientLabel
   expired: { label: 'Expired (unpaid)', tone: 'neutral' },
 };
 
-export const BOOKING_STATUS_OPTIONS = Object.entries(BOOKING_STATUS).map(([value, { label }]) => ({ value, label }));
+export const BOOKING_STATUS_OPTIONS = Object.entries(BOOKING_STATUS).map(([value, { label }]) => ({
+  value,
+  label,
+}));
 
 export const PAYMENT_STATUS: Record<HomeCollectionPaymentStatus, Style> = {
   unpaid: { label: 'Unpaid', tone: 'warning' },
@@ -44,7 +47,10 @@ export const PAYMENT_STATUS: Record<HomeCollectionPaymentStatus, Style> = {
   refunded: { label: 'Refunded', tone: 'neutral' },
 };
 
-export const PAYMENT_STATUS_OPTIONS = Object.entries(PAYMENT_STATUS).map(([value, { label }]) => ({ value, label }));
+export const PAYMENT_STATUS_OPTIONS = Object.entries(PAYMENT_STATUS).map(([value, { label }]) => ({
+  value,
+  label,
+}));
 
 export const SAMPLE_STATUS: Record<SampleStatus, Style> = {
   pending_collection: { label: 'To collect', tone: 'neutral' },
@@ -58,7 +64,10 @@ export const SAMPLE_STATUS: Record<SampleStatus, Style> = {
   cancelled: { label: 'Cancelled', tone: 'neutral' },
 };
 
-export const SAMPLE_STATUS_OPTIONS = Object.entries(SAMPLE_STATUS).map(([value, { label }]) => ({ value, label }));
+export const SAMPLE_STATUS_OPTIONS = Object.entries(SAMPLE_STATUS).map(([value, { label }]) => ({
+  value,
+  label,
+}));
 
 export const FAILURE_REASON: Record<FailureReason, string> = {
   patient_unavailable: 'Patient not available',
@@ -106,9 +115,21 @@ export const REPORT_STATUS: Record<'uploaded' | 'approved' | 'rejected', Style> 
 
 /** Patient tracker steps. */
 export const PATIENT_FLOW: Array<{ key: string; label: string; statuses: HomeCollectionStatus[] }> = [
-  { key: 'booked', label: 'Booked', statuses: ['pending_payment', 'confirmed', 'approved', 'reschedule_required'] },
-  { key: 'assigned', label: 'Technician', statuses: ['assigned', 'on_the_way', 'reached', 'collection_failed'] },
-  { key: 'collected', label: 'Collected', statuses: ['collected', 'partially_collected', 'recollection_required'] },
+  {
+    key: 'booked',
+    label: 'Booked',
+    statuses: ['pending_payment', 'confirmed', 'approved', 'reschedule_required'],
+  },
+  {
+    key: 'assigned',
+    label: 'Technician',
+    statuses: ['assigned', 'on_the_way', 'reached', 'collection_failed'],
+  },
+  {
+    key: 'collected',
+    label: 'Collected',
+    statuses: ['collected', 'partially_collected', 'recollection_required'],
+  },
   { key: 'lab', label: 'At the lab', statuses: ['at_lab', 'processing', 'partial_report'] },
   { key: 'report', label: 'Report', statuses: ['completed'] },
 ];
@@ -170,7 +191,10 @@ export const addressText = (a: {
   city: string;
   pincode: string;
   landmark?: string;
-}) => [a.houseNo, a.street, a.locality, a.landmark && `near ${a.landmark}`, `${a.city} ${a.pincode}`].filter(Boolean).join(', ');
+}) =>
+  [a.houseNo, a.street, a.locality, a.landmark && `near ${a.landmark}`, `${a.city} ${a.pincode}`]
+    .filter(Boolean)
+    .join(', ');
 
 export const mapsLink = (a: Parameters<typeof addressText>[0]) =>
   `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addressText(a))}`;

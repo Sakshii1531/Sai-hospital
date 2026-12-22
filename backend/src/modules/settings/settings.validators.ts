@@ -113,7 +113,12 @@ export const updateSettingsSchema = z
     supportHours: clearable(z.string().trim().max(120)),
     chatEnabled: z.boolean().optional(),
     appointmentValidityDays: z.number().int().min(0).max(MAX_APPOINTMENT_VALIDITY_DAYS).optional(),
-    missedGraceMinutes: z.number().int().min(MIN_MISSED_GRACE_MINUTES).max(MAX_MISSED_GRACE_MINUTES).optional(),
+    missedGraceMinutes: z
+      .number()
+      .int()
+      .min(MIN_MISSED_GRACE_MINUTES)
+      .max(MAX_MISSED_GRACE_MINUTES)
+      .optional(),
     followUpCharge: z.enum(FOLLOW_UP_CHARGES).optional(),
     followUpDiscountPercent: z.number().int().min(1).max(99).optional(),
     followUpValidityDays: z.number().int().min(1).max(MAX_FOLLOW_UP_VALIDITY_DAYS).optional(),

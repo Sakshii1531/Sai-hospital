@@ -42,7 +42,12 @@ import { addressText, FAILURE_REASON, formatSlot, ID_PROOF, mapsLink } from '../
 const APPROVABLE: HomeCollection['status'][] = ['confirmed'];
 /** A technician is assigned only after the booking is approved. */
 const ASSIGNABLE: HomeCollection['status'][] = ['approved', 'assigned', 'on_the_way'];
-const REJECTABLE: HomeCollection['status'][] = ['pending_payment', 'confirmed', 'approved', 'reschedule_required'];
+const REJECTABLE: HomeCollection['status'][] = [
+  'pending_payment',
+  'confirmed',
+  'approved',
+  'reschedule_required',
+];
 const RESCHEDULABLE: HomeCollection['status'][] = [
   'confirmed',
   'approved',
@@ -71,8 +76,8 @@ function AssignDialog({ booking: b, onClose }: { booking: HomeCollection; onClos
     <Modal open onClose={onClose} title={b.technician ? 'Reassign technician' : 'Assign technician'}>
       <div className="space-y-3">
         <p className="text-sm text-slate-600">
-          {formatDate(b.date, { weekday: 'short', day: 'numeric', month: 'short' })}, {formatSlot(b.slot)} · {b.area} ·{' '}
-          {b.branch.name}
+          {formatDate(b.date, { weekday: 'short', day: 'numeric', month: 'short' })}, {formatSlot(b.slot)} ·{' '}
+          {b.area} · {b.branch.name}
         </p>
         {assign.isError && <Alert tone="error">{getErrorMessage(assign.error)}</Alert>}
         {options.isPending ? (
@@ -88,7 +93,9 @@ function AssignDialog({ booking: b, onClose }: { booking: HomeCollection; onClos
                     {t.name} <span className="text-xs font-normal text-slate-500">{t.employeeCode}</span>
                   </p>
                   <p className="text-xs text-slate-500">
-                    {t.available ? `${t.bookingsThatDay} visit${t.bookingsThatDay === 1 ? '' : 's'} that day` : t.reason}
+                    {t.available
+                      ? `${t.bookingsThatDay} visit${t.bookingsThatDay === 1 ? '' : 's'} that day`
+                      : t.reason}
                   </p>
                 </div>
                 <Button
@@ -137,7 +144,9 @@ function RejectDialog({ booking: b, onClose }: { booking: HomeCollection; onClos
           onChange={(e) => setReason(e.target.value)}
         />
         {b.paidAmount > 0 && (
-          <p className="text-sm text-slate-600">{formatCurrency(b.paidAmount)} paid will be refunded in full.</p>
+          <p className="text-sm text-slate-600">
+            {formatCurrency(b.paidAmount)} paid will be refunded in full.
+          </p>
         )}
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>
@@ -157,7 +166,10 @@ function RefundDialog({ booking: b, onClose }: { booking: HomeCollection; onClos
   const max = b.paidAmount - b.refundedAmount;
   const [amount, setAmount] = useState('');
   const [reason, setReason] = useState('');
-  const { errors, validate } = useFieldErrors(reasonSchema.extend({ amount: rupeesUpTo(max) }), { amount, reason });
+  const { errors, validate } = useFieldErrors(reasonSchema.extend({ amount: rupeesUpTo(max) }), {
+    amount,
+    reason,
+  });
   return (
     <Modal open onClose={onClose} title="Refund part of the payment">
       <form
@@ -209,7 +221,9 @@ function NextStepBanner({ booking }: { booking: HomeCollection }) {
     <div
       className={cn(
         'flex items-start gap-3 rounded-lg border px-4 py-3 text-sm',
-        next.action ? 'border-brand-200 bg-brand-50 text-brand-900' : 'border-slate-200 bg-slate-50 text-slate-700',
+        next.action
+          ? 'border-brand-200 bg-brand-50 text-brand-900'
+          : 'border-slate-200 bg-slate-50 text-slate-700',
       )}
     >
       {next.step && (
@@ -219,7 +233,9 @@ function NextStepBanner({ booking }: { booking: HomeCollection }) {
       )}
       <div>
         <p className="font-medium">
-          {next.action ? `Next step${next.step ? ` (${next.step} of 4)` : ''}: ${next.label}` : 'Nothing to do'}
+          {next.action
+            ? `Next step${next.step ? ` (${next.step} of 4)` : ''}: ${next.label}`
+            : 'Nothing to do'}
         </p>
         <p className="text-[13px] opacity-80">{next.hint}</p>
       </div>
@@ -271,7 +287,11 @@ export function AdminBookingDetailPage() {
               </Button>
             )}
             {ASSIGNABLE.includes(b.status) && (
-              <Button size="sm" variant={b.technician ? 'secondary' : 'primary'} onClick={() => setDialog('assign')}>
+              <Button
+                size="sm"
+                variant={b.technician ? 'secondary' : 'primary'}
+                onClick={() => setDialog('assign')}
+              >
                 <UserPlus className="size-4" aria-hidden="true" />
                 {b.technician ? 'Reassign' : 'Assign technician'}
               </Button>
@@ -289,13 +309,23 @@ export function AdminBookingDetailPage() {
               </Button>
             )}
             {REJECTABLE.includes(b.status) && (
-              <Button size="sm" variant="ghost" className="text-red-700 hover:bg-red-50" onClick={() => setDialog('reject')}>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="text-red-700 hover:bg-red-50"
+                onClick={() => setDialog('reject')}
+              >
                 <X className="size-4" aria-hidden="true" />
                 Reject
               </Button>
             )}
             {CANCELLABLE.includes(b.status) && (
-              <Button size="sm" variant="ghost" className="text-red-700 hover:bg-red-50" onClick={() => setDialog('cancel')}>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="text-red-700 hover:bg-red-50"
+                onClick={() => setDialog('cancel')}
+              >
                 <XCircle className="size-4" aria-hidden="true" />
                 Cancel
               </Button>
@@ -306,12 +336,20 @@ export function AdminBookingDetailPage() {
           {b.failure && (
             <Alert tone="error" title="Visit unsuccessful">
               {FAILURE_REASON[b.failure.reason]}
-              {b.failure.note && ` — ${b.failure.note}`} ({formatDate(b.failure.at, { hour: 'numeric', minute: '2-digit', day: 'numeric', month: 'short' })})
+              {b.failure.note && ` — ${b.failure.note}`} (
+              {formatDate(b.failure.at, {
+                hour: 'numeric',
+                minute: '2-digit',
+                day: 'numeric',
+                month: 'short',
+              })}
+              )
             </Alert>
           )}
           {b.cancellation && (
             <Alert tone="info">
-              {b.status === 'rejected' ? 'Rejected' : 'Cancelled'} by {b.cancellation.by}: {b.cancellation.reason}
+              {b.status === 'rejected' ? 'Rejected' : 'Cancelled'} by {b.cancellation.by}:{' '}
+              {b.cancellation.reason}
             </Alert>
           )}
 
@@ -323,10 +361,15 @@ export function AdminBookingDetailPage() {
                     <dt className="text-xs text-slate-500">Patient</dt>
                     <dd className="font-medium text-slate-900">
                       {b.patientDetails.name}, {b.patientDetails.age} y, {b.patientDetails.gender}
-                      {b.forMember && <span className="font-normal text-slate-500"> · family ({b.forMember.relation})</span>}
+                      {b.forMember && (
+                        <span className="font-normal text-slate-500"> · family ({b.forMember.relation})</span>
+                      )}
                     </dd>
                     {b.patientDetails.phone && (
-                      <a href={`tel:${b.patientDetails.phone}`} className="inline-flex items-center gap-1 text-brand-700">
+                      <a
+                        href={`tel:${b.patientDetails.phone}`}
+                        className="inline-flex items-center gap-1 text-brand-700"
+                      >
                         <Phone className="size-3.5" aria-hidden="true" />
                         {b.patientDetails.phone}
                       </a>
@@ -335,8 +378,13 @@ export function AdminBookingDetailPage() {
                   <div>
                     <dt className="text-xs text-slate-500">When</dt>
                     <dd className="font-medium text-slate-900">
-                      {formatDate(b.date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })},{' '}
-                      {formatSlot(b.slot)}
+                      {formatDate(b.date, {
+                        weekday: 'short',
+                        day: 'numeric',
+                        month: 'short',
+                        year: 'numeric',
+                      })}
+                      , {formatSlot(b.slot)}
                     </dd>
                     <dd className="text-xs text-slate-500">
                       Visit {b.visit} · rescheduled {b.rescheduleCount}×
@@ -363,7 +411,9 @@ export function AdminBookingDetailPage() {
                   <div>
                     <dt className="text-xs text-slate-500">Technician</dt>
                     <dd className="text-slate-800">
-                      {b.technician ? `${b.technician.name} (${b.technician.employeeCode}) · ${b.technician.phone}` : 'Not assigned'}
+                      {b.technician
+                        ? `${b.technician.name} (${b.technician.employeeCode}) · ${b.technician.phone}`
+                        : 'Not assigned'}
                     </dd>
                     {b.delay && (
                       <dd className="text-xs text-amber-800">
@@ -375,8 +425,11 @@ export function AdminBookingDetailPage() {
                     <div>
                       <dt className="text-xs text-slate-500">Collection checks</dt>
                       <dd className="text-slate-800">
-                        ID verified{b.collection.idProofType ? ` (${ID_PROOF[b.collection.idProofType as keyof typeof ID_PROOF] ?? b.collection.idProofType})` : ''} ·{' '}
-                        preparation {b.collection.preparationFollowed ? 'followed' : 'not followed'}
+                        ID verified
+                        {b.collection.idProofType
+                          ? ` (${ID_PROOF[b.collection.idProofType as keyof typeof ID_PROOF] ?? b.collection.idProofType})`
+                          : ''}{' '}
+                        · preparation {b.collection.preparationFollowed ? 'followed' : 'not followed'}
                       </dd>
                     </div>
                   )}
@@ -403,7 +456,10 @@ export function AdminBookingDetailPage() {
                   {b.reports
                     .filter((r) => r.status === 'uploaded')
                     .map((r) => (
-                      <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm">
+                      <div
+                        key={r.id}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm"
+                      >
                         <span>
                           Not yet released: {r.fileName} ({r.tests.join(', ')})
                         </span>
@@ -414,7 +470,12 @@ export function AdminBookingDetailPage() {
                 </div>
               </Panel>
               <Panel title="Charges & payment">
-                <PriceBreakdown items={b.items} pricing={b.pricing} paid={b.paidAmount} refunded={b.refundedAmount} />
+                <PriceBreakdown
+                  items={b.items}
+                  pricing={b.pricing}
+                  paid={b.paidAmount}
+                  refunded={b.refundedAmount}
+                />
                 <p className="mt-2 text-xs text-slate-500">
                   {b.paymentMode === 'online' ? 'Paying online' : 'Paying on collection'}
                 </p>

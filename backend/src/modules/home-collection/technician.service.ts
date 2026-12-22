@@ -81,7 +81,10 @@ export const technicianService = {
     await dropLegacyLoginIndex();
     await branchService.assertAssignable(input.branchId);
     await assertCodeFree(input.employeeCode);
-    const created = await repository.create({ ...input, leaves: input.leaves ?? [] } as unknown as Partial<Technician>);
+    const created = await repository.create({
+      ...input,
+      leaves: input.leaves ?? [],
+    } as unknown as Partial<Technician>);
     return toTechnicianDto(created);
   },
 

@@ -2,7 +2,14 @@ import { Schema, model, type Types } from 'mongoose';
 
 import type { PaymentPurpose } from '../payments/index.js';
 
-export const LEAD_SERVICES = ['doctor', 'video', 'hospital', 'home_visit', 'lab_test', 'home_sample'] as const;
+export const LEAD_SERVICES = [
+  'doctor',
+  'video',
+  'hospital',
+  'home_visit',
+  'lab_test',
+  'home_sample',
+] as const;
 export type LeadService = (typeof LEAD_SERVICES)[number];
 
 /** How far the visitor got: the step of the booking form they were last on. */

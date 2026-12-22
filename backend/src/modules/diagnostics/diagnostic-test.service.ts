@@ -94,7 +94,9 @@ async function resolvePackage(p: {
   const ordered = p.includedTestIds.map((id) => byId.get(id)!);
   const nested = ordered.filter((t) => t.isPackage || t._id.toString() === p.exceptId);
   if (nested.length)
-    throw AppError.badRequest(`A package can't include another package: ${nested.map((t) => t.name).join(', ')}`);
+    throw AppError.badRequest(
+      `A package can't include another package: ${nested.map((t) => t.name).join(', ')}`,
+    );
   const inactive = ordered.filter((t) => !t.isActive);
   if (inactive.length)
     throw AppError.badRequest(`These tests are switched off: ${inactive.map((t) => t.name).join(', ')}`);
@@ -126,7 +128,9 @@ async function refreshPackagesWith(testId: Types.ObjectId) {
     .exec();
   for (const p of packages) {
     const ids = (p.includes ?? []).map((i) => i.testId);
-    const tests = await DiagnosticTestModel.find({ _id: { $in: ids } }).lean<DiagnosticTest[]>().exec();
+    const tests = await DiagnosticTestModel.find({ _id: { $in: ids } })
+      .lean<DiagnosticTest[]>()
+      .exec();
     const byId = new Map(tests.map((t) => [t._id.toString(), t]));
     const current = ids.flatMap((id) => byId.get(id.toString()) ?? []);
     const { sampleType, turnaroundHours } = derived(current);
@@ -253,7 +257,8 @@ export const diagnosticTestService = {
             sampleType: resolved.sampleType,
             turnaroundHours: input.turnaroundHours ?? resolved.turnaroundHours,
             // The admin's own fasting time wins; otherwise the longest of the tests.
-            ...(input.fastingHours === undefined && resolved.fastingHours > 0 && { fastingHours: resolved.fastingHours }),
+            ...(input.fastingHours === undefined &&
+              resolved.fastingHours > 0 && { fastingHours: resolved.fastingHours }),
           };
         })()
       : {};
@@ -308,7 +313,9 @@ export const diagnosticTestService = {
       isActive: true,
       $or: [
         { _id: { $in: wanted.flatMap((w) => w.testId ?? []) } },
-        ...wanted.filter((w) => !w.testId).flatMap(({ name }) => [{ name: exactly(name) }, { code: exactly(name) }]),
+        ...wanted
+          .filter((w) => !w.testId)
+          .flatMap(({ name }) => [{ name: exactly(name) }, { code: exactly(name) }]),
       ],
     })
       .lean<DiagnosticTest[]>()

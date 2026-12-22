@@ -176,8 +176,8 @@ export function ProfileHubPage() {
         <div className="rounded-3xl bg-gradient-to-br from-brand-600 to-brand-800 p-5 text-white shadow-lg shadow-brand-800/20">
           <p className="text-lg font-semibold">Your health, in one place</p>
           <p className="mt-0.5 text-sm text-brand-100">
-            Sign in with your mobile number to book visits, see reports and pay bills. New here? The same steps
-            create your account.
+            Sign in with your mobile number to book visits, see reports and pay bills. New here? The same
+            steps create your account.
           </p>
           <Link
             to="/login"

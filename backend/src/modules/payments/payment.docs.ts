@@ -66,7 +66,8 @@ export function registerPaymentDocs() {
     method: 'post',
     path: '/payments/bills',
     tags,
-    summary: 'Group an unpaid doctor visit and lab order into one bill (patient); pay it as purpose "combined"',
+    summary:
+      'Group an unpaid doctor visit and lab order into one bill (patient); pay it as purpose "combined"',
     security,
     request: { body: json(CreateBillRequest) },
     responses: { 201: successResponse(Bill), 400: errorResponses[400], 404: errorResponses[404] },
@@ -161,7 +162,11 @@ export function registerPaymentDocs() {
     responses: { 201: successResponse(Payment), 400: errorResponses[400], 409: errorResponses[409] },
   });
   for (const [action, summary, body] of [
-    ['complete', 'Money handed back for a refund that could not go back online (admin)', completeRefundSchema],
+    [
+      'complete',
+      'Money handed back for a refund that could not go back online (admin)',
+      completeRefundSchema,
+    ],
     ['retry', 'Try a refund the gateway refused again (admin)', undefined],
   ] as const)
     registry.registerPath({

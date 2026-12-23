@@ -16,7 +16,6 @@ beforeEach(() => {
 const branch = (id: string, name: string): NavItem => ({
   to: `/admin/front-desk/${id}`,
   label: name,
-  crumb: `Front desk — ${name}`,
   icon: Building2,
   countLabel: 'booked today',
 });
@@ -36,14 +35,11 @@ it("opens Front desk out into its branches, each with today's bookings", async (
     route: '/admin/front-desk/b2',
   });
   const sidebar = screen.getAllByRole('navigation', { name: 'Main' })[0]!;
-  // On a branch's desk, its section is open and the header says which branch.
+  // On a branch's desk, its section is open and the branch is highlighted.
   const second = within(sidebar).getByRole('link', { name: /Sai Branch 2/ });
   expect(second).toHaveAttribute('aria-current', 'page');
   expect(within(second).getByLabelText('3 booked today')).toHaveTextContent('3');
   expect(within(sidebar).getByLabelText('0 booked today')).toBeInTheDocument();
-  expect(screen.getByRole('navigation', { name: 'Breadcrumb' })).toHaveTextContent(
-    'Front desk — Sai Branch 2',
-  );
 
   await userEvent.click(within(sidebar).getByRole('button', { name: 'Front desk' }));
   expect(within(sidebar).queryByRole('link', { name: /Sai Branch 2/ })).not.toBeInTheDocument();

@@ -34,7 +34,6 @@ export function AdminLayout() {
             children: deskBranches.map((b) => ({
               to: `${FRONT_DESK_PATH}/${b.id}`,
               label: b.name,
-              crumb: `Front desk — ${b.name}`,
               icon: Building2,
               keywords: 'front desk reception branch',
               countLabel: 'booked today',

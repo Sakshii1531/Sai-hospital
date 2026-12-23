@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, LogOut, Menu } from 'lucide-react';
+import { ChevronDown, LogOut, Menu } from 'lucide-react';
 import { Suspense, useCallback, useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 
@@ -10,7 +10,7 @@ import { cn } from '@/lib/cn';
 
 import { BackButton } from './BackButton';
 import { MenuDrawer } from './MenuDrawer';
-import { filterNav, findCurrentItem, OPEN_ADMIN_PAGES, type NavItem } from './navigation';
+import { filterNav, findCurrentItem, type NavItem } from './navigation';
 import { SidebarSearch } from './SidebarSearch';
 
 interface PanelLayoutProps {
@@ -37,7 +37,7 @@ function groupNav(nav: NavItem[]) {
   return groups;
 }
 
-/** The nav item for the current URL, for the header breadcrumb. */
+/** The nav item for the current URL, whose sidebar section starts open. */
 const useCurrentItem = (nav: NavItem[]) => findCurrentItem(nav, useLocation().pathname);
 
 /**
@@ -58,8 +58,7 @@ export function PanelLayout({
   const logout = useLogout();
   const rootPath = nav[0]?.to;
   const isAdmin = variant === 'admin';
-  // Pages outside the sidebar (opened from the header) still get their breadcrumb.
-  const current = useCurrentItem(isAdmin ? [...nav, ...OPEN_ADMIN_PAGES] : nav);
+  const current = useCurrentItem(nav);
   const { pathname } = useLocation();
   const isRoot = pathname === rootPath;
   const navigate = useNavigate();
@@ -326,16 +325,10 @@ export function PanelLayout({
             {!isRoot && <BackButton fallback={rootPath ?? '/'} />}
             <Brand subtitle={subtitle} compact={isAdmin} markOnly={isAdmin && !isRoot} />
           </div>
-          <nav aria-label="Breadcrumb" className="hidden min-w-0 items-center gap-1.5 text-[13px] lg:flex">
-            {!isRoot && <BackButton fallback={rootPath ?? '/'} className="mr-1 size-8" />}
-            <span className="text-slate-500">{subtitle}</span>
-            {current && (
-              <>
-                <ChevronRight className="size-3.5 text-slate-300" aria-hidden="true" />
-                <span className="truncate font-medium text-slate-900">{current.crumb ?? current.label}</span>
-              </>
-            )}
-          </nav>
+          {/* Always rendered on desktop, so the account controls stay on the right. */}
+          <div className="hidden items-center lg:flex">
+            {!isRoot && <BackButton fallback={rootPath ?? '/'} className="size-8" />}
+          </div>
           {user && (
             <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
               {headerActions}

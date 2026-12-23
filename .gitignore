@@ -2,14 +2,12 @@ node_modules
 dist
 coverage
 *.log
-.env
-.env.local
 .env.*.local
 .DS_Store
 .idea
-.vscode/*
 !.vscode/extensions.json
 
 # Uploaded files (local storage)
 backend/uploads/
 backend/tests/.uploads/
+config.bat

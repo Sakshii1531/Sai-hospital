@@ -31,7 +31,8 @@ export function slotsProblem(slots: SlotWindow[]): string | null {
   for (const [i, s] of sorted.entries()) {
     if (toMinutes(s.end) <= toMinutes(s.start)) return `The ${s.start} window must end after it starts`;
     const next = sorted[i + 1];
-    if (next && toMinutes(next.start) < toMinutes(s.end)) return `The ${s.start} and ${next.start} windows overlap`;
+    if (next && toMinutes(next.start) < toMinutes(s.end))
+      return `The ${s.start} and ${next.start} windows overlap`;
   }
   return null;
 }

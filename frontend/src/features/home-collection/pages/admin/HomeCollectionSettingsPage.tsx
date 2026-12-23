@@ -66,7 +66,11 @@ function NumberField({
         value={Number.isFinite(value) ? value : ''}
         onChange={(e) => onChange(e.target.valueAsNumber)}
       />
-      {error ? <FieldError>{error}</FieldError> : hint && <span className="block text-xs text-slate-500">{hint}</span>}
+      {error ? (
+        <FieldError>{error}</FieldError>
+      ) : (
+        hint && <span className="block text-xs text-slate-500">{hint}</span>
+      )}
     </label>
   );
 }
@@ -136,15 +140,19 @@ function SettingsForm({ initial }: { initial: HomeCollectionSettings }) {
 
       <Panel title="Service">
         <div className="space-y-3">
-          <LabelledSwitch checked={s.enabled} onChange={(enabled) => patch({ enabled })} label="Take home collection bookings" />
+          <LabelledSwitch
+            checked={s.enabled}
+            onChange={(enabled) => patch({ enabled })}
+            label="Take home collection bookings"
+          />
           <LabelledSwitch
             checked={s.collectionOtp}
             onChange={(collectionOtp) => patch({ collectionOtp })}
             label="Ask for the patient's collection code when the sample is taken"
           />
           <p className="text-xs text-slate-500">
-            Patients see a 4-digit code in their app once a technician is assigned; the technician must enter it to record
-            the collection.
+            Patients see a 4-digit code in their app once a technician is assigned; the technician must enter
+            it to record the collection.
           </p>
         </div>
       </Panel>
@@ -159,7 +167,15 @@ function SettingsForm({ initial }: { initial: HomeCollectionSettings }) {
               patch({
                 areas: [
                   ...s.areas,
-                  { pincode: '', area: '', city: '', branchId: branches[0]?.value ?? '', branchName: '', extraCharge: 0, isActive: true },
+                  {
+                    pincode: '',
+                    area: '',
+                    city: '',
+                    branchId: branches[0]?.value ?? '',
+                    branchName: '',
+                    extraCharge: 0,
+                    isActive: true,
+                  },
                 ],
               })
             }
@@ -170,7 +186,9 @@ function SettingsForm({ initial }: { initial: HomeCollectionSettings }) {
         }
       >
         {s.areas.length === 0 ? (
-          <p className="text-sm text-slate-500">No areas yet: patients can't book until you add the PIN codes you serve.</p>
+          <p className="text-sm text-slate-500">
+            No areas yet: patients can't book until you add the PIN codes you serve.
+          </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm max-md:block md:min-w-[720px]">
@@ -187,27 +205,58 @@ function SettingsForm({ initial }: { initial: HomeCollectionSettings }) {
               </thead>
               <tbody className="max-md:block max-md:divide-y max-md:divide-slate-200">
                 {s.areas.map((a, i) => {
-                  const set = (p: Partial<typeof a>) => patch({ areas: s.areas.map((x, j) => (j === i ? { ...x, ...p } : x)) });
+                  const set = (p: Partial<typeof a>) =>
+                    patch({ areas: s.areas.map((x, j) => (j === i ? { ...x, ...p } : x)) });
                   return (
-                    <tr key={i} className="align-top max-md:grid max-md:grid-cols-2 max-md:gap-x-3 max-md:gap-y-1 max-md:py-3">
+                    <tr
+                      key={i}
+                      className="align-top max-md:grid max-md:grid-cols-2 max-md:gap-x-3 max-md:gap-y-1 max-md:py-3"
+                    >
                       <td className="py-1 max-md:min-w-0 md:pr-2">
                         <PhoneLabel>PIN code</PhoneLabel>
-                        <input aria-label="PIN code" aria-invalid={invalid(`areas.${i}.pincode`)} className={`${input} w-24 max-md:w-full`} maxLength={6} value={a.pincode} onChange={(e) => set({ pincode: e.target.value.replace(/\D/g, '') })} />
+                        <input
+                          aria-label="PIN code"
+                          aria-invalid={invalid(`areas.${i}.pincode`)}
+                          className={`${input} w-24 max-md:w-full`}
+                          maxLength={6}
+                          value={a.pincode}
+                          onChange={(e) => set({ pincode: e.target.value.replace(/\D/g, '') })}
+                        />
                         <FieldError>{errors[`areas.${i}.pincode`]}</FieldError>
                       </td>
                       <td className="py-1 max-md:min-w-0 md:pr-2">
                         <PhoneLabel>Area</PhoneLabel>
-                        <input aria-label="Area" aria-invalid={invalid(`areas.${i}.area`)} maxLength={80} className={`${input} w-full`} value={a.area} onChange={(e) => set({ area: e.target.value })} />
+                        <input
+                          aria-label="Area"
+                          aria-invalid={invalid(`areas.${i}.area`)}
+                          maxLength={80}
+                          className={`${input} w-full`}
+                          value={a.area}
+                          onChange={(e) => set({ area: e.target.value })}
+                        />
                         <FieldError>{errors[`areas.${i}.area`]}</FieldError>
                       </td>
                       <td className="py-1 max-md:min-w-0 md:pr-2">
                         <PhoneLabel>City</PhoneLabel>
-                        <input aria-label="City" aria-invalid={invalid(`areas.${i}.city`)} maxLength={60} className={`${input} w-full`} value={a.city} onChange={(e) => set({ city: e.target.value })} />
+                        <input
+                          aria-label="City"
+                          aria-invalid={invalid(`areas.${i}.city`)}
+                          maxLength={60}
+                          className={`${input} w-full`}
+                          value={a.city}
+                          onChange={(e) => set({ city: e.target.value })}
+                        />
                         <FieldError>{errors[`areas.${i}.city`]}</FieldError>
                       </td>
                       <td className="py-1 max-md:min-w-0 md:pr-2">
                         <PhoneLabel>Branch (lab)</PhoneLabel>
-                        <select aria-label="Branch" aria-invalid={invalid(`areas.${i}.branchId`)} className={`${input} w-full`} value={a.branchId} onChange={(e) => set({ branchId: e.target.value })}>
+                        <select
+                          aria-label="Branch"
+                          aria-invalid={invalid(`areas.${i}.branchId`)}
+                          className={`${input} w-full`}
+                          value={a.branchId}
+                          onChange={(e) => set({ branchId: e.target.value })}
+                        >
                           <option value="">Choose</option>
                           {branches.map((b) => (
                             <option key={b.value} value={b.value}>
@@ -219,15 +268,34 @@ function SettingsForm({ initial }: { initial: HomeCollectionSettings }) {
                       </td>
                       <td className="py-1 max-md:col-span-2 max-md:min-w-0 md:pr-2">
                         <PhoneLabel>Extra charge ₹</PhoneLabel>
-                        <input aria-label="Extra charge" aria-invalid={invalid(`areas.${i}.extraCharge`)} type="number" min={0} className={`${input} w-24 max-md:w-full`} value={a.extraCharge} onChange={(e) => set({ extraCharge: e.target.valueAsNumber || 0 })} />
+                        <input
+                          aria-label="Extra charge"
+                          aria-invalid={invalid(`areas.${i}.extraCharge`)}
+                          type="number"
+                          min={0}
+                          className={`${input} w-24 max-md:w-full`}
+                          value={a.extraCharge}
+                          onChange={(e) => set({ extraCharge: e.target.valueAsNumber || 0 })}
+                        />
                         <FieldError>{errors[`areas.${i}.extraCharge`]}</FieldError>
                       </td>
                       <td className="py-1 max-md:min-w-0 md:pr-2">
                         <PhoneLabel>Active</PhoneLabel>
-                        <input aria-label="Active" type="checkbox" className="size-4 accent-brand-600" checked={a.isActive} onChange={(e) => set({ isActive: e.target.checked })} />
+                        <input
+                          aria-label="Active"
+                          type="checkbox"
+                          className="size-4 accent-brand-600"
+                          checked={a.isActive}
+                          onChange={(e) => set({ isActive: e.target.checked })}
+                        />
                       </td>
                       <td className="py-1 max-md:self-end max-md:text-right">
-                        <Button size="sm" variant="ghost" aria-label="Remove area" onClick={() => patch({ areas: s.areas.filter((_, j) => j !== i) })}>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          aria-label="Remove area"
+                          onClick={() => patch({ areas: s.areas.filter((_, j) => j !== i) })}
+                        >
                           <Trash2 className="size-4" aria-hidden="true" />
                         </Button>
                       </td>
@@ -242,14 +310,26 @@ function SettingsForm({ initial }: { initial: HomeCollectionSettings }) {
 
       <Panel title="Charges">
         <Grid>
-          <NumberField label="Home collection charge (₹)" value={s.collectionCharge} error={errors.collectionCharge} onChange={(collectionCharge) => patch({ collectionCharge })} />
+          <NumberField
+            label="Home collection charge (₹)"
+            value={s.collectionCharge}
+            error={errors.collectionCharge}
+            onChange={(collectionCharge) => patch({ collectionCharge })}
+          />
           <NumberField
             label="Free collection above (₹)"
-            value={s.freeCollectionAbove} error={errors.freeCollectionAbove}
+            value={s.freeCollectionAbove}
+            error={errors.freeCollectionAbove}
             onChange={(freeCollectionAbove) => patch({ freeCollectionAbove })}
             hint="Tests total at or above this: no visit charge. 0 = never free."
           />
-          <NumberField label="Tax (%)" value={s.taxPercent} error={errors.taxPercent} max={28} onChange={(taxPercent) => patch({ taxPercent })} />
+          <NumberField
+            label="Tax (%)"
+            value={s.taxPercent}
+            error={errors.taxPercent}
+            max={28}
+            onChange={(taxPercent) => patch({ taxPercent })}
+          />
         </Grid>
       </Panel>
 
@@ -259,10 +339,33 @@ function SettingsForm({ initial }: { initial: HomeCollectionSettings }) {
             <p className="text-sm font-medium text-slate-700">Time windows</p>
             {s.slots.map((slot, i) => (
               <div key={i} className="flex flex-wrap items-center gap-2 text-sm">
-                <input type="time" aria-label="Start" aria-invalid={invalid(`slots.${i}.start`)} className={input} value={slot.start} onChange={(e) => patch({ slots: s.slots.map((x, j) => (j === i ? { ...x, start: e.target.value } : x)) })} />
+                <input
+                  type="time"
+                  aria-label="Start"
+                  aria-invalid={invalid(`slots.${i}.start`)}
+                  className={input}
+                  value={slot.start}
+                  onChange={(e) =>
+                    patch({ slots: s.slots.map((x, j) => (j === i ? { ...x, start: e.target.value } : x)) })
+                  }
+                />
                 <span className="text-slate-500">to</span>
-                <input type="time" aria-label="End" aria-invalid={invalid(`slots.${i}.end`)} className={input} value={slot.end} onChange={(e) => patch({ slots: s.slots.map((x, j) => (j === i ? { ...x, end: e.target.value } : x)) })} />
-                <Button size="sm" variant="ghost" aria-label="Remove window" onClick={() => patch({ slots: s.slots.filter((_, j) => j !== i) })}>
+                <input
+                  type="time"
+                  aria-label="End"
+                  aria-invalid={invalid(`slots.${i}.end`)}
+                  className={input}
+                  value={slot.end}
+                  onChange={(e) =>
+                    patch({ slots: s.slots.map((x, j) => (j === i ? { ...x, end: e.target.value } : x)) })
+                  }
+                />
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  aria-label="Remove window"
+                  onClick={() => patch({ slots: s.slots.filter((_, j) => j !== i) })}
+                >
                   <Trash2 className="size-4" aria-hidden="true" />
                 </Button>
                 <div className="w-full">
@@ -289,14 +392,22 @@ function SettingsForm({ initial }: { initial: HomeCollectionSettings }) {
             <NumberField
               label="Bookings per window"
               min={1}
-              value={s.slotCapacity} error={errors.slotCapacity}
+              value={s.slotCapacity}
+              error={errors.slotCapacity}
               onChange={(slotCapacity) => patch({ slotCapacity })}
               hint="Per branch. Never more than the technicians on duty then."
             />
-            <NumberField label="Book up to (days ahead)" min={1} value={s.maxDaysAhead} error={errors.maxDaysAhead} onChange={(maxDaysAhead) => patch({ maxDaysAhead })} />
+            <NumberField
+              label="Book up to (days ahead)"
+              min={1}
+              value={s.maxDaysAhead}
+              error={errors.maxDaysAhead}
+              onChange={(maxDaysAhead) => patch({ maxDaysAhead })}
+            />
             <NumberField
               label="Minimum notice (minutes)"
-              value={s.minLeadMinutes} error={errors.minLeadMinutes}
+              value={s.minLeadMinutes}
+              error={errors.minLeadMinutes}
               onChange={(minLeadMinutes) => patch({ minLeadMinutes })}
               hint="How soon before a window it can still be booked"
             />
@@ -325,7 +436,9 @@ function SettingsForm({ initial }: { initial: HomeCollectionSettings }) {
           </fieldset>
           <div className="space-y-2">
             <p className="text-sm font-medium text-slate-700">Holidays</p>
-            <p className="text-xs text-slate-500">Bookings already on a new holiday are moved to "Needs a new time" and the patients are told.</p>
+            <p className="text-xs text-slate-500">
+              Bookings already on a new holiday are moved to "Needs a new time" and the patients are told.
+            </p>
             {s.holidays.map((h, i) => (
               <div key={i} className="flex flex-wrap items-center gap-2">
                 <DatePicker
@@ -333,10 +446,28 @@ function SettingsForm({ initial }: { initial: HomeCollectionSettings }) {
                   placeholder="Choose a date"
                   value={h.date}
                   invalid={invalid(`holidays.${i}.date`)}
-                  onChange={(date) => patch({ holidays: s.holidays.map((x, j) => (j === i ? { ...x, date } : x)) })}
+                  onChange={(date) =>
+                    patch({ holidays: s.holidays.map((x, j) => (j === i ? { ...x, date } : x)) })
+                  }
                 />
-                <input aria-label="Holiday name" maxLength={120} placeholder="Reason, e.g. Diwali" className={`${input} flex-1`} value={h.reason} onChange={(e) => patch({ holidays: s.holidays.map((x, j) => (j === i ? { ...x, reason: e.target.value } : x)) })} />
-                <Button size="sm" variant="ghost" aria-label="Remove holiday" onClick={() => patch({ holidays: s.holidays.filter((_, j) => j !== i) })}>
+                <input
+                  aria-label="Holiday name"
+                  maxLength={120}
+                  placeholder="Reason, e.g. Diwali"
+                  className={`${input} flex-1`}
+                  value={h.reason}
+                  onChange={(e) =>
+                    patch({
+                      holidays: s.holidays.map((x, j) => (j === i ? { ...x, reason: e.target.value } : x)),
+                    })
+                  }
+                />
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  aria-label="Remove holiday"
+                  onClick={() => patch({ holidays: s.holidays.filter((_, j) => j !== i) })}
+                >
                   <Trash2 className="size-4" aria-hidden="true" />
                 </Button>
                 <div className="w-full">
@@ -344,7 +475,11 @@ function SettingsForm({ initial }: { initial: HomeCollectionSettings }) {
                 </div>
               </div>
             ))}
-            <Button size="sm" variant="secondary" onClick={() => patch({ holidays: [...s.holidays, { date: '', reason: '' }] })}>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => patch({ holidays: [...s.holidays, { date: '', reason: '' }] })}
+            >
               <Plus className="size-4" aria-hidden="true" />
               Add holiday
             </Button>
@@ -354,13 +489,22 @@ function SettingsForm({ initial }: { initial: HomeCollectionSettings }) {
 
       <Panel title="Payment">
         <div className="space-y-3">
-          <LabelledSwitch checked={s.allowOnlinePayment} onChange={(allowOnlinePayment) => patch({ allowOnlinePayment })} label="Online payment (UPI, cards, net banking)" />
-          <LabelledSwitch checked={s.allowCashOnCollection} onChange={(allowCashOnCollection) => patch({ allowCashOnCollection })} label="Pay on collection (cash / UPI / card to the technician)" />
+          <LabelledSwitch
+            checked={s.allowOnlinePayment}
+            onChange={(allowOnlinePayment) => patch({ allowOnlinePayment })}
+            label="Online payment (UPI, cards, net banking)"
+          />
+          <LabelledSwitch
+            checked={s.allowCashOnCollection}
+            onChange={(allowCashOnCollection) => patch({ allowCashOnCollection })}
+            label="Pay on collection (cash / UPI / card to the technician)"
+          />
           <Grid>
             <NumberField
               label="Hold unpaid online bookings (minutes)"
               min={5}
-              value={s.paymentHoldMinutes} error={errors.paymentHoldMinutes}
+              value={s.paymentHoldMinutes}
+              error={errors.paymentHoldMinutes}
               onChange={(paymentHoldMinutes) => patch({ paymentHoldMinutes })}
               hint="After this the place is released"
             />
@@ -371,10 +515,31 @@ function SettingsForm({ initial }: { initial: HomeCollectionSettings }) {
       <Panel title="Cancellation, rescheduling & refunds">
         <div className="space-y-4">
           <Grid>
-            <NumberField label="Free cancellation until (hours before)" value={s.freeCancellationHours} error={errors.freeCancellationHours} onChange={(freeCancellationHours) => patch({ freeCancellationHours })} />
-            <NumberField label="Late cancellation fee (%)" max={100} value={s.lateCancellationFeePercent} error={errors.lateCancellationFeePercent} onChange={(lateCancellationFeePercent) => patch({ lateCancellationFeePercent })} />
-            <NumberField label="Reschedule until (hours before)" value={s.rescheduleCutoffHours} error={errors.rescheduleCutoffHours} onChange={(rescheduleCutoffHours) => patch({ rescheduleCutoffHours })} />
-            <NumberField label="Reschedules allowed" value={s.maxReschedules} error={errors.maxReschedules} onChange={(maxReschedules) => patch({ maxReschedules })} />
+            <NumberField
+              label="Free cancellation until (hours before)"
+              value={s.freeCancellationHours}
+              error={errors.freeCancellationHours}
+              onChange={(freeCancellationHours) => patch({ freeCancellationHours })}
+            />
+            <NumberField
+              label="Late cancellation fee (%)"
+              max={100}
+              value={s.lateCancellationFeePercent}
+              error={errors.lateCancellationFeePercent}
+              onChange={(lateCancellationFeePercent) => patch({ lateCancellationFeePercent })}
+            />
+            <NumberField
+              label="Reschedule until (hours before)"
+              value={s.rescheduleCutoffHours}
+              error={errors.rescheduleCutoffHours}
+              onChange={(rescheduleCutoffHours) => patch({ rescheduleCutoffHours })}
+            />
+            <NumberField
+              label="Reschedules allowed"
+              value={s.maxReschedules}
+              error={errors.maxReschedules}
+              onChange={(maxReschedules) => patch({ maxReschedules })}
+            />
           </Grid>
           <TextAreaField
             label="Refund policy shown to patients (optional)"
@@ -388,9 +553,7 @@ function SettingsForm({ initial }: { initial: HomeCollectionSettings }) {
 
       <Panel title="Notifications">
         <div className="space-y-4">
-          <p className="text-sm text-slate-600">
-            Messages always appear in the app. Also send them by:
-          </p>
+          <p className="text-sm text-slate-600">Messages always appear in the app. Also send them by:</p>
           <div className="flex flex-wrap gap-5">
             {(['email', 'sms', 'whatsapp'] as const).map((c) => (
               <LabelledSwitch
@@ -402,30 +565,56 @@ function SettingsForm({ initial }: { initial: HomeCollectionSettings }) {
             ))}
           </div>
           <p className="text-xs text-slate-500">
-            SMS and WhatsApp need a provider to be set up on the server; until then those messages are logged as skipped.
-            Variables you can use: {s.templateVariables.map((v) => `{{${v}}}`).join(', ')}
+            SMS and WhatsApp need a provider to be set up on the server; until then those messages are logged
+            as skipped. Variables you can use: {s.templateVariables.map((v) => `{{${v}}}`).join(', ')}
           </p>
           <div className="space-y-3">
             {s.templates.map((t, i) => {
-              const set = (p: Partial<typeof t>) => patch({ templates: s.templates.map((x, j) => (j === i ? { ...x, ...p, isDefault: false } : x)) });
+              const set = (p: Partial<typeof t>) =>
+                patch({
+                  templates: s.templates.map((x, j) => (j === i ? { ...x, ...p, isDefault: false } : x)),
+                });
               return (
                 <details
                   key={t.event}
                   // A message with an error can't stay hidden in a closed row.
-                  open={opened[t.event] || invalid(`templates.${i}.title`) || invalid(`templates.${i}.body`) || false}
+                  open={
+                    opened[t.event] ||
+                    invalid(`templates.${i}.title`) ||
+                    invalid(`templates.${i}.body`) ||
+                    false
+                  }
                   onToggle={(e) => {
                     const { open } = e.currentTarget;
                     setOpened((o) => ({ ...o, [t.event]: open }));
                   }}
-                  className="rounded-lg border border-slate-200 p-3">
+                  className="rounded-lg border border-slate-200 p-3"
+                >
                   <summary className="cursor-pointer text-sm font-medium text-slate-800">
                     {activityLabel(t.event)}
-                    {!t.isDefault && <span className="ml-2 text-xs font-normal text-brand-700">customised</span>}
+                    {!t.isDefault && (
+                      <span className="ml-2 text-xs font-normal text-brand-700">customised</span>
+                    )}
                   </summary>
                   <div className="mt-3 space-y-2">
-                    <input aria-label="Title" maxLength={120} aria-invalid={invalid(`templates.${i}.title`)} className={`${input} w-full`} value={t.title} onChange={(e) => set({ title: e.target.value })} />
+                    <input
+                      aria-label="Title"
+                      maxLength={120}
+                      aria-invalid={invalid(`templates.${i}.title`)}
+                      className={`${input} w-full`}
+                      value={t.title}
+                      onChange={(e) => set({ title: e.target.value })}
+                    />
                     <FieldError>{errors[`templates.${i}.title`]}</FieldError>
-                    <textarea aria-label="Message" maxLength={600} aria-invalid={invalid(`templates.${i}.body`)} rows={3} className="w-full rounded-md border border-slate-300 p-2 text-sm aria-invalid:border-red-500" value={t.body} onChange={(e) => set({ body: e.target.value })} />
+                    <textarea
+                      aria-label="Message"
+                      maxLength={600}
+                      aria-invalid={invalid(`templates.${i}.body`)}
+                      rows={3}
+                      className="w-full rounded-md border border-slate-300 p-2 text-sm aria-invalid:border-red-500"
+                      value={t.body}
+                      onChange={(e) => set({ body: e.target.value })}
+                    />
                     <FieldError>{errors[`templates.${i}.body`]}</FieldError>
                   </div>
                 </details>
@@ -441,10 +630,13 @@ function SettingsForm({ initial }: { initial: HomeCollectionSettings }) {
             Some fields need attention. Check the messages above.
           </p>
         )}
-        <Button variant="secondary" onClick={() => {
+        <Button
+          variant="secondary"
+          onClick={() => {
             setS(initial);
             reset();
-          }}>
+          }}
+        >
           Discard changes
         </Button>
         <Button isLoading={save.isPending} onClick={submit}>

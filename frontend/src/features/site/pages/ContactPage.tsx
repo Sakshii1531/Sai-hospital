@@ -114,8 +114,8 @@ export function ContactPage() {
             Send us a message
           </h2>
           <p className="mt-2 text-sm text-slate-600 sm:text-base">
-            Questions about a doctor, a test, a bill or anything else? Write to us and our team will get
-            back to you.
+            Questions about a doctor, a test, a bill or anything else? Write to us and our team will get back
+            to you.
           </p>
           {supportHours && (
             <p className="mt-4 inline-flex items-center gap-2 text-sm text-slate-500">

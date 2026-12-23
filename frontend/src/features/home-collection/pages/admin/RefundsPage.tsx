@@ -44,8 +44,8 @@ function SettleDialog({ refund, onClose }: { refund: HomeCollectionRefund; onClo
       >
         {settle.isError && <Alert tone="error">{getErrorMessage(settle.error)}</Alert>}
         <p className="text-sm text-slate-600">
-          {formatCurrency(refund.amount)} to {refund.patient.name}. Use this after paying the money back yourself (cash, bank
-          transfer, UPI).
+          {formatCurrency(refund.amount)} to {refund.patient.name}. Use this after paying the money back
+          yourself (cash, bank transfer, UPI).
         </p>
         <TextField
           label="Reference"
@@ -85,7 +85,9 @@ export function RefundsPage() {
       cell: (r) => (
         <div>
           <p className="font-medium">{r.refundNo}</p>
-          <p className="text-xs text-slate-500">{formatDate(r.createdAt, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</p>
+          <p className="text-xs text-slate-500">
+            {formatDate(r.createdAt, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
+          </p>
         </div>
       ),
     },
@@ -159,8 +161,16 @@ export function RefundsPage() {
       <QueryState query={query} isEmpty={(d) => d.items.length === 0}>
         {({ items, meta }) => (
           <>
-            <DataTable columns={columns} rows={items} phoneColumns={['Patient', 'Amount']} rowKey={(r) => r.id} minWidth={960} />
-            {meta.totalPages > 1 && <Pagination meta={meta} onPageChange={(p) => set({ page: p })} noun="refunds" />}
+            <DataTable
+              columns={columns}
+              rows={items}
+              phoneColumns={['Patient', 'Amount']}
+              rowKey={(r) => r.id}
+              minWidth={960}
+            />
+            {meta.totalPages > 1 && (
+              <Pagination meta={meta} onPageChange={(p) => set({ page: p })} noun="refunds" />
+            )}
           </>
         )}
       </QueryState>

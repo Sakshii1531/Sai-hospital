@@ -83,7 +83,8 @@ export function addOnProblems(
       // With a doctor's home visit both use one address, each covering its own PIN codes: a PIN code
       // the doctors visit but we don't collect at is said of the collection, not of the address.
       if (draft.service === 'home_visit' && serviceable === false && problems.pincode) {
-        problems.addOnPincode = "We don't collect samples at this PIN code yet. Choose the hospital lab, or answer No.";
+        problems.addOnPincode =
+          "We don't collect samples at this PIN code yet. Choose the hospital lab, or answer No.";
         delete problems.pincode;
       }
       if (!draft.addOn.tests.length) problems.addOnTests = 'Choose at least one lab test, or answer No';

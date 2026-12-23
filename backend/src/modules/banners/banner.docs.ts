@@ -27,7 +27,8 @@ export function registerBannerDocs() {
     path: '/banners',
     tags,
     summary: 'List banners',
-    description: "The mobile app home screen's carousel, in display order. Non-admins only receive active banners.",
+    description:
+      "The mobile app home screen's carousel, in display order. Non-admins only receive active banners.",
     request: { query: listBannersQuerySchema },
     responses: { 200: paginatedResponse(Banner), 422: errorResponses[422] },
   });
@@ -43,13 +44,17 @@ export function registerBannerDocs() {
     method: 'post',
     path: '/banners',
     tags,
-    summary: 'Add a banner: a JPG, PNG or WebP image (2:1, up to 5 MB), an optional one for phones (3:2) and optional caption and link (admin)',
+    summary:
+      'Add a banner: a JPG, PNG or WebP image (2:1, up to 5 MB), an optional one for phones (3:2) and optional caption and link (admin)',
     security,
     request: {
       body: {
         content: {
           'multipart/form-data': {
-            schema: registry.register('CreateBannerRequest', createBannerSchema.extend({ image, mobileImage: image.optional() })),
+            schema: registry.register(
+              'CreateBannerRequest',
+              createBannerSchema.extend({ image, mobileImage: image.optional() }),
+            ),
           },
         },
       },
@@ -70,7 +75,9 @@ export function registerBannerDocs() {
     request: {
       params: id,
       body: {
-        content: { 'application/json': { schema: registry.register('UpdateBannerRequest', updateBannerSchema) } },
+        content: {
+          'application/json': { schema: registry.register('UpdateBannerRequest', updateBannerSchema) },
+        },
       },
     },
     responses: {

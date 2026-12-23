@@ -321,10 +321,10 @@ export function BookHomeCollectionPage() {
                           <span className="font-medium text-slate-900">
                             {t.name}
                             {t.isPackage && (
-                            <span className="ml-1.5 rounded-full bg-violet-100 px-1.5 py-px text-[11px] font-semibold text-violet-700">
-                              Package · {t.includes?.length ?? 0} tests
-                            </span>
-                      )}
+                              <span className="ml-1.5 rounded-full bg-violet-100 px-1.5 py-px text-[11px] font-semibold text-violet-700">
+                                Package · {t.includes?.length ?? 0} tests
+                              </span>
+                            )}
                           </span>
                           <span className="font-semibold tabular-nums">{formatCurrency(t.price)}</span>
                         </span>

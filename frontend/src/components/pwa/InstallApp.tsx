@@ -54,7 +54,10 @@ export function InstallAppCard() {
 
   return (
     <div className="relative flex items-center gap-3.5 overflow-hidden rounded-2xl bg-gradient-to-br from-brand-600 to-brand-800 p-4 text-white shadow-lg shadow-brand-800/20">
-      <div aria-hidden="true" className="pointer-events-none absolute -top-10 -right-8 size-32 rounded-full bg-white/10" />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-10 -right-8 size-32 rounded-full bg-white/10"
+      />
       <img
         src="/icons/apple-touch-icon.png"
         alt=""
@@ -114,28 +117,40 @@ export function InstallAppRow() {
 function IosInstallSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const siteName = useSiteName();
   const steps = [
-    { icon: Share, text: (
-      <>
-        Tap <strong>Share</strong> in Safari's toolbar
-      </>
-    ) },
-    { icon: SquarePlus, text: (
-      <>
-        Choose <strong>Add to Home Screen</strong>
-      </>
-    ) },
-    { icon: Download, text: (
-      <>
-        Tap <strong>Add</strong>: {siteName} opens full screen, like any app
-      </>
-    ) },
+    {
+      icon: Share,
+      text: (
+        <>
+          Tap <strong>Share</strong> in Safari's toolbar
+        </>
+      ),
+    },
+    {
+      icon: SquarePlus,
+      text: (
+        <>
+          Choose <strong>Add to Home Screen</strong>
+        </>
+      ),
+    },
+    {
+      icon: Download,
+      text: (
+        <>
+          Tap <strong>Add</strong>: {siteName} opens full screen, like any app
+        </>
+      ),
+    },
   ];
   return (
     <BottomSheet open={open} onClose={onClose} title="Install on iPhone">
       <div className="theme-site">
         <ol className="space-y-3">
           {steps.map(({ icon: Icon, text }, i) => (
-            <li key={i} className="flex items-center gap-3.5 rounded-2xl bg-slate-50 p-3.5 text-sm text-slate-700">
+            <li
+              key={i}
+              className="flex items-center gap-3.5 rounded-2xl bg-slate-50 p-3.5 text-sm text-slate-700"
+            >
               <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white text-brand-700 shadow-sm ring-1 ring-slate-200">
                 <Icon className="size-5" aria-hidden="true" />
               </span>

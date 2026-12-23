@@ -36,7 +36,8 @@ const SERVICES = ['doctor', 'home_visit', 'video', 'lab_test', 'home_sample'] as
 type Offered = (typeof SERVICES)[number];
 
 const HINTS: Record<Offered, string> = {
-  doctor: 'See a doctor at the hospital: choose the branch, the speciality and the doctor (or any who is free).',
+  doctor:
+    'See a doctor at the hospital: choose the branch, the speciality and the doctor (or any who is free).',
   home_visit: 'A doctor comes to your home. We check that our doctors visit your PIN code.',
   video: 'Talk to a doctor by video call from home.',
   lab_test: 'Come to the hospital lab to give your sample.',
@@ -176,7 +177,11 @@ export function ServiceStep({
             }}
             options={SERVICES.filter((s) => !off(s)).map((value) => ({ value, label: SERVICE_LABEL[value] }))}
             error={errors.service}
-            hint={draft.service && !unavailable ? HINTS[draft.service === 'hospital' ? 'doctor' : draft.service] : undefined}
+            hint={
+              draft.service && !unavailable
+                ? HINTS[draft.service === 'hospital' ? 'doctor' : draft.service]
+                : undefined
+            }
           />
         </div>
         {unavailable && (
@@ -195,9 +200,7 @@ export function ServiceStep({
             <WhichDoctor draft={draft} onChange={onChange} />
           )}
           {(draft.service === 'doctor' || draft.service === 'video' || draft.service === 'home_visit') &&
-            draft.doctorId && (
-              <ChosenDoctor draft={draft} />
-            )}
+            draft.doctorId && <ChosenDoctor draft={draft} />}
           {draft.service === 'doctor' && (
             <DoctorFields
               departmentIds={draft.departmentIds}
@@ -242,7 +245,9 @@ export function ServiceStep({
                   pincode={pincode}
                   departmentIds={draft.departmentIds}
                   doctorId={draft.doctorId}
-                  onChange={(patch) => onChange({ ...patch, ...(patch.doctorId !== undefined && { time: '' }) })}
+                  onChange={(patch) =>
+                    onChange({ ...patch, ...(patch.doctorId !== undefined && { time: '' }) })
+                  }
                   error={errors.doctor}
                   empty={
                     <Fallbacks
@@ -318,7 +323,12 @@ function Choice<T extends string>({
   return (
     <fieldset>
       <legend className="mb-2 text-sm text-slate-700">{legend}</legend>
-      <div className={cn('grid grid-cols-1 gap-2 sm:max-w-xl', options.length === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2')}>
+      <div
+        className={cn(
+          'grid grid-cols-1 gap-2 sm:max-w-xl',
+          options.length === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2',
+        )}
+      >
         {options.map((o) => (
           <label
             key={o.value}
@@ -539,10 +549,19 @@ function AddOnFields({
   const sameAddress = draft.service === 'home_visit';
   // Video calls and home services have no branch of their own: the added part is at the one chosen here.
   const ownBranch =
-    (draft.service === 'video' || draft.service === 'home_sample' || draft.service === 'home_visit') && !atHome;
+    (draft.service === 'video' || draft.service === 'home_sample' || draft.service === 'home_visit') &&
+    !atHome;
   const places = canComeHome
-    ? { question: 'Where should the doctor see you?', hospital: 'At the hospital', home: 'At home (doctor home visit)' }
-    : { question: 'Where should we take the sample?', hospital: 'At the hospital lab', home: 'Collected at home' };
+    ? {
+        question: 'Where should the doctor see you?',
+        hospital: 'At the hospital',
+        home: 'At home (doctor home visit)',
+      }
+    : {
+        question: 'Where should we take the sample?',
+        hospital: 'At the hospital lab',
+        home: 'Collected at home',
+      };
   return (
     <>
       <BookingStep icon={Plus} title={kind === 'lab' ? 'Add a lab test' : 'Add a doctor consultation'}>
@@ -577,7 +596,15 @@ function AddOnFields({
             ]}
             // Other doctors, tests and times: nothing chosen for the other place is kept.
             onChange={(where) =>
-              set({ where, departmentIds: [], doctorId: '', tests: [], date: '', time: '', collectionWindow: '' })
+              set({
+                where,
+                departmentIds: [],
+                doctorId: '',
+                tests: [],
+                date: '',
+                time: '',
+                collectionWindow: '',
+              })
             }
           />
         )}
@@ -599,11 +626,14 @@ function AddOnFields({
           {/* Checked on its own: doctors may visit a PIN code our technicians don't cover yet. */}
           {collectionPin.error ? (
             <Alert tone="info">
-              {collectionPin.error.replace(/\.$/, '')}. The doctor can still come; choose the hospital lab for the tests, or answer No.
+              {collectionPin.error.replace(/\.$/, '')}. The doctor can still come; choose the hospital lab for
+              the tests, or answer No.
             </Alert>
           ) : (
             <p className="text-sm text-slate-600">
-              {collectionPin.ok ? collectionPin.hint : 'Enter the address above: we check that we collect there.'}
+              {collectionPin.ok
+                ? collectionPin.hint
+                : 'Enter the address above: we check that we collect there.'}
             </p>
           )}
           {errors.addOnPincode && !collectionPin.error && <FieldError>{errors.addOnPincode}</FieldError>}

@@ -73,7 +73,11 @@ describe('blogs', () => {
 
     // Publishing stamps the date; visitors can then open it by its slug
     const published = (
-      await request(app).patch(`/api/v1/blogs/${draft.id}`).set(as(admin)).send({ isPublished: true }).expect(200)
+      await request(app)
+        .patch(`/api/v1/blogs/${draft.id}`)
+        .set(as(admin))
+        .send({ isPublished: true })
+        .expect(200)
     ).body.data;
     expect(published.publishedAt).toEqual(expect.any(String));
     const page = (await request(app).get(`/api/v1/blogs/${draft.slug}`).expect(200)).body.data;
@@ -92,7 +96,12 @@ describe('blogs', () => {
   it('lists newest first, filters by category and search, and names the categories', async () => {
     await create(article({ title: 'Older one', isPublished: true, publishedAt: '2026-04-01' })).expect(201);
     await create(
-      article({ title: 'Hair loss in women', category: "Women's health", isPublished: true, publishedAt: '2026-05-01' }),
+      article({
+        title: 'Hair loss in women',
+        category: "Women's health",
+        isPublished: true,
+        publishedAt: '2026-05-01',
+      }),
     ).expect(201);
     await create(article({ title: 'Still a draft', category: 'Dementia' })).expect(201);
 
@@ -110,11 +119,9 @@ describe('blogs', () => {
       'Vaccines',
       "Women's health",
     ]);
-    expect((await request(app).get('/api/v1/blogs/categories').set(as(admin)).expect(200)).body.data).toEqual([
-      'Dementia',
-      'Vaccines',
-      "Women's health",
-    ]);
+    expect((await request(app).get('/api/v1/blogs/categories').set(as(admin)).expect(200)).body.data).toEqual(
+      ['Dementia', 'Vaccines', "Women's health"],
+    );
   });
 
   it('takes a cover picture and deletes it with the article', async () => {

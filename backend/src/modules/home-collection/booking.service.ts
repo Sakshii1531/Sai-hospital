@@ -444,7 +444,10 @@ export const bookingService = {
     return slotService.day(settings, branch, date, { staff });
   },
 
-  async quote({ testIds, pincode, familyMemberId, membership }: QuoteInput, actor: AuthUser): Promise<QuoteDto> {
+  async quote(
+    { testIds, pincode, familyMemberId, membership }: QuoteInput,
+    actor: AuthUser,
+  ): Promise<QuoteDto> {
     const settings = await homeCollectionSettingsService.get();
     const area = await serviceArea(settings, pincode);
     const tests = await diagnosticTestService.homeCollectable(testIds, area.branchId.toString());

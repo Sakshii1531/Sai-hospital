@@ -1,7 +1,13 @@
 import { z } from 'zod';
 
 import { paginationQuerySchema } from '../../core/http/pagination.js';
-import { dateOnlySchema, dateRangeIssue, isDateRange, nameRefSchema, objectIdSchema } from '../../core/http/schemas.js';
+import {
+  dateOnlySchema,
+  dateRangeIssue,
+  isDateRange,
+  nameRefSchema,
+  objectIdSchema,
+} from '../../core/http/schemas.js';
 import {
   BILLABLE_PURPOSES,
   COUNTER_METHODS,
@@ -41,7 +47,9 @@ export const PaymentSchema = z.object({
   amount: z.number().int(),
   /** For a combined payment: the doctor visit and lab order it pays for, with each one's share. */
   parts: z
-    .array(z.object({ purpose: z.enum(BILLABLE_PURPOSES), referenceId: z.string(), amount: z.number().int() }))
+    .array(
+      z.object({ purpose: z.enum(BILLABLE_PURPOSES), referenceId: z.string(), amount: z.number().int() }),
+    )
     .optional(),
   /** Given back (or on its way back) for items cancelled after they were paid. */
   refundedAmount: z.number().int().optional(),
@@ -126,7 +134,9 @@ export const PayableSchema = z.object({
   purpose: z.enum(PAYMENT_PURPOSES),
   ...payableFields,
   /** The bill's lines (tests, consultation, discounts), when they add up to the amount. */
-  lines: z.array(z.object({ description: z.string(), detail: z.string().optional(), amount: z.number().int() })).optional(),
+  lines: z
+    .array(z.object({ description: z.string(), detail: z.string().optional(), amount: z.number().int() }))
+    .optional(),
   /** For a combined bill: each item, so ones still unpaid can be paid on their own. */
   parts: z.array(z.object({ purpose: z.enum(BILLABLE_PURPOSES), ...payableFields })).optional(),
   /** Only payable online (video consultations, app bookings waiting for their payment): not at the counter. */
@@ -146,7 +156,10 @@ export const createBillSchema = z.object({
     .array(z.object({ purpose: z.enum(BILLABLE_PURPOSES), referenceId: objectIdSchema }))
     .min(2, 'A combined bill needs at least two items')
     .max(4)
-    .refine((items) => new Set(items.map((i) => i.referenceId)).size === items.length, 'Each item can be billed once'),
+    .refine(
+      (items) => new Set(items.map((i) => i.referenceId)).size === items.length,
+      'Each item can be billed once',
+    ),
 });
 export type CreateBillInput = z.infer<typeof createBillSchema>;
 
@@ -154,7 +167,12 @@ export const BillSchema = z.object({
   /** Pay it as purpose "combined" with this id as the reference. */
   id: z.string(),
   items: z.array(
-    z.object({ purpose: z.enum(BILLABLE_PURPOSES), referenceId: z.string(), description: z.string(), amount: z.number().int() }),
+    z.object({
+      purpose: z.enum(BILLABLE_PURPOSES),
+      referenceId: z.string(),
+      description: z.string(),
+      amount: z.number().int(),
+    }),
   ),
   total: z.number().int(),
 });
@@ -172,17 +190,19 @@ const dateRange = {
   to: dateOnlySchema.optional(),
 };
 
-export const listPaymentsQuerySchema = paginationQuerySchema.extend({
-  patientId: objectIdSchema.optional(),
-  branchId: objectIdSchema.optional(),
-  purpose: z.enum(PAYMENT_PURPOSES).optional(),
-  method: z.enum(PAYMENT_METHODS).optional(),
-  status: z.enum(PAYMENT_RECORD_STATUSES).optional(),
-  /** open: payments with a refund staff still have to see to (give back, or retry). */
-  refunds: z.enum(['open']).optional(),
-  search: z.string().trim().min(1).max(50).optional(),
-  ...dateRange,
-}).refine(isDateRange, dateRangeIssue);
+export const listPaymentsQuerySchema = paginationQuerySchema
+  .extend({
+    patientId: objectIdSchema.optional(),
+    branchId: objectIdSchema.optional(),
+    purpose: z.enum(PAYMENT_PURPOSES).optional(),
+    method: z.enum(PAYMENT_METHODS).optional(),
+    status: z.enum(PAYMENT_RECORD_STATUSES).optional(),
+    /** open: payments with a refund staff still have to see to (give back, or retry). */
+    refunds: z.enum(['open']).optional(),
+    search: z.string().trim().min(1).max(50).optional(),
+    ...dateRange,
+  })
+  .refine(isDateRange, dateRangeIssue);
 export type ListPaymentsQuery = z.infer<typeof listPaymentsQuerySchema>;
 
 export const myPaymentsQuerySchema = paginationQuerySchema.extend({

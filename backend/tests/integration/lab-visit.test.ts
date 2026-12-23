@@ -195,8 +195,7 @@ describe('lab tests at the hospital, booked on their own', () => {
     const o = await book([cbc]);
     // The sweep runs in lab hours (a 10 AM run, today).
     const sweep = () => labOrderService.sweep(hospitalDateTime(hospitalToday(), '10:00'));
-    const messages = async (event: string) =>
-      InboxModel.find({ userId: patient.id, event }).lean();
+    const messages = async (event: string) => InboxModel.find({ userId: patient.id, event }).lean();
 
     await bookedFor(o.id, 1); // missed yesterday, valid until tomorrow
     await sweep();

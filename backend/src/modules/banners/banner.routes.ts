@@ -22,7 +22,12 @@ export const bannerRouter = Router();
 // Public: the app lists active banners. Every other route below checks a permission.
 bannerRouter.use(optionalAuthenticate);
 bannerRouter.get('/', validate({ query: listBannersQuerySchema }), bannerController.list);
-bannerRouter.put('/order', requirePermission('content.manage'), validate({ body: reorderBannersSchema }), bannerController.reorder);
+bannerRouter.put(
+  '/order',
+  requirePermission('content.manage'),
+  validate({ body: reorderBannersSchema }),
+  bannerController.reorder,
+);
 bannerRouter.get('/:id', validate({ params: idParamsSchema }), bannerController.getById);
 // Multipart: the `image` file, an optional `mobileImage`, and the text fields. The upload is parsed before validation.
 bannerRouter.post(
@@ -58,4 +63,9 @@ bannerRouter.delete(
   validate({ params: idParamsSchema }),
   bannerController.removeMobileImage,
 );
-bannerRouter.delete('/:id', requirePermission('content.manage'), validate({ params: idParamsSchema }), bannerController.remove);
+bannerRouter.delete(
+  '/:id',
+  requirePermission('content.manage'),
+  validate({ params: idParamsSchema }),
+  bannerController.remove,
+);

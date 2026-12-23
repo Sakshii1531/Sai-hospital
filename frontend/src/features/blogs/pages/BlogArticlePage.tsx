@@ -87,7 +87,10 @@ function Article({ blog }: { blog: Blog }) {
       {/* Phones and tablets: the cover below the hero. */}
       {cover && (
         <div className="mx-auto -mt-10 max-w-3xl px-4 sm:-mt-16 sm:px-6 lg:hidden">
-          <BlogCover blog={blog} className="relative aspect-video w-full rounded-2xl shadow-lg ring-4 ring-white" />
+          <BlogCover
+            blog={blog}
+            className="relative aspect-video w-full rounded-2xl shadow-lg ring-4 ring-white"
+          />
         </div>
       )}
 
@@ -105,11 +108,15 @@ function Article({ blog }: { blog: Blog }) {
                   aria-current={active === i ? 'true' : undefined}
                   onClick={(e) => {
                     e.preventDefault();
-                    document.getElementById(sectionId(i))?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    document
+                      .getElementById(sectionId(i))
+                      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                   }}
                   className={cn(
                     'inline-flex h-9 items-center rounded-full px-4 text-sm font-medium whitespace-nowrap transition-colors',
-                    active === i ? 'bg-amber-400 text-slate-900 shadow-sm' : 'text-slate-700 hover:bg-amber-50',
+                    active === i
+                      ? 'bg-amber-400 text-slate-900 shadow-sm'
+                      : 'text-slate-700 hover:bg-amber-50',
                   )}
                 >
                   {s.heading}
@@ -140,8 +147,8 @@ function Article({ blog }: { blog: Blog }) {
           </section>
         ))}
         <p className="border-t border-slate-100 pt-6 text-xs text-slate-500">
-          This article is for general information and does not replace advice from your doctor. In an emergency,
-          call our emergency number straight away.
+          This article is for general information and does not replace advice from your doctor. In an
+          emergency, call our emergency number straight away.
         </p>
       </div>
 
@@ -182,7 +189,8 @@ function useActiveSection(count: number) {
           if (el.getBoundingClientRect().top <= line) current = i;
         });
         // At the very bottom, the last section is the one being read.
-        if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) current = count - 1;
+        if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4)
+          current = count - 1;
         setActive(current);
       });
     };
@@ -207,7 +215,10 @@ function MoreArticles({ currentId }: { currentId: string }) {
       <div className="mx-auto max-w-6xl space-y-6 px-4 sm:px-6 lg:px-8">
         {others.length > 0 && (
           <>
-            <h2 id="more-articles" className="text-xl font-semibold tracking-tight text-slate-900 sm:text-2xl">
+            <h2
+              id="more-articles"
+              className="text-xl font-semibold tracking-tight text-slate-900 sm:text-2xl"
+            >
               More health insights
             </h2>
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -218,7 +229,10 @@ function MoreArticles({ currentId }: { currentId: string }) {
           </>
         )}
         <div className="flex flex-wrap justify-center gap-3">
-          <Link to="/blogs" className={cn(buttonStyles({ variant: 'secondary', size: 'lg' }), 'rounded-full px-6')}>
+          <Link
+            to="/blogs"
+            className={cn(buttonStyles({ variant: 'secondary', size: 'lg' }), 'rounded-full px-6')}
+          >
             <ArrowLeft className="size-4" aria-hidden="true" />
             All blogs
           </Link>

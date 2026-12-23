@@ -36,7 +36,12 @@ describe('session sync between tabs', () => {
     useAuthStore.getState().setSession({ accessToken: 'old-token', user: user('p0', 'patient') });
     queryClient.setQueryData(['private'], 'old data');
 
-    await fromOtherTab({ type: 'session', panel: 'patient', accessToken: 'patient-token', user: user('p1', 'patient') });
+    await fromOtherTab({
+      type: 'session',
+      panel: 'patient',
+      accessToken: 'patient-token',
+      user: user('p1', 'patient'),
+    });
 
     expect(useAuthStore.getState()).toMatchObject({
       accessToken: 'patient-token',
@@ -49,7 +54,12 @@ describe('session sync between tabs', () => {
     useAuthStore.getState().setSession({ accessToken: 'old', user: user('p1', 'patient') });
     queryClient.setQueryData(['private'], 'my data');
 
-    await fromOtherTab({ type: 'session', panel: 'patient', accessToken: 'renewed', user: user('p1', 'patient') });
+    await fromOtherTab({
+      type: 'session',
+      panel: 'patient',
+      accessToken: 'renewed',
+      user: user('p1', 'patient'),
+    });
 
     expect(useAuthStore.getState().accessToken).toBe('renewed');
     expect(queryClient.getQueryData(['private'])).toBe('my data');
@@ -62,7 +72,11 @@ describe('session sync between tabs', () => {
     await fromOtherTab({ type: 'session', panel: 'admin', accessToken: 'staff', user: user('a1', 'admin') });
     await fromOtherTab({ type: 'signed-out', panel: 'admin' });
 
-    expect(useAuthStore.getState()).toMatchObject({ status: 'authenticated', accessToken: 't', user: { id: 'p1' } });
+    expect(useAuthStore.getState()).toMatchObject({
+      status: 'authenticated',
+      accessToken: 't',
+      user: { id: 'p1' },
+    });
     expect(queryClient.getQueryData(['private'])).toBe('my data');
   });
 

@@ -7,7 +7,13 @@ import type { LabOrder } from '@/types/api';
 export type CollectionWindow = LabOrder['collectionWindow'];
 
 /** Until the settings load (or on older servers): the hospital's defaults. */
-const DEFAULT_HOURS = { opensAt: '07:00', closesAt: '19:00', fastingEndsAt: '10:00', validityDays: 2, expiryRefundPercent: 0 };
+const DEFAULT_HOURS = {
+  opensAt: '07:00',
+  closesAt: '19:00',
+  fastingEndsAt: '10:00',
+  validityDays: 2,
+  expiryRefundPercent: 0,
+};
 
 /** The lab's hours and how long a booking stays valid, from the admin's settings. */
 export function useLabHours() {
@@ -25,7 +31,7 @@ export function useLabHours() {
 export const expiryRuleText = (percent: number) =>
   percent > 0
     ? `after that it expires and ${percent}% of what you paid is refunded`
-    : 'after that it expires and the amount paid is not refunded'
+    : 'after that it expires and the amount paid is not refunded';
 export type LabHours = ReturnType<typeof useLabHours>;
 
 const span = (from: string, to: string) => `${formatTimeOfDay(from)} – ${formatTimeOfDay(to)}`;

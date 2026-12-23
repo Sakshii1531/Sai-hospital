@@ -12,7 +12,12 @@ export const branchRouter = Router();
 branchRouter.use(optionalAuthenticate);
 branchRouter.get('/', validate({ query: listBranchesQuerySchema }), branchController.list);
 branchRouter.get('/:id', validate({ params: idParamsSchema }), branchController.getById);
-branchRouter.post('/', requirePermission('doctors.manage'), validate({ body: createBranchSchema }), branchController.create);
+branchRouter.post(
+  '/',
+  requirePermission('doctors.manage'),
+  validate({ body: createBranchSchema }),
+  branchController.create,
+);
 branchRouter.patch(
   '/:id',
   requirePermission('doctors.manage'),

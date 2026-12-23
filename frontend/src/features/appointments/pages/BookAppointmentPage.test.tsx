@@ -386,7 +386,11 @@ describe('a doctor home visit', () => {
     await fillPatient();
     await next();
     const service = await screen.findByRole('combobox', { name: 'Service type' });
-    expect(within(service).getAllByRole('option').map((o) => o.textContent)).toEqual([
+    expect(
+      within(service)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual([
       'Choose a service',
       'Hospital Visit',
       'Doctor Home Visit',

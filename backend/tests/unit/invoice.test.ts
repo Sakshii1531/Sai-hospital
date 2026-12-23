@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { amountInWords, renderReceiptPdf, type InvoiceContext } from '../../src/modules/payments/payment.receipt.js';
+import {
+  amountInWords,
+  renderReceiptPdf,
+  type InvoiceContext,
+} from '../../src/modules/payments/payment.receipt.js';
 import { financialYear } from '../../src/modules/payments/payment.service.js';
 import type { PaymentDto } from '../../src/modules/payments/payment.validators.js';
 
@@ -38,7 +42,11 @@ describe('invoice helpers', () => {
       lines: ['12 MG Road, Pune'],
       billTo: { name: 'Dipesh' },
       facts: [],
-      items: Array.from({ length: count }, (_, i) => ({ description: `Test ${i + 1}`, detail: 'Pathology', amount: 10 })),
+      items: Array.from({ length: count }, (_, i) => ({
+        description: `Test ${i + 1}`,
+        detail: 'Pathology',
+        amount: 10,
+      })),
       adjustments: [],
     });
     const pages = async (count: number) =>

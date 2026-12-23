@@ -131,7 +131,13 @@ apiClient.interceptors.response.use(undefined, async (error) => {
   const config = error.config as RetriableConfig | undefined;
   const isAuthRoute = config?.url?.startsWith('/auth/');
 
-  if (error.response?.status === 401 && config && !config._retried && !isAuthRoute && config._panel === activePanel()) {
+  if (
+    error.response?.status === 401 &&
+    config &&
+    !config._retried &&
+    !isAuthRoute &&
+    config._panel === activePanel()
+  ) {
     config._retried = true;
     if (await refreshSession()) return apiClient(config);
     // Still signed in, so the session couldn't be renewed because the server wasn't reachable.

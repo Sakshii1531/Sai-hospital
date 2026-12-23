@@ -34,7 +34,10 @@ export async function sendMail(message: MailMessage) {
     if (isProduction) {
       logger.warn({ subject: message.subject }, 'SMTP_HOST not set: email not sent');
     } else {
-      logger.info({ to: message.to, subject: message.subject, text: message.text }, 'Email (not sent: no SMTP_HOST)');
+      logger.info(
+        { to: message.to, subject: message.subject, text: message.text },
+        'Email (not sent: no SMTP_HOST)',
+      );
     }
     return;
   }

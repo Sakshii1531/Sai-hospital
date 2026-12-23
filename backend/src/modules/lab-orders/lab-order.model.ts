@@ -170,7 +170,10 @@ const labOrderSchema = new Schema<LabOrder>(
     reportReadyAt: { type: Date },
     collectionWindow: { type: String, enum: COLLECTION_WINDOWS },
     fromHomeCollection: {
-      type: new Schema({ id: { type: Schema.Types.ObjectId, required: true }, bookingNo: String }, { _id: false }),
+      type: new Schema(
+        { id: { type: Schema.Types.ObjectId, required: true }, bookingNo: String },
+        { _id: false },
+      ),
       default: undefined,
     },
     validUntil: { type: String },

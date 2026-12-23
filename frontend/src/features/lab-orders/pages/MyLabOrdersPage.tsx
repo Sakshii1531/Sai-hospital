@@ -7,7 +7,13 @@ import { QueryState } from '@/components/feedback';
 import { Alert, Button, buttonStyles, PageHeader } from '@/components/ui';
 import { BookingQrButton } from '@/components/booking-qr/BookingQr';
 import { bookingPath } from '@/features/combined-booking';
-import { AwaitingPayment, ItemPaymentBadge, PayOnlineButton, ReceiptButton, useMyPayments } from '@/features/payments';
+import {
+  AwaitingPayment,
+  ItemPaymentBadge,
+  PayOnlineButton,
+  ReceiptButton,
+  useMyPayments,
+} from '@/features/payments';
 import { useListParams } from '@/hooks/use-list-params';
 import { getErrorMessage } from '@/lib/api-error';
 import { cn } from '@/lib/cn';
@@ -113,13 +119,16 @@ function OrderCard({
           <p className="flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
             <CalendarClock className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
             Your visit day has passed. You can still come to the lab until {dayText(o.validUntil!)};{' '}
-            {o.paymentStatus === 'paid' ? `${expiryRuleText(lab.expiryRefundPercent)}.` : 'after that the booking expires.'}
+            {o.paymentStatus === 'paid'
+              ? `${expiryRuleText(lab.expiryRefundPercent)}.`
+              : 'after that the booking expires.'}
           </p>
         )}
         {o.fromHomeCollection && toCome && (
           <p className="flex items-start gap-2 rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-900">
             <House className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-            Instead of home collection {o.fromHomeCollection.bookingNo}: already paid there, so nothing more to pay.
+            Instead of home collection {o.fromHomeCollection.bookingNo}: already paid there, so nothing more
+            to pay.
           </p>
         )}
       </div>
@@ -221,7 +230,10 @@ function OrderCard({
         <ReviewAction
           kind="lab_order"
           bookingId={o.id}
-          about={o.items.filter((i) => !i.cancelledAt).map((i) => i.name).join(', ')}
+          about={o.items
+            .filter((i) => !i.cancelledAt)
+            .map((i) => i.name)
+            .join(', ')}
           completedAt={o.reportReadyAt}
           className="px-4 pb-3 sm:px-5"
         />

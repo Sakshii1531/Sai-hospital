@@ -206,3 +206,14 @@ appointmentSchema.index({ status: 1, date: 1 });
 appointmentSchema.index({ status: 1, startsAt: 1 });
 
 export const AppointmentModel = model<Appointment>('Appointment', appointmentSchema);
+
+/** The last queue token given for one doctor's day ("<doctorId>:<YYYY-MM-DD>"), counted up atomically. */
+interface TokenCounter {
+  _id: string;
+  seq: number;
+}
+const tokenCounterSchema = new Schema<TokenCounter>({
+  _id: { type: String },
+  seq: { type: Number, default: 0 },
+});
+export const TokenCounterModel = model<TokenCounter>('AppointmentTokenCounter', tokenCounterSchema);

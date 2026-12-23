@@ -12,7 +12,13 @@ import { formatBytes } from '../status';
 export const MAX_ATTACHMENTS = 5;
 
 /** Previous prescriptions and reports: the patient adds and removes them; the doctor opens them. */
-export function AttachmentsPanel({ consultation: c, editable }: { consultation: Consultation; editable: boolean }) {
+export function AttachmentsPanel({
+  consultation: c,
+  editable,
+}: {
+  consultation: Consultation;
+  editable: boolean;
+}) {
   const input = useRef<HTMLInputElement>(null);
   const upload = useUploadAttachment();
   const remove = useRemoveAttachment();
@@ -43,7 +49,8 @@ export function AttachmentsPanel({ consultation: c, editable }: { consultation: 
                   aria-label={`Remove ${f.fileName}`}
                   isLoading={remove.isPending && remove.variables.attachmentId === f.id}
                   onClick={() => {
-                    if (window.confirm(`Remove ${f.fileName}?`)) remove.mutate({ id: c.id, attachmentId: f.id });
+                    if (window.confirm(`Remove ${f.fileName}?`))
+                      remove.mutate({ id: c.id, attachmentId: f.id });
                   }}
                 >
                   <Trash2 className="size-4" aria-hidden="true" />
@@ -75,7 +82,13 @@ export function AttachmentsPanel({ consultation: c, editable }: { consultation: 
               if (!problem) upload.mutate({ id: c.id, file });
             }}
           />
-          <Button variant="secondary" size="sm" disabled={full} isLoading={upload.isPending} onClick={() => input.current?.click()}>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={full}
+            isLoading={upload.isPending}
+            onClick={() => input.current?.click()}
+          >
             <Upload className="size-4" aria-hidden="true" />
             Upload prescription or report
           </Button>

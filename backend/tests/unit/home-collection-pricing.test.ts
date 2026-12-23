@@ -47,7 +47,14 @@ describe('cancellationRefund', () => {
 
 describe('patientPolicy: one fee at most when cancelling', () => {
   // ₹1000 of tests + ₹100 home-visit fee, 10% tax: ₹1210 paid, of which the visit fee is ₹110.
-  const pricing = { subtotal: 1000, discount: 0, collectionCharge: 100, taxPercent: 10, tax: 110, total: 1210 };
+  const pricing = {
+    subtotal: 1000,
+    discount: 0,
+    collectionCharge: 100,
+    taxPercent: 10,
+    tax: 110,
+    total: 1210,
+  };
   const settings = { ...DEFAULT_SETTINGS, freeCancellationHours: 4, lateCancellationFeePercent: 20 };
   const now = new Date('2026-12-15T06:00:00Z');
   const booking = (patch: object) =>
@@ -67,14 +74,24 @@ describe('patientPolicy: one fee at most when cancelling', () => {
   });
 
   it('keeps nothing when the hospital could not take the sample', () => {
-    const p = patientPolicy(booking({ failure: { reason: 'collection_unsuccessful', at: now } }), settings, now);
+    const p = patientPolicy(
+      booking({ failure: { reason: 'collection_unsuccessful', at: now } }),
+      settings,
+      now,
+    );
     expect(p).toMatchObject({ cancelRefund: 1210, cancelFee: 0 });
     expect(p.cancelFeeReason).toBeUndefined();
-    expect(hospitalSideFailure({ status: 'collection_failed', failure: { reason: 'other', at: now } })).toBe(true);
+    expect(hospitalSideFailure({ status: 'collection_failed', failure: { reason: 'other', at: now } })).toBe(
+      true,
+    );
   });
 
   it('keeps only the late-cancellation fee inside the cut-off', () => {
-    const p = patientPolicy(booking({ status: 'assigned', startsAt: new Date('2026-12-15T07:00:00Z') }), settings, now);
+    const p = patientPolicy(
+      booking({ status: 'assigned', startsAt: new Date('2026-12-15T07:00:00Z') }),
+      settings,
+      now,
+    );
     expect(p).toMatchObject({ cancelRefund: 968, cancelFee: 242, cancelFeeReason: 'late_cancellation' });
   });
 

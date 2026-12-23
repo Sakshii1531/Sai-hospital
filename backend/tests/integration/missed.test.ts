@@ -38,7 +38,8 @@ describe('missed appointments', () => {
   let cbc: string;
 
   const call = (who: Who, method: Method, path: string, body?: object) => {
-    const req = request(app)[method](`/api/v1${path}`).set({ Authorization: `Bearer ${who.token}` });
+    const agent = request(app);
+    const req = agent[method](`/api/v1${path}`).set({ Authorization: `Bearer ${who.token}` });
     return body ? req.send(body) : req;
   };
   const login = async (email: string): Promise<Who> => {
@@ -49,8 +50,8 @@ describe('missed appointments', () => {
     (await call(admin, 'post', path, body).expect(201)).body.data.id as string;
 
   const slots = async (date: string) =>
-    (await call(patient, 'get', `/appointments/availability?doctorId=${doctorId}&date=${date}`).expect(200)).body
-      .data.slots as { time: string; startsAt: string; available: boolean }[];
+    (await call(patient, 'get', `/appointments/availability?doctorId=${doctorId}&date=${date}`).expect(200))
+      .body.data.slots as { time: string; startsAt: string; available: boolean }[];
   const freeTime = async (date: string) => (await slots(date)).find((s) => s.available)!.time;
 
   /** Books a visit in the app (tomorrow) and pays, then moves it to start `minutes` from now (negative: in the past). */
@@ -65,7 +66,12 @@ describe('missed appointments', () => {
       { _id: booked.id },
       { date: hospitalToday(startsAt), startsAt, endsAt: new Date(startsAt.getTime() + 20 * 60_000) },
     );
-    return { id: booked.id as string, bookingNo: booked.bookingNo as string, token: booked.token as number, startsAt };
+    return {
+      id: booked.id as string,
+      bookingNo: booked.bookingNo as string,
+      token: booked.token as number,
+      startsAt,
+    };
   };
   /** Books a visit and moves it to 09:00 hospital time, `daysAgo` days back. */
   const visitDaysAgo = async (daysAgo: number) => {
@@ -78,7 +84,8 @@ describe('missed appointments', () => {
     );
     return { ...v, date, startsAt };
   };
-  const get = async (id: string, who = patient) => (await call(who, 'get', `/appointments/${id}`).expect(200)).body.data;
+  const get = async (id: string, who = patient) =>
+    (await call(who, 'get', `/appointments/${id}`).expect(200)).body.data;
   const queue = async (id: string, who = patient) =>
     (await call(who, 'get', `/appointments/${id}/queue`).expect(200)).body.data;
   const stored = (id: string) => AppointmentModel.findById(id).lean();
@@ -119,7 +126,13 @@ describe('missed appointments', () => {
     });
     const departmentId = await make('/departments', { name: 'General Medicine' });
     const deskRole = await make('/roles', { name: 'Receptionist', permissions: ['front_desk.use'] });
-    await make('/staff', { name: 'Riya Desk', email: 'desk@example.com', password: 'password123', roleId: deskRole, branchId });
+    await make('/staff', {
+      name: 'Riya Desk',
+      email: 'desk@example.com',
+      password: 'password123',
+      roleId: deskRole,
+      branchId,
+    });
     desk = await login('desk@example.com');
     doctorId = await make('/doctors', {
       name: 'Dr. Rohan Mehta',
@@ -148,7 +161,11 @@ describe('missed appointments', () => {
     // Checking in within the grace minutes keeps the booked time and token: nothing moves.
     await call(desk, 'post', `/front-desk/arrivals/${late.id}/check-in`).expect(200);
     const checkedIn = await get(late.id);
-    expect(checkedIn).toMatchObject({ status: 'checked_in', token: late.token, startsAt: late.startsAt.toISOString() });
+    expect(checkedIn).toMatchObject({
+      status: 'checked_in',
+      token: late.token,
+      startsAt: late.startsAt.toISOString(),
+    });
     expect(checkedIn.missedSlotAt).toBeUndefined();
     expect(await queue(late.id)).toMatchObject({ checkedIn: true, checkInBy: null });
   });
@@ -173,7 +190,11 @@ describe('missed appointments', () => {
 
     // The next patient keeps their time, token and place: the missed one isn't ahead of them.
     const after = await stored(next.id);
-    expect(after).toMatchObject({ startsAt: nextBefore!.startsAt, token: nextBefore!.token, status: 'booked' });
+    expect(after).toMatchObject({
+      startsAt: nextBefore!.startsAt,
+      token: nextBefore!.token,
+      status: 'booked',
+    });
     expect(await queue(next.id, other)).toMatchObject({ ahead: 0, expectedAt: next.startsAt.toISOString() });
 
     // Nothing is held for the missed patient on the next days: every slot stays open to all.
@@ -184,11 +205,17 @@ describe('missed appointments', () => {
     expect(await AppointmentModel.countDocuments({ patientId: patient.id, holdsSlot: true })).toBe(0);
 
     // The doctor's board counts it as "did not come", and it can't be called in.
-    const board = (await call(admin, 'get', `/appointments/queue?doctorId=${doctorId}&date=${hospitalToday(gone.startsAt)}`).expect(200)).body.data;
+    const board = (
+      await call(
+        admin,
+        'get',
+        `/appointments/queue?doctorId=${doctorId}&date=${hospitalToday(gone.startsAt)}`,
+      ).expect(200)
+    ).body.data;
     expect(board.summary.noShow).toBe(1);
-    expect((await call(admin, 'post', `/appointments/${gone.id}/call`).expect(400)).body.error.message).toMatch(
-      /check them in first/,
-    );
+    expect(
+      (await call(admin, 'post', `/appointments/${gone.id}/call`).expect(400)).body.error.message,
+    ).toMatch(/check them in first/);
   });
 
   it('lets the patient pick another free time within the validity days, at no charge', async () => {
@@ -217,8 +244,9 @@ describe('missed appointments', () => {
     const time = await freeTime(date);
     await call(other, 'post', `/appointments/${v.id}/reschedule`, { date, time }).expect(404);
 
-    const moved = (await call(patient, 'post', `/appointments/${v.id}/reschedule`, { date, time }).expect(200)).body
-      .data;
+    const moved = (
+      await call(patient, 'post', `/appointments/${v.id}/reschedule`, { date, time }).expect(200)
+    ).body.data;
     expect(moved).toMatchObject({
       status: 'booked',
       date,
@@ -234,7 +262,9 @@ describe('missed appointments', () => {
     // The new slot is taken for everyone else.
     expect((await slots(date)).find((s) => s.time === time)!.available).toBe(false);
     // Nothing more to pay.
-    await call(patient, 'post', '/payments/checkout', { purpose: 'appointment', referenceId: v.id }).expect(400);
+    await call(patient, 'post', '/payments/checkout', { purpose: 'appointment', referenceId: v.id }).expect(
+      400,
+    );
 
     // Missed again: the same last day, not a new one.
     const again = new Date(Date.now() - (GRACE + 1) * 60_000);
@@ -255,13 +285,15 @@ describe('missed appointments', () => {
     });
     expect(at).toMatchObject({ state: 'missed', canCheckIn: true, due: 0 });
 
-    const checkedIn = (await call(desk, 'post', `/front-desk/arrivals/${yesterday.id}/check-in`).expect(200)).body.data;
+    const checkedIn = (await call(desk, 'post', `/front-desk/arrivals/${yesterday.id}/check-in`).expect(200))
+      .body.data;
     expect(checkedIn.visit).toMatchObject({ state: 'waiting', date: hospitalToday() });
     const visit = await get(yesterday.id);
     expect(visit).toMatchObject({ status: 'checked_in', date: hospitalToday(), token: 1 });
     expect(Date.now() - Date.parse(visit.startsAt)).toBeLessThan(60_000);
     expect(visit.missedSlotAt).toBe(yesterday.startsAt.toISOString());
-    const board = (await call(admin, 'get', `/appointments/queue?doctorId=${doctorId}`).expect(200)).body.data;
+    const board = (await call(admin, 'get', `/appointments/queue?doctorId=${doctorId}`).expect(200)).body
+      .data;
     expect(board).toMatchObject({ nextId: yesterday.id, summary: { arrived: 1 } });
 
     // Three days ago, valid for two: expired, at the desk and for the patient.
@@ -326,7 +358,10 @@ describe('missed appointments', () => {
     expect(booking.appointment).toMatchObject({ status: 'missed', canReschedule: true });
     expect(booking.labOrder).toMatchObject({ status: 'ordered' });
     expect(booking.status).not.toBe('cancelled');
-    expect(booking.cancel.appointment).toMatchObject({ allowed: false, reason: expect.stringMatching(/missed/) });
+    expect(booking.cancel.appointment).toMatchObject({
+      allowed: false,
+      reason: expect.stringMatching(/missed/),
+    });
     expect(booking.cancel.labOrder).toMatchObject({ allowed: true });
     const open = (await call(patient, 'get', '/bookings/mine?scope=open').expect(200)).body.data;
     expect(open.map((b: { id: string }) => b.id)).toEqual([created.id]);

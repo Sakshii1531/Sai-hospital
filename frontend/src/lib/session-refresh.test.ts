@@ -6,7 +6,14 @@ import { useAuthStore } from '@/stores/auth-store';
 import { refreshSession } from './api-client';
 import { queryClient } from './query-client';
 
-const user = { id: 'p1', name: 'Asha', role: 'patient' as const, isActive: true, createdAt: '', updatedAt: '' };
+const user = {
+  id: 'p1',
+  name: 'Asha',
+  role: 'patient' as const,
+  isActive: true,
+  createdAt: '',
+  updatedAt: '',
+};
 const answer = (status: number) =>
   new AxiosError(String(status), undefined, undefined, undefined, { status } as AxiosResponse);
 
@@ -49,5 +56,9 @@ it('on page load, keeps trying until the server answers instead of showing the l
   expect(useAuthStore.getState()).toMatchObject({ status: 'loading', unreachable: true });
 
   await vi.advanceTimersByTimeAsync(1_100);
-  expect(useAuthStore.getState()).toMatchObject({ status: 'authenticated', accessToken: 'new', unreachable: false });
+  expect(useAuthStore.getState()).toMatchObject({
+    status: 'authenticated',
+    accessToken: 'new',
+    unreachable: false,
+  });
 });

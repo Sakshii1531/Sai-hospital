@@ -144,7 +144,12 @@ export function LabOrdersPage() {
         }
       />
       <div className="filter-bar flex flex-wrap gap-2">
-        <SearchInput value={get('search')} onChange={(search) => set({ search })} placeholder="Order no." maxLength={50} />
+        <SearchInput
+          value={get('search')}
+          onChange={(search) => set({ search })}
+          placeholder="Order no."
+          maxLength={50}
+        />
         <DatePicker label="Visit date" value={get('date')} onChange={(date) => set({ date })} clearable />
         <Button variant="secondary" onClick={() => set({ date: hospitalToday() })}>
           Today
@@ -195,7 +200,8 @@ export function LabOrdersPage() {
           <DataTable
             columns={columns}
             rows={items}
-            phoneColumns={['Patient', 'Status']} rowKey={(o) => o.id}
+            phoneColumns={['Patient', 'Status']}
+            rowKey={(o) => o.id}
             minWidth={1180}
             dimmed={query.isPlaceholderData}
             footer={<Pagination meta={meta} onPageChange={(p) => set({ page: p })} noun="orders" />}

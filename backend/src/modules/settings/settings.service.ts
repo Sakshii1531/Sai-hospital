@@ -110,7 +110,9 @@ export const settingsService = {
       const closes = input.labClosesAt ?? now.labClosesAt;
       const fastingEnds = input.fastingWindowEndsAt ?? now.fastingWindowEndsAt;
       if (!(opens < fastingEnds && fastingEnds <= closes)) {
-        throw AppError.badRequest('The lab must open before the fasting window ends, and that before it closes');
+        throw AppError.badRequest(
+          'The lab must open before the fasting window ends, and that before it closes',
+        );
       }
     }
     const set: Record<string, unknown> = {};

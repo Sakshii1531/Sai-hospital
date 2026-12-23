@@ -4,6 +4,7 @@ import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
 import helmet from 'helmet';
 
 import { env, isTest } from '../../config/env.js';
+import { rateLimitStore } from '../../infra/rate-limit-store.js';
 import { verifyAccessToken } from '../auth/jwt.js';
 import { AppError, ErrorCode } from '../errors.js';
 
@@ -33,9 +34,10 @@ function clientKey(req: Request) {
   return req.path === '/auth/refresh' ? `refresh:${ip}` : `ip:${ip}`;
 }
 
-// In-memory store: fine for a single instance. Switch to a Redis store
-// (rate-limit-redis) when running several API instances.
+// Counts are kept in Redis when REDIS_URL is set, so several API instances share them
+// (infra/rate-limit-store.ts); otherwise in memory, which suits a single instance.
 export const apiRateLimiter = rateLimit({
+  ...rateLimitStore('api'),
   windowMs: env.RATE_LIMIT_WINDOW_MS,
   limit: (req) => (clientKey(req).startsWith('user:') ? env.RATE_LIMIT_USER_MAX : env.RATE_LIMIT_MAX),
   keyGenerator: clientKey,
@@ -47,6 +49,7 @@ export const apiRateLimiter = rateLimit({
 
 /** Stricter limit for credential endpoints (login/register). */
 export const authRateLimiter = rateLimit({
+  ...rateLimitStore('auth'),
   windowMs: 15 * 60 * 1000,
   limit: 20,
   standardHeaders: 'draft-8',
@@ -57,6 +60,7 @@ export const authRateLimiter = rateLimit({
 
 /** Checking a member ID from a scanned card: enough for a busy counter, too few to guess IDs. */
 export const memberVerifyRateLimiter = rateLimit({
+  ...rateLimitStore('memberVerify'),
   windowMs: 15 * 60 * 1000,
   limit: 60,
   standardHeaders: 'draft-8',
@@ -67,6 +71,7 @@ export const memberVerifyRateLimiter = rateLimit({
 
 /** Public forms that need no account (newsletter sign-up): stops one visitor flooding them. */
 export const publicFormRateLimiter = rateLimit({
+  ...rateLimitStore('publicForm'),
   windowMs: 60 * 60 * 1000,
   limit: 10,
   standardHeaders: 'draft-8',
@@ -77,6 +82,7 @@ export const publicFormRateLimiter = rateLimit({
 
 /** The booking form saving its progress: several times per booking, and a whole ward may share one connection. */
 export const leadRateLimiter = rateLimit({
+  ...rateLimitStore('lead'),
   windowMs: 15 * 60 * 1000,
   limit: 200,
   standardHeaders: 'draft-8',

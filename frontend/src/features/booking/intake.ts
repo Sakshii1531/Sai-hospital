@@ -71,7 +71,10 @@ export const nameInput = (typed: string) =>
     .replace(/[^\p{L}\p{M} .'-]/gu, '')
     .replace(/^\s+/, '')
     .replace(/\s{2,}/g, ' ')
-    .replace(/(^|[\s.'-])(\p{Ll})/gu, (_, before: string, letter: string) => before + letter.toLocaleUpperCase());
+    .replace(
+      /(^|[\s.'-])(\p{Ll})/gu,
+      (_, before: string, letter: string) => before + letter.toLocaleUpperCase(),
+    );
 
 /** Free text (address, symptoms): no leading spaces, and a capital first letter. */
 export const sentenceInput = (typed: string) =>

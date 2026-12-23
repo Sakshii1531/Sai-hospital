@@ -15,7 +15,10 @@ import { newReceiptNo } from '../src/modules/payments/payment.service.js';
 
 await connectDatabase(env.MONGODB_URI);
 try {
-  const old = await PaymentModel.find({ receiptNo: /^RCPT-/ }, { receiptNo: 1, status: 1, paidAt: 1, createdAt: 1 })
+  const old = await PaymentModel.find(
+    { receiptNo: /^RCPT-/ },
+    { receiptNo: 1, status: 1, paidAt: 1, createdAt: 1 },
+  )
     .sort({ paidAt: 1, createdAt: 1 })
     .lean()
     .exec();

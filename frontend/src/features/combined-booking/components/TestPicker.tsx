@@ -46,7 +46,10 @@ export function TestPicker({
         placeholder="Search tests"
       />
       {(categories.data?.length ?? 0) > 1 && (
-        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0" aria-label="Category">
+        <div
+          className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0"
+          aria-label="Category"
+        >
           {['', ...(categories.data ?? [])].map((c) => (
             <button
               key={c || 'all'}
@@ -117,10 +120,10 @@ export function TestPicker({
                         <span className="block font-medium leading-snug text-slate-900">
                           {t.name}
                           {t.isPackage && (
-                          <span className="ml-1.5 rounded-full bg-violet-100 px-1.5 py-px text-[11px] font-semibold text-violet-700">
-                            Package · {t.includes?.length ?? 0} tests
-                          </span>
-                      )}
+                            <span className="ml-1.5 rounded-full bg-violet-100 px-1.5 py-px text-[11px] font-semibold text-violet-700">
+                              Package · {t.includes?.length ?? 0} tests
+                            </span>
+                          )}
                         </span>
                         {t.includes && (
                           <span className="mt-0.5 block text-xs text-slate-500">

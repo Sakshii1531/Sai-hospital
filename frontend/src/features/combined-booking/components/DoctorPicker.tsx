@@ -63,7 +63,9 @@ export function DoctorPicker({
           <EmptyState
             title="No doctors found"
             description={
-              picked.length || search ? 'Try other specialities or clear the search.' : `No doctors at ${branch.name} take bookings right now.`
+              picked.length || search
+                ? 'Try other specialities or clear the search.'
+                : `No doctors at ${branch.name} take bookings right now.`
             }
             action={
               picked.length || search ? (
@@ -124,7 +126,9 @@ export function DoctorPicker({
                       </span>
                     </span>
                     <span className="shrink-0 text-right">
-                      <span className="block font-semibold text-slate-900">{formatCurrency(d.consultationFee)}</span>
+                      <span className="block font-semibold text-slate-900">
+                        {formatCurrency(d.consultationFee)}
+                      </span>
                       <span className="text-[11px] text-slate-500">per visit</span>
                     </span>
                   </button>

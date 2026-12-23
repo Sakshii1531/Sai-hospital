@@ -36,6 +36,50 @@ export const paymentRepository = {
     return PaymentModel.findOne({ razorpayOrderId }).lean<Payment>().exec();
   },
 
+  /** The patient's latest online payment still open for this item and amount, on this gateway. */
+  openCheckout(q: {
+    patientId: string;
+    purpose: PaymentPurpose;
+    referenceId: string;
+    amount: number;
+    mock: boolean;
+    since: Date;
+  }) {
+    const mockOrder = /^mock_order_/;
+    return PaymentModel.findOne({
+      patientId: q.patientId,
+      purpose: q.purpose,
+      referenceId: q.referenceId,
+      amount: q.amount,
+      method: 'online',
+      status: 'pending',
+      razorpayOrderId: q.mock ? mockOrder : { $exists: true, $not: mockOrder },
+      createdAt: { $gte: q.since },
+    })
+      .sort({ createdAt: -1 })
+      .lean<Payment>()
+      .exec();
+  },
+
+  /** Online payments left open (nothing came in) and started before `before`: abandoned. */
+  abandoned(before: Date, limit: number) {
+    return PaymentModel.find({ method: 'online', status: 'pending', createdAt: { $lt: before } })
+      .sort({ createdAt: 1 })
+      .limit(limit)
+      .lean<Payment[]>()
+      .exec();
+  },
+
+  /** Deletes an abandoned payment, only if still open and untouched (no money, no invoice). */
+  async removeAbandoned(id: Types.ObjectId) {
+    const res = await PaymentModel.deleteOne({
+      _id: id,
+      status: 'pending',
+      razorpayPaymentId: { $exists: false },
+    }).exec();
+    return res.deletedCount > 0;
+  },
+
   /** The payment that settled an item, made for it alone or for a bill it is part of. */
   settledFor(purpose: PaymentPurpose, referenceId: string) {
     return PaymentModel.findOne({
@@ -89,7 +133,11 @@ export const paymentRepository = {
       {
         _id: paymentId,
         refunds: {
-          $elemMatch: { _id: refundId, status: { $in: from }, ...(triedBefore && { triedAt: { $lt: triedBefore } }) },
+          $elemMatch: {
+            _id: refundId,
+            status: { $in: from },
+            ...(triedBefore && { triedAt: { $lt: triedBefore } }),
+          },
         },
       },
       { $set: Object.fromEntries(Object.entries(update).map(([key, value]) => [`refunds.$.${key}`, value])) },

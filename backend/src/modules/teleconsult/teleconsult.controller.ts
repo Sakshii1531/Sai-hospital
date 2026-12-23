@@ -78,7 +78,9 @@ export const teleconsultController = {
     sendSuccess(res, await teleconsultService.history(id(req), currentUser(req)));
   },
   async addAttachment(req: Request, res: Response) {
-    sendSuccess(res, await teleconsultService.addAttachment(id(req), req.file, currentUser(req)), { status: 201 });
+    sendSuccess(res, await teleconsultService.addAttachment(id(req), req.file, currentUser(req)), {
+      status: 201,
+    });
   },
   async removeAttachment(req: Request, res: Response) {
     const { attachmentId } = req.params as unknown as AttachmentParams;
@@ -98,9 +100,13 @@ export const teleconsultController = {
     sendSuccess(res, await teleconsultService.poll(id(req), currentUser(req), req.body as PollRoomInput));
   },
   async signal(req: Request, res: Response) {
-    sendSuccess(res, await teleconsultService.signal(id(req), currentUser(req), req.body as SendSignalInput), {
-      status: 201,
-    });
+    sendSuccess(
+      res,
+      await teleconsultService.signal(id(req), currentUser(req), req.body as SendSignalInput),
+      {
+        status: 201,
+      },
+    );
   },
   async leave(req: Request, res: Response) {
     sendSuccess(res, await teleconsultService.leave(id(req), currentUser(req)));
@@ -114,11 +120,18 @@ export const teleconsultController = {
   async doctorUnavailable(req: Request, res: Response) {
     sendSuccess(
       res,
-      await teleconsultService.markDoctorUnavailable(id(req), currentUser(req), req.body as DoctorUnavailableInput),
+      await teleconsultService.markDoctorUnavailable(
+        id(req),
+        currentUser(req),
+        req.body as DoctorUnavailableInput,
+      ),
     );
   },
   async cancel(req: Request, res: Response) {
-    sendSuccess(res, await teleconsultService.cancel(id(req), currentUser(req), req.body as CancelConsultationInput));
+    sendSuccess(
+      res,
+      await teleconsultService.cancel(id(req), currentUser(req), req.body as CancelConsultationInput),
+    );
   },
   async reschedule(req: Request, res: Response) {
     sendSuccess(
@@ -133,7 +146,10 @@ export const teleconsultController = {
     sendSuccess(res, await teleconsultService.confirmManualRefund(id(req), currentUser(req)));
   },
   async savePrescription(req: Request, res: Response) {
-    sendSuccess(res, await prescriptionService.save(id(req), currentUser(req), req.body as SavePrescriptionInput));
+    sendSuccess(
+      res,
+      await prescriptionService.save(id(req), currentUser(req), req.body as SavePrescriptionInput),
+    );
   },
   async getPrescription(req: Request, res: Response) {
     sendSuccess(res, await prescriptionService.get(id(req), currentUser(req)));

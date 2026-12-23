@@ -4,7 +4,15 @@ import { useState, type ReactNode } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
 
-import { Alert, BirthDateField, Button, PageHeader, SelectField, TextAreaField, TextField } from '@/components/ui';
+import {
+  Alert,
+  BirthDateField,
+  Button,
+  PageHeader,
+  SelectField,
+  TextAreaField,
+  TextField,
+} from '@/components/ui';
 import { DeleteAccountSection } from '@/features/account';
 import { useAuth, useUpdateProfile } from '@/features/auth';
 import { applyServerErrors } from '@/lib/form';

@@ -91,7 +91,9 @@ export function useVideoRoom({
   const send = useCallback(
     (type: RoomSignal['type'], payload?: string) => {
       sendChain.current = sendChain.current
-        .then(() => teleconsultApi.signal({ id: consultationId, type, ...(payload !== undefined && { payload }) }))
+        .then(() =>
+          teleconsultApi.signal({ id: consultationId, type, ...(payload !== undefined && { payload }) }),
+        )
         .catch(() => undefined); // a lost signal is recovered by the next offer / ready
     },
     [consultationId],
@@ -131,7 +133,8 @@ export function useVideoRoom({
   const flushCandidates = useCallback(async () => {
     const conn = pc.current;
     if (!conn) return;
-    for (const c of pending.current.splice(0)) await conn.addIceCandidate(JSON.parse(c)).catch(() => undefined);
+    for (const c of pending.current.splice(0))
+      await conn.addIceCandidate(JSON.parse(c)).catch(() => undefined);
   }, []);
 
   const makeOffer = useCallback(async () => {
@@ -204,7 +207,12 @@ export function useVideoRoom({
       )
         await makeOffer().catch(() => undefined);
       // The patient's connection failed: ask the doctor for a fresh offer (not too often).
-      if (role === 'patient' && linkRef.current === 'failed' && state.peerOnline && now - lastReadyAt.current > OFFER_RETRY_MS) {
+      if (
+        role === 'patient' &&
+        linkRef.current === 'failed' &&
+        state.peerOnline &&
+        now - lastReadyAt.current > OFFER_RETRY_MS
+      ) {
         lastReadyAt.current = now;
         send('ready');
       }
@@ -233,7 +241,11 @@ export function useVideoRoom({
       // A join can lose a race with the other side's heartbeat (409): try again shortly.
       for (let attempt = 1; !joined; attempt++) {
         try {
-          joined = await teleconsultApi.join({ id: consultationId, camera: device.camera, microphone: device.microphone });
+          joined = await teleconsultApi.join({
+            id: consultationId,
+            camera: device.camera,
+            microphone: device.microphone,
+          });
         } catch (e) {
           if (done()) return;
           if (toApiError(e).status === 409 && attempt < 3) {

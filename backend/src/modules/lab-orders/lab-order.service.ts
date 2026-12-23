@@ -20,7 +20,12 @@ import { branchService } from '../branches/index.js';
 import { diagnosticTestService } from '../diagnostics/index.js';
 import { familyService, toForMemberDto } from '../family/index.js';
 import { inboxService, notifyStaff } from '../inbox/index.js';
-import { discountFor, findBenefit, membershipService, registerMembershipUsage } from '../memberships/index.js';
+import {
+  discountFor,
+  findBenefit,
+  membershipService,
+  registerMembershipUsage,
+} from '../memberships/index.js';
 import { paymentService, prepayHoldUntil, registerPayable } from '../payments/index.js';
 import { settingsService } from '../settings/index.js';
 import { userService } from '../users/index.js';
@@ -97,7 +102,12 @@ export function toLabOrderDto(o: LabOrder, { forPatient = false } = {}): LabOrde
     orderNo: o.orderNo,
     patient:
       'name' in patient
-        ? { id: patient._id.toString(), name: patient.name, email: patient.email ?? '', ...(patient.phone && { phone: patient.phone }) }
+        ? {
+            id: patient._id.toString(),
+            name: patient.name,
+            email: patient.email ?? '',
+            ...(patient.phone && { phone: patient.phone }),
+          }
         : { id: patient.toString(), name: '', email: '' },
     ...(o.forPerson && { forMember: toForMemberDto(o.forPerson) }),
     ...(o.intake && { intake: o.intake }),
@@ -111,7 +121,11 @@ export function toLabOrderDto(o: LabOrder, { forPatient = false } = {}): LabOrde
       ...(i.sampleType && { sampleType: i.sampleType }),
       ...(i.fastingHours && { fastingHours: i.fastingHours }),
       ...(i.includes?.length && {
-        includes: i.includes.map((x) => ({ name: x.name, code: x.code, ...(x.sampleType && { sampleType: x.sampleType }) })),
+        includes: i.includes.map((x) => ({
+          name: x.name,
+          code: x.code,
+          ...(x.sampleType && { sampleType: x.sampleType }),
+        })),
       }),
       ...(i.turnaroundHours !== undefined && { turnaroundHours: i.turnaroundHours }),
       ...(o.status !== 'report_ready' &&
@@ -126,11 +140,13 @@ export function toLabOrderDto(o: LabOrder, { forPatient = false } = {}): LabOrde
     total: o.total,
     date: o.date,
     collectionWindow: o.collectionWindow ?? 'anytime',
-    ...((o.status === 'ordered' || o.status === 'pending_payment') && o.validUntil && { validUntil: o.validUntil }),
+    ...((o.status === 'ordered' || o.status === 'pending_payment') &&
+      o.validUntil && { validUntil: o.validUntil }),
     ...(o.expiredAt && { expiredAt: o.expiredAt.toISOString() }),
     ...(o.status === 'expired' && o.expiryRefund ? { expiryRefund: o.expiryRefund } : {}),
     status: o.status,
-    ...(o.status === 'pending_payment' && o.holdExpiresAt && { holdExpiresAt: o.holdExpiresAt.toISOString() }),
+    ...(o.status === 'pending_payment' &&
+      o.holdExpiresAt && { holdExpiresAt: o.holdExpiresAt.toISOString() }),
     paymentStatus: o.paymentStatus,
     reports: reportsLocked
       ? []
@@ -146,7 +162,10 @@ export function toLabOrderDto(o: LabOrder, { forPatient = false } = {}): LabOrde
     ...(o.cancelReason && { cancelReason: o.cancelReason }),
     ...(o.combinedBookingId && { combinedBookingId: o.combinedBookingId.toString() }),
     ...(o.fromHomeCollection && {
-      fromHomeCollection: { id: o.fromHomeCollection.id.toString(), bookingNo: o.fromHomeCollection.bookingNo },
+      fromHomeCollection: {
+        id: o.fromHomeCollection.id.toString(),
+        bookingNo: o.fromHomeCollection.bookingNo,
+      },
     }),
     ...(o.checkedInAt && { checkedInAt: o.checkedInAt.toISOString() }),
     ...(o.ticketNo && { ticketNo: o.ticketNo }),
@@ -267,7 +286,9 @@ async function settleExpired(order: LabOrder, refundPercent: number) {
     event: 'lab_order.expired',
     title: 'Lab booking expired',
     body:
-      `${who} ${o.orderNo} (${activeItems(o).map((i) => i.name).join(', ')}) expired because the sample was not ` +
+      `${who} ${o.orderNo} (${activeItems(o)
+        .map((i) => i.name)
+        .join(', ')}) expired because the sample was not ` +
       `given by ${onDay(o.validUntil ?? o.date)}. ${money} Book the tests again whenever you are ready.`,
     pushBody: `${who} ${o.orderNo} expired unused.`,
     link: patientLink(o),
@@ -316,7 +337,10 @@ async function remindUnused(now = new Date()) {
     if (!o) continue;
     const who = o.forPerson ? `${o.forPerson.name}'s lab booking` : 'Your lab booking';
     const where = `${toRef(o.branchId as Ref).name}, ${formatTimeOfDay(rules.opensAt)}–${formatTimeOfDay(rules.closesAt)}`;
-    const fasting = o.collectionWindow === 'fasting_morning' ? ` Come fasting, before ${formatTimeOfDay(rules.fastingEndsAt)}.` : '';
+    const fasting =
+      o.collectionWindow === 'fasting_morning'
+        ? ` Come fasting, before ${formatTimeOfDay(rules.fastingEndsAt)}.`
+        : '';
     await inboxService.notify({
       userId: ownerId(o),
       event: lastDay ? 'lab_order.last_day' : 'lab_order.still_valid',
@@ -346,7 +370,9 @@ const onDay = (date: string) => formatHospitalDate(hospitalDateTime(date, '12:00
 
 /** The patient's page for an order: its booking when it came with a doctor visit, else their lab orders. */
 const patientLink = (o: LabOrder) =>
-  o.combinedBookingId ? `/my-bookings/${o.combinedBookingId.toString()}` : `/my-reports?order=${o._id.toString()}`;
+  o.combinedBookingId
+    ? `/my-bookings/${o.combinedBookingId.toString()}`
+    : `/my-reports?order=${o._id.toString()}`;
 
 /** Told once, when the first report of an order is uploaded: in the app, by push and by email. */
 async function notifyReportReady(o: LabOrder) {
@@ -397,7 +423,8 @@ async function confirmHeldOrder(o: LabOrder, now = new Date()) {
   const id = o._id.toString();
   const stillOn = o.date >= hospitalToday(now);
   const waited =
-    o.status === 'pending_payment' || (o.status === 'cancelled' && o.cancelReason === LAB_HOLD_EXPIRED_REASON);
+    o.status === 'pending_payment' ||
+    (o.status === 'cancelled' && o.cancelReason === LAB_HOLD_EXPIRED_REASON);
   if (waited && stillOn) {
     const confirmed = await change(
       id,
@@ -471,7 +498,8 @@ registerPayable('lab_order', {
       branchId: toRef(o.branchId as Ref).id,
       ...(o.forPerson && { memberId: o.forPerson.memberId.toString() }),
       amount: o.total,
-      worth: o.status === 'cancelled' ? 0 : o.status === 'expired' ? o.total - (o.expiryRefund ?? 0) : o.total,
+      worth:
+        o.status === 'cancelled' ? 0 : o.status === 'expired' ? o.total - (o.expiryRefund ?? 0) : o.total,
       billed: billedFor(o),
       description: `Lab order ${o.orderNo} · ${tests} test${tests === 1 ? '' : 's'}${o.forPerson ? ` · for ${o.forPerson.name}` : ''}`,
       settled: o.paymentStatus !== 'unpaid',
@@ -507,7 +535,10 @@ registerPayable('lab_order', {
     const patient = o.patientId as Ref;
     const holder = 'name' in patient ? patient : undefined;
     return {
-      billTo: { name: o.forPerson?.name ?? holder?.name ?? '', ...(holder?.phone && { phone: holder.phone }) },
+      billTo: {
+        name: o.forPerson?.name ?? holder?.name ?? '',
+        ...(holder?.phone && { phone: holder.phone }),
+      },
       facts: [['Lab order', o.orderNo]],
       items: items.map((i) => ({
         description: i.name,
@@ -580,7 +611,8 @@ export const labOrderService = {
     const { validityDays } = await settingsService.labRules();
     // Fasting tests are given early in the morning, unless the patient chose otherwise.
     const collectionWindow =
-      input.collectionWindow ?? (tests.some((t) => (t.fastingHours ?? 0) > 0) ? 'fasting_morning' : 'anytime');
+      input.collectionWindow ??
+      (tests.some((t) => (t.fastingHours ?? 0) > 0) ? 'fasting_morning' : 'anytime');
     // Ordered in the app with something to pay: confirmed by the online payment.
     const waitForPayment = !isAdmin && subtotal - discount > 0;
     if (waitForPayment) paymentService.assertOnlinePayments();
@@ -633,7 +665,15 @@ export const labOrderService = {
     items: Array<
       Pick<
         LabOrderItem,
-        'testId' | 'name' | 'code' | 'category' | 'price' | 'turnaroundHours' | 'fastingHours' | 'sampleType' | 'includes'
+        | 'testId'
+        | 'name'
+        | 'code'
+        | 'category'
+        | 'price'
+        | 'turnaroundHours'
+        | 'fastingHours'
+        | 'sampleType'
+        | 'includes'
       >
     >;
     /** What the home booking took off the tests (membership), when it was not paid ahead. */
@@ -669,7 +709,11 @@ export const labOrderService = {
 
   /** Undoes createFromHomeCollection when the home booking changed meanwhile. */
   async discardFromHomeCollection(id: Types.ObjectId) {
-    await LabOrderModel.deleteOne({ _id: id, status: 'ordered', 'fromHomeCollection.id': { $exists: true } }).exec();
+    await LabOrderModel.deleteOne({
+      _id: id,
+      status: 'ordered',
+      'fromHomeCollection.id': { $exists: true },
+    }).exec();
   },
 
   async listMine(patientId: string, { page, limit }: MyLabOrdersQuery) {
@@ -696,7 +740,10 @@ export const labOrderService = {
 
   /** Account deleted: the details typed on the booking form go, the order stays. */
   async forgetIntake(patientId: string) {
-    await LabOrderModel.updateMany({ patientId, intake: { $exists: true } }, { $unset: { intake: 1 } }).exec();
+    await LabOrderModel.updateMany(
+      { patientId, intake: { $exists: true } },
+      { $unset: { intake: 1 } },
+    ).exec();
   },
 
   /** A patient's orders still in progress (for account deletion). */
@@ -719,7 +766,9 @@ export const labOrderService = {
     if (order.status !== 'ordered') throw AppError.badRequest('Only orders not yet started can be cancelled');
     // Its money sits with the home collection it replaced: the hospital settles that.
     if (order.fromHomeCollection && actor.role !== 'admin')
-      throw AppError.badRequest('This visit replaces your home collection: please contact the hospital to cancel it');
+      throw AppError.badRequest(
+        'This visit replaces your home collection: please contact the hospital to cancel it',
+      );
     const free = order.total === 0; // nothing was paid, so nothing has to go back
     if (order.paymentStatus === 'paid' && !order.combinedBookingId && !free) {
       throw AppError.badRequest('This order is paid: please contact the hospital to cancel it');
@@ -740,7 +789,8 @@ export const labOrderService = {
       const index = order.items.findIndex((i) => i.testId.toString() === testId);
       const item = order.items[index];
       if (!item) throw AppError.notFound('This test is not part of the order');
-      if (item.cancelledAt || order.status === 'cancelled') throw AppError.badRequest('This test is already cancelled');
+      if (item.cancelledAt || order.status === 'cancelled')
+        throw AppError.badRequest('This test is already cancelled');
       if (order.status !== 'ordered' && order.status !== 'pending_payment')
         throw AppError.badRequest('The sample is already taken, so this test can no longer be cancelled');
       if (activeItems(order).length === 1) return this.cancelOwn(id, actor, reason);
@@ -751,7 +801,12 @@ export const labOrderService = {
       const { subtotal, discount, total, off } = withoutTest(order, item.price);
       const updated = await change(
         id,
-        { status: order.status, paymentStatus: order.paymentStatus, total: order.total, subtotal: order.subtotal },
+        {
+          status: order.status,
+          paymentStatus: order.paymentStatus,
+          total: order.total,
+          subtotal: order.subtotal,
+        },
         {
           $set: {
             [`items.${index}.cancelledAt`]: new Date(),
@@ -828,7 +883,9 @@ export const labOrderService = {
         `This booking expired${order.validUntil ? ` after ${onDay(order.validUntil)}` : ''}: please book the tests again`,
       );
     if (order.status === 'pending_payment')
-      throw AppError.badRequest('These lab tests were booked in the app and are not paid yet, so they are not confirmed');
+      throw AppError.badRequest(
+        'These lab tests were booked in the app and are not paid yet, so they are not confirmed',
+      );
     if (order.status !== 'ordered' || order.ticketDate === today) return order;
     const counter = await LabTicketCounterModel.findOneAndUpdate(
       { _id: `${toRef(order.branchId as Ref).id}:${today}` },
@@ -891,7 +948,10 @@ export const labOrderService = {
   async getRecords(ids: string[]) {
     const valid = ids.filter((id) => Types.ObjectId.isValid(id));
     if (valid.length) await settle({ _id: { $in: valid } });
-    const orders = await LabOrderModel.find({ _id: { $in: ids } }).populate(populate).lean<LabOrder[]>().exec();
+    const orders = await LabOrderModel.find({ _id: { $in: ids } })
+      .populate(populate)
+      .lean<LabOrder[]>()
+      .exec();
     return new Map(orders.map((o) => [o._id.toString(), o]));
   },
   toDto: toLabOrderDto,
@@ -918,7 +978,8 @@ export const labOrderService = {
 
     const order = await load(id);
     if (order.status === 'cancelled') throw AppError.badRequest('This order was cancelled');
-    if (order.status === 'expired') throw AppError.badRequest('This booking expired before the sample was taken');
+    if (order.status === 'expired')
+      throw AppError.badRequest('This booking expired before the sample was taken');
 
     const stored = await storage.save(file.buffer, { folder: 'reports', extension: kind.extension });
     const now = new Date();

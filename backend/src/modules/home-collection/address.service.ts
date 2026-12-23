@@ -76,7 +76,11 @@ export const addressService = {
     const address = await this.getOwn(ownerId, id);
     await PatientAddressModel.deleteOne({ _id: id, ownerId }).exec();
     if (address.isDefault) {
-      await PatientAddressModel.findOneAndUpdate({ ownerId }, { isDefault: true }, { sort: { createdAt: 1 } }).exec();
+      await PatientAddressModel.findOneAndUpdate(
+        { ownerId },
+        { isDefault: true },
+        { sort: { createdAt: 1 } },
+      ).exec();
     }
   },
 

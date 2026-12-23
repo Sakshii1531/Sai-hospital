@@ -46,7 +46,13 @@ function mockRazorpay({ refundFails = false } = {}) {
       if (refundFails) return new Response('{"error":"down"}', { status: 502 });
       return Response.json({ id: `rfnd_${n}`, status: 'processed', amount: body.amount });
     }
-    return Response.json({ id: `order_tc${n}`, amount: body.amount, currency: 'INR', receipt: body.receipt, status: 'created' });
+    return Response.json({
+      id: `order_tc${n}`,
+      amount: body.amount,
+      currency: 'INR',
+      receipt: body.receipt,
+      status: 'created',
+    });
   });
 }
 
@@ -67,7 +73,14 @@ async function account(role: 'admin' | 'patient', email: string, name = `${role}
 type Consultation = {
   id: string;
   status: string;
-  appointment: { id: string; status: string; paymentStatus: string; fee: number; rescheduleCount: number; mode: string };
+  appointment: {
+    id: string;
+    status: string;
+    paymentStatus: string;
+    fee: number;
+    rescheduleCount: number;
+    mode: string;
+  };
   canJoin: boolean;
   [key: string]: unknown;
 };
@@ -97,7 +110,11 @@ describe('online video consultations', () => {
         .expect(201)
     ).body.data.id;
     departmentId = (
-      await request(app).post('/api/v1/departments').set(as(admin.token)).send({ name: 'General Medicine' }).expect(201)
+      await request(app)
+        .post('/api/v1/departments')
+        .set(as(admin.token))
+        .send({ name: 'General Medicine' })
+        .expect(201)
     ).body.data.id;
 
     // A doctor role that can only run consultations, and an account for the doctor.
@@ -109,7 +126,12 @@ describe('online video consultations', () => {
     const doctorAccount = await request(app)
       .post('/api/v1/staff')
       .set(as(admin.token))
-      .send({ name: 'Dr. Meera Iyer', email: 'meera@example.com', password: 'password123', roleId: doctorRole.body.data.id })
+      .send({
+        name: 'Dr. Meera Iyer',
+        email: 'meera@example.com',
+        password: 'password123',
+        roleId: doctorRole.body.data.id,
+      })
       .expect(201);
     const deskRole = await request(app)
       .post('/api/v1/roles')
@@ -119,7 +141,12 @@ describe('online video consultations', () => {
     await request(app)
       .post('/api/v1/staff')
       .set(as(admin.token))
-      .send({ name: 'Desk', email: 'desk@example.com', password: 'password123', roleId: deskRole.body.data.id })
+      .send({
+        name: 'Desk',
+        email: 'desk@example.com',
+        password: 'password123',
+        roleId: deskRole.body.data.id,
+      })
       .expect(201);
 
     const everyDay = [0, 1, 2, 3, 4, 5, 6].map((day) => ({ day, start: '09:00', end: '12:00' }));
@@ -157,11 +184,23 @@ describe('online video consultations', () => {
 
   // --- helpers ------------------------------------------------------------------------------
 
-  async function book(token = patient.token, time = '10:00', date = tomorrow, extra: Record<string, unknown> = {}) {
+  async function book(
+    token = patient.token,
+    time = '10:00',
+    date = tomorrow,
+    extra: Record<string, unknown> = {},
+  ) {
     return request(app)
       .post(`${api}/consultations`)
       .set(as(token))
-      .send({ doctorId, date, time, symptoms: 'Fever and sore throat for 3 days', concerns: 'Diabetic', ...extra });
+      .send({
+        doctorId,
+        date,
+        time,
+        symptoms: 'Fever and sore throat for 3 days',
+        concerns: 'Diabetic',
+        ...extra,
+      });
   }
 
   async function pay(c: Consultation, token = patient.token, paymentId = 'pay_ok') {
@@ -175,7 +214,11 @@ describe('online video consultations', () => {
     return request(app)
       .post('/api/v1/payments/verify')
       .set(as(token))
-      .send({ razorpayOrderId: orderId, razorpayPaymentId: paymentId, razorpaySignature: signature(orderId, paymentId) });
+      .send({
+        razorpayOrderId: orderId,
+        razorpayPaymentId: paymentId,
+        razorpaySignature: signature(orderId, paymentId),
+      });
   }
 
   async function bookAndPay(time = '10:00', date = tomorrow) {
@@ -198,7 +241,10 @@ describe('online video consultations', () => {
     const startsAt = new Date(Date.now() + minutes * MIN);
     const endsAt = new Date(startsAt.getTime() + 20 * MIN);
     await ConsultationModel.updateOne({ _id: id }, { startsAt, endsAt }).exec();
-    await AppointmentModel.updateOne({ _id: c!.appointmentId }, { startsAt, endsAt, date: hospitalToday() }).exec();
+    await AppointmentModel.updateOne(
+      { _id: c!.appointmentId },
+      { startsAt, endsAt, date: hospitalToday() },
+    ).exec();
   }
 
   const events = async (userId: string, event: string) =>
@@ -213,7 +259,14 @@ describe('online video consultations', () => {
     await request(app)
       .post('/api/v1/doctors')
       .set(as(admin.token))
-      .send({ name: 'Dr. Clinic Only', branchId, departmentId, qualification: 'MBBS', experienceYears: 3, consultationFee: 500 })
+      .send({
+        name: 'Dr. Clinic Only',
+        branchId,
+        departmentId,
+        qualification: 'MBBS',
+        experienceYears: 3,
+        consultationFee: 500,
+      })
       .expect(201);
     const video = await request(app).get('/api/v1/doctors?offersVideo=true').expect(200);
     expect(video.body.data.map((d: { name: string }) => d.name)).toEqual(['Dr. Meera Iyer']);
@@ -221,7 +274,8 @@ describe('online video consultations', () => {
     const forAdmin = await request(app).get(`/api/v1/doctors/${doctorId}`).set(as(admin.token)).expect(200);
     expect(forAdmin.body.data.userId).toBeTruthy();
     // A doctor who doesn't do video can't be booked for it
-    const clinicOnly = (await request(app).get('/api/v1/doctors?offersVideo=false').expect(200)).body.data[0].id;
+    const clinicOnly = (await request(app).get('/api/v1/doctors?offersVideo=false').expect(200)).body.data[0]
+      .id;
     const res = await request(app)
       .post(`${api}/consultations`)
       .set(as(patient.token))
@@ -231,16 +285,32 @@ describe('online video consultations', () => {
   });
 
   it('only links active staff accounts, one per doctor', async () => {
-    const res = await request(app).patch(`/api/v1/doctors/${doctorId}`).set(as(admin.token)).send({ userId: patient.id });
-    expect(res.status).toBe(400);
-    const second = await request(app)
-      .post('/api/v1/doctors')
+    const res = await request(app)
+      .patch(`/api/v1/doctors/${doctorId}`)
       .set(as(admin.token))
-      .send({ name: 'Dr. Two', branchId, departmentId, qualification: 'MBBS', experienceYears: 2, consultationFee: 400, userId: doctor.id });
+      .send({ userId: patient.id });
+    expect(res.status).toBe(400);
+    const second = await request(app).post('/api/v1/doctors').set(as(admin.token)).send({
+      name: 'Dr. Two',
+      branchId,
+      departmentId,
+      qualification: 'MBBS',
+      experienceYears: 2,
+      consultationFee: 400,
+      userId: doctor.id,
+    });
     expect(second.status).toBe(409);
     // Re-saving the same link is fine; null unlinks
-    await request(app).patch(`/api/v1/doctors/${doctorId}`).set(as(admin.token)).send({ userId: doctor.id }).expect(200);
-    const unlinked = await request(app).patch(`/api/v1/doctors/${doctorId}`).set(as(admin.token)).send({ userId: null }).expect(200);
+    await request(app)
+      .patch(`/api/v1/doctors/${doctorId}`)
+      .set(as(admin.token))
+      .send({ userId: doctor.id })
+      .expect(200);
+    const unlinked = await request(app)
+      .patch(`/api/v1/doctors/${doctorId}`)
+      .set(as(admin.token))
+      .send({ userId: null })
+      .expect(200);
     expect(unlinked.body.data).not.toHaveProperty('userId');
   });
 
@@ -251,9 +321,16 @@ describe('online video consultations', () => {
     expect(booked.status).toBe(201);
     const c = booked.body.data as Consultation;
     expect(c).toMatchObject({ status: 'awaiting_payment', canJoin: false });
-    expect(c.appointment).toMatchObject({ mode: 'video', status: 'pending_payment', paymentStatus: 'unpaid', fee: 800 });
+    expect(c.appointment).toMatchObject({
+      mode: 'video',
+      status: 'pending_payment',
+      paymentStatus: 'unpaid',
+      fee: 800,
+    });
     expect(c.holdExpiresAt).toBeTruthy();
-    const slots = await request(app).get(`/api/v1/appointments/availability?doctorId=${doctorId}&date=${tomorrow}`).set(as(other.token));
+    const slots = await request(app)
+      .get(`/api/v1/appointments/availability?doctorId=${doctorId}&date=${tomorrow}`)
+      .set(as(other.token));
     expect(slots.body.data.slots.find((s: { time: string }) => s.time === '10:00').available).toBe(false);
     const payable = await request(app)
       .get(`/api/v1/payments/payable?purpose=appointment&referenceId=${c.appointment.id}`)
@@ -278,7 +355,10 @@ describe('online video consultations', () => {
     expect(again.status).toBe(400);
     expect(again.body.error.message).toMatch(/already paid/);
     const order = (await PaymentModel.findById(payment!.id).lean().exec())!.razorpayOrderId!;
-    const webhook = JSON.stringify({ event: 'payment.captured', payload: { payment: { entity: { id: 'pay_ok', order_id: order } } } });
+    const webhook = JSON.stringify({
+      event: 'payment.captured',
+      payload: { payment: { entity: { id: 'pay_ok', order_id: order } } },
+    });
     await request(app)
       .post('/api/v1/payments/webhook')
       .set('Content-Type', 'application/json')
@@ -314,18 +394,25 @@ describe('online video consultations', () => {
     // ...and it shows in the doctor's own list
     const mine = await request(app).get(`${api}/consultations`).set(as(doctor.token)).expect(200);
     // The list loads its rows in bulk: each must match the consultation opened on its own.
-    const { body: opened } = await request(app).get(`${api}/consultations/${c.id}`).set(as(doctor.token)).expect(200);
+    const { body: opened } = await request(app)
+      .get(`${api}/consultations/${c.id}`)
+      .set(as(doctor.token))
+      .expect(200);
     const listed = mine.body.data.find((x: { id: string }) => x.id === c.id);
     expect({ ...listed, holdSecondsLeft: null }).toEqual({ ...opened.data, holdSecondsLeft: null });
     // From the Appointments page: the consultation of one appointment
     const byAppointment = async (id: string) =>
-      (await request(app).get(`${api}/consultations?appointmentId=${id}`).set(as(doctor.token)).expect(200)).body.data.length;
+      (await request(app).get(`${api}/consultations?appointmentId=${id}`).set(as(doctor.token)).expect(200))
+        .body.data.length;
     expect(await byAppointment(c.appointment.id)).toBe(1);
     expect(await byAppointment(c.id)).toBe(0);
     expect(mine.body.data.map((x: Consultation) => x.id)).toEqual([c.id]);
 
     // 4. Too early to join
-    const early = await request(app).post(`${api}/consultations/${c.id}/join`).set(as(patient.token)).send({});
+    const early = await request(app)
+      .post(`${api}/consultations/${c.id}/join`)
+      .set(as(patient.token))
+      .send({});
     expect(early.status).toBe(400);
     expect(early.body.error.message).toMatch(/You can join from/);
 
@@ -336,7 +423,12 @@ describe('online video consultations', () => {
       .set(as(patient.token))
       .send({ camera: true, microphone: true })
       .expect(200);
-    expect(joined.body.data).toMatchObject({ status: 'waiting', you: 'patient', peerOnline: false, pollIntervalMs: 1500 });
+    expect(joined.body.data).toMatchObject({
+      status: 'waiting',
+      you: 'patient',
+      peerOnline: false,
+      pollIntervalMs: 1500,
+    });
     expect(joined.body.data.iceServers[0].urls[0]).toMatch(/^stun:/);
     expect(await events(doctor.id, 'patient_waiting')).toBe(1);
     // Signalling before the call has started is refused
@@ -347,7 +439,11 @@ describe('online video consultations', () => {
       .expect(409);
 
     // 6. The doctor joins: the call starts
-    const doctorJoined = await request(app).post(`${api}/consultations/${c.id}/join`).set(as(doctor.token)).send({}).expect(200);
+    const doctorJoined = await request(app)
+      .post(`${api}/consultations/${c.id}/join`)
+      .set(as(doctor.token))
+      .send({})
+      .expect(200);
     expect(doctorJoined.body.data).toMatchObject({ status: 'in_progress', you: 'doctor', peerOnline: true });
     const doctorSeq = doctorJoined.body.data.lastSeq as number;
 
@@ -375,7 +471,9 @@ describe('online video consultations', () => {
       .set(as(doctor.token))
       .send({ after: doctorSeq })
       .expect(200);
-    expect(doctorPoll.body.data.signals).toEqual([{ seq: expect.any(Number), from: 'patient', type: 'answer', payload: '{"sdp":"v=0 answer"}' }]);
+    expect(doctorPoll.body.data.signals).toEqual([
+      { seq: expect.any(Number), from: 'patient', type: 'answer', payload: '{"sdp":"v=0 answer"}' },
+    ]);
     patientPoll = await request(app)
       .post(`${api}/consultations/${c.id}/poll`)
       .set(as(patient.token))
@@ -389,19 +487,35 @@ describe('online video consultations', () => {
       .set(as(patient.token))
       .send({ diagnosis: 'x' })
       .expect(403);
-    await request(app).put(`${api}/consultations/${c.id}/prescription`).set(as(doctor.token)).send({}).expect(422);
+    await request(app)
+      .put(`${api}/consultations/${c.id}/prescription`)
+      .set(as(doctor.token))
+      .send({})
+      .expect(422);
     const rx = await request(app)
       .put(`${api}/consultations/${c.id}/prescription`)
       .set(as(doctor.token))
       .send({
         diagnosis: 'Acute pharyngitis',
-        medicines: [{ name: 'Paracetamol 650', dosage: '1 tablet', frequency: 'Three times a day', duration: '3 days', instructions: 'After food' }],
+        medicines: [
+          {
+            name: 'Paracetamol 650',
+            dosage: '1 tablet',
+            frequency: 'Three times a day',
+            duration: '3 days',
+            instructions: 'After food',
+          },
+        ],
         tests: [{ name: 'CBC' }],
         advice: 'Warm saline gargles',
         followUpDate: daysAhead(7),
       })
       .expect(200);
-    expect(rx.body.data).toMatchObject({ version: 1, patientName: 'Asha Rao', doctor: { name: 'Dr. Meera Iyer' } });
+    expect(rx.body.data).toMatchObject({
+      version: 1,
+      patientName: 'Asha Rao',
+      doctor: { name: 'Dr. Meera Iyer' },
+    });
     expect(await events(patient.id, 'prescription_issued')).toBe(1);
     await request(app)
       .put(`${api}/consultations/${c.id}/prescription`)
@@ -415,10 +529,18 @@ describe('online video consultations', () => {
       .set(as(doctor.token))
       .send({ notes: 'Improving' })
       .expect(200);
-    expect(done.body.data).toMatchObject({ status: 'completed', hasPrescription: true, doctorNotes: 'Improving' });
+    expect(done.body.data).toMatchObject({
+      status: 'completed',
+      hasPrescription: true,
+      doctorNotes: 'Improving',
+    });
     expect(done.body.data.appointment.status).toBe('completed');
     expect(await events(patient.id, 'completed')).toBe(1);
-    await request(app).post(`${api}/consultations/${c.id}/complete`).set(as(doctor.token)).send({}).expect(409);
+    await request(app)
+      .post(`${api}/consultations/${c.id}/complete`)
+      .set(as(doctor.token))
+      .send({})
+      .expect(409);
     // The call is over: the patient's app is told to hang up, and can't rejoin
     patientPoll = await request(app)
       .post(`${api}/consultations/${c.id}/poll`)
@@ -438,14 +560,26 @@ describe('online video consultations', () => {
       .expect(400);
 
     // 10. History: prescription view, PDF and the patient's medical history
-    const viewed = await request(app).get(`${api}/consultations/${c.id}/prescription`).set(as(patient.token)).expect(200);
+    const viewed = await request(app)
+      .get(`${api}/consultations/${c.id}/prescription`)
+      .set(as(patient.token))
+      .expect(200);
     expect(viewed.body.data.medicines[0].name).toBe('Paracetamol 650');
-    const pdf = await request(app).get(`${api}/consultations/${c.id}/prescription.pdf`).set(as(patient.token)).expect(200);
+    const pdf = await request(app)
+      .get(`${api}/consultations/${c.id}/prescription.pdf`)
+      .set(as(patient.token))
+      .expect(200);
     expect(pdf.headers['content-type']).toBe('application/pdf');
     expect(pdf.body.subarray(0, 4).toString()).toBe('%PDF');
-    const history = await request(app).get('/api/v1/visits/prescriptions/mine').set(as(patient.token)).expect(200);
+    const history = await request(app)
+      .get('/api/v1/visits/prescriptions/mine')
+      .set(as(patient.token))
+      .expect(200);
     expect(history.body.data).toHaveLength(1);
-    const past = await request(app).get(`${api}/consultations/mine?scope=past`).set(as(patient.token)).expect(200);
+    const past = await request(app)
+      .get(`${api}/consultations/mine?scope=past`)
+      .set(as(patient.token))
+      .expect(200);
     expect(past.body.data.map((x: Consultation) => x.status)).toEqual(['completed']);
     expect(refundCalls(spy)).toHaveLength(0);
   });
@@ -456,7 +590,9 @@ describe('online video consultations', () => {
     await request(app).post(`${api}/consultations/${c.id}/cancel`).set(as(other.token)).send({}).expect(404);
     await request(app).get(`${api}/consultations/${c.id}/prescription.pdf`).set(as(other.token)).expect(404);
     // Another doctor account (not this consultation's doctor) can't see or join it
-    const role = (await request(app).get('/api/v1/roles').set(as(admin.token))).body.data.find((r: { name: string }) => r.name === 'Doctor');
+    const role = (await request(app).get('/api/v1/roles').set(as(admin.token))).body.data.find(
+      (r: { name: string }) => r.name === 'Doctor',
+    );
     await request(app)
       .post('/api/v1/staff')
       .set(as(admin.token))
@@ -473,15 +609,17 @@ describe('online video consultations', () => {
     await request(app).post(`${api}/consultations/${c.id}/join`).set(as(admin.token)).send({}).expect(403);
     // Patients can't use staff endpoints
     await request(app).get(`${api}/consultations`).set(as(patient.token)).expect(403);
-    await request(app).post(`${api}/consultations/${c.id}/complete`).set(as(patient.token)).send({}).expect(403);
+    await request(app)
+      .post(`${api}/consultations/${c.id}/complete`)
+      .set(as(patient.token))
+      .send({})
+      .expect(403);
   });
 
   it('keeps video consultations out of the clinic front desk flows', async () => {
     const c = await bookAndPay();
     const id = c.appointment.id;
-    for (const [path, body] of [
-      [`/api/v1/appointments/${id}/status`, { status: 'checked_in' }],
-    ] as const) {
+    for (const [path, body] of [[`/api/v1/appointments/${id}/status`, { status: 'checked_in' }]] as const) {
       const res = await request(app).patch(path).set(as(admin.token)).send(body);
       expect(res.status).toBe(400);
     }
@@ -493,7 +631,10 @@ describe('online video consultations', () => {
       .expect(400);
     await startIn(c.id, 5);
     await request(app).post(`/api/v1/appointments/${id}/call`).set(as(admin.token)).expect(400);
-    const board = await request(app).get(`/api/v1/appointments/queue?doctorId=${doctorId}`).set(as(admin.token)).expect(200);
+    const board = await request(app)
+      .get(`/api/v1/appointments/queue?doctorId=${doctorId}`)
+      .set(as(admin.token))
+      .expect(200);
     // The doctor's own day: the same queue, found from their account; nobody else has one
     const myDay = await request(app).get('/api/v1/appointments/my-day').set(as(doctor.token)).expect(200);
     expect(myDay.body.data.doctor).toMatchObject({ id: doctorId, branch: { name: 'Main' } });
@@ -507,16 +648,31 @@ describe('online video consultations', () => {
       .expect(200);
     expect(picked.body.data).toEqual(myDay.body.data);
     await request(app).get(`/api/v1/bookings/my-day?doctorId=${doctorId}`).set(as(admin.token)).expect(200);
-    await request(app).get(`/api/v1/appointments/my-day?doctorId=${doctorId}`).set(as(doctor.token)).expect(200);
+    await request(app)
+      .get(`/api/v1/appointments/my-day?doctorId=${doctorId}`)
+      .set(as(doctor.token))
+      .expect(200);
     const someoneElse = '0123456789abcdef01234567';
-    await request(app).get(`/api/v1/appointments/my-day?doctorId=${someoneElse}`).set(as(doctor.token)).expect(403);
-    await request(app).get(`/api/v1/bookings/my-day?doctorId=${someoneElse}`).set(as(doctor.token)).expect(403);
-    await request(app).get(`/api/v1/appointments/my-day?doctorId=${someoneElse}`).set(as(admin.token)).expect(404);
+    await request(app)
+      .get(`/api/v1/appointments/my-day?doctorId=${someoneElse}`)
+      .set(as(doctor.token))
+      .expect(403);
+    await request(app)
+      .get(`/api/v1/bookings/my-day?doctorId=${someoneElse}`)
+      .set(as(doctor.token))
+      .expect(403);
+    await request(app)
+      .get(`/api/v1/appointments/my-day?doctorId=${someoneElse}`)
+      .set(as(admin.token))
+      .expect(404);
     await request(app).get('/api/v1/appointments/my-day').set(as(patient.token)).expect(403);
     expect(board.body.data.entries).toHaveLength(0);
     // Not in the patient's clinic visits either: it lives under their video consultations.
     for (const scope of ['upcoming', 'past']) {
-      const mine = await request(app).get(`/api/v1/appointments/mine?scope=${scope}`).set(as(patient.token)).expect(200);
+      const mine = await request(app)
+        .get(`/api/v1/appointments/mine?scope=${scope}`)
+        .set(as(patient.token))
+        .expect(200);
       expect(mine.body.data.map((a: { id: string }) => a.id)).not.toContain(id);
     }
     const consults = await request(app).get(`${api}/consultations/mine`).set(as(patient.token)).expect(200);
@@ -546,10 +702,15 @@ describe('online video consultations', () => {
     mockRazorpay();
     const c = (await book()).body.data as Consultation;
     await ConsultationModel.updateOne({ _id: c.id }, { holdExpiresAt: new Date(Date.now() - 1000) }).exec();
-    await AppointmentModel.updateOne({ _id: c.appointment.id }, { holdExpiresAt: new Date(Date.now() - 1000) }).exec();
+    await AppointmentModel.updateOne(
+      { _id: c.appointment.id },
+      { holdExpiresAt: new Date(Date.now() - 1000) },
+    ).exec();
 
     // The slot is free again for anyone
-    const slots = await request(app).get(`/api/v1/appointments/availability?doctorId=${doctorId}&date=${tomorrow}`).set(as(other.token));
+    const slots = await request(app)
+      .get(`/api/v1/appointments/availability?doctorId=${doctorId}&date=${tomorrow}`)
+      .set(as(other.token));
     expect(slots.body.data.slots.find((s: { time: string }) => s.time === '10:00').available).toBe(true);
     // The worker's sweep (or the next read) expires it and tells the patient
     expect(await teleconsultService.sweep()).toEqual({ expire: 1 });
@@ -577,8 +738,8 @@ describe('online video consultations', () => {
     return c;
   }
   const mine = async (scope: string) =>
-    (await request(app).get(`${api}/consultations/mine?scope=${scope}`).set(as(patient.token)).expect(200)).body
-      .data as Consultation[];
+    (await request(app).get(`${api}/consultations/mine?scope=${scope}`).set(as(patient.token)).expect(200))
+      .body.data as Consultation[];
 
   it('keeps a draft whose time is up in view until the patient picks another slot', async () => {
     mockRazorpay();
@@ -591,7 +752,11 @@ describe('online video consultations', () => {
     const old = await bookAndRunOut();
     await ConsultationModel.updateOne(
       { _id: old.id },
-      { attachments: [{ fileName: 'old.pdf', mimeType: 'application/pdf', size: 9, storageKey: 'k', provider: 'local' }] },
+      {
+        attachments: [
+          { fileName: 'old.pdf', mimeType: 'application/pdf', size: 9, storageKey: 'k', provider: 'local' },
+        ],
+      },
     ).exec();
     expect((await mine('upcoming')).map((c) => [c.id, c.status])).toEqual([[old.id, 'expired']]);
     expect(await mine('past')).toEqual([]);
@@ -632,7 +797,11 @@ describe('online video consultations', () => {
     await request(app)
       .post('/api/v1/payments/verify')
       .set(as(patient.token))
-      .send({ razorpayOrderId: orderId, razorpayPaymentId: 'pay_late', razorpaySignature: signature(orderId, 'pay_late') })
+      .send({
+        razorpayOrderId: orderId,
+        razorpayPaymentId: 'pay_late',
+        razorpaySignature: signature(orderId, 'pay_late'),
+      })
       .expect(200);
     expect(await get(c.id)).toMatchObject({ status: 'expired', paymentState: 'refunded' });
     // Money moved, so the patient can find it in their history
@@ -643,7 +812,9 @@ describe('online video consultations', () => {
     const input = { patientId: patient.id, doctorId, date: tomorrow, time: '10:00' };
     const start = new Date(`${tomorrow}T10:00:00+05:30`).getTime();
     const rules = { holdMinutes: 60, noticeMinutes: 30 };
-    await expect(appointmentService.bookVideo(input, rules, new Date(start - 29 * MIN))).rejects.toThrow(/30 minutes/);
+    await expect(appointmentService.bookVideo(input, rules, new Date(start - 29 * MIN))).rejects.toThrow(
+      /30 minutes/,
+    );
     const ok = await appointmentService.bookVideo(input, rules, new Date(start - 30 * MIN));
     expect(ok.holdExpiresAt?.getTime()).toBe(start);
   });
@@ -688,7 +859,10 @@ describe('online video consultations', () => {
       .send({ purpose: 'appointment', referenceId: c.appointment.id })
       .expect(201);
     await ConsultationModel.updateOne({ _id: c.id }, { holdExpiresAt: new Date(Date.now() - 1000) }).exec();
-    await AppointmentModel.updateOne({ _id: c.appointment.id }, { holdExpiresAt: new Date(Date.now() - 1000) }).exec();
+    await AppointmentModel.updateOne(
+      { _id: c.appointment.id },
+      { holdExpiresAt: new Date(Date.now() - 1000) },
+    ).exec();
     await teleconsultService.sweep();
     expect((await get(c.id)).status).toBe('expired');
 
@@ -696,7 +870,11 @@ describe('online video consultations', () => {
     await request(app)
       .post('/api/v1/payments/verify')
       .set(as(patient.token))
-      .send({ razorpayOrderId: orderId, razorpayPaymentId: 'pay_late', razorpaySignature: signature(orderId, 'pay_late') })
+      .send({
+        razorpayOrderId: orderId,
+        razorpayPaymentId: 'pay_late',
+        razorpaySignature: signature(orderId, 'pay_late'),
+      })
       .expect(200);
     const revived = await get(c.id);
     expect(revived.status).toBe('scheduled');
@@ -713,18 +891,30 @@ describe('online video consultations', () => {
       .send({ purpose: 'appointment', referenceId: c.appointment.id })
       .expect(201);
     await ConsultationModel.updateOne({ _id: c.id }, { holdExpiresAt: new Date(Date.now() - 1000) }).exec();
-    await AppointmentModel.updateOne({ _id: c.appointment.id }, { holdExpiresAt: new Date(Date.now() - 1000) }).exec();
+    await AppointmentModel.updateOne(
+      { _id: c.appointment.id },
+      { holdExpiresAt: new Date(Date.now() - 1000) },
+    ).exec();
     expect((await book(other.token)).status).toBe(201); // takes the released slot
 
     const orderId = checkout.body.data.razorpayOrderId;
     await request(app)
       .post('/api/v1/payments/verify')
       .set(as(patient.token))
-      .send({ razorpayOrderId: orderId, razorpayPaymentId: 'pay_late', razorpaySignature: signature(orderId, 'pay_late') })
+      .send({
+        razorpayOrderId: orderId,
+        razorpayPaymentId: 'pay_late',
+        razorpaySignature: signature(orderId, 'pay_late'),
+      })
       .expect(200);
     const lost = await get(c.id);
     expect(lost.status).toBe('expired');
-    expect(lost.refund).toMatchObject({ amount: 800, percent: 100, status: 'processed', provider: 'razorpay' });
+    expect(lost.refund).toMatchObject({
+      amount: 800,
+      percent: 100,
+      status: 'processed',
+      provider: 'razorpay',
+    });
     expect(lost.appointment.paymentStatus).toBe('refunded');
     expect(refundCalls(spy)).toHaveLength(1);
     expect(await events(patient.id, 'late_payment_refunded')).toBe(1);
@@ -767,7 +957,10 @@ describe('online video consultations', () => {
   }
 
   function webhook(event: string, orderId: string, paymentId = 'pay_hook') {
-    const body = JSON.stringify({ event, payload: { payment: { entity: { id: paymentId, order_id: orderId } } } });
+    const body = JSON.stringify({
+      event,
+      payload: { payment: { entity: { id: paymentId, order_id: orderId } } },
+    });
     return request(app)
       .post('/api/v1/payments/webhook')
       .set('Content-Type', 'application/json')
@@ -825,7 +1018,10 @@ describe('online video consultations', () => {
     await webhook('payment.failed', await checkoutOrder(c)).expect(200);
     await runOutHold(c);
     // The doctor's list is right without the worker, including its status filter.
-    const waiting = await request(app).get(`${api}/consultations?status=awaiting_payment`).set(as(doctor.token)).expect(200);
+    const waiting = await request(app)
+      .get(`${api}/consultations?status=awaiting_payment`)
+      .set(as(doctor.token))
+      .expect(200);
     expect(waiting.body.data).toHaveLength(0);
     for (const token of [patient.token, doctor.token])
       expect(await get(c.id, token)).toMatchObject({ status: 'expired', paymentState: 'failed' });
@@ -840,7 +1036,11 @@ describe('online video consultations', () => {
       request(app)
         .post('/api/v1/payments/verify')
         .set(as(patient.token))
-        .send({ razorpayOrderId: orderId, razorpayPaymentId: 'pay_hook', razorpaySignature: signature(orderId, 'pay_hook') });
+        .send({
+          razorpayOrderId: orderId,
+          razorpayPaymentId: 'pay_hook',
+          razorpaySignature: signature(orderId, 'pay_hook'),
+        });
     const results = await Promise.all([
       verify(),
       webhook('payment.captured', orderId),
@@ -902,7 +1102,11 @@ describe('online video consultations', () => {
     const orderId = await checkoutOrder(c);
     await webhook('payment.captured', orderId).expect(200);
     await startIn(c.id, 120); // late cancellation: 50%
-    await request(app).post(`${api}/consultations/${c.id}/cancel`).set(as(patient.token)).send({}).expect(200);
+    await request(app)
+      .post(`${api}/consultations/${c.id}/cancel`)
+      .set(as(patient.token))
+      .send({})
+      .expect(200);
     await webhook('payment.captured', orderId).expect(200);
     const seen = await get(c.id);
     expect(seen).toMatchObject({ status: 'cancelled', refund: { percent: 50 } });
@@ -912,7 +1116,12 @@ describe('online video consultations', () => {
 
   it('gives a slot to only one of several patients booking it at once', async () => {
     mockRazorpay();
-    const results = await Promise.all([book(patient.token), book(other.token), book(patient.token), book(other.token)]);
+    const results = await Promise.all([
+      book(patient.token),
+      book(other.token),
+      book(patient.token),
+      book(other.token),
+    ]);
     expect(results.filter((r) => r.status === 201).length).toBeGreaterThanOrEqual(1);
     expect(results.every((r) => r.status === 201 || r.status === 409)).toBe(true);
     expect(await AppointmentModel.countDocuments({ holdsSlot: true }).exec()).toBe(1);
@@ -945,11 +1154,19 @@ describe('online video consultations', () => {
       .set(as(patient.token))
       .send({ reason: 'Feeling better' })
       .expect(200);
-    expect(cancelled.body.data).toMatchObject({ status: 'cancelled', cancelledBy: 'patient', cancelReason: 'Feeling better' });
+    expect(cancelled.body.data).toMatchObject({
+      status: 'cancelled',
+      cancelledBy: 'patient',
+      cancelReason: 'Feeling better',
+    });
     expect(cancelled.body.data.refund).toMatchObject({ amount: 800, status: 'processed' });
     expect(cancelled.body.data.appointment).toMatchObject({ status: 'cancelled', paymentStatus: 'refunded' });
     expect(await events(patient.id, 'cancelled')).toBe(1);
-    await request(app).post(`${api}/consultations/${early.id}/cancel`).set(as(patient.token)).send({}).expect(400);
+    await request(app)
+      .post(`${api}/consultations/${early.id}/cancel`)
+      .set(as(patient.token))
+      .send({})
+      .expect(400);
     // The patient can't pick their own refund
     const late = await bookAndPay('11:00');
     await startIn(late.id, 120);
@@ -959,18 +1176,29 @@ describe('online video consultations', () => {
       .send({ refundPercent: 100 })
       .expect(400);
     // Within 24 hours: half
-    const half = await request(app).post(`${api}/consultations/${late.id}/cancel`).set(as(patient.token)).send({}).expect(200);
+    const half = await request(app)
+      .post(`${api}/consultations/${late.id}/cancel`)
+      .set(as(patient.token))
+      .send({})
+      .expect(200);
     expect(half.body.data.refund).toMatchObject({ amount: 400, percent: 50, status: 'processed' });
     expect(half.body.data.appointment.paymentStatus).toBe('paid');
     expect(refundCalls(spy)).toHaveLength(2);
     // Once started: no cancellation by the patient
     const started = await bookAndPay('09:00');
     await startIn(started.id, -1);
-    const refused = await request(app).post(`${api}/consultations/${started.id}/cancel`).set(as(patient.token)).send({});
+    const refused = await request(app)
+      .post(`${api}/consultations/${started.id}/cancel`)
+      .set(as(patient.token))
+      .send({});
     expect(refused.status).toBe(400);
     // An unpaid hold: cancelled without a refund, and the slot is free again
     const hold = (await book(patient.token, '11:40')).body.data as Consultation;
-    const dropped = await request(app).post(`${api}/consultations/${hold.id}/cancel`).set(as(patient.token)).send({}).expect(200);
+    const dropped = await request(app)
+      .post(`${api}/consultations/${hold.id}/cancel`)
+      .set(as(patient.token))
+      .send({})
+      .expect(200);
     expect(dropped.body.data).not.toHaveProperty('refund');
     expect((await book(other.token, '11:40')).status).toBe(201);
   });
@@ -980,17 +1208,27 @@ describe('online video consultations', () => {
     const c = await bookAndPay('10:00', daysAhead(3));
     vi.restoreAllMocks();
     mockRazorpay({ refundFails: true });
-    const cancelled = await request(app).post(`${api}/consultations/${c.id}/cancel`).set(as(patient.token)).send({}).expect(200);
+    const cancelled = await request(app)
+      .post(`${api}/consultations/${c.id}/cancel`)
+      .set(as(patient.token))
+      .send({})
+      .expect(200);
     expect(cancelled.body.data.refund).toMatchObject({ amount: 800, status: 'failed' });
     expect(cancelled.body.data.refund).not.toHaveProperty('error'); // gateway errors are for staff
-    const failed = await request(app).get(`${api}/consultations?refund=failed`).set(as(desk.token)).expect(200);
+    const failed = await request(app)
+      .get(`${api}/consultations?refund=failed`)
+      .set(as(desk.token))
+      .expect(200);
     expect(failed.body.data.map((x: Consultation) => x.id)).toEqual([c.id]);
     expect(failed.body.data[0].refund.error).toBeTruthy();
     await request(app).post(`${api}/consultations/${c.id}/refund/retry`).set(as(doctor.token)).expect(403);
 
     vi.restoreAllMocks();
     mockRazorpay();
-    const retried = await request(app).post(`${api}/consultations/${c.id}/refund/retry`).set(as(desk.token)).expect(200);
+    const retried = await request(app)
+      .post(`${api}/consultations/${c.id}/refund/retry`)
+      .set(as(desk.token))
+      .expect(200);
     expect(retried.body.data.refund).toMatchObject({ status: 'processed' });
     await request(app).post(`${api}/consultations/${c.id}/refund/retry`).set(as(desk.token)).expect(400);
   });
@@ -999,11 +1237,17 @@ describe('online video consultations', () => {
     const spy = mockRazorpay();
     const c = await bookAndPay();
     await startIn(c.id, -16); // started 16 minutes ago
-    await ConsultationModel.updateOne({ _id: c.id }, { $set: { startsAt: new Date(Date.now() - 16 * MIN) } }).exec();
+    await ConsultationModel.updateOne(
+      { _id: c.id },
+      { $set: { startsAt: new Date(Date.now() - 16 * MIN) } },
+    ).exec();
     await request(app).post(`${api}/consultations/${c.id}/join`).set(as(patient.token)).send({}).expect(200);
     // The patient arrived just now: the doctor still gets the grace period from their arrival
     expect(await teleconsultService.sweep()).toEqual({});
-    await ConsultationModel.updateOne({ _id: c.id }, { patientJoinedAt: new Date(Date.now() - 16 * MIN) }).exec();
+    await ConsultationModel.updateOne(
+      { _id: c.id },
+      { patientJoinedAt: new Date(Date.now() - 16 * MIN) },
+    ).exec();
     expect(await teleconsultService.sweep()).toEqual({ doctor_unavailable: 1 });
     const unavailable = await get(c.id);
     expect(unavailable).toMatchObject({
@@ -1023,7 +1267,12 @@ describe('online video consultations', () => {
       .send({ date: daysAhead(2), time: '09:20' })
       .expect(200);
     expect(moved.body.data).toMatchObject({ status: 'scheduled', freeReschedule: false });
-    expect(moved.body.data.appointment).toMatchObject({ status: 'booked', rescheduleCount: 0, date: daysAhead(2), time: '09:20' });
+    expect(moved.body.data.appointment).toMatchObject({
+      status: 'booked',
+      rescheduleCount: 0,
+      date: daysAhead(2),
+      time: '09:20',
+    });
     expect(moved.body.data).not.toHaveProperty('patientJoinedAt');
     expect(await events(doctor.id, 'rescheduled')).toBe(1);
     expect(refundCalls(spy)).toHaveLength(0);
@@ -1042,7 +1291,10 @@ describe('online video consultations', () => {
       .set(as(doctor.token))
       .send({ reason: 'Emergency surgery' })
       .expect(200);
-    expect(marked.body.data).toMatchObject({ status: 'doctor_unavailable', unavailableReason: 'Emergency surgery' });
+    expect(marked.body.data).toMatchObject({
+      status: 'doctor_unavailable',
+      unavailableReason: 'Emergency surgery',
+    });
     // Cancelling now refunds in full, even close to the time
     await startIn(c.id, 5);
     const view = await get(c.id);
@@ -1051,9 +1303,20 @@ describe('online video consultations', () => {
     // Another consultation: the patient waits, is told the doctor didn't come, the doctor then arrives
     const second = await bookAndPay('11:00');
     await startIn(second.id, 0);
-    await request(app).post(`${api}/consultations/${second.id}/join`).set(as(patient.token)).send({}).expect(200);
-    await ConsultationModel.updateOne({ _id: second.id }, { status: 'doctor_unavailable', unavailableReason: 'The doctor did not join', freeReschedule: true }).exec();
-    const late = await request(app).post(`${api}/consultations/${second.id}/join`).set(as(doctor.token)).send({}).expect(200);
+    await request(app)
+      .post(`${api}/consultations/${second.id}/join`)
+      .set(as(patient.token))
+      .send({})
+      .expect(200);
+    await ConsultationModel.updateOne(
+      { _id: second.id },
+      { status: 'doctor_unavailable', unavailableReason: 'The doctor did not join', freeReschedule: true },
+    ).exec();
+    const late = await request(app)
+      .post(`${api}/consultations/${second.id}/join`)
+      .set(as(doctor.token))
+      .send({})
+      .expect(200);
     expect(late.body.data.status).toBe('in_progress');
     const after = await get(second.id);
     expect(after).toMatchObject({ freeReschedule: false });
@@ -1080,7 +1343,11 @@ describe('online video consultations', () => {
     expect(moved.body.data.appointment).toMatchObject({ status: 'booked', rescheduleCount: 1 });
 
     // With a missed refund in the policy: refunded, and then it can't be moved for free
-    await request(app).patch(`${api}/settings`).set(as(admin.token)).send({ missedRefundPercent: 50 }).expect(200);
+    await request(app)
+      .patch(`${api}/settings`)
+      .set(as(admin.token))
+      .send({ missedRefundPercent: 50 })
+      .expect(200);
     const second = await bookAndPay('11:00');
     await startIn(second.id, -40);
     await teleconsultService.sweep();
@@ -1105,37 +1372,70 @@ describe('online video consultations', () => {
     const c = await bookAndPay();
     await startIn(c.id, 0);
     await request(app).post(`${api}/consultations/${c.id}/join`).set(as(patient.token)).send({}).expect(200);
-    const d = await request(app).post(`${api}/consultations/${c.id}/join`).set(as(doctor.token)).send({}).expect(200);
+    const d = await request(app)
+      .post(`${api}/consultations/${c.id}/join`)
+      .set(as(doctor.token))
+      .send({})
+      .expect(200);
     let seq = d.body.data.lastSeq as number;
 
     // The patient leaves (or the app closes): the doctor is told and sees them offline
     await request(app).post(`${api}/consultations/${c.id}/leave`).set(as(patient.token)).expect(200);
-    let poll = await request(app).post(`${api}/consultations/${c.id}/poll`).set(as(doctor.token)).send({ after: seq }).expect(200);
+    let poll = await request(app)
+      .post(`${api}/consultations/${c.id}/poll`)
+      .set(as(doctor.token))
+      .send({ after: seq })
+      .expect(200);
     expect(poll.body.data).toMatchObject({ status: 'in_progress', peerOnline: false });
     expect(poll.body.data.signals.map((s: { type: string }) => s.type)).toEqual(['hangup']);
     seq = poll.body.data.lastSeq;
     // A silent drop (no "leave"): the heartbeat goes stale
-    await ConsultationModel.updateOne({ _id: c.id }, { patientLastSeenAt: new Date(Date.now() - 60_000) }).exec();
-    poll = await request(app).post(`${api}/consultations/${c.id}/poll`).set(as(doctor.token)).send({ after: seq }).expect(200);
+    await ConsultationModel.updateOne(
+      { _id: c.id },
+      { patientLastSeenAt: new Date(Date.now() - 60_000) },
+    ).exec();
+    poll = await request(app)
+      .post(`${api}/consultations/${c.id}/poll`)
+      .set(as(doctor.token))
+      .send({ after: seq })
+      .expect(200);
     expect(poll.body.data.peerOnline).toBe(false);
 
     // The patient rejoins: the doctor gets "ready" (to send a new offer); the call goes on
-    const rejoin = await request(app).post(`${api}/consultations/${c.id}/join`).set(as(patient.token)).send({}).expect(200);
+    const rejoin = await request(app)
+      .post(`${api}/consultations/${c.id}/join`)
+      .set(as(patient.token))
+      .send({})
+      .expect(200);
     expect(rejoin.body.data).toMatchObject({ status: 'in_progress', peerOnline: true });
-    poll = await request(app).post(`${api}/consultations/${c.id}/poll`).set(as(doctor.token)).send({ after: seq }).expect(200);
+    poll = await request(app)
+      .post(`${api}/consultations/${c.id}/poll`)
+      .set(as(doctor.token))
+      .send({ after: seq })
+      .expect(200);
     expect(poll.body.data).toMatchObject({ peerOnline: true });
     expect(poll.body.data.signals.map((s: { type: string }) => s.type)).toEqual(['ready']);
     // Polling without having joined is refused
     const fresh = await bookAndPay('11:00');
-    await request(app).post(`${api}/consultations/${fresh.id}/poll`).set(as(patient.token)).send({ after: 0 }).expect(400);
+    await request(app)
+      .post(`${api}/consultations/${fresh.id}/poll`)
+      .set(as(patient.token))
+      .send({ after: 0 })
+      .expect(400);
   });
 
   it('lets joins that race each other all succeed (double click, both sides at once)', async () => {
     mockRazorpay();
     const c = await bookAndPay();
     await startIn(c.id, 0);
-    const join = (token: string) => request(app).post(`${api}/consultations/${c.id}/join`).set(as(token)).send({});
-    const results = await Promise.all([join(patient.token), join(patient.token), join(doctor.token), join(doctor.token)]);
+    const join = (token: string) =>
+      request(app).post(`${api}/consultations/${c.id}/join`).set(as(token)).send({});
+    const results = await Promise.all([
+      join(patient.token),
+      join(patient.token),
+      join(doctor.token),
+      join(doctor.token),
+    ]);
     expect(results.map((r) => r.status)).toEqual([200, 200, 200, 200]);
     const after = await request(app).get(`${api}/consultations/${c.id}`).set(as(admin.token)).expect(200);
     expect(after.body.data.status).toBe('in_progress');
@@ -1183,8 +1483,15 @@ describe('online video consultations', () => {
     mockRazorpay();
     const c = await bookAndPay();
     for (let i = 0; i < 5; i++)
-      await request(app).post(`${api}/consultations/${c.id}/attachments`).set(as(patient.token)).attach('file', PDF, `r${i}.pdf`).expect(201);
-    const sixth = await request(app).post(`${api}/consultations/${c.id}/attachments`).set(as(patient.token)).attach('file', PDF, 'r6.pdf');
+      await request(app)
+        .post(`${api}/consultations/${c.id}/attachments`)
+        .set(as(patient.token))
+        .attach('file', PDF, `r${i}.pdf`)
+        .expect(201);
+    const sixth = await request(app)
+      .post(`${api}/consultations/${c.id}/attachments`)
+      .set(as(patient.token))
+      .attach('file', PDF, 'r6.pdf');
     expect(sixth.status).toBe(400);
     const { attachments } = await get(c.id);
     const removed = await request(app)
@@ -1197,9 +1504,18 @@ describe('online video consultations', () => {
 
   it('shows and edits the policies; can be switched off', async () => {
     const settings = await request(app).get(`${api}/settings`).set(as(patient.token)).expect(200);
-    expect(settings.body.data).toMatchObject({ enabled: true, paymentHoldMinutes: 10, fullRefundHoursBefore: 24, maxPatientReschedules: 2 });
+    expect(settings.body.data).toMatchObject({
+      enabled: true,
+      paymentHoldMinutes: 10,
+      fullRefundHoursBefore: 24,
+      maxPatientReschedules: 2,
+    });
     await request(app).patch(`${api}/settings`).set(as(patient.token)).send({ enabled: false }).expect(403);
-    await request(app).patch(`${api}/settings`).set(as(admin.token)).send({ lateCancelRefundPercent: 101 }).expect(422);
+    await request(app)
+      .patch(`${api}/settings`)
+      .set(as(admin.token))
+      .send({ lateCancelRefundPercent: 101 })
+      .expect(422);
     await request(app).patch(`${api}/settings`).set(as(admin.token)).send({}).expect(422);
     await request(app).patch(`${api}/settings`).set(as(admin.token)).send({ enabled: false }).expect(200);
     const off = await book();
@@ -1219,7 +1535,10 @@ describe('online video consultations', () => {
     vi.restoreAllMocks();
     const later = await bookAndPay('10:00', daysAhead(2));
 
-    const history = await request(app).get(`${api}/consultations/${later.id}/history`).set(as(doctor.token)).expect(200);
+    const history = await request(app)
+      .get(`${api}/consultations/${later.id}/history`)
+      .set(as(doctor.token))
+      .expect(200);
     expect(history.body).toEqual({
       success: true,
       data: {
@@ -1235,32 +1554,57 @@ describe('online video consultations', () => {
       },
     });
     // Nothing came before the first one.
-    const first = await request(app).get(`${api}/consultations/${earlier.id}/history`).set(as(doctor.token)).expect(200);
+    const first = await request(app)
+      .get(`${api}/consultations/${earlier.id}/history`)
+      .set(as(doctor.token))
+      .expect(200);
     expect(first.body.data).toEqual({ items: [] });
 
     await request(app).get(`${api}/consultations/${later.id}/history`).set(as(patient.token)).expect(403);
-    await request(app).get(`${api}/consultations/000000000000000000000000/history`).set(as(doctor.token)).expect(404);
+    await request(app)
+      .get(`${api}/consultations/000000000000000000000000/history`)
+      .set(as(doctor.token))
+      .expect(404);
   });
 
   it('lets staff confirm a refund handed back outside the gateway', async () => {
     const c = await bookAndPay('10:00', daysAhead(3));
     // Paid at the counter rather than online: the hospital hands the money back itself.
-    await PaymentModel.updateOne({ _id: payment!.id }, { $set: { method: 'cash' }, $unset: { razorpayPaymentId: 1 } });
+    await PaymentModel.updateOne(
+      { _id: payment!.id },
+      { $set: { method: 'cash' }, $unset: { razorpayPaymentId: 1 } },
+    );
 
     // Nothing to confirm yet.
     await request(app).post(`${api}/consultations/${c.id}/refund/confirm`).set(as(admin.token)).expect(400);
-    const cancelled = await request(app).post(`${api}/consultations/${c.id}/cancel`).set(as(patient.token)).send({}).expect(200);
+    const cancelled = await request(app)
+      .post(`${api}/consultations/${c.id}/cancel`)
+      .set(as(patient.token))
+      .send({})
+      .expect(200);
     expect(cancelled.body.data.refund).toMatchObject({ amount: 800, status: 'manual' });
-    const waiting = await request(app).get(`${api}/consultations?refund=manual`).set(as(admin.token)).expect(200);
+    const waiting = await request(app)
+      .get(`${api}/consultations?refund=manual`)
+      .set(as(admin.token))
+      .expect(200);
     expect(waiting.body.data.map((x: Consultation) => x.id)).toEqual([c.id]);
 
     await request(app).post(`${api}/consultations/${c.id}/refund/confirm`).set(as(doctor.token)).expect(403);
     await request(app).post(`${api}/consultations/${c.id}/refund/confirm`).set(as(patient.token)).expect(403);
-    const confirmed = await request(app).post(`${api}/consultations/${c.id}/refund/confirm`).set(as(admin.token)).expect(200);
-    expect(confirmed.body.data).toMatchObject({ id: c.id, status: 'cancelled', refund: { amount: 800, status: 'processed' } });
+    const confirmed = await request(app)
+      .post(`${api}/consultations/${c.id}/refund/confirm`)
+      .set(as(admin.token))
+      .expect(200);
+    expect(confirmed.body.data).toMatchObject({
+      id: c.id,
+      status: 'cancelled',
+      refund: { amount: 800, status: 'processed' },
+    });
     expect(confirmed.body.data.refund.processedAt).toEqual(expect.any(String));
     // Once only.
     await request(app).post(`${api}/consultations/${c.id}/refund/confirm`).set(as(admin.token)).expect(400);
-    expect((await request(app).get(`${api}/consultations?refund=manual`).set(as(admin.token))).body.data).toEqual([]);
+    expect(
+      (await request(app).get(`${api}/consultations?refund=manual`).set(as(admin.token))).body.data,
+    ).toEqual([]);
   });
 });

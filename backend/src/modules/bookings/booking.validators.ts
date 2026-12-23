@@ -40,7 +40,9 @@ export const createBookingSchema = z
     labOrderId: objectIdSchema.optional(),
     /** Tests collected at home, booked a moment ago. */
     homeCollectionId: objectIdSchema.optional(),
-    lab: createLabOrderSchema.pick({ testIds: true, date: true, collectionWindow: true, notes: true }).optional(),
+    lab: createLabOrderSchema
+      .pick({ testIds: true, date: true, collectionWindow: true, notes: true })
+      .optional(),
     /** For one of the patient's family members: both parts are for the same person. */
     familyMemberId: objectIdSchema.optional(),
     /** The branch the patient chose, to be told when a part is at another one. */
@@ -188,7 +190,9 @@ export const LabTicketSchema = z.object({
       sampleType: z.string().optional(),
       fastingHours: z.number().optional(),
       /** A package: the tests it is made of, for the lab. */
-      includes: z.array(z.object({ name: z.string(), code: z.string(), sampleType: z.string().optional() })).optional(),
+      includes: z
+        .array(z.object({ name: z.string(), code: z.string(), sampleType: z.string().optional() }))
+        .optional(),
     }),
   ),
   notes: z.string().optional(),
@@ -254,7 +258,9 @@ export const SampleCardSchema = z.object({
       fastingHours: z.number().optional(),
       preparation: z.string().optional(),
       /** A package: the tests it is made of, for the lab. */
-      includes: z.array(z.object({ name: z.string(), code: z.string(), sampleType: z.string().optional() })).optional(),
+      includes: z
+        .array(z.object({ name: z.string(), code: z.string(), sampleType: z.string().optional() }))
+        .optional(),
       status: z.enum(['to_collect', 'collected', 'processing', 'report_ready', 'cancelled']),
     }),
   ),
@@ -270,7 +276,10 @@ export const SampleCardSchema = z.object({
 });
 export type SampleCardDto = z.infer<typeof SampleCardSchema>;
 
-export const doctorLabsQuerySchema = z.object({ date: dateOnlySchema.optional(), doctorId: objectIdSchema.optional() });
+export const doctorLabsQuerySchema = z.object({
+  date: dateOnlySchema.optional(),
+  doctorId: objectIdSchema.optional(),
+});
 
 /** For the doctor's own patients of the day who also have lab tests: how far those are. */
 export const DoctorLabSchema = z.object({

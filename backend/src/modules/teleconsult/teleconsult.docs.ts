@@ -43,7 +43,12 @@ export function registerTeleconsultDocs() {
   const json = (schema: z.ZodType) => ({ content: { 'application/json': { schema } } });
   const base = '/teleconsult/consultations';
   const one = `${base}/{id}`;
-  const errors = { 400: errorResponses[400], 403: errorResponses[403], 404: errorResponses[404], 409: errorResponses[409] };
+  const errors = {
+    400: errorResponses[400],
+    403: errorResponses[403],
+    404: errorResponses[404],
+    409: errorResponses[409],
+  };
 
   const path = (
     method: 'get' | 'post' | 'put' | 'patch' | 'delete',
@@ -52,9 +57,24 @@ export function registerTeleconsultDocs() {
     request: Record<string, unknown>,
     ok: ReturnType<typeof successResponse>,
     status = 200,
-  ) => registry.registerPath({ method, path: url, tags, summary, security, request, responses: { [status]: ok, ...errors } });
+  ) =>
+    registry.registerPath({
+      method,
+      path: url,
+      tags,
+      summary,
+      security,
+      request,
+      responses: { [status]: ok, ...errors },
+    });
 
-  path('get', '/teleconsult/settings', 'Video consultation policies (refunds, timings)', {}, successResponse(Settings));
+  path(
+    'get',
+    '/teleconsult/settings',
+    'Video consultation policies (refunds, timings)',
+    {},
+    successResponse(Settings),
+  );
   path(
     'patch',
     '/teleconsult/settings',
@@ -87,7 +107,7 @@ export function registerTeleconsultDocs() {
   path(
     'get',
     base,
-    'Video consultations: all (teleconsult.view) or the linked doctor\'s own (teleconsult.conduct)',
+    "Video consultations: all (teleconsult.view) or the linked doctor's own (teleconsult.conduct)",
     { query: listConsultationsQuerySchema },
     paginatedResponse(Consultation),
   );
@@ -169,17 +189,29 @@ export function registerTeleconsultDocs() {
     'post',
     `${one}/complete`,
     'Mark the consultation completed (doctor)',
-    { params: idParamsSchema, body: json(registry.register('CompleteConsultationRequest', completeConsultationSchema)) },
+    {
+      params: idParamsSchema,
+      body: json(registry.register('CompleteConsultationRequest', completeConsultationSchema)),
+    },
     successResponse(Consultation),
   );
   path(
     'put',
     `${one}/prescription`,
     'Write or amend the digital prescription (doctor)',
-    { params: idParamsSchema, body: json(registry.register('SavePrescriptionRequest', savePrescriptionSchema)) },
+    {
+      params: idParamsSchema,
+      body: json(registry.register('SavePrescriptionRequest', savePrescriptionSchema)),
+    },
     successResponse(Prescription),
   );
-  path('get', `${one}/prescription`, 'The prescription', { params: idParamsSchema }, successResponse(Prescription));
+  path(
+    'get',
+    `${one}/prescription`,
+    'The prescription',
+    { params: idParamsSchema },
+    successResponse(Prescription),
+  );
   registry.registerPath({
     method: 'get',
     path: `${one}/prescription.pdf`,
@@ -199,14 +231,20 @@ export function registerTeleconsultDocs() {
     'post',
     `${one}/doctor-unavailable`,
     'The doctor cannot take it: the patient may reschedule free or cancel for a full refund',
-    { params: idParamsSchema, body: json(registry.register('DoctorUnavailableRequest', doctorUnavailableSchema)) },
+    {
+      params: idParamsSchema,
+      body: json(registry.register('DoctorUnavailableRequest', doctorUnavailableSchema)),
+    },
     successResponse(Consultation),
   );
   path(
     'post',
     `${one}/cancel`,
     'Cancel (patient: refund per policy; staff: chosen share, default full)',
-    { params: idParamsSchema, body: json(registry.register('CancelConsultationRequest', cancelConsultationSchema)) },
+    {
+      params: idParamsSchema,
+      body: json(registry.register('CancelConsultationRequest', cancelConsultationSchema)),
+    },
     successResponse(Consultation),
   );
   path(
@@ -219,7 +257,13 @@ export function registerTeleconsultDocs() {
     },
     successResponse(Consultation),
   );
-  path('post', `${one}/refund/retry`, 'Send a failed refund again (staff)', { params: idParamsSchema }, successResponse(Consultation));
+  path(
+    'post',
+    `${one}/refund/retry`,
+    'Send a failed refund again (staff)',
+    { params: idParamsSchema },
+    successResponse(Consultation),
+  );
   path(
     'post',
     `${one}/refund/confirm`,

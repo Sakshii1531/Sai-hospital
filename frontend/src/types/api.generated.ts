@@ -881,7 +881,7 @@ export interface paths {
                 query?: {
                     page?: number;
                     limit?: number;
-                    role?: "admin" | "doctor" | "staff" | "patient";
+                    role?: "admin" | "patient";
                     search?: string;
                 };
                 header?: never;
@@ -1377,7 +1377,7 @@ export interface paths {
                                 email?: string;
                                 mobile?: string;
                                 /** @enum {string} */
-                                role: "admin" | "doctor" | "staff" | "patient";
+                                role: "admin" | "patient";
                                 roleId?: string;
                                 branchId?: string;
                                 isActive: boolean;
@@ -1443,7 +1443,7 @@ export interface paths {
                                 email?: string;
                                 mobile?: string;
                                 /** @enum {string} */
-                                role: "admin" | "doctor" | "staff" | "patient";
+                                role: "admin" | "patient";
                                 roleId?: string;
                                 branchId?: string;
                                 isActive: boolean;
@@ -1533,7 +1533,7 @@ export interface paths {
                                 email?: string;
                                 mobile?: string;
                                 /** @enum {string} */
-                                role: "admin" | "doctor" | "staff" | "patient";
+                                role: "admin" | "patient";
                                 roleId?: string;
                                 branchId?: string;
                                 isActive: boolean;
@@ -1613,7 +1613,7 @@ export interface paths {
                                 email?: string;
                                 mobile?: string;
                                 /** @enum {string} */
-                                role: "admin" | "doctor" | "staff" | "patient";
+                                role: "admin" | "patient";
                                 roleId?: string;
                                 branchId?: string;
                                 isActive: boolean;
@@ -20490,7 +20490,7 @@ export interface components {
                 email?: string;
                 mobile?: string;
                 /** @enum {string} */
-                role: "admin" | "doctor" | "staff" | "patient";
+                role: "admin" | "patient";
                 roleId?: string;
                 branchId?: string;
                 isActive: boolean;
@@ -20542,7 +20542,7 @@ export interface components {
                 email?: string;
                 mobile?: string;
                 /** @enum {string} */
-                role: "admin" | "doctor" | "staff" | "patient";
+                role: "admin" | "patient";
                 roleId?: string;
                 branchId?: string;
                 isActive: boolean;
@@ -20601,7 +20601,7 @@ export interface components {
             email?: string;
             mobile?: string;
             /** @enum {string} */
-            role: "admin" | "doctor" | "staff" | "patient";
+            role: "admin" | "patient";
             roleId?: string;
             branchId?: string;
             isActive: boolean;

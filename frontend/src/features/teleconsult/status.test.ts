@@ -40,7 +40,11 @@ describe('refundLabel', () => {
 
 describe('cancelRefundText', () => {
   const paid = { paymentStatus: 'paid' } as Consultation['appointment'];
-  const c = (over: Partial<Pick<Consultation, 'status' | 'cancelRefundAmount' | 'cancelRefundPercent' | 'appointment'>>) => ({
+  const c = (
+    over: Partial<
+      Pick<Consultation, 'status' | 'cancelRefundAmount' | 'cancelRefundPercent' | 'appointment'>
+    >,
+  ) => ({
     status: 'scheduled' as const,
     cancelRefundAmount: 800,
     cancelRefundPercent: 100,
@@ -50,12 +54,16 @@ describe('cancelRefundText', () => {
 
   it('nothing to refund before payment or for a free consultation', () => {
     expect(cancelRefundText(c({ status: 'awaiting_payment' }))).toMatch(/Nothing has been paid/);
-    expect(cancelRefundText(c({ appointment: { paymentStatus: 'waived' } as Consultation['appointment'] }))).toMatch(/free/);
+    expect(
+      cancelRefundText(c({ appointment: { paymentStatus: 'waived' } as Consultation['appointment'] })),
+    ).toMatch(/free/);
   });
 
   it('full, partial and no refund per the policy', () => {
     expect(cancelRefundText(c({}))).toMatch(/full refund/);
-    expect(cancelRefundText(c({ cancelRefundAmount: 400, cancelRefundPercent: 50 }))).toMatch(/50% of the fee/);
+    expect(cancelRefundText(c({ cancelRefundAmount: 400, cancelRefundPercent: 50 }))).toMatch(
+      /50% of the fee/,
+    );
     expect(cancelRefundText(c({ cancelRefundAmount: 0, cancelRefundPercent: 0 }))).toMatch(/no refund/);
   });
 });
@@ -118,7 +126,9 @@ describe('statuses', () => {
   it('prescription editable in the call and for 24 hours after it', () => {
     expect(canEditPrescription({ status: 'in_progress' }, now)).toBe(true);
     expect(canEditPrescription({ status: 'completed', completedAt: '2026-12-10T10:00:00Z' }, now)).toBe(true);
-    expect(canEditPrescription({ status: 'completed', completedAt: '2026-12-10T09:59:00Z' }, now)).toBe(false);
+    expect(canEditPrescription({ status: 'completed', completedAt: '2026-12-10T09:59:00Z' }, now)).toBe(
+      false,
+    );
     expect(canEditPrescription({ status: 'scheduled' }, now)).toBe(false);
   });
 
@@ -133,7 +143,9 @@ describe('prescription form', () => {
   const valid = {
     diagnosis: 'Viral fever',
     complaints: '',
-    medicines: [{ name: 'Paracetamol', dosage: '500 mg', frequency: '1-0-1', duration: '3 days', instructions: '' }],
+    medicines: [
+      { name: 'Paracetamol', dosage: '500 mg', frequency: '1-0-1', duration: '3 days', instructions: '' },
+    ],
     tests: [],
     advice: '',
     followUpDate: '',
@@ -159,9 +171,21 @@ describe('prescription form', () => {
 
   it('starts from the saved prescription, or from the symptoms', () => {
     expect(prescriptionDefaults(undefined, 'Cough').complaints).toBe('Cough');
-    const saved = { diagnosis: 'Flu', medicines: [], tests: [{ name: 'CBC' }], followUpDate: '2026-12-20T00:00:00.000Z' };
-    const values = prescriptionDefaults(saved as unknown as Parameters<typeof prescriptionDefaults>[0], 'Cough');
-    expect(values).toMatchObject({ diagnosis: 'Flu', tests: [{ name: 'CBC', instructions: '' }], followUpDate: '2026-12-20' });
+    const saved = {
+      diagnosis: 'Flu',
+      medicines: [],
+      tests: [{ name: 'CBC' }],
+      followUpDate: '2026-12-20T00:00:00.000Z',
+    };
+    const values = prescriptionDefaults(
+      saved as unknown as Parameters<typeof prescriptionDefaults>[0],
+      'Cough',
+    );
+    expect(values).toMatchObject({
+      diagnosis: 'Flu',
+      tests: [{ name: 'CBC', instructions: '' }],
+      followUpDate: '2026-12-20',
+    });
   });
 });
 
@@ -178,10 +202,10 @@ describe('policy settings form', () => {
   };
   it('accepts the defaults and flags out-of-range or empty values', () => {
     expect(settingsProblems(ok)).toEqual([]);
-    expect(settingsProblems({ ...ok, paymentHoldMinutes: 2, lateCancelRefundPercent: 120, graceMinutes: NaN }).map((p) => p.key)).toEqual([
-      'paymentHoldMinutes',
-      'graceMinutes',
-      'lateCancelRefundPercent',
-    ]);
+    expect(
+      settingsProblems({ ...ok, paymentHoldMinutes: 2, lateCancelRefundPercent: 120, graceMinutes: NaN }).map(
+        (p) => p.key,
+      ),
+    ).toEqual(['paymentHoldMinutes', 'graceMinutes', 'lateCancelRefundPercent']);
   });
 });

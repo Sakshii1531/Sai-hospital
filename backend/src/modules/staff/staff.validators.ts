@@ -3,7 +3,10 @@ import { z } from 'zod';
 import { paginationQuerySchema } from '../../core/http/pagination.js';
 import { emailSchema, objectIdSchema, phoneSchema, titleSchema } from '../../core/http/schemas.js';
 
-const passwordSchema = z.string().min(8, 'Password must be at least 8 characters').max(72, 'Password is too long');
+const passwordSchema = z
+  .string()
+  .min(8, 'Password must be at least 8 characters')
+  .max(72, 'Password is too long');
 
 export const listStaffQuerySchema = paginationQuerySchema.extend({
   search: z.string().trim().min(1).max(100).optional(),

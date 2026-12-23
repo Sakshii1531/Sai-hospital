@@ -18,7 +18,16 @@ import { Link } from 'react-router';
 
 import { FilterSelect } from '@/components/data';
 import { EmptyState, QueryState } from '@/components/feedback';
-import { Alert, Button, buttonStyles, DatePicker, PageHeader, SegmentedTabs, Stat, StatGroup } from '@/components/ui';
+import {
+  Alert,
+  Button,
+  buttonStyles,
+  DatePicker,
+  PageHeader,
+  SegmentedTabs,
+  Stat,
+  StatGroup,
+} from '@/components/ui';
 import { usePermissions } from '@/features/auth';
 import { useBranchOptions } from '@/features/branches';
 import { ItemPaymentBadge } from '@/features/payments';
@@ -328,7 +337,10 @@ function TicketRow({
                 <span className="min-w-0 truncate">
                   {x.name}
                   {x.includes && (
-                    <span className="text-xs text-slate-500"> ({x.includes.map((i) => i.name).join(', ')})</span>
+                    <span className="text-xs text-slate-500">
+                      {' '}
+                      ({x.includes.map((i) => i.name).join(', ')})
+                    </span>
                   )}
                 </span>
                 {x.sampleType && <span className="shrink-0 text-xs text-slate-500">{x.sampleType}</span>}

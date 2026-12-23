@@ -224,7 +224,12 @@ export function LabTestsPage() {
       <QueryState
         query={query}
         isEmpty={(d) => d.items.length === 0}
-        empty={<EmptyState title="No tests found" description="Try another search or category, or change the branch above." />}
+        empty={
+          <EmptyState
+            title="No tests found"
+            description="Try another search or category, or change the branch above."
+          />
+        }
       >
         {({ items, meta }) => (
           <div className="space-y-4">
@@ -264,7 +269,11 @@ export function LabTestsPage() {
           </Button>
         </StickyActionBar>
       )}
-      <Modal open={ordering === 'choose'} onClose={() => setOrdering(null)} title="How would you like to give your sample?">
+      <Modal
+        open={ordering === 'choose'}
+        onClose={() => setOrdering(null)}
+        title="How would you like to give your sample?"
+      >
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <button
             type="button"
@@ -273,7 +282,9 @@ export function LabTestsPage() {
           >
             <Building2 className="size-6 text-brand-600" aria-hidden="true" />
             <span className="font-semibold text-slate-900">Visit the hospital</span>
-            <span className="text-sm text-slate-600">Choose a day, and give your sample at the branch's lab.</span>
+            <span className="text-sm text-slate-600">
+              Choose a day, and give your sample at the branch's lab.
+            </span>
           </button>
           <button
             type="button"

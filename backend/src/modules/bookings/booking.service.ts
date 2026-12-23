@@ -108,7 +108,8 @@ async function withParts(bookings: CombinedBooking[]): Promise<AnyBooking[]> {
 async function ungroup(booking: CombinedBooking) {
   await appointmentService.leave(booking.appointmentId.toString(), booking._id);
   if (booking.labOrderId) await labOrderService.leave(booking.labOrderId.toString(), booking._id);
-  if (booking.homeCollectionId) await homeCollectionService.leave(booking.homeCollectionId.toString(), booking._id);
+  if (booking.homeCollectionId)
+    await homeCollectionService.leave(booking.homeCollectionId.toString(), booking._id);
   await CombinedBookingModel.deleteOne({ _id: booking._id }).exec();
 }
 
@@ -405,7 +406,9 @@ export const bookingService = {
   async create(input: CreateBookingInput, actor: AuthUser): Promise<BookingDto> {
     const visit = input.appointmentId ? await existingVisit(input.appointmentId, actor) : null;
     const order = input.labOrderId ? await existingOrder(input.labOrderId, actor) : null;
-    const collection = input.homeCollectionId ? await existingCollection(input.homeCollectionId, actor) : null;
+    const collection = input.homeCollectionId
+      ? await existingCollection(input.homeCollectionId, actor)
+      : null;
 
     // A visit at the hospital and tests at its lab are at one branch; the others need not be.
     const doctorBranch = visit

@@ -590,7 +590,7 @@ async function createVisit({
       date,
       startsAt,
       endsAt: new Date(startsAt.getTime() + doctor.slotMinutes * 60_000),
-      token: (await appointmentRepository.lastToken(doctor.id, date)) + 1,
+      token: await appointmentRepository.nextToken(doctor.id, date),
       ...price,
       priority: hasBenefit(membership?.benefits, 'priority_appointments'),
       paymentStatus: price.fee === 0 ? 'waived' : 'unpaid',
@@ -780,7 +780,12 @@ export const appointmentService = {
     if (!slot) throw AppError.badRequest('The doctor does not consult at this time');
     // Booked in the app: time to pay before the visit (see APP_BOOKING_NOTICE_MINUTES).
     if (!isAdmin)
-      assertNotice(new Date(slot.startsAt), APP_BOOKING_NOTICE_MINUTES, undefined, 'Bookings in the app need');
+      assertNotice(
+        new Date(slot.startsAt),
+        APP_BOOKING_NOTICE_MINUTES,
+        undefined,
+        'Bookings in the app need',
+      );
     if (!slot.available) throw AppError.conflict('This slot is no longer available, please pick another');
 
     const startsAt = new Date(slot.startsAt);
@@ -1083,9 +1088,7 @@ export const appointmentService = {
       startsAt,
       endsAt: new Date(startsAt.getTime() + doctor.slotMinutes * 60_000),
       token:
-        date === appointment.date
-          ? appointment.token
-          : (await appointmentRepository.lastToken(doctorId, date)) + 1,
+        date === appointment.date ? appointment.token : await appointmentRepository.nextToken(doctorId, date),
       ...(!appointment.originalStartsAt && { originalStartsAt: appointment.startsAt }),
     };
     // Staff moving it past its last valid day decide afresh: that limit no longer applies.
@@ -1169,7 +1172,7 @@ export const appointmentService = {
         date: today,
         startsAt: now,
         endsAt: new Date(now.getTime() + doctor.slotMinutes * 60_000),
-        token: (await appointmentRepository.lastToken(doctorId, today)) + 1,
+        token: await appointmentRepository.nextToken(doctorId, today),
       },
     );
     if (!updated) throw AppError.conflict('This appointment was changed meanwhile, please try again');
@@ -1429,7 +1432,7 @@ export const appointmentService = {
         date: input.date,
         startsAt,
         endsAt: new Date(startsAt.getTime() + doctor.slotMinutes * 60_000),
-        token: (await appointmentRepository.lastToken(doctor.id, input.date)) + 1,
+        token: await appointmentRepository.nextToken(doctor.id, input.date),
         ...price,
         priority: hasBenefit(membership?.benefits, 'priority_appointments'),
         paymentStatus: free ? 'waived' : 'unpaid',
@@ -1571,7 +1574,7 @@ export const appointmentService = {
           token:
             date === appointment.date
               ? appointment.token
-              : (await appointmentRepository.lastToken(doctorId, date)) + 1,
+              : await appointmentRepository.nextToken(doctorId, date),
           ...(!appointment.originalStartsAt && { originalStartsAt: appointment.startsAt }),
         },
         countReschedule,
@@ -1658,7 +1661,7 @@ export const appointmentService = {
         date: input.date,
         startsAt,
         endsAt: new Date(startsAt.getTime() + rules.visitMinutes * 60_000),
-        token: (await appointmentRepository.lastToken(doctor.id, input.date)) + 1,
+        token: await appointmentRepository.nextToken(doctor.id, input.date),
         ...price,
         priority: false,
         // The home visit as a whole is paid (or not); this follows it.
@@ -1714,7 +1717,7 @@ export const appointmentService = {
           token:
             date === appointment.date
               ? appointment.token
-              : (await appointmentRepository.lastToken(doctorId, date)) + 1,
+              : await appointmentRepository.nextToken(doctorId, date),
           ...(!appointment.originalStartsAt && { originalStartsAt: appointment.startsAt }),
         },
         countReschedule,

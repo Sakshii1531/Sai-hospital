@@ -1,4 +1,13 @@
-import { ArrowLeft, CalendarClock, CalendarPlus, CreditCard, TimerOff, Trash2, Video, XCircle } from 'lucide-react';
+import {
+  ArrowLeft,
+  CalendarClock,
+  CalendarPlus,
+  CreditCard,
+  TimerOff,
+  Trash2,
+  Video,
+  XCircle,
+} from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 
@@ -10,13 +19,26 @@ import { getErrorMessage } from '@/lib/api-error';
 import { formatCurrency, formatDate, slotLength } from '@/lib/format';
 import type { Consultation } from '@/types/api';
 
-import { teleconsultApi, useConsultation, useDiscardConsultation, usePrescription, useTeleconsultSettings } from '../api';
+import {
+  teleconsultApi,
+  useConsultation,
+  useDiscardConsultation,
+  usePrescription,
+  useTeleconsultSettings,
+} from '../api';
 import { ActivityPanel } from '../components/ActivityPanel';
 import { AttachmentsPanel } from '../components/AttachmentsPanel';
 import { CancelConsultModal, RescheduleConsultModal } from '../components/ConsultationModals';
 import { ConsultationStatusBadge } from '../components/ConsultationStatusBadge';
 import { PrescriptionView } from '../components/PrescriptionView';
-import { consultationDisplay, holdCountdown, isExpiredDraft, rebookLink, refundLabel, startsInLabel } from '../status';
+import {
+  consultationDisplay,
+  holdCountdown,
+  isExpiredDraft,
+  rebookLink,
+  refundLabel,
+  startsInLabel,
+} from '../status';
 import { useNow } from '../use-now';
 
 const EDITABLE_FILES = new Set<Consultation['status']>([
@@ -33,7 +55,10 @@ export function ConsultationDetailPage() {
   const query = useConsultation(id);
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <Link to="/my-consultations" className="inline-flex items-center gap-1 text-sm text-slate-600 hover:text-slate-900">
+      <Link
+        to="/my-consultations"
+        className="inline-flex items-center gap-1 text-sm text-slate-600 hover:text-slate-900"
+      >
         <ArrowLeft className="size-4" aria-hidden="true" />
         Video consultations
       </Link>
@@ -63,8 +88,8 @@ function TimeUp({ consultation: c }: { consultation: Consultation }) {
         <div className="text-sm text-amber-900">
           <p className="font-semibold">Time is up. Please select another slot</p>
           <p className="mt-0.5">
-            {c.paymentState === 'failed' ? 'The payment did not go through' : 'The payment was not completed'} in
-            time, so this slot was released. Your details and documents are kept for the new slot.
+            {c.paymentState === 'failed' ? 'The payment did not go through' : 'The payment was not completed'}{' '}
+            in time, so this slot was released. Your details and documents are kept for the new slot.
           </p>
         </div>
       </div>
@@ -77,7 +102,10 @@ function TimeUp({ consultation: c }: { consultation: Consultation }) {
           variant="ghost"
           isLoading={discard.isPending}
           onClick={() =>
-            discard.mutate({ id: c.id }, { onSuccess: () => navigate('/my-consultations', { replace: true }) })
+            discard.mutate(
+              { id: c.id },
+              { onSuccess: () => navigate('/my-consultations', { replace: true }) },
+            )
           }
         >
           <Trash2 className="size-4" aria-hidden="true" />
@@ -113,12 +141,20 @@ function Detail({ consultation: c }: { consultation: Consultation }) {
           <div>
             <h1 className="text-lg font-semibold text-slate-900">Video consultation with {c.doctor.name}</h1>
             <p className="text-sm text-slate-600">
-              {formatDate(c.startsAt, { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' })}
+              {formatDate(c.startsAt, {
+                weekday: 'long',
+                day: 'numeric',
+                month: 'long',
+                hour: 'numeric',
+                minute: '2-digit',
+              })}
             </p>
           </div>
           <ConsultationStatusBadge consultation={c} />
         </div>
-        <p className="mt-2 text-sm text-slate-600">{c.status === 'missed' ? 'You did not join this consultation.' : info.hint}</p>
+        <p className="mt-2 text-sm text-slate-600">
+          {c.status === 'missed' ? 'You did not join this consultation.' : info.hint}
+        </p>
 
         {justBooked && hold && c.paymentState === 'pending' && (
           <Alert tone="success" className="mt-3">
@@ -131,7 +167,8 @@ function Detail({ consultation: c }: { consultation: Consultation }) {
             <p className="text-sm text-amber-900">
               {hold ? (
                 <>
-                  Pay within <span className="font-mono font-semibold tabular-nums">{hold}</span> to keep this slot.
+                  Pay within <span className="font-mono font-semibold tabular-nums">{hold}</span> to keep this
+                  slot.
                 </>
               ) : (
                 'Time is up, so this slot is being released. If you have just paid, this page updates by itself in a moment.'
@@ -143,7 +180,8 @@ function Detail({ consultation: c }: { consultation: Consultation }) {
                 onClick={() => pay.mutate({ purpose: 'appointment', referenceId: c.appointment.id })}
               >
                 <CreditCard className="size-4" aria-hidden="true" />
-                {c.paymentState === 'failed' ? 'Try again: pay' : 'Pay'} {formatCurrency(c.appointment.fee)} and confirm
+                {c.paymentState === 'failed' ? 'Try again: pay' : 'Pay'} {formatCurrency(c.appointment.fee)}{' '}
+                and confirm
               </Button>
             )}
             {hold && <MockPayButtons item={{ purpose: 'appointment', referenceId: c.appointment.id }} />}
@@ -182,7 +220,8 @@ function Detail({ consultation: c }: { consultation: Consultation }) {
         {refund && (
           <Alert tone={c.refund?.status === 'processed' ? 'success' : 'info'} className="mt-3">
             {refund}
-            {c.refund?.status === 'processed' && ' to your original payment method. It can take 5–7 working days to show.'}
+            {c.refund?.status === 'processed' &&
+              ' to your original payment method. It can take 5–7 working days to show.'}
           </Alert>
         )}
 
@@ -209,12 +248,16 @@ function Detail({ consultation: c }: { consultation: Consultation }) {
       {c.hasPrescription && (
         <Panel title="Prescription">
           <div className="py-2">
-            <QueryState query={prescription}>{(p) => <PrescriptionView
+            <QueryState query={prescription}>
+              {(p) => (
+                <PrescriptionView
                   prescription={p}
                   bookTests
                   onDownload={() => teleconsultApi.downloadPrescription(c.id)}
                   onView={() => teleconsultApi.viewPrescription(c.id)}
-                />}</QueryState>
+                />
+              )}
+            </QueryState>
           </div>
         </Panel>
       )}
@@ -233,7 +276,9 @@ function Detail({ consultation: c }: { consultation: Consultation }) {
           )}
           <Row label="Fee">
             {formatCurrency(c.appointment.fee)}
-            {c.appointment.paymentStatus === 'paid' && <span className="ml-1 text-xs text-emerald-700">· paid</span>}
+            {c.appointment.paymentStatus === 'paid' && (
+              <span className="ml-1 text-xs text-emerald-700">· paid</span>
+            )}
             {feeReason(c.appointment) && (
               <span className="block text-xs text-emerald-700">{feeReason(c.appointment)}</span>
             )}
@@ -244,7 +289,14 @@ function Detail({ consultation: c }: { consultation: Consultation }) {
             )}
           </Row>
           {c.completedAt && (
-            <Row label="Completed">{formatDate(c.completedAt, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</Row>
+            <Row label="Completed">
+              {formatDate(c.completedAt, {
+                day: 'numeric',
+                month: 'short',
+                hour: 'numeric',
+                minute: '2-digit',
+              })}
+            </Row>
           )}
         </dl>
       </Panel>
@@ -257,7 +309,12 @@ function Detail({ consultation: c }: { consultation: Consultation }) {
 
       <ActivityPanel consultation={c} />
 
-      <CancelConsultModal consultation={c} as="patient" open={modal === 'cancel'} onClose={() => setModal(null)} />
+      <CancelConsultModal
+        consultation={c}
+        as="patient"
+        open={modal === 'cancel'}
+        onClose={() => setModal(null)}
+      />
       <RescheduleConsultModal
         consultation={c}
         as="patient"

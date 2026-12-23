@@ -21,7 +21,9 @@ const dryRun = process.argv.includes('--dry-run');
 const say = (message: string) => process.stdout.write(`${message}\n`);
 
 if (!env.CLOUDINARY_CLOUD_NAME) {
-  say('Cloudinary is not configured: set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET.');
+  say(
+    'Cloudinary is not configured: set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET.',
+  );
   process.exit(1);
 }
 

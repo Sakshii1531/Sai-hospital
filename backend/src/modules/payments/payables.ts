@@ -102,7 +102,12 @@ export interface InvoiceDetails {
   billTo: { name: string; phone?: string; address?: string };
   /** Extra facts under the invoice number, e.g. ["Booking no.", "HC-…"]. */
   facts: [string, string][];
-  items: { description: string; detail?: string; amount: number; /** The test names are not for the reception. */ lab?: boolean }[];
+  items: {
+    description: string;
+    detail?: string;
+    amount: number;
+    /** The test names are not for the reception. */ lab?: boolean;
+  }[];
   /** Lines between the items and the total; a discount is negative. */
   adjustments: { label: string; amount: number }[];
 }

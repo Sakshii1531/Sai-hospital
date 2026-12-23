@@ -12,4 +12,9 @@ export const accountRouter = Router();
 accountRouter.use(authenticate, authorize('patient'));
 accountRouter.get('/deletion-check', accountController.deletionCheck);
 accountRouter.post('/delete/code', authRateLimiter, accountController.sendDeletionCode);
-accountRouter.post('/delete', authRateLimiter, validate({ body: deleteAccountSchema }), accountController.deleteAccount);
+accountRouter.post(
+  '/delete',
+  authRateLimiter,
+  validate({ body: deleteAccountSchema }),
+  accountController.deleteAccount,
+);

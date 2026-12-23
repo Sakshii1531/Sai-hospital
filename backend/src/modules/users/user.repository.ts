@@ -48,7 +48,9 @@ export const userRepository = {
   },
 
   findByIds(ids: string[]) {
-    return UserModel.find({ _id: { $in: ids } }).lean<User[]>().exec();
+    return UserModel.find({ _id: { $in: ids } })
+      .lean<User[]>()
+      .exec();
   },
 
   findByIdWithPassword(id: string) {
@@ -148,7 +150,12 @@ export const userRepository = {
 
   countByRoleIds(roleIds: string[]) {
     return UserModel.aggregate<{ _id: Types.ObjectId; count: number }>([
-      { $match: { roleId: { $in: roleIds.map((id) => new Types.ObjectId(id)) }, deletedAt: { $exists: false } } },
+      {
+        $match: {
+          roleId: { $in: roleIds.map((id) => new Types.ObjectId(id)) },
+          deletedAt: { $exists: false },
+        },
+      },
       { $group: { _id: '$roleId', count: { $sum: 1 } } },
     ]).exec();
   },

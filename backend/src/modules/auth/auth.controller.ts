@@ -46,11 +46,7 @@ function readRefreshCookie(req: Request, names: string[]) {
   return name ? { name, token: req.cookies[name] as string } : undefined;
 }
 
-function sendAuthResult(
-  res: Response,
-  result: AuthResult,
-  status = 200,
-) {
+function sendAuthResult(res: Response, result: AuthResult, status = 200) {
   const { user, access, accessToken } = result;
   setRefreshCookie(res, result);
   sendSuccess(res, { user, access, accessToken }, { status });
@@ -65,11 +61,20 @@ export const authController = {
     const result = await authService.verifyOtp(req.body as VerifyOtpInput, clientContext(req));
     if (result.status === 'new_user') return sendSuccess(res, result);
     setRefreshCookie(res, result);
-    sendSuccess(res, { status: result.status, user: result.user, access: result.access, accessToken: result.accessToken });
+    sendSuccess(res, {
+      status: result.status,
+      user: result.user,
+      access: result.access,
+      accessToken: result.accessToken,
+    });
   },
 
   async completeSignup(req: Request, res: Response) {
-    sendAuthResult(res, await authService.completeSignup(req.body as CompleteSignupInput, clientContext(req)), 201);
+    sendAuthResult(
+      res,
+      await authService.completeSignup(req.body as CompleteSignupInput, clientContext(req)),
+      201,
+    );
   },
 
   async adminLogin(req: Request, res: Response) {

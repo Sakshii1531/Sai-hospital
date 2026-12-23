@@ -1,5 +1,14 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ArrowDown, ArrowLeft, ArrowUp, ExternalLink, ImagePlus, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowUp,
+  ExternalLink,
+  ImagePlus,
+  Plus,
+  RefreshCw,
+  Trash2,
+} from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { Link, useNavigate, useParams } from 'react-router';
@@ -48,14 +57,21 @@ const CROP_VIEW_NARROW = { width: 288, height: 162 };
 const schema = z.object({
   title: z.string().trim().min(3, 'Enter a title').max(160, 'At most 160 characters'),
   category: z.string().trim().min(2, 'Enter a category').max(40, 'At most 40 characters'),
-  excerpt: z.string().trim().min(10, 'Write a short summary (at least 10 characters)').max(300, 'At most 300 characters'),
+  excerpt: z
+    .string()
+    .trim()
+    .min(10, 'Write a short summary (at least 10 characters)')
+    .max(300, 'At most 300 characters'),
   authorName: z.string().trim().min(2, 'Enter the author').max(100),
   slug: z
     .string()
     .trim()
     .toLowerCase()
     .max(120)
-    .refine((v) => v === '' || /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(v), 'Use lowercase letters, numbers and hyphens'),
+    .refine(
+      (v) => v === '' || /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(v),
+      'Use lowercase letters, numbers and hyphens',
+    ),
   publishedAt: orEmpty(dateText),
   isPublished: z.boolean(),
   sections: z
@@ -76,7 +92,13 @@ const toDateInput = (iso: string | undefined) =>
 
 type Picture =
   | { kind: 'current' }
-  | { kind: 'cropping'; src: string; name: string; type: string; before: Exclude<Picture, { kind: 'cropping' }> }
+  | {
+      kind: 'cropping';
+      src: string;
+      name: string;
+      type: string;
+      before: Exclude<Picture, { kind: 'cropping' }>;
+    }
   | { kind: 'new'; file: File; preview: string };
 
 /** Admin › Blogs › New / Edit: the full article editor. */
@@ -170,7 +192,11 @@ function BlogEditor({ blog }: { blog?: Blog }) {
     <form onSubmit={onSubmit} noValidate className="mx-auto max-w-4xl space-y-6 pb-24">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <Link to="/admin/blogs" aria-label="Back to blogs" className={buttonStyles({ variant: 'ghost', size: 'sm' })}>
+          <Link
+            to="/admin/blogs"
+            aria-label="Back to blogs"
+            className={buttonStyles({ variant: 'ghost', size: 'sm' })}
+          >
             <ArrowLeft className="size-4" aria-hidden="true" />
           </Link>
           <div>
@@ -276,7 +302,9 @@ function BlogEditor({ blog }: { blog?: Blog }) {
             {...register('category')}
           />
           <datalist id={`${inputId}-categories`}>
-            {categories.data?.map((c) => <option key={c} value={c} />)}
+            {categories.data?.map((c) => (
+              <option key={c} value={c} />
+            ))}
           </datalist>
           <TextField
             label="Author"
@@ -307,7 +335,14 @@ function BlogEditor({ blog }: { blog?: Blog }) {
             control={control}
             name="publishedAt"
             render={({ field }) => (
-              <DateField label="Date shown (optional)" clearable hint="Leave empty to use the day it is first published." error={errors.publishedAt?.message} {...field} value={field.value ?? ''} />
+              <DateField
+                label="Date shown (optional)"
+                clearable
+                hint="Leave empty to use the day it is first published."
+                error={errors.publishedAt?.message}
+                {...field}
+                value={field.value ?? ''}
+              />
             )}
           />
         </div>
@@ -377,7 +412,12 @@ function BlogEditor({ blog }: { blog?: Blog }) {
           ))}
         </ol>
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="secondary" size="sm" disabled={sections.fields.length >= 30} onClick={() => addSection()}>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={sections.fields.length >= 30}
+            onClick={() => addSection()}
+          >
             <Plus className="size-4" aria-hidden="true" />
             Add section
           </Button>
@@ -409,7 +449,9 @@ function BlogEditor({ blog }: { blog?: Blog }) {
                   {isPublished ? 'Published on the website' : 'Draft: only staff can see it'}
                 </span>
                 {isPublished && !shown && (
-                  <span className="block text-xs text-amber-700">Tip: add a cover picture before publishing.</span>
+                  <span className="block text-xs text-amber-700">
+                    Tip: add a cover picture before publishing.
+                  </span>
                 )}
               </span>
             </div>

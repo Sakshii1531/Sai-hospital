@@ -183,15 +183,6 @@ export async function tokenOf(page: Page, path = '/my-account') {
   return call.headers()['authorization']!.replace(/^Bearer /, '');
 }
 
-/** An existing patient signs in on the sign-in page with their mobile and the texted code. */
-export async function signInPatient(page: Page, mobile: string) {
-  await page.goto('/login');
-  await page.getByLabel('Mobile number').fill(mobile);
-  await page.getByRole('button', { name: 'Get code' }).click();
-  await page.getByLabel('6-digit code').fill(OTP);
-  await expect(page).not.toHaveURL(/\/login/);
-}
-
 /** Signs a patient in through the API (for tests about something else), returning their token. */
 export async function patientToken(mobile = newMobile(), name = 'Ravi Kumar') {
   const post = async (path: string, body: object) => {

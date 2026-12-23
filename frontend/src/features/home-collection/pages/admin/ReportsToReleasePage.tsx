@@ -35,7 +35,9 @@ export function ReportsToReleasePage() {
       header: 'Uploaded',
       cell: (r) => (
         <div className="text-xs">
-          <p>{formatDate(r.uploadedAt, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</p>
+          <p>
+            {formatDate(r.uploadedAt, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
+          </p>
           {r.uploadedBy && <p className="text-slate-500">{r.uploadedBy}</p>}
         </div>
       ),
@@ -54,8 +56,19 @@ export function ReportsToReleasePage() {
           </Link>
         }
       />
-      <QueryState query={query} isEmpty={(d) => d.length === 0} empty={<EmptyState title="No reports waiting" />}>
-        {(items) => <DataTable columns={columns} rows={items} phoneColumns={['Patient', 'Report']} rowKey={(r) => r.id} />}
+      <QueryState
+        query={query}
+        isEmpty={(d) => d.length === 0}
+        empty={<EmptyState title="No reports waiting" />}
+      >
+        {(items) => (
+          <DataTable
+            columns={columns}
+            rows={items}
+            phoneColumns={['Patient', 'Report']}
+            rowKey={(r) => r.id}
+          />
+        )}
       </QueryState>
     </div>
   );

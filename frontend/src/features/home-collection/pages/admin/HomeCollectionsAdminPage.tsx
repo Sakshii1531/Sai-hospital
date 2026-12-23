@@ -24,7 +24,9 @@ import { ATTENTION, BOOKING_STATUS_OPTIONS, formatSlot, PAYMENT_STATUS_OPTIONS }
 /** Steps 1 and 2 filter the list; steps 3 and 4 have their own place to go. */
 const STEP_FILTER: Partial<Record<number, AttentionFilter>> = { 1: 'needs_approval', 2: 'unassigned' };
 /** Things that went wrong, shown only when there are some. */
-const PROBLEMS = (Object.keys(ATTENTION) as AttentionFilter[]).filter((k) => k !== 'needs_approval' && k !== 'unassigned');
+const PROBLEMS = (Object.keys(ATTENTION) as AttentionFilter[]).filter(
+  (k) => k !== 'needs_approval' && k !== 'unassigned',
+);
 
 /** The button that does (or opens) the booking's next step. */
 function NextStepCell({ booking }: { booking: HomeCollection }) {
@@ -144,7 +146,11 @@ export function HomeCollectionsAdminPage() {
     <div className="space-y-4">
       <PageHeader
         title="Home sample collection"
-        description={summary.data ? `${summary.data.today} collection${summary.data.today === 1 ? '' : 's'} today` : undefined}
+        description={
+          summary.data
+            ? `${summary.data.today} collection${summary.data.today === 1 ? '' : 's'} today`
+            : undefined
+        }
         actions={
           <div className="filter-bar flex flex-wrap gap-2">
             <Link to="/admin/home-collections/technicians" className={buttonStyles({ variant: 'secondary' })}>
@@ -163,7 +169,10 @@ export function HomeCollectionsAdminPage() {
         }
       />
 
-      <ol className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4" aria-label="How a home collection works">
+      <ol
+        className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4"
+        aria-label="How a home collection works"
+      >
         {ADMIN_STEPS.map(({ step, title, text }) => {
           const filter = STEP_FILTER[step];
           const n = filter ? (counts[filter] ?? 0) : 0;
@@ -182,12 +191,19 @@ export function HomeCollectionsAdminPage() {
                 <span className="flex items-center gap-2 font-medium">
                   {title}
                   {filter && n > 0 && (
-                    <span className={cn('rounded-full px-1.5 text-xs tabular-nums', active ? 'bg-white/20' : 'bg-amber-200 text-amber-900')}>
+                    <span
+                      className={cn(
+                        'rounded-full px-1.5 text-xs tabular-nums',
+                        active ? 'bg-white/20' : 'bg-amber-200 text-amber-900',
+                      )}
+                    >
                       {n} waiting
                     </span>
                   )}
                 </span>
-                <span className={cn('block text-xs', active ? 'text-white/80' : 'text-slate-500')}>{text}</span>
+                <span className={cn('block text-xs', active ? 'text-white/80' : 'text-slate-500')}>
+                  {text}
+                </span>
               </span>
             </>
           );
@@ -198,7 +214,12 @@ export function HomeCollectionsAdminPage() {
           return (
             <li key={step}>
               {filter ? (
-                <button type="button" aria-pressed={active} className={cn(box, !active && 'hover:border-brand-300')} onClick={() => set({ attention: active ? undefined : filter })}>
+                <button
+                  type="button"
+                  aria-pressed={active}
+                  className={cn(box, !active && 'hover:border-brand-300')}
+                  onClick={() => set({ attention: active ? undefined : filter })}
+                >
                   {body}
                 </button>
               ) : step === 4 ? (
@@ -226,11 +247,18 @@ export function HomeCollectionsAdminPage() {
                 onClick={() => set({ attention: active ? undefined : key })}
                 className={cn(
                   'inline-flex h-8 items-center gap-2 rounded-full border px-3 text-[13px] font-medium',
-                  active ? 'border-brand-600 bg-brand-600 text-white' : 'border-amber-300 bg-amber-50 text-amber-900',
+                  active
+                    ? 'border-brand-600 bg-brand-600 text-white'
+                    : 'border-amber-300 bg-amber-50 text-amber-900',
                 )}
               >
                 {ATTENTION[key]}
-                <span className={cn('rounded-full px-1.5 text-xs tabular-nums', active ? 'bg-white/20' : 'bg-amber-200')}>
+                <span
+                  className={cn(
+                    'rounded-full px-1.5 text-xs tabular-nums',
+                    active ? 'bg-white/20' : 'bg-amber-200',
+                  )}
+                >
                   {counts[key] ?? 0}
                 </span>
               </button>
@@ -240,23 +268,47 @@ export function HomeCollectionsAdminPage() {
       )}
 
       <div className="filter-bar flex flex-wrap items-center gap-2">
-        <SearchInput value={get('search')} onChange={(search) => set({ search })} placeholder="Booking no., name or phone" maxLength={60} />
-        <FilterSelect label="All statuses" value={get('status')} onChange={(status) => set({ status })} options={BOOKING_STATUS_OPTIONS} />
+        <SearchInput
+          value={get('search')}
+          onChange={(search) => set({ search })}
+          placeholder="Booking no., name or phone"
+          maxLength={60}
+        />
+        <FilterSelect
+          label="All statuses"
+          value={get('status')}
+          onChange={(status) => set({ status })}
+          options={BOOKING_STATUS_OPTIONS}
+        />
         <FilterSelect
           label="Any payment"
           value={get('paymentStatus')}
           onChange={(paymentStatus) => set({ paymentStatus })}
           options={PAYMENT_STATUS_OPTIONS}
         />
-        <FilterSelect label="All branches" value={get('branchId')} onChange={(branchId) => set({ branchId })} options={branches} />
+        <FilterSelect
+          label="All branches"
+          value={get('branchId')}
+          onChange={(branchId) => set({ branchId })}
+          options={branches}
+        />
         <DatePicker label="Visit date" value={get('date')} onChange={(date) => set({ date })} clearable />
       </div>
 
       <QueryState query={query} isEmpty={(d) => d.items.length === 0}>
         {({ items, meta }) => (
           <>
-            <DataTable columns={columns} rows={items} phoneColumns={['Patient', 'Status']} rowKey={(b) => b.id} minWidth={1100} dimmed={query.isPlaceholderData} />
-            {meta.totalPages > 1 && <Pagination meta={meta} onPageChange={(p) => set({ page: p })} noun="bookings" />}
+            <DataTable
+              columns={columns}
+              rows={items}
+              phoneColumns={['Patient', 'Status']}
+              rowKey={(b) => b.id}
+              minWidth={1100}
+              dimmed={query.isPlaceholderData}
+            />
+            {meta.totalPages > 1 && (
+              <Pagination meta={meta} onPageChange={(p) => set({ page: p })} noun="bookings" />
+            )}
           </>
         )}
       </QueryState>

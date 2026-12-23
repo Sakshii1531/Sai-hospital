@@ -31,13 +31,19 @@ export interface ConnectionFacts {
   awaitingAnswer: boolean;
 }
 
-export function decideSignal(role: Role, signal: Pick<RoomSignal, 'type' | 'payload' | 'from'>, facts: ConnectionFacts): SignalAction {
+export function decideSignal(
+  role: Role,
+  signal: Pick<RoomSignal, 'type' | 'payload' | 'from'>,
+  facts: ConnectionFacts,
+): SignalAction {
   if (signal.from === role) return { kind: 'ignore' }; // never our own
   switch (signal.type) {
     case 'ready':
       return role === 'doctor' ? { kind: 'restart-offer' } : { kind: 'ignore' };
     case 'offer':
-      return role === 'patient' && signal.payload ? { kind: 'accept-offer', sdp: signal.payload } : { kind: 'ignore' };
+      return role === 'patient' && signal.payload
+        ? { kind: 'accept-offer', sdp: signal.payload }
+        : { kind: 'ignore' };
     case 'answer':
       return role === 'doctor' && signal.payload && facts.awaitingAnswer
         ? { kind: 'accept-answer', sdp: signal.payload }
@@ -95,7 +101,8 @@ export function roomPhase(input: {
   wasConnected: boolean;
 }): RoomPhase {
   const { role, status, peerOnline, link, wasConnected } = input;
-  if (status === 'completed' || status === 'cancelled' || status === 'missed' || status === 'expired') return 'ended';
+  if (status === 'completed' || status === 'cancelled' || status === 'missed' || status === 'expired')
+    return 'ended';
   if (status === 'doctor_unavailable' && !(role === 'doctor' && peerOnline)) return 'doctor-unavailable';
   if (status === 'scheduled' || status === 'waiting' || !peerOnline) {
     if (status === 'in_progress' && wasConnected) return 'peer-disconnected';

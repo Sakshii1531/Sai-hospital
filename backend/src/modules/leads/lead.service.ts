@@ -308,7 +308,10 @@ export const leadService = {
       const updated = await LeadModel.updateOne(
         // Unless they booked while staff had it open.
         { _id: id, ...(closed !== undefined && { status: { $ne: 'converted' } }) },
-        { ...(Object.keys(set).length && { $set: set }), ...(Object.keys(unset).length && { $unset: unset }) },
+        {
+          ...(Object.keys(set).length && { $set: set }),
+          ...(Object.keys(unset).length && { $unset: unset }),
+        },
       ).exec();
       if (!updated.matchedCount) throw AppError.badRequest('This patient has already booked');
     } catch (err) {

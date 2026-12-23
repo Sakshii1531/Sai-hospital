@@ -312,7 +312,7 @@ describe('app bookings are paid online first', () => {
     }).expect(201);
   });
 
-  it('lists the patient\'s upcoming visits with the latest booked first', async () => {
+  it("lists the patient's upcoming visits with the latest booked first", async () => {
     const later = (await bookVisit('11:00').expect(201)).body.data.id as string;
     await new Promise((r) => setTimeout(r, 5)); // booked a moment after
     const sooner = (await bookVisit('10:00').expect(201)).body.data.id as string;

@@ -22,7 +22,11 @@ export function NotificationsPage() {
         title="Notifications"
         actions={
           unread > 0 && (
-            <Button variant="secondary" isLoading={markAll.isPending} onClick={() => markAll.mutate(undefined)}>
+            <Button
+              variant="secondary"
+              isLoading={markAll.isPending}
+              onClick={() => markAll.mutate(undefined)}
+            >
               Mark all read
             </Button>
           )
@@ -37,7 +41,9 @@ export function NotificationsPage() {
                 <MessageItem key={m.id} m={m} onOpen={open} />
               ))}
             </div>
-            {meta.totalPages > 1 && <Pagination meta={meta} onPageChange={(p) => set({ page: p })} noun="notifications" />}
+            {meta.totalPages > 1 && (
+              <Pagination meta={meta} onPageChange={(p) => set({ page: p })} noun="notifications" />
+            )}
           </>
         )}
       </QueryState>

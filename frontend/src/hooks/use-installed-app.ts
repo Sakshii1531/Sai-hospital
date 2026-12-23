@@ -28,7 +28,9 @@ function hasAppFlag() {
 }
 
 const matches = (query: string) =>
-  typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(query).matches;
+  typeof window !== 'undefined' &&
+  typeof window.matchMedia === 'function' &&
+  window.matchMedia(query).matches;
 
 export function useIsInstalledApp() {
   const standalone = useMediaQuery(STANDALONE_QUERY);

@@ -288,7 +288,11 @@ bookingSchema.index(
 // A technician is in one home per window.
 bookingSchema.index(
   { technicianId: 1, startsAt: 1 },
-  { unique: true, partialFilterExpression: { holdsTechnician: true }, name: 'one_visit_per_technician_per_slot' },
+  {
+    unique: true,
+    partialFilterExpression: { holdsTechnician: true },
+    name: 'one_visit_per_technician_per_slot',
+  },
 );
 bookingSchema.index({ patientId: 1, createdAt: -1 });
 bookingSchema.index({ status: 1, date: 1 });

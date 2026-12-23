@@ -8,6 +8,8 @@ import { createApp } from '../../src/app.js';
 import { env } from '../../src/config/env.js';
 import { hospitalToday } from '../../src/core/time/hospital-time.js';
 import { hashPassword } from '../../src/modules/auth/password.js';
+import { paymentService } from '../../src/modules/payments/index.js';
+import { PaymentModel } from '../../src/modules/payments/payment.model.js';
 import { UserModel } from '../../src/modules/users/user.model.js';
 import { signIn } from '../helpers/auth.js';
 import { useTestDatabase } from '../helpers/db.js';
@@ -400,7 +402,9 @@ describe('payments, memberships and lab orders', () => {
       .responseType('blob')
       .expect(200);
     expect(pdf.headers['content-type']).toBe('application/pdf');
-    expect(pdf.headers['content-disposition']).toBe(`attachment; filename="invoice-${receiptNo.replaceAll('/', '-')}.pdf"`);
+    expect(pdf.headers['content-disposition']).toBe(
+      `attachment; filename="invoice-${receiptNo.replaceAll('/', '-')}.pdf"`,
+    );
     expect((pdf.body as Buffer).subarray(0, 5).toString()).toBe('%PDF-');
 
     await request(app).get(`/api/v1/payments/${id}/receipt.pdf`).set(as(admin)).expect(200);
@@ -437,6 +441,124 @@ describe('payments, memberships and lab orders', () => {
     expect(after.body.data.paymentStatus).toBe('paid');
     const payments = await request(app).get('/api/v1/payments?status=paid').set(as(admin));
     expect(payments.body.data).toHaveLength(1);
+  });
+
+  it('settles a payment by asking Razorpay when neither verify nor the webhook came', async () => {
+    const appointment = (await book('10:45').expect(201)).body.data;
+    const checkout = await request(app)
+      .post('/api/v1/payments/checkout')
+      .set(as(patient.token))
+      .send({ purpose: 'appointment', referenceId: appointment.id })
+      .expect(201);
+    const orderId = checkout.body.data.razorpayOrderId as string;
+
+    // Razorpay's "payments of an order": one failed try, then the one that went through.
+    const asked: string[] = [];
+    vi.mocked(fetch).mockImplementation(async (url) => {
+      asked.push(String(url));
+      return Response.json({
+        items: [
+          { id: 'pay_fail', status: 'failed' },
+          { id: 'pay_ok', status: 'captured' },
+        ],
+      });
+    });
+
+    // Too soon: the patient may still be in Checkout.
+    expect(await paymentService.reconcile()).toEqual({ checked: 0, settled: 0, removed: 0 });
+    const later = new Date(Date.now() + 15 * 60_000);
+    expect(await paymentService.reconcile(later)).toEqual({ checked: 1, settled: 1, removed: 0 });
+    expect(asked).toEqual([`https://api.razorpay.com/v1/orders/${orderId}/payments`]);
+
+    const after = await request(app).get(`/api/v1/appointments/${appointment.id}`).set(as(patient.token));
+    expect(after.body.data).toMatchObject({ status: 'booked', paymentStatus: 'paid' });
+    // Settled now: the next run has nothing left to ask about.
+    expect(await paymentService.reconcile(later)).toEqual({ checked: 0, settled: 0, removed: 0 });
+  });
+
+  it('reuses the open payment when "Pay" is pressed again, and deletes it once abandoned', async () => {
+    const appointment = (await book('11:00').expect(201)).body.data;
+    const checkout = () =>
+      request(app)
+        .post('/api/v1/payments/checkout')
+        .set(as(patient.token))
+        .send({ purpose: 'appointment', referenceId: appointment.id })
+        .expect(201);
+    const first = (await checkout()).body.data;
+    const again = (await checkout()).body.data;
+    expect(again).toMatchObject({
+      paymentId: first.paymentId,
+      razorpayOrderId: first.razorpayOrderId,
+      amountPaise: 50000,
+    });
+    expect(fetch).toHaveBeenCalledTimes(1); // one Razorpay order
+    expect(await PaymentModel.countDocuments()).toBe(1);
+
+    // Two days on, nothing was paid: Razorpay is asked one last time, then the payment goes.
+    vi.mocked(fetch).mockImplementation(async () =>
+      Response.json({ items: [{ id: 'pay_x', status: 'failed' }] }),
+    );
+    const later = new Date(Date.now() + 3 * 24 * 60 * 60_000);
+    expect(await paymentService.reconcile(later)).toMatchObject({ removed: 1 });
+    expect(await PaymentModel.countDocuments()).toBe(0);
+  });
+
+  it('keeps an abandoned payment Razorpay did take money for, and settles it', async () => {
+    const appointment = (await book('11:15').expect(201)).body.data;
+    await request(app)
+      .post('/api/v1/payments/checkout')
+      .set(as(patient.token))
+      .send({ purpose: 'appointment', referenceId: appointment.id })
+      .expect(201);
+    vi.mocked(fetch).mockImplementation(async () =>
+      Response.json({ items: [{ id: 'pay_late', status: 'captured' }] }),
+    );
+    const later = new Date(Date.now() + 3 * 24 * 60 * 60_000);
+    expect(await paymentService.reconcile(later)).toMatchObject({ removed: 0 });
+    const kept = await PaymentModel.findOne().lean();
+    expect(kept).toMatchObject({ status: 'paid', razorpayPaymentId: 'pay_late' });
+  });
+
+  it('dates a payment that arrived for an item already paid, so it shows in reports', async () => {
+    const appointment = (await bookAtDesk('11:30').expect(201)).body.data;
+    const checkout = await request(app)
+      .post('/api/v1/payments/checkout')
+      .set(as(patient.token))
+      .send({ purpose: 'appointment', referenceId: appointment.id })
+      .expect(201);
+    // Paid another way at the same moment, before the visit itself was marked paid.
+    await PaymentModel.create({
+      receiptNo: 'INV/TEST/0001',
+      patientId: patient.id,
+      purpose: 'appointment',
+      referenceId: appointment.id,
+      description: 'Paid at the counter',
+      amount: 500,
+      method: 'cash',
+      status: 'paid',
+      paidAt: new Date(),
+    });
+    const orderId = checkout.body.data.razorpayOrderId as string;
+    const late = await request(app)
+      .post('/api/v1/payments/verify')
+      .set(as(patient.token))
+      .send({
+        razorpayOrderId: orderId,
+        razorpayPaymentId: 'pay_dup',
+        razorpaySignature: checkoutSignature(orderId, 'pay_dup'),
+      })
+      .expect(200);
+    expect(late.body.data.status).toBe('refund_due');
+    expect(late.body.data.paidAt).toEqual(expect.any(String));
+  });
+
+  it('gives bookings made at the same moment different tokens', async () => {
+    const booked = await Promise.all(
+      ['09:00', '09:15', '09:30', '09:45', '10:00'].map(
+        async (time) => (await bookAtDesk(time).expect(201)).body.data,
+      ),
+    );
+    expect(booked.map((a: { token: number }) => a.token).sort((x, y) => x - y)).toEqual([1, 2, 3, 4, 5]);
   });
 
   it('runs a lab order from ordering to a paid, downloadable report', async () => {
@@ -483,7 +605,11 @@ describe('payments, memberships and lab orders', () => {
     const shown = await reportFile(admin).responseType('blob').expect(200);
     expect(shown.headers['content-type']).toBe('application/pdf');
     expect(shown.headers['content-disposition']).toBe(`inline; filename*=UTF-8''CBC%20report.pdf`);
-    expect(Buffer.from(shown.body as Buffer).subarray(0, 4).toString()).toBe('%PDF');
+    expect(
+      Buffer.from(shown.body as Buffer)
+        .subarray(0, 4)
+        .toString(),
+    ).toBe('%PDF');
 
     await request(app)
       .post('/api/v1/payments/counter')
@@ -590,7 +716,11 @@ describe('payments, memberships and lab orders', () => {
       request(app)
         .post('/api/v1/payments/verify')
         .set(as(patient.token))
-        .send({ razorpayOrderId: orderId, razorpayPaymentId: paymentId, razorpaySignature: checkoutSignature(orderId, paymentId) })
+        .send({
+          razorpayOrderId: orderId,
+          razorpayPaymentId: paymentId,
+          razorpaySignature: checkoutSignature(orderId, paymentId),
+        })
         .expect(200);
 
     it('pays both with one payment and splits the money by kind in reports', async () => {
@@ -619,16 +749,28 @@ describe('payments, memberships and lab orders', () => {
       ]);
       // Confirming twice (verify, then the webhook) changes nothing.
       await verify(orderId, paymentId);
-      expect((await request(app).get(`/api/v1/payments/mine/${paid.body.data.id}`).set(as(patient.token))).body.data.status).toBe('paid');
+      expect(
+        (await request(app).get(`/api/v1/payments/mine/${paid.body.data.id}`).set(as(patient.token))).body
+          .data.status,
+      ).toBe('paid');
 
-      const visit = await request(app).get(`/api/v1/appointments/${appointment.id}`).set(as(patient.token)).expect(200);
+      const visit = await request(app)
+        .get(`/api/v1/appointments/${appointment.id}`)
+        .set(as(patient.token))
+        .expect(200);
       expect(visit.body.data.paymentStatus).toBe('paid');
-      const tests = await request(app).get(`/api/v1/diagnostics/orders/${order.id}`).set(as(patient.token)).expect(200);
+      const tests = await request(app)
+        .get(`/api/v1/diagnostics/orders/${order.id}`)
+        .set(as(patient.token))
+        .expect(200);
       expect(tests.body.data.paymentStatus).toBe('paid');
 
       // Neither can be paid again, on its own or in another bill.
       expect((await payable('appointment', appointment.id)).body.data.payable).toBe(false);
-      expect((await payable('combined', billId)).body.data).toMatchObject({ payable: false, reason: 'This bill is already paid' });
+      expect((await payable('combined', billId)).body.data).toMatchObject({
+        payable: false,
+        reason: 'This bill is already paid',
+      });
       await bill([
         { purpose: 'appointment', referenceId: appointment.id },
         { purpose: 'lab_order', referenceId: order.id },
@@ -637,7 +779,10 @@ describe('payments, memberships and lab orders', () => {
       const revenue = await request(app).get('/api/v1/payments/revenue').set(as(admin)).expect(200);
       expect(revenue.body.data).toMatchObject({ total: 1500, count: 1 });
       expect(revenue.body.data.byPurpose).toMatchObject({ appointment: 500, lab_order: 1000, combined: 0 });
-      const labPayments = await request(app).get('/api/v1/payments?purpose=lab_order').set(as(admin)).expect(200);
+      const labPayments = await request(app)
+        .get('/api/v1/payments?purpose=lab_order')
+        .set(as(admin))
+        .expect(200);
       expect(labPayments.body.data).toHaveLength(1);
 
       const receipt = await request(app)
@@ -664,16 +809,25 @@ describe('payments, memberships and lab orders', () => {
 
       // Cancelled after billing: the bill can't be paid, the rest can be paid on its own.
       const cancelled = (await bill(items).expect(201)).body.data.id as string;
-      await request(app).post(`/api/v1/diagnostics/orders/${order.id}/cancel`).set(as(patient.token)).send({}).expect(200);
+      await request(app)
+        .post(`/api/v1/diagnostics/orders/${order.id}/cancel`)
+        .set(as(patient.token))
+        .send({})
+        .expect(200);
       const shown = (await payable('combined', cancelled)).body.data;
       expect(shown.payable).toBe(false);
       expect(shown.reason).toMatch(/cancelled.*Pay for the rest on its own/);
       expect(shown.parts.map((p: { payable: boolean }) => p.payable)).toEqual([true, false]);
-      await request(app).post('/api/v1/payments/checkout').set(as(patient.token)).send({ purpose: 'combined', referenceId: cancelled }).expect(400);
+      await request(app)
+        .post('/api/v1/payments/checkout')
+        .set(as(patient.token))
+        .send({ purpose: 'combined', referenceId: cancelled })
+        .expect(400);
 
       // Paid at the counter while the combined online payment is open: that payment becomes a refund.
       const order2 = (await orderTests([testIds[1]!])).body.data;
-      const open = (await bill([items[0]!, { purpose: 'lab_order', referenceId: order2.id }]).expect(201)).body.data.id as string;
+      const open = (await bill([items[0]!, { purpose: 'lab_order', referenceId: order2.id }]).expect(201))
+        .body.data.id as string;
       const { orderId, paymentId } = await payOnline('combined', open, 2);
       await request(app)
         .post('/api/v1/payments/counter')
@@ -682,14 +836,24 @@ describe('payments, memberships and lab orders', () => {
         .expect(201);
       const late = await verify(orderId, paymentId);
       expect(late.body.data.status).toBe('refund_due');
-      const tests = await request(app).get(`/api/v1/diagnostics/orders/${order2.id}`).set(as(patient.token)).expect(200);
+      const tests = await request(app)
+        .get(`/api/v1/diagnostics/orders/${order2.id}`)
+        .set(as(patient.token))
+        .expect(200);
       expect(tests.body.data.paymentStatus).toBe('unpaid');
     });
 
     it('lists doctors from several specialities at once', async () => {
-      const cardiology = (await request(app).post('/api/v1/departments').set(as(admin)).send({ name: 'Cardiology' })).body.data.id;
-      const skin = (await request(app).post('/api/v1/departments').set(as(admin)).send({ name: 'Dermatology' })).body.data.id;
-      for (const [name, departmentId] of [['Dr. Heart', cardiology], ['Dr. Skin', skin]] as const) {
+      const cardiology = (
+        await request(app).post('/api/v1/departments').set(as(admin)).send({ name: 'Cardiology' })
+      ).body.data.id;
+      const skin = (
+        await request(app).post('/api/v1/departments').set(as(admin)).send({ name: 'Dermatology' })
+      ).body.data.id;
+      for (const [name, departmentId] of [
+        ['Dr. Heart', cardiology],
+        ['Dr. Skin', skin],
+      ] as const) {
         await request(app)
           .post('/api/v1/doctors')
           .set(as(admin))

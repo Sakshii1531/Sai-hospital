@@ -46,11 +46,23 @@ describe('patient reviews', () => {
     expect(b.topic).toBeUndefined();
 
     // Ratings are whole stars from 1 to 5
-    await request(app).post('/api/v1/reviews').set(as(admin)).send({ name: 'X Y', rating: 6, text }).expect(422);
-    await request(app).post('/api/v1/reviews').set(as(admin)).send({ name: 'X Y', rating: 4.5, text }).expect(422);
+    await request(app)
+      .post('/api/v1/reviews')
+      .set(as(admin))
+      .send({ name: 'X Y', rating: 6, text })
+      .expect(422);
+    await request(app)
+      .post('/api/v1/reviews')
+      .set(as(admin))
+      .send({ name: 'X Y', rating: 4.5, text })
+      .expect(422);
 
     // Only admins may add them
-    await request(app).post('/api/v1/reviews').set(as(patient)).send({ name: 'X Y', rating: 5, text }).expect(403);
+    await request(app)
+      .post('/api/v1/reviews')
+      .set(as(patient))
+      .send({ name: 'X Y', rating: 5, text })
+      .expect(403);
 
     // An empty topic clears it
     const cleared = await request(app)

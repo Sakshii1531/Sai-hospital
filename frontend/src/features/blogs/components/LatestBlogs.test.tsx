@@ -42,7 +42,10 @@ describe('LatestBlogs', () => {
     renderWith([1, 2, 3, 4, 5].map(blog));
     expect(screen.getByRole('heading', { name: /latest blogs & health insights/i })).toBeInTheDocument();
     for (const n of [1, 2, 3, 4, 5]) {
-      expect(screen.getByRole('link', { name: new RegExp(`Article ${n}`) })).toHaveAttribute('href', `/blogs/article-${n}`);
+      expect(screen.getByRole('link', { name: new RegExp(`Article ${n}`) })).toHaveAttribute(
+        'href',
+        `/blogs/article-${n}`,
+      );
     }
     expect(screen.getByRole('link', { name: /view all/i })).toHaveAttribute('href', '/blogs');
   });

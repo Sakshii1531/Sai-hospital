@@ -4,7 +4,14 @@ import { useState, type FormEvent } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
 
-import { DataTable, FilterSelect, FormActions, Pagination, SearchInput, type Column } from '@/components/data';
+import {
+  DataTable,
+  FilterSelect,
+  FormActions,
+  Pagination,
+  SearchInput,
+  type Column,
+} from '@/components/data';
 import { EmptyState, QueryState } from '@/components/feedback';
 import { Alert, Badge, Button, Modal, PageHeader, SelectField, Switch, TextField } from '@/components/ui';
 import { PasswordToggle, useAuth, usePermissions } from '@/features/auth';
@@ -56,7 +63,9 @@ export function UsersPage() {
         <div>
           <p className="text-slate-700">{roleName(u)}</p>
           {u.branchId && (
-            <p className="text-slate-500">{branches.find((b) => b.value === u.branchId)?.label ?? 'Closed branch'}</p>
+            <p className="text-slate-500">
+              {branches.find((b) => b.value === u.branchId)?.label ?? 'Closed branch'}
+            </p>
           )}
         </div>
       ),
@@ -140,7 +149,8 @@ export function UsersPage() {
           <DataTable
             columns={columns}
             rows={items}
-            phoneColumns={['Name', 'Role']} rowKey={(u) => u.id}
+            phoneColumns={['Name', 'Role']}
+            rowKey={(u) => u.id}
             minWidth={720}
             dimmed={query.isPlaceholderData}
             footer={<Pagination meta={meta} onPageChange={(p) => set({ page: p })} noun="accounts" />}
@@ -275,7 +285,12 @@ function StaffForm({
           />
         </>
       )}
-      <TextField label="Phone (optional)" maxLength={20} error={errors.phone?.message} {...register('phone')} />
+      <TextField
+        label="Phone (optional)"
+        maxLength={20}
+        error={errors.phone?.message}
+        {...register('phone')}
+      />
       <SelectField
         label="Role"
         placeholder="Choose a role"

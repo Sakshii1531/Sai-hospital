@@ -154,7 +154,13 @@ export function MissedAppointmentsPanel({
                       disabled={busy}
                       items={[
                         ...(onReschedule
-                          ? [{ label: 'Pick a new time', icon: CalendarClock, onSelect: () => onReschedule(a) }]
+                          ? [
+                              {
+                                label: 'Pick a new time',
+                                icon: CalendarClock,
+                                onSelect: () => onReschedule(a),
+                              },
+                            ]
                           : []),
                         {
                           label: 'Cancel booking',

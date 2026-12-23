@@ -168,6 +168,12 @@ const parsed = envSchema
     path: ['RAZORPAY_KEY_SECRET'],
     message: 'Set both RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET, or neither',
   })
+  // Without the webhook, a patient who pays and closes the browser before it confirms waits for
+  // the reconciliation job instead of being booked at once.
+  .refine((e) => e.APP_ENV !== 'production' || !e.RAZORPAY_KEY_ID || Boolean(e.RAZORPAY_WEBHOOK_SECRET), {
+    path: ['RAZORPAY_WEBHOOK_SECRET'],
+    message: 'With Razorpay keys on production, set RAZORPAY_WEBHOOK_SECRET and register the webhook',
+  })
   .refine((e) => Boolean(e.VAPID_PUBLIC_KEY) === Boolean(e.VAPID_PRIVATE_KEY), {
     path: ['VAPID_PRIVATE_KEY'],
     message: 'Set both VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY, or neither',

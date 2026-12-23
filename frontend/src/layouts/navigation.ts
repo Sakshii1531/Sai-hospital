@@ -71,8 +71,6 @@ export interface NavItem {
   othersLabel?: string;
   /** Optional nested subsections under this item (e.g. Home visits → Settings). */
   children?: NavItem[];
-  /** The header breadcrumb, when it should say more than the label (e.g. "Front desk — Main"). */
-  crumb?: string;
   /**
    * A subsection whose badge is a plain count (shown even at 0), not an alert: what it counts, for
    * screen readers (e.g. "booked today").

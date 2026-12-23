@@ -23,8 +23,10 @@ export function OrderProgress({ status, expiryRefund }: { status: LabOrderStatus
       <p className="flex items-center gap-2 rounded-lg bg-slate-100 px-3 py-2 text-sm font-medium text-slate-700">
         <CalendarX2 className="size-4" aria-hidden="true" />
         Expired: the sample wasn't given within the booking's validity.
-        {expiryRefund ? ` ${formatCurrency(expiryRefund)} is refunded to you by the hospital's policy.` : ''} Please
-        book the tests again.
+        {expiryRefund
+          ? ` ${formatCurrency(expiryRefund)} is refunded to you by the hospital's policy.`
+          : ''}{' '}
+        Please book the tests again.
       </p>
     );
   }

@@ -32,7 +32,10 @@ export const saveLeadSchema = z.object({
   departmentId: objectIdSchema.optional(),
   branchId: objectIdSchema.optional(),
   testIds: z.array(objectIdSchema).max(30).optional(),
-  pincode: z.string().regex(/^[1-9]\d{5}$/).optional(),
+  pincode: z
+    .string()
+    .regex(/^[1-9]\d{5}$/)
+    .optional(),
   date: dateOnlySchema.optional(),
   time: timeSchema.optional(),
   step: z.enum(LEAD_STEPS),

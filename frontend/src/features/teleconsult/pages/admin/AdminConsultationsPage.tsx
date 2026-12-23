@@ -48,7 +48,9 @@ export function AdminConsultationsPage() {
       cell: (c) => (
         <span className="whitespace-nowrap">
           {formatDate(c.startsAt, { day: 'numeric', month: 'short' })}
-          <span className="block text-xs text-slate-500">{formatDate(c.startsAt, { hour: 'numeric', minute: '2-digit' })}</span>
+          <span className="block text-xs text-slate-500">
+            {formatDate(c.startsAt, { hour: 'numeric', minute: '2-digit' })}
+          </span>
         </span>
       ),
     },
@@ -57,7 +59,9 @@ export function AdminConsultationsPage() {
       cell: (c) => (
         <span>
           <span className="font-medium text-slate-900">{c.patient?.name}</span>
-          {c.patient?.relation && <span className="block text-xs text-slate-500">via {c.patient.accountHolder}</span>}
+          {c.patient?.relation && (
+            <span className="block text-xs text-slate-500">via {c.patient.accountHolder}</span>
+          )}
         </span>
       ),
     },
@@ -68,7 +72,9 @@ export function AdminConsultationsPage() {
       cell: (c) => (
         <span className="text-sm">
           {formatCurrency(c.appointment.fee)}
-          <span className="block text-xs text-slate-500">{refundLabel(c.refund) ?? PAYMENT_STATE_LABEL[c.paymentState]}</span>
+          <span className="block text-xs text-slate-500">
+            {refundLabel(c.refund) ?? PAYMENT_STATE_LABEL[c.paymentState]}
+          </span>
         </span>
       ),
     },
@@ -76,7 +82,10 @@ export function AdminConsultationsPage() {
       header: '',
       className: 'text-right',
       cell: (c) => (
-        <Link to={`/admin/consultations/${c.id}`} className="text-sm font-medium text-brand-700 hover:underline">
+        <Link
+          to={`/admin/consultations/${c.id}`}
+          className="text-sm font-medium text-brand-700 hover:underline"
+        >
           Open
         </Link>
       ),
@@ -103,9 +112,28 @@ export function AdminConsultationsPage() {
         </Alert>
       )}
       <div className="filter-bar flex flex-wrap gap-2">
-        <FilterSelect label="All statuses" value={get('status')} onChange={(v) => set({ status: v })} options={CONSULTATION_STATUS_OPTIONS} />
-        {staff && <FilterSelect label="All doctors" value={get('doctorId')} onChange={(v) => set({ doctorId: v })} options={doctors} />}
-        {staff && <FilterSelect label="Any refund" value={get('refund')} onChange={(v) => set({ refund: v })} options={REFUND_OPTIONS} />}
+        <FilterSelect
+          label="All statuses"
+          value={get('status')}
+          onChange={(v) => set({ status: v })}
+          options={CONSULTATION_STATUS_OPTIONS}
+        />
+        {staff && (
+          <FilterSelect
+            label="All doctors"
+            value={get('doctorId')}
+            onChange={(v) => set({ doctorId: v })}
+            options={doctors}
+          />
+        )}
+        {staff && (
+          <FilterSelect
+            label="Any refund"
+            value={get('refund')}
+            onChange={(v) => set({ refund: v })}
+            options={REFUND_OPTIONS}
+          />
+        )}
         <DatePicker label="Date" value={get('date')} onChange={(date) => set({ date })} clearable />
       </div>
       <QueryState
@@ -115,7 +143,13 @@ export function AdminConsultationsPage() {
       >
         {({ items, meta }) => (
           <div className="space-y-3">
-            <DataTable columns={columns} rows={items} phoneColumns={['Patient', 'When']} rowKey={(c) => c.id} dimmed={query.isPlaceholderData} />
+            <DataTable
+              columns={columns}
+              rows={items}
+              phoneColumns={['Patient', 'When']}
+              rowKey={(c) => c.id}
+              dimmed={query.isPlaceholderData}
+            />
             <Pagination meta={meta} onPageChange={(p) => set({ page: p })} noun="consultations" />
           </div>
         )}

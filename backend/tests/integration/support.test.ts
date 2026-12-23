@@ -31,7 +31,20 @@ describe('site settings', () => {
 
   it('are public to read, admin-only to change, and clearable', async () => {
     const defaults = await request(app).get('/api/v1/settings').expect(200);
-    expect(defaults.body.data).toEqual({ chatEnabled: true, hospitalName: 'Sai Hospital', appointmentValidityDays: 0, missedGraceMinutes: 15, followUpCharge: 'full', followUpDiscountPercent: 50, followUpValidityDays: 7, labValidityDays: 2, labOpensAt: '07:00', labClosesAt: '19:00', fastingWindowEndsAt: '10:00', labExpiryRefundPercent: 0 });
+    expect(defaults.body.data).toEqual({
+      chatEnabled: true,
+      hospitalName: 'Sai Hospital',
+      appointmentValidityDays: 0,
+      missedGraceMinutes: 15,
+      followUpCharge: 'full',
+      followUpDiscountPercent: 50,
+      followUpValidityDays: 7,
+      labValidityDays: 2,
+      labOpensAt: '07:00',
+      labClosesAt: '19:00',
+      fastingWindowEndsAt: '10:00',
+      labExpiryRefundPercent: 0,
+    });
 
     // Name and banner text: saved, then cleared back to the default
     const named = await request(app)
@@ -39,7 +52,10 @@ describe('site settings', () => {
       .set(as(admin))
       .send({ hospitalName: 'Sai Care Hospital', heroTitle: 'Care you can trust' })
       .expect(200);
-    expect(named.body.data).toMatchObject({ hospitalName: 'Sai Care Hospital', heroTitle: 'Care you can trust' });
+    expect(named.body.data).toMatchObject({
+      hospitalName: 'Sai Care Hospital',
+      heroTitle: 'Care you can trust',
+    });
     const unnamed = await request(app)
       .patch('/api/v1/settings')
       .set(as(admin))
@@ -83,17 +99,32 @@ describe('site settings', () => {
   });
 
   it('keeps the branding: logo and theme colour, admin-only, public to read', async () => {
-    const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(64)]);
-    const logo = await request(app).put('/api/v1/settings/logo').set(as(admin)).attach('image', png, 'logo.png').expect(200);
+    const png = Buffer.concat([
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      Buffer.alloc(64),
+    ]);
+    const logo = await request(app)
+      .put('/api/v1/settings/logo')
+      .set(as(admin))
+      .attach('image', png, 'logo.png')
+      .expect(200);
     expect(logo.body.data.logoUrl).toMatch(/^\/media\/site\/[\w-]+\.png$/);
-    await request(app).put('/api/v1/settings/logo').set(as(patient)).attach('image', png, 'logo.png').expect(403);
+    await request(app)
+      .put('/api/v1/settings/logo')
+      .set(as(patient))
+      .attach('image', png, 'logo.png')
+      .expect(403);
     await request(app)
       .put('/api/v1/settings/logo')
       .set(as(admin))
       .attach('image', Buffer.from('not an image'), 'logo.png')
       .expect(400);
 
-    const themed = await request(app).patch('/api/v1/settings').set(as(admin)).send({ themeColor: '#7C3AED' }).expect(200);
+    const themed = await request(app)
+      .patch('/api/v1/settings')
+      .set(as(admin))
+      .send({ themeColor: '#7C3AED' })
+      .expect(200);
     expect(themed.body.data.themeColor).toBe('#7c3aed');
     // Too light for white text on buttons, or not a colour.
     await request(app).patch('/api/v1/settings').set(as(admin)).send({ themeColor: '#fde68a' }).expect(422);
@@ -104,7 +135,11 @@ describe('site settings', () => {
       logoUrl: logo.body.data.logoUrl,
     });
     // Back to the built-in look.
-    const reset = await request(app).patch('/api/v1/settings').set(as(admin)).send({ themeColor: '' }).expect(200);
+    const reset = await request(app)
+      .patch('/api/v1/settings')
+      .set(as(admin))
+      .send({ themeColor: '' })
+      .expect(200);
     expect(reset.body.data.themeColor).toBeUndefined();
     const removed = await request(app).delete('/api/v1/settings/logo').set(as(admin)).expect(200);
     expect(removed.body.data.logoUrl).toBeUndefined();

@@ -8,9 +8,21 @@ import { getErrorMessage } from '@/lib/api-error';
 import { REPORT_ACCEPT, reportFileProblem } from '@/lib/files';
 import { requiredReason } from '@/lib/schemas';
 
-import { useRejectReport, useReleaseReport, useUploadHcReport, type HomeCollection, type HomeReport } from '../api';
+import {
+  useRejectReport,
+  useReleaseReport,
+  useUploadHcReport,
+  type HomeCollection,
+  type HomeReport,
+} from '../api';
 
-const UPLOADABLE: HomeCollection['status'][] = ['at_lab', 'processing', 'recollection_required', 'partial_report', 'completed'];
+const UPLOADABLE: HomeCollection['status'][] = [
+  'at_lab',
+  'processing',
+  'recollection_required',
+  'partial_report',
+  'completed',
+];
 
 const rejectSchema = z.object({ note: requiredReason });
 const uploadSchema = z.object({
@@ -35,10 +47,17 @@ export function ReportReleaseButtons({ report }: { report: Pick<HomeReport, 'id'
       <Button size="sm" isLoading={release.isPending} onClick={() => release.mutate(report.id)}>
         Release to patient
       </Button>
-      <Button size="sm" variant="ghost" className="text-red-700 hover:bg-red-50" onClick={() => setRejecting(true)}>
+      <Button
+        size="sm"
+        variant="ghost"
+        className="text-red-700 hover:bg-red-50"
+        onClick={() => setRejecting(true)}
+      >
         Remove
       </Button>
-      {release.isError && <span className="w-full text-right text-xs text-red-700">{getErrorMessage(release.error)}</span>}
+      {release.isError && (
+        <span className="w-full text-right text-xs text-red-700">{getErrorMessage(release.error)}</span>
+      )}
       {rejecting && (
         <Modal open onClose={() => setRejecting(false)} title={`Remove ${report.fileName}`}>
           <form
@@ -51,8 +70,17 @@ export function ReportReleaseButtons({ report }: { report: Pick<HomeReport, 'id'
             }}
           >
             {reject.isError && <Alert tone="error">{getErrorMessage(reject.error)}</Alert>}
-            <TextAreaField label="What's wrong?" rows={3} error={errors.note} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} />
-            <p className="text-xs text-slate-500">The file is kept for the record but never shown to the patient. Upload a corrected one.</p>
+            <TextAreaField
+              label="What's wrong?"
+              rows={3}
+              error={errors.note}
+              maxLength={300}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
+            <p className="text-xs text-slate-500">
+              The file is kept for the record but never shown to the patient. Upload a corrected one.
+            </p>
             <div className="flex justify-end gap-2">
               <Button variant="secondary" onClick={() => setRejecting(false)}>
                 Back
@@ -79,7 +107,8 @@ export function UploadReport({ booking: b }: { booking: HomeCollection }) {
   const [picked, setPicked] = useState<File | null>(null);
   const { errors, validate } = useFieldErrors(uploadSchema, { testIds: tests, file: picked });
 
-  if (!UPLOADABLE.includes(b.status)) return <p className="text-sm text-slate-500">Reports can be added once the samples are at the lab.</p>;
+  if (!UPLOADABLE.includes(b.status))
+    return <p className="text-sm text-slate-500">Reports can be added once the samples are at the lab.</p>;
   if (open.length === 0) return null;
 
   return (
@@ -110,7 +139,9 @@ export function UploadReport({ booking: b }: { booking: HomeCollection }) {
               type="checkbox"
               className="size-4 accent-brand-600"
               checked={tests.includes(i.testId)}
-              onChange={(e) => setTests(e.target.checked ? [...tests, i.testId] : tests.filter((t) => t !== i.testId))}
+              onChange={(e) =>
+                setTests(e.target.checked ? [...tests, i.testId] : tests.filter((t) => t !== i.testId))
+              }
             />
             {i.name}
           </label>

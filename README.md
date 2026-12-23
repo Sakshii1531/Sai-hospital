@@ -47,7 +47,7 @@ npm run dev
 | URL                         | Panel       | Who                                                   |
 | --------------------------- | ----------- | ----------------------------------------------------- |
 | http://localhost:5173/      | Patient app | Patients. Sign up at `/register`, sign in at `/login` |
-| http://localhost:5173/admin | Admin panel | Admins. Sign in at `/admin/login`                     |
+| http://localhost:5173/admin | Admin panel | All staff. Sign in at `/admin/login`                  |
 
 Create the first admin once (uses `SEED_ADMIN_*` from `backend/.env`; needs MongoDB running):
 
@@ -56,8 +56,12 @@ cd backend && npm run seed:admin
 ```
 
 Both panels are responsive: a sidebar on desktop, a bottom tab bar on phones (the "app" view).
-Appointments, lab reports, billing, wards and doctors show **sample data** until their backend modules exist
-(see `features/*/api/*.mock.ts`); user accounts and sign-in are real.
+Every screen works on the real API: there is no sample data. Staff (doctors, front desk, lab, admins) all sign in
+to the admin panel; what each sees and may do comes from the role an admin gives them (Users → Roles).
+
+Payments run on Razorpay when its keys are set. Without them, outside production, a built-in test gateway
+(success / failure buttons) takes their place. The worker (`npm run dev:worker`, needs Redis) also re-checks
+online payments with Razorpay every 5 minutes and clears payments left unpaid.
 
 ## Scripts
 

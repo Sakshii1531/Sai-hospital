@@ -93,7 +93,8 @@ export const prescriptionService = {
   /** The consulting doctor writes (or amends) the prescription. */
   async save(id: string, actor: AuthUser, input: SavePrescriptionInput) {
     const { consultation: c, viewer } = await teleconsultService.forPrescription(id, actor);
-    if (viewer.kind !== 'doctor') throw AppError.forbidden('Only the consulting doctor can write the prescription');
+    if (viewer.kind !== 'doctor')
+      throw AppError.forbidden('Only the consulting doctor can write the prescription');
     const locked = prescriptionLockReason(c);
     if (locked) throw AppError.badRequest(locked);
     if (input.followUpDate && input.followUpDate < hospitalToday())

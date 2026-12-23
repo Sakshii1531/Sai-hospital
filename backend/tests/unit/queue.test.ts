@@ -93,7 +93,10 @@ describe('live queue', () => {
     });
     expect(queueStatus(visit({ status: 'completed' }), [], opts).phase).toBe('done');
     expect(queueStatus(visit({ status: 'cancelled' }), [], opts).phase).toBe('closed');
-    expect(queueStatus(visit({ status: 'missed' }), [], opts)).toMatchObject({ phase: 'missed', checkInBy: null });
+    expect(queueStatus(visit({ status: 'missed' }), [], opts)).toMatchObject({
+      phase: 'missed',
+      checkInBy: null,
+    });
     expect(queueStatus(visit({ status: 'expired' }), [], opts).phase).toBe('closed');
     expect(queueStatus(visit({ date: '2026-12-06' }), [], opts).phase).toBe('closed');
     expect(queueStatus(visit({ date: '2026-12-08' }), [], opts)).toMatchObject({

@@ -24,7 +24,14 @@ export function ConsultationCard({ consultation: c, to }: { consultation: Consul
       <div className="min-w-0 flex-1">
         <p className="truncate font-semibold text-slate-900">{c.patient ? c.patient.name : c.doctor.name}</p>
         <p className="truncate text-sm text-slate-600">
-          {formatDate(c.startsAt, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })} · {slotLength(c)}
+          {formatDate(c.startsAt, {
+            weekday: 'short',
+            day: 'numeric',
+            month: 'short',
+            hour: 'numeric',
+            minute: '2-digit',
+          })}{' '}
+          · {slotLength(c)}
           {c.patient && ` · ${c.doctor.name}`}
         </p>
         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">

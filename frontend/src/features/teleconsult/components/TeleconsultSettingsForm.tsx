@@ -26,7 +26,9 @@ function Form({ initial, onDone }: { initial: TeleconsultSettings; onDone: () =>
       onSubmit={(e) => {
         e.preventDefault();
         if (problems.length) return;
-        const body = Object.fromEntries(Object.entries(values).filter(([k]) => k !== 'maxPatientReschedules'));
+        const body = Object.fromEntries(
+          Object.entries(values).filter(([k]) => k !== 'maxPatientReschedules'),
+        );
         update.mutate(body, { onSuccess: onDone });
       }}
     >
@@ -35,7 +37,11 @@ function Form({ initial, onDone }: { initial: TeleconsultSettings; onDone: () =>
           <span className="font-medium text-slate-900">Online consultations open for booking</span>
           <span className="block text-xs text-slate-500">Booked ones still go ahead when switched off.</span>
         </span>
-        <Switch label="Online consultations open" checked={values.enabled} onChange={(enabled) => setValues((v) => ({ ...v, enabled }))} />
+        <Switch
+          label="Online consultations open"
+          checked={values.enabled}
+          onChange={(enabled) => setValues((v) => ({ ...v, enabled }))}
+        />
       </label>
       <div className="grid gap-3 sm:grid-cols-2">
         {NUMBER_FIELDS.map((f) => (

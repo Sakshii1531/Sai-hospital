@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
 
+import { rateLimitStore } from '../../infra/rate-limit-store.js';
 import { isTest } from '../../config/env.js';
 import { AppError, ErrorCode } from '../../core/errors.js';
 import { idParamsSchema } from '../../core/http/schemas.js';
@@ -18,6 +19,7 @@ import {
 /** Anyone can start a chat from the website, so keep spam in check per IP. */
 const limiter = (limit: number) =>
   rateLimit({
+    ...rateLimitStore(`support${limit}`),
     windowMs: 15 * 60 * 1000,
     limit,
     standardHeaders: 'draft-8',

@@ -115,6 +115,9 @@ export const slotService = {
   },
 
   async release(branchId: string, date: string, start: string) {
-    await SlotCounterModel.updateOne({ branchId, date, start, booked: { $gt: 0 } }, { $inc: { booked: -1 } }).exec();
+    await SlotCounterModel.updateOne(
+      { branchId, date, start, booked: { $gt: 0 } },
+      { $inc: { booked: -1 } },
+    ).exec();
   },
 };

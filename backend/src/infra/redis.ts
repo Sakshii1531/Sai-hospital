@@ -3,13 +3,16 @@ import { Redis, type RedisOptions } from 'ioredis';
 import { env } from '../config/env.js';
 import { logger } from '../core/logger.js';
 
-type ConnectionKind = 'producer' | 'worker';
+type ConnectionKind = 'producer' | 'worker' | 'limiter';
 
 const options: Record<ConnectionKind, RedisOptions> = {
   // API side: fail fast instead of hanging requests while Redis is down.
   producer: { enableOfflineQueue: false },
   // Worker side: BullMQ requires unlimited retries for blocking commands.
   worker: { maxRetriesPerRequest: null },
+  // Rate limits, on every request: wait for the connection briefly, then give up quickly (the
+  // request then goes through unlimited) instead of holding requests while Redis is down.
+  limiter: { maxRetriesPerRequest: 1, connectTimeout: 2_000, commandTimeout: 1_000 },
 };
 
 const connections = new Map<ConnectionKind, Redis>();

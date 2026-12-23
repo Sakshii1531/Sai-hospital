@@ -44,7 +44,12 @@ export const CONSULTATION_STATUS: Record<
     hint: 'The patient is waiting for the doctor to join.',
   },
   in_progress: { label: 'In progress', tone: 'success', icon: Video, hint: 'The consultation is under way.' },
-  completed: { label: 'Completed', tone: 'success', icon: CircleCheck, hint: 'The consultation is complete.' },
+  completed: {
+    label: 'Completed',
+    tone: 'success',
+    icon: CircleCheck,
+    hint: 'The consultation is complete.',
+  },
   missed: { label: 'Missed', tone: 'danger', icon: UserX, hint: 'The patient did not join.' },
   doctor_unavailable: {
     label: 'Doctor unavailable',
@@ -87,7 +92,7 @@ export function consultationDisplay(c: Pick<Consultation, 'status' | 'paymentSta
       icon: CircleX,
       hint: 'The payment did not go through, so the slot was released. Please book again.',
     };
-  if (c.status === 'awaiting_payment' && !c.patient) 
+  if (c.status === 'awaiting_payment' && !c.patient)
     return {
       ...base,
       label: 'Draft · payment pending',
@@ -143,11 +148,16 @@ export function refundLabel(refund: Consultation['refund']): string | null {
 }
 
 /** What a patient's cancellation would refund, in words, for the confirmation dialog. */
-export function cancelRefundText(c: Pick<Consultation, 'status' | 'cancelRefundAmount' | 'cancelRefundPercent' | 'appointment'>) {
+export function cancelRefundText(
+  c: Pick<Consultation, 'status' | 'cancelRefundAmount' | 'cancelRefundPercent' | 'appointment'>,
+) {
   if (c.status === 'awaiting_payment') return 'Nothing has been paid, so there is nothing to refund.';
-  if (c.appointment.paymentStatus !== 'paid') return 'This consultation was free, so there is nothing to refund.';
-  if (c.cancelRefundAmount <= 0) return 'Under the hospital policy, no refund is due for a cancellation this late.';
-  if (c.cancelRefundPercent >= 100) return `You will get a full refund of ${formatCurrency(c.cancelRefundAmount)}.`;
+  if (c.appointment.paymentStatus !== 'paid')
+    return 'This consultation was free, so there is nothing to refund.';
+  if (c.cancelRefundAmount <= 0)
+    return 'Under the hospital policy, no refund is due for a cancellation this late.';
+  if (c.cancelRefundPercent >= 100)
+    return `You will get a full refund of ${formatCurrency(c.cancelRefundAmount)}.`;
   return `Under the hospital policy you will get ${formatCurrency(c.cancelRefundAmount)} back (${c.cancelRefundPercent}% of the fee).`;
 }
 
@@ -165,7 +175,8 @@ export function startsInLabel(startsAt: string, now = new Date()) {
 }
 
 /** The patient never paid and the time is up: they pick another slot or discard it. */
-export const isExpiredDraft = (c: Pick<Consultation, 'status' | 'refund'>) => c.status === 'expired' && !c.refund;
+export const isExpiredDraft = (c: Pick<Consultation, 'status' | 'refund'>) =>
+  c.status === 'expired' && !c.refund;
 
 /** What "Pick another slot" carries to the booking page, so nothing is typed twice. */
 export interface DraftToRebook {
@@ -188,8 +199,7 @@ export const rebookLink = (c: Consultation) => ({
 });
 
 /** The draft a "Pick another slot" link brought to the booking page, if any. */
-export const draftFromState = (state: unknown) =>
-  (state as { draft?: DraftToRebook } | null)?.draft;
+export const draftFromState = (state: unknown) => (state as { draft?: DraftToRebook } | null)?.draft;
 
 /** mm:ss left of a payment hold ("04:59"), or null once it has run out. */
 export function holdCountdown(holdExpiresAt: string | undefined, now = new Date()) {
@@ -209,7 +219,9 @@ export const isOpenConsultation = (status: ConsultationStatus) =>
   status === 'doctor_unavailable';
 
 export const formatBytes = (bytes: number) =>
-  bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  bytes < 1024 * 1024
+    ? `${Math.max(1, Math.round(bytes / 1024))} KB`
+    : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 
 /** How long after completing the doctor may still revise the prescription (as the server). */
 export const PRESCRIPTION_EDIT_HOURS = 24;

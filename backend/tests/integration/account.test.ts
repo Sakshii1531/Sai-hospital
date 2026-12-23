@@ -122,7 +122,11 @@ describe('deleting a patient account', () => {
     // Confirmed with a code texted to the patient's mobile; while blocked, the code isn't used up
     const sent = await request(app).post('/api/v1/account/delete/code').set(as(token)).expect(200);
     const code = sent.body.data.devCode as string;
-    const blocked = await request(app).post('/api/v1/account/delete').set(as(token)).send({ code }).expect(400);
+    const blocked = await request(app)
+      .post('/api/v1/account/delete')
+      .set(as(token))
+      .send({ code })
+      .expect(400);
     expect(blocked.body.error.message).toMatch(/1 paid visit still to come/);
     // Admins can't use it
     await request(app).get('/api/v1/account/deletion-check').set(as(admin)).expect(403);

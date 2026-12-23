@@ -5,7 +5,17 @@ import { z } from 'zod';
 
 import { DataTable, FilterSelect, Pagination, SearchInput, type Column } from '@/components/data';
 import { QueryState } from '@/components/feedback';
-import { Alert, Badge, Button, DatePicker, Modal, PageHeader, SelectField, Switch, TextField } from '@/components/ui';
+import {
+  Alert,
+  Badge,
+  Button,
+  DatePicker,
+  Modal,
+  PageHeader,
+  SelectField,
+  Switch,
+  TextField,
+} from '@/components/ui';
 import { useBranchOptions } from '@/features/branches';
 import { useFieldErrors } from '@/hooks/use-field-errors';
 import { orUndefined, useListParams } from '@/hooks/use-list-params';
@@ -62,7 +72,14 @@ function TechnicianForm({ technician: t, onClose }: { technician?: Technician; o
   const [isActive, setIsActive] = useState(t?.isActive ?? true);
   const [result, setResult] = useState<string>();
   const mutation = t ? update : create;
-  const { errors, validate } = useFieldErrors(schema, { name, phone, employeeCode, branchId, schedule, leaves });
+  const { errors, validate } = useFieldErrors(schema, {
+    name,
+    phone,
+    employeeCode,
+    branchId,
+    schedule,
+    leaves,
+  });
 
   const hoursFor = (day: number) => schedule.find((h) => h.day === day);
   const setHours = (day: number, patch: Partial<Hours> | null) =>
@@ -83,7 +100,9 @@ function TechnicianForm({ technician: t, onClose }: { technician?: Technician; o
           if (!data) return;
           const body = {
             ...data,
-            leaves: data.leaves.filter((l) => l.date).map((l) => ({ date: l.date, ...(l.reason && { reason: l.reason }) })),
+            leaves: data.leaves
+              .filter((l) => l.date)
+              .map((l) => ({ date: l.date, ...(l.reason && { reason: l.reason }) })),
           };
           if (t) {
             update.mutate(
@@ -104,14 +123,40 @@ function TechnicianForm({ technician: t, onClose }: { technician?: Technician; o
       >
         {mutation.isError && <Alert tone="error">{getErrorMessage(mutation.error)}</Alert>}
         {result && (
-          <Alert tone="info" action={<Button size="sm" onClick={onClose}>Done</Button>}>
+          <Alert
+            tone="info"
+            action={
+              <Button size="sm" onClick={onClose}>
+                Done
+              </Button>
+            }
+          >
             {result}
           </Alert>
         )}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <TextField label="Name" maxLength={100} error={errors.name} value={name} onChange={(e) => setName(e.target.value)} />
-          <TextField label="Phone" type="tel" maxLength={20} error={errors.phone} value={phone} onChange={(e) => setPhone(e.target.value)} />
-          <TextField label="Employee code" maxLength={20} error={errors.employeeCode} value={employeeCode} onChange={(e) => setEmployeeCode(e.target.value)} />
+          <TextField
+            label="Name"
+            maxLength={100}
+            error={errors.name}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+          <TextField
+            label="Phone"
+            type="tel"
+            maxLength={20}
+            error={errors.phone}
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+          />
+          <TextField
+            label="Employee code"
+            maxLength={20}
+            error={errors.employeeCode}
+            value={employeeCode}
+            onChange={(e) => setEmployeeCode(e.target.value)}
+          />
           <SelectField
             label="Branch"
             placeholder="Choose branch"
@@ -168,7 +213,9 @@ function TechnicianForm({ technician: t, onClose }: { technician?: Technician; o
 
         <fieldset className="space-y-2">
           <legend className="text-sm font-medium text-slate-700">Leave days</legend>
-          <p className="text-xs text-slate-500">Visits already assigned on a leave day are released for reassignment.</p>
+          <p className="text-xs text-slate-500">
+            Visits already assigned on a leave day are released for reassignment.
+          </p>
           {leaves.map((l, i) => (
             <div key={i} className="flex flex-wrap items-center gap-2">
               <DatePicker
@@ -182,13 +229,22 @@ function TechnicianForm({ technician: t, onClose }: { technician?: Technician; o
                 placeholder="Reason (optional)"
                 maxLength={120}
                 value={l.reason ?? ''}
-                onChange={(e) => setLeaves(leaves.map((x, j) => (j === i ? { ...x, reason: e.target.value } : x)))}
+                onChange={(e) =>
+                  setLeaves(leaves.map((x, j) => (j === i ? { ...x, reason: e.target.value } : x)))
+                }
                 className="h-9 flex-1 rounded-md border border-slate-300 px-2 text-sm"
               />
-              <Button size="sm" variant="ghost" aria-label="Remove leave" onClick={() => setLeaves(leaves.filter((_, j) => j !== i))}>
+              <Button
+                size="sm"
+                variant="ghost"
+                aria-label="Remove leave"
+                onClick={() => setLeaves(leaves.filter((_, j) => j !== i))}
+              >
                 <Trash2 className="size-4" aria-hidden="true" />
               </Button>
-              {errors[`leaves.${i}.date`] && <p className="w-full text-sm text-red-600">{errors[`leaves.${i}.date`]}</p>}
+              {errors[`leaves.${i}.date`] && (
+                <p className="w-full text-sm text-red-600">{errors[`leaves.${i}.date`]}</p>
+              )}
             </div>
           ))}
           <Button size="sm" variant="secondary" onClick={() => setLeaves([...leaves, { date: '' }])}>
@@ -246,7 +302,11 @@ export function TechniciansPage() {
     {
       header: 'Works',
       cell: (t) =>
-        t.schedule.length ? t.schedule.map((h) => WEEKDAYS[h.day]?.slice(0, 3)).join(', ') : <span className="text-slate-400">No hours</span>,
+        t.schedule.length ? (
+          t.schedule.map((h) => WEEKDAYS[h.day]?.slice(0, 3)).join(', ')
+        ) : (
+          <span className="text-slate-400">No hours</span>
+        ),
     },
     {
       header: 'Next leave',
@@ -256,7 +316,12 @@ export function TechniciansPage() {
         return next ? formatDate(next.date, { day: 'numeric', month: 'short' }) : '—';
       },
     },
-    { header: 'Status', cell: (t) => <Badge tone={t.isActive ? 'success' : 'neutral'}>{t.isActive ? 'Active' : 'Inactive'}</Badge> },
+    {
+      header: 'Status',
+      cell: (t) => (
+        <Badge tone={t.isActive ? 'success' : 'neutral'}>{t.isActive ? 'Active' : 'Inactive'}</Badge>
+      ),
+    },
     {
       header: 'Actions',
       className: 'text-right',
@@ -287,18 +352,40 @@ export function TechniciansPage() {
         }
       />
       <div className="filter-bar flex flex-wrap gap-2">
-        <SearchInput value={get('search')} onChange={(search) => set({ search })} placeholder="Name, code or phone" maxLength={60} />
-        <FilterSelect label="All branches" value={get('branchId')} onChange={(branchId) => set({ branchId })} options={branches} />
+        <SearchInput
+          value={get('search')}
+          onChange={(search) => set({ search })}
+          placeholder="Name, code or phone"
+          maxLength={60}
+        />
+        <FilterSelect
+          label="All branches"
+          value={get('branchId')}
+          onChange={(branchId) => set({ branchId })}
+          options={branches}
+        />
       </div>
       <QueryState query={query} isEmpty={(d) => d.items.length === 0}>
         {({ items, meta }) => (
           <>
-            <DataTable columns={columns} rows={items} phoneColumns={['Technician', 'Phone']} rowKey={(t) => t.id} />
-            {meta.totalPages > 1 && <Pagination meta={meta} onPageChange={(p) => set({ page: p })} noun="technicians" />}
+            <DataTable
+              columns={columns}
+              rows={items}
+              phoneColumns={['Technician', 'Phone']}
+              rowKey={(t) => t.id}
+            />
+            {meta.totalPages > 1 && (
+              <Pagination meta={meta} onPageChange={(p) => set({ page: p })} noun="technicians" />
+            )}
           </>
         )}
       </QueryState>
-      {editing && <TechnicianForm technician={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />}
+      {editing && (
+        <TechnicianForm
+          technician={editing === 'new' ? undefined : editing}
+          onClose={() => setEditing(null)}
+        />
+      )}
     </div>
   );
 }

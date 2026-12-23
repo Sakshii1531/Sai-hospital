@@ -10,7 +10,12 @@ import { hospitalToday } from '@/lib/hospital-date';
 import { numberField, requiredReason } from '@/lib/schemas';
 import type { Consultation } from '@/types/api';
 
-import { useCancelConsultation, useDoctorUnavailable, useRescheduleConsultation, useTeleconsultSettings } from '../api';
+import {
+  useCancelConsultation,
+  useDoctorUnavailable,
+  useRescheduleConsultation,
+  useTeleconsultSettings,
+} from '../api';
 import { cancelRefundText } from '../status';
 
 type As = 'patient' | 'staff';
@@ -45,7 +50,14 @@ export function CancelConsultModal({
     <Modal open={open} onClose={onClose} title="Cancel video consultation">
       <div className="space-y-4">
         <p className="text-sm text-slate-700">
-          {c.doctor.name} · {formatDate(c.startsAt, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
+          {c.doctor.name} ·{' '}
+          {formatDate(c.startsAt, {
+            weekday: 'short',
+            day: 'numeric',
+            month: 'short',
+            hour: 'numeric',
+            minute: '2-digit',
+          })}
         </p>
         {as === 'patient' ? (
           <Alert tone="info">{cancelRefundText(c)}</Alert>
@@ -63,7 +75,13 @@ export function CancelConsultModal({
             />
           )
         )}
-        <TextAreaField label="Reason (optional)" rows={2} maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} />
+        <TextAreaField
+          label="Reason (optional)"
+          rows={2}
+          maxLength={300}
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+        />
         {cancel.isError && <Alert tone="error">{getErrorMessage(cancel.error)}</Alert>}
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>
@@ -134,12 +152,19 @@ export function RescheduleConsultModal({
             setTime('');
           }}
         />
-        <SlotGrid doctorId={c.doctor.id} date={date} value={time} onChange={setTime} noticeMinutes={noticeMinutes} />
+        <SlotGrid
+          doctorId={c.doctor.id}
+          date={date}
+          value={time}
+          onChange={setTime}
+          noticeMinutes={noticeMinutes}
+        />
         {move.isError && <Alert tone="error">{getErrorMessage(move.error)}</Alert>}
         <div className="flex items-center justify-end gap-2 border-t border-slate-200 pt-3">
           {time && (
             <p className="mr-auto text-sm text-slate-700">
-              {formatDate(date, { weekday: 'short', day: 'numeric', month: 'short' })} · {formatTimeOfDay(time)}
+              {formatDate(date, { weekday: 'short', day: 'numeric', month: 'short' })} ·{' '}
+              {formatTimeOfDay(time)}
             </p>
           )}
           <Button variant="secondary" onClick={onClose}>
@@ -175,7 +200,8 @@ export function DoctorUnavailableModal({
     <Modal open={open} onClose={onClose} title="Doctor unavailable">
       <div className="space-y-4">
         <p className="text-sm text-slate-700">
-          {c.patient?.name ?? 'The patient'} will be told right away and offered a free new time or a full refund.
+          {c.patient?.name ?? 'The patient'} will be told right away and offered a free new time or a full
+          refund.
         </p>
         <TextAreaField
           label="Reason (shown to the patient)"

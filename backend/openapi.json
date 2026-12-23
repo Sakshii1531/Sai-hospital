@@ -108,8 +108,6 @@
                 "type": "string",
                 "enum": [
                   "admin",
-                  "doctor",
-                  "staff",
                   "patient"
                 ]
               },
@@ -349,8 +347,6 @@
                     "type": "string",
                     "enum": [
                       "admin",
-                      "doctor",
-                      "staff",
                       "patient"
                     ]
                   },
@@ -628,8 +624,6 @@
             "type": "string",
             "enum": [
               "admin",
-              "doctor",
-              "staff",
               "patient"
             ]
           },
@@ -21248,8 +21242,6 @@
               "type": "string",
               "enum": [
                 "admin",
-                "doctor",
-                "staff",
                 "patient"
               ]
             },
@@ -21908,8 +21900,6 @@
                             "type": "string",
                             "enum": [
                               "admin",
-                              "doctor",
-                              "staff",
                               "patient"
                             ]
                           },
@@ -22057,8 +22047,6 @@
                           "type": "string",
                           "enum": [
                             "admin",
-                            "doctor",
-                            "staff",
                             "patient"
                           ]
                         },
@@ -22223,8 +22211,6 @@
                           "type": "string",
                           "enum": [
                             "admin",
-                            "doctor",
-                            "staff",
                             "patient"
                           ]
                         },
@@ -22387,8 +22373,6 @@
                           "type": "string",
                           "enum": [
                             "admin",
-                            "doctor",
-                            "staff",
                             "patient"
                           ]
                         },

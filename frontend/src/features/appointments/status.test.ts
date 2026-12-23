@@ -44,7 +44,9 @@ describe('appointmentActions', () => {
       ['checked_in', null],
       ['cancelled', null],
     ]);
-    expect(onDay8[0]?.hint).toMatch(/walk-in.*today's queue.*nobody else's time changes.*Valid until Wed, 9 Dec/);
+    expect(onDay8[0]?.hint).toMatch(
+      /walk-in.*today's queue.*nobody else's time changes.*Valid until Wed, 9 Dec/,
+    );
     const onDay10 = appointmentActions(missed, new Date('2026-12-10T06:00:00Z'), '2026-12-10');
     expect(blocked(onDay10).checked_in).toMatch(/expired on Wed, 9 Dec/);
     // Expired: nothing left to do.

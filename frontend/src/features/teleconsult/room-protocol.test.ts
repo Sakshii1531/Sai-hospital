@@ -3,17 +3,25 @@ import { describe, expect, it } from 'vitest';
 import { decideSignal, OFFER_RETRY_MS, roomPhase, shouldOffer, type ConnectionFacts } from './room-protocol';
 
 const fresh: ConnectionFacts = { hasConnection: false, hasRemoteDescription: false, awaitingAnswer: false };
-const connecting: ConnectionFacts = { hasConnection: true, hasRemoteDescription: false, awaitingAnswer: true };
+const connecting: ConnectionFacts = {
+  hasConnection: true,
+  hasRemoteDescription: false,
+  awaitingAnswer: true,
+};
 const live: ConnectionFacts = { hasConnection: true, hasRemoteDescription: true, awaitingAnswer: false };
 
 describe('decideSignal', () => {
   it('ignores our own signals echoed back', () => {
     expect(decideSignal('doctor', { from: 'doctor', type: 'ready' }, fresh)).toEqual({ kind: 'ignore' });
-    expect(decideSignal('patient', { from: 'patient', type: 'offer', payload: 'sdp' }, fresh)).toEqual({ kind: 'ignore' });
+    expect(decideSignal('patient', { from: 'patient', type: 'offer', payload: 'sdp' }, fresh)).toEqual({
+      kind: 'ignore',
+    });
   });
 
   it("restarts the call when the patient (re)enters: the doctor offers, the patient doesn't", () => {
-    expect(decideSignal('doctor', { from: 'patient', type: 'ready' }, live)).toEqual({ kind: 'restart-offer' });
+    expect(decideSignal('doctor', { from: 'patient', type: 'ready' }, live)).toEqual({
+      kind: 'restart-offer',
+    });
     expect(decideSignal('patient', { from: 'doctor', type: 'ready' }, fresh)).toEqual({ kind: 'ignore' });
   });
 
@@ -23,7 +31,9 @@ describe('decideSignal', () => {
       sdp: 'v=0',
     });
     expect(decideSignal('patient', { from: 'doctor', type: 'offer' }, fresh)).toEqual({ kind: 'ignore' });
-    expect(decideSignal('doctor', { from: 'patient', type: 'offer', payload: 'v=0' }, fresh)).toEqual({ kind: 'ignore' });
+    expect(decideSignal('doctor', { from: 'patient', type: 'offer', payload: 'v=0' }, fresh)).toEqual({
+      kind: 'ignore',
+    });
   });
 
   it('the doctor takes an answer only while waiting for one (a stale answer is dropped)', () => {
@@ -31,7 +41,9 @@ describe('decideSignal', () => {
       kind: 'accept-answer',
       sdp: 'a',
     });
-    expect(decideSignal('doctor', { from: 'patient', type: 'answer', payload: 'a' }, live)).toEqual({ kind: 'ignore' });
+    expect(decideSignal('doctor', { from: 'patient', type: 'answer', payload: 'a' }, live)).toEqual({
+      kind: 'ignore',
+    });
   });
 
   it('queues ICE candidates until the remote description is set, and drops them with no connection', () => {
@@ -41,18 +53,32 @@ describe('decideSignal', () => {
       kind: 'queue-candidate',
       candidate: candidate.payload,
     });
-    expect(decideSignal('patient', candidate, live)).toEqual({ kind: 'add-candidate', candidate: candidate.payload });
+    expect(decideSignal('patient', candidate, live)).toEqual({
+      kind: 'add-candidate',
+      candidate: candidate.payload,
+    });
     expect(decideSignal('patient', { ...candidate, payload: undefined }, live)).toEqual({ kind: 'ignore' });
   });
 
   it('a hang-up from the other side closes the connection', () => {
-    expect(decideSignal('patient', { from: 'doctor', type: 'hangup' }, live)).toEqual({ kind: 'peer-hung-up' });
-    expect(decideSignal('doctor', { from: 'patient', type: 'hangup' }, live)).toEqual({ kind: 'peer-hung-up' });
+    expect(decideSignal('patient', { from: 'doctor', type: 'hangup' }, live)).toEqual({
+      kind: 'peer-hung-up',
+    });
+    expect(decideSignal('doctor', { from: 'patient', type: 'hangup' }, live)).toEqual({
+      kind: 'peer-hung-up',
+    });
   });
 });
 
 describe('shouldOffer', () => {
-  const base = { role: 'doctor' as const, status: 'in_progress' as const, peerOnline: true, link: 'none' as const, lastOfferAt: null, now: 100_000 };
+  const base = {
+    role: 'doctor' as const,
+    status: 'in_progress' as const,
+    peerOnline: true,
+    link: 'none' as const,
+    lastOfferAt: null,
+    now: 100_000,
+  };
 
   it('offers once the call is running and the patient is there', () => {
     expect(shouldOffer(base)).toBe(true);
@@ -76,7 +102,13 @@ describe('shouldOffer', () => {
 });
 
 describe('roomPhase', () => {
-  const base = { role: 'patient' as const, status: 'scheduled' as const, peerOnline: false, link: 'none' as const, wasConnected: false };
+  const base = {
+    role: 'patient' as const,
+    status: 'scheduled' as const,
+    peerOnline: false,
+    link: 'none' as const,
+    wasConnected: false,
+  };
 
   it('waiting room for each side until both are in', () => {
     expect(roomPhase(base)).toBe('waiting-for-doctor');
@@ -86,15 +118,21 @@ describe('roomPhase', () => {
 
   it('connecting, then connected', () => {
     expect(roomPhase({ ...base, status: 'in_progress', peerOnline: true })).toBe('connecting');
-    expect(roomPhase({ ...base, status: 'in_progress', peerOnline: true, link: 'connected' })).toBe('connected');
+    expect(roomPhase({ ...base, status: 'in_progress', peerOnline: true, link: 'connected' })).toBe(
+      'connected',
+    );
   });
 
   it('a drop after being connected is a disconnection, not a slow start', () => {
-    expect(roomPhase({ ...base, status: 'in_progress', peerOnline: false, wasConnected: true })).toBe('peer-disconnected');
-    expect(roomPhase({ ...base, status: 'in_progress', peerOnline: true, link: 'failed', wasConnected: true })).toBe(
+    expect(roomPhase({ ...base, status: 'in_progress', peerOnline: false, wasConnected: true })).toBe(
       'peer-disconnected',
     );
-    expect(roomPhase({ ...base, status: 'in_progress', peerOnline: true, link: 'failed' })).toBe('connecting');
+    expect(
+      roomPhase({ ...base, status: 'in_progress', peerOnline: true, link: 'failed', wasConnected: true }),
+    ).toBe('peer-disconnected');
+    expect(roomPhase({ ...base, status: 'in_progress', peerOnline: true, link: 'failed' })).toBe(
+      'connecting',
+    );
   });
 
   it('tells the patient when the doctor is unavailable', () => {
@@ -103,6 +141,8 @@ describe('roomPhase', () => {
 
   it('ends for completed, cancelled, missed and expired consultations', () => {
     for (const status of ['completed', 'cancelled', 'missed', 'expired'] as const)
-      expect(roomPhase({ ...base, status, peerOnline: true, link: 'connected', wasConnected: true })).toBe('ended');
+      expect(roomPhase({ ...base, status, peerOnline: true, link: 'connected', wasConnected: true })).toBe(
+        'ended',
+      );
   });
 });

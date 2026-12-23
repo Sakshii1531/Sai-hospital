@@ -9,12 +9,7 @@ import {
   MAX_NOTICE_MINUTES,
 } from '../appointments/index.js';
 import { ForMemberSchema } from '../family/index.js';
-import {
-  CONSULTATION_STATUSES,
-  PARTICIPANTS,
-  REFUND_STATUSES,
-  SIGNAL_TYPES,
-} from './teleconsult.model.js';
+import { CONSULTATION_STATUSES, PARTICIPANTS, REFUND_STATUSES, SIGNAL_TYPES } from './teleconsult.model.js';
 import { PAYMENT_STATES } from './teleconsult.policy.js';
 
 // --- Settings -------------------------------------------------------------------------------
@@ -41,10 +36,18 @@ export const updateTeleconsultSettingsSchema = z
     enabled: z.boolean(),
     minNoticeMinutes: z.number().int().min(0).max(MAX_NOTICE_MINUTES),
     paymentHoldMinutes: z.number().int().min(5).max(60),
-    reminderMinutesBefore: z.number().int().min(5).max(24 * 60),
+    reminderMinutesBefore: z
+      .number()
+      .int()
+      .min(5)
+      .max(24 * 60),
     joinOpensMinutesBefore: z.number().int().min(0).max(60),
     graceMinutes: z.number().int().min(5).max(60),
-    fullRefundHoursBefore: z.number().int().min(0).max(7 * 24),
+    fullRefundHoursBefore: z
+      .number()
+      .int()
+      .min(0)
+      .max(7 * 24),
     lateCancelRefundPercent: z.number().int().min(0).max(100),
     missedRefundPercent: z.number().int().min(0).max(100),
     rescheduleAfterMissed: z.boolean(),

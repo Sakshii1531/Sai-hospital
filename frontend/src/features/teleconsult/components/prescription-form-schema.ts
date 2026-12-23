@@ -29,7 +29,9 @@ export const prescriptionFormSchema = z.object({
   tests: z.array(test).max(30, 'At most 30 tests'),
   advice: optionalText(2000),
   /** yyyy-mm-dd, or '' for none. Not in the past. */
-  followUpDate: orEmpty(dateText.refine((v) => v >= hospitalToday(), 'The follow-up date must be today or later'))
+  followUpDate: orEmpty(
+    dateText.refine((v) => v >= hospitalToday(), 'The follow-up date must be today or later'),
+  )
     .transform((v) => v || undefined)
     .optional(),
 });
@@ -41,7 +43,10 @@ export const EMPTY_MEDICINE = { name: '', dosage: '', frequency: '', duration: '
 export const EMPTY_TEST = { name: '', instructions: '' };
 
 /** The form's starting values: the saved prescription, or a blank one with the patient's symptoms. */
-export function prescriptionDefaults(saved: Omit<Prescription, 'consultationId'> | undefined, symptoms: string): PrescriptionFormValues {
+export function prescriptionDefaults(
+  saved: Omit<Prescription, 'consultationId'> | undefined,
+  symptoms: string,
+): PrescriptionFormValues {
   return {
     diagnosis: saved?.diagnosis ?? '',
     complaints: saved?.complaints ?? symptoms,

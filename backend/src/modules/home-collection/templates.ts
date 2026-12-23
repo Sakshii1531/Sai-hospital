@@ -25,7 +25,7 @@ export const DEFAULT_TEMPLATES: Record<NotificationEvent, Omit<MessageTemplate, 
   },
   booking_approved: {
     title: 'Booking approved · {{bookingNo}}',
-    body: 'Hi {{patientName}}, the hospital has approved your home sample collection for {{date}}, {{slot}}. We will share the technician\'s details once assigned.',
+    body: "Hi {{patientName}}, the hospital has approved your home sample collection for {{date}}, {{slot}}. We will share the technician's details once assigned.",
   },
   payment_received: {
     title: 'Payment received · {{bookingNo}}',

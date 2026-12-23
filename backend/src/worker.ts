@@ -17,6 +17,7 @@ import {
   scheduleMembershipSweep,
 } from './modules/memberships/index.js';
 import { emailQueue, processEmailJob } from './modules/notifications/index.js';
+import { paymentQueue, processPaymentJob, schedulePaymentReconcile } from './modules/payments/index.js';
 import {
   processTeleconsultJob,
   scheduleTeleconsultSweep,
@@ -42,12 +43,14 @@ const workers = [
   startWorker(labOrderQueue, processLabOrderJob, 1),
   startWorker(homeVisitQueue, processHomeVisitJob, 1),
   startWorker(membershipQueue, processMembershipJob, 1),
+  startWorker(paymentQueue, processPaymentJob, 1),
 ];
 await scheduleTeleconsultSweep();
 await scheduleAppointmentSweep();
 await scheduleLabOrderSweep();
 await scheduleHomeVisitSweep();
 await scheduleMembershipSweep();
+await schedulePaymentReconcile();
 
 logger.info({ queues: workers.map((w) => w.name) }, 'Worker started');
 

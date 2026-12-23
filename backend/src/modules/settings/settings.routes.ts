@@ -61,8 +61,19 @@ settingsRouter.patch(
   settingsController.update,
 );
 // Branding (logo, name, colour) is the hospital's settings, not website content.
-settingsRouter.put('/logo', authenticate, requirePermission('settings.manage'), uploadLogo, settingsController.setLogo);
-settingsRouter.delete('/logo', authenticate, requirePermission('settings.manage'), settingsController.removeLogo);
+settingsRouter.put(
+  '/logo',
+  authenticate,
+  requirePermission('settings.manage'),
+  uploadLogo,
+  settingsController.setLogo,
+);
+settingsRouter.delete(
+  '/logo',
+  authenticate,
+  requirePermission('settings.manage'),
+  settingsController.removeLogo,
+);
 settingsRouter.put(
   '/hero-image',
   authenticate,
@@ -70,7 +81,12 @@ settingsRouter.put(
   uploadHeroImage,
   settingsController.setHeroImage,
 );
-settingsRouter.delete('/hero-image', authenticate, requirePermission('content.manage'), settingsController.removeHeroImage);
+settingsRouter.delete(
+  '/hero-image',
+  authenticate,
+  requirePermission('content.manage'),
+  settingsController.removeHeroImage,
+);
 settingsRouter.put(
   '/faq-image',
   authenticate,
@@ -78,4 +94,9 @@ settingsRouter.put(
   uploadHeroImage,
   settingsController.setFaqImage,
 );
-settingsRouter.delete('/faq-image', authenticate, requirePermission('content.manage'), settingsController.removeFaqImage);
+settingsRouter.delete(
+  '/faq-image',
+  authenticate,
+  requirePermission('content.manage'),
+  settingsController.removeFaqImage,
+);

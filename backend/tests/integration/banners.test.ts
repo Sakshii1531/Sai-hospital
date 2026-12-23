@@ -46,8 +46,9 @@ describe('home banners', () => {
   };
 
   it('are added with an image by admins and listed in order', async () => {
-    const a = (await add({ title: 'Free check-up camp', subtitle: 'Every Sunday', link: '/doctors' }).expect(201))
-      .body.data;
+    const a = (
+      await add({ title: 'Free check-up camp', subtitle: 'Every Sunday', link: '/doctors' }).expect(201)
+    ).body.data;
     expect(a).toMatchObject({ title: 'Free check-up camp', link: '/doctors', order: 0, isActive: true });
     expect(a.imageUrl).toMatch(/^\/media\/banners\/[\w-]+\.png$/);
     const b = (await add().expect(201)).body.data;
@@ -73,7 +74,11 @@ describe('home banners', () => {
   it('hides inactive banners from visitors, clears fields and replaces or deletes the image', async () => {
     const banner = (await add({ title: 'Offer', link: '/tests' }).expect(201)).body.data;
 
-    await request(app).patch(`/api/v1/banners/${banner.id}`).set(as(admin)).send({ isActive: false }).expect(200);
+    await request(app)
+      .patch(`/api/v1/banners/${banner.id}`)
+      .set(as(admin))
+      .send({ isActive: false })
+      .expect(200);
     expect((await request(app).get('/api/v1/banners').expect(200)).body.data).toHaveLength(0);
     await request(app).get(`/api/v1/banners/${banner.id}`).expect(404);
     const forAdmin = await request(app).get('/api/v1/banners').set(as(admin)).expect(200);
@@ -128,7 +133,8 @@ describe('home banners', () => {
       .expect(400);
     await request(app).put(url).set(as(patient)).attach('image', png, 'p.png').expect(403);
 
-    const replaced = (await request(app).put(url).set(as(admin)).attach('image', png, 'p.png').expect(200)).body.data;
+    const replaced = (await request(app).put(url).set(as(admin)).attach('image', png, 'p.png').expect(200))
+      .body.data;
     expect(replaced.imageUrl).toBe(banner.imageUrl);
     expect(replaced.mobileImageUrl).toMatch(/\.png$/);
     expect(existsSync(storedFile(banner.mobileImageUrl))).toBe(false);
@@ -140,7 +146,8 @@ describe('home banners', () => {
     expect(existsSync(storedFile(banner.imageUrl))).toBe(true);
 
     // Deleting the banner deletes both pictures
-    const again = (await request(app).put(url).set(as(admin)).attach('image', jpg, 'p.jpg').expect(200)).body.data;
+    const again = (await request(app).put(url).set(as(admin)).attach('image', jpg, 'p.jpg').expect(200)).body
+      .data;
     await request(app).delete(`/api/v1/banners/${banner.id}`).set(as(admin)).expect(204);
     expect(existsSync(storedFile(again.mobileImageUrl))).toBe(false);
     expect(existsSync(storedFile(banner.imageUrl))).toBe(false);
@@ -160,16 +167,26 @@ describe('home banners', () => {
 
     // Banners saved before the switch existed count as on
     await BannerModel.collection.updateMany({}, { $unset: { showOnDesktop: '' } });
-    const list = (await request(app).get('/api/v1/banners').expect(200)).body.data as { showOnDesktop: boolean }[];
+    const list = (await request(app).get('/api/v1/banners').expect(200)).body.data as {
+      showOnDesktop: boolean;
+    }[];
     expect(list.map((b) => b.showOnDesktop)).toEqual([true, true]);
   });
 
   it('are reordered by admins with the full list', async () => {
     const a = (await add().expect(201)).body.data;
     const b = (await add().expect(201)).body.data;
-    const res = await request(app).put('/api/v1/banners/order').set(as(admin)).send({ ids: [b.id, a.id] }).expect(200);
+    const res = await request(app)
+      .put('/api/v1/banners/order')
+      .set(as(admin))
+      .send({ ids: [b.id, a.id] })
+      .expect(200);
     expect((res.body.data as { id: string }[]).map((x) => x.id)).toEqual([b.id, a.id]);
     // A partial list is refused
-    await request(app).put('/api/v1/banners/order').set(as(admin)).send({ ids: [a.id] }).expect(409);
+    await request(app)
+      .put('/api/v1/banners/order')
+      .set(as(admin))
+      .send({ ids: [a.id] })
+      .expect(409);
   });
 });

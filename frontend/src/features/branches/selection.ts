@@ -5,7 +5,14 @@ import { persist } from 'zustand/middleware';
 import type { Branch } from '@/types/api';
 
 import { useBranches } from './api';
-import { branchPosition, distanceKm, formatDistance, nearestBranch, resolveBranch, type Position } from './nearest';
+import {
+  branchPosition,
+  distanceKm,
+  formatDistance,
+  nearestBranch,
+  resolveBranch,
+  type Position,
+} from './nearest';
 
 interface BranchSelection {
   /** Remembered on this device. `chosen`: the patient picked it, so location doesn't override it. */

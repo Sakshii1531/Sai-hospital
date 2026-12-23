@@ -83,12 +83,17 @@ describe('joining', () => {
   });
 
   it('allows rejoining a call in progress at any time (after a disconnection)', () => {
-    expect(joinProblem(consultation({ status: 'in_progress' }), 'patient', at(3 * HOUR), policy)).toBeUndefined();
+    expect(
+      joinProblem(consultation({ status: 'in_progress' }), 'patient', at(3 * HOUR), policy),
+    ).toBeUndefined();
   });
 
   it('lets a late doctor in after "unavailable" only while the patient is still waiting', () => {
     const now = at(20 * MIN);
-    const waitingPatient = consultation({ status: 'doctor_unavailable', patientLastSeenAt: new Date(now.getTime() - 5_000) });
+    const waitingPatient = consultation({
+      status: 'doctor_unavailable',
+      patientLastSeenAt: new Date(now.getTime() - 5_000),
+    });
     expect(joinProblem(waitingPatient, 'doctor', now, policy)).toBeUndefined();
     expect(joinProblem(waitingPatient, 'patient', now, policy)).toMatch(/reschedule or cancel/);
     const patientLeft = consultation({ status: 'doctor_unavailable', patientLastSeenAt: null });
@@ -99,12 +104,16 @@ describe('joining', () => {
     const now = at(0);
     expect(statusAfterJoin(consultation(), 'patient', now)).toBe('waiting');
     expect(statusAfterJoin(consultation({ doctorLastSeenAt: now }), 'patient', now)).toBe('in_progress');
-    expect(statusAfterJoin(consultation({ status: 'waiting', patientLastSeenAt: now }), 'doctor', now)).toBe('in_progress');
+    expect(statusAfterJoin(consultation({ status: 'waiting', patientLastSeenAt: now }), 'doctor', now)).toBe(
+      'in_progress',
+    );
     // The doctor arrives first: still waiting for the patient
     expect(statusAfterJoin(consultation(), 'doctor', now)).toBe('scheduled');
     // A stale heartbeat doesn't count as present
     const stale = new Date(now.getTime() - ONLINE_WINDOW_MS - 1);
-    expect(statusAfterJoin(consultation({ status: 'waiting', patientLastSeenAt: stale }), 'doctor', now)).toBe('waiting');
+    expect(
+      statusAfterJoin(consultation({ status: 'waiting', patientLastSeenAt: stale }), 'doctor', now),
+    ).toBe('waiting');
   });
 });
 
@@ -142,37 +151,64 @@ describe('what the clock decides', () => {
   });
 
   it('leaves consultations in progress or over alone', () => {
-    for (const status of ['in_progress', 'completed', 'cancelled', 'missed', 'expired', 'doctor_unavailable'] as const)
+    for (const status of [
+      'in_progress',
+      'completed',
+      'cancelled',
+      'missed',
+      'expired',
+      'doctor_unavailable',
+    ] as const)
       expect(dueAction(consultation({ status }), at(10 * HOUR), policy)).toBeNull();
   });
 });
 
 describe('cancelling', () => {
   it('refunds patients in full well ahead, in part late, and not once started', () => {
-    expect(cancelDecision(consultation(), 'patient', at(-24 * HOUR), policy)).toEqual({ allowed: true, percent: 100 });
-    expect(cancelDecision(consultation(), 'patient', at(-24 * HOUR + 1), policy)).toEqual({ allowed: true, percent: 50 });
-    expect(cancelDecision(consultation(), 'patient', at(-MIN), policy)).toEqual({ allowed: true, percent: 50 });
+    expect(cancelDecision(consultation(), 'patient', at(-24 * HOUR), policy)).toEqual({
+      allowed: true,
+      percent: 100,
+    });
+    expect(cancelDecision(consultation(), 'patient', at(-24 * HOUR + 1), policy)).toEqual({
+      allowed: true,
+      percent: 50,
+    });
+    expect(cancelDecision(consultation(), 'patient', at(-MIN), policy)).toEqual({
+      allowed: true,
+      percent: 50,
+    });
     expect(cancelDecision(consultation(), 'patient', at(0), policy)).toMatchObject({ allowed: false });
-    expect(cancelDecision(consultation({ status: 'waiting' }), 'patient', at(-MIN), policy)).toMatchObject({ allowed: false });
-    expect(cancelDecision(consultation({ status: 'in_progress' }), 'patient', at(MIN), policy)).toMatchObject({ allowed: false });
+    expect(cancelDecision(consultation({ status: 'waiting' }), 'patient', at(-MIN), policy)).toMatchObject({
+      allowed: false,
+    });
+    expect(cancelDecision(consultation({ status: 'in_progress' }), 'patient', at(MIN), policy)).toMatchObject(
+      { allowed: false },
+    );
   });
 
   it('refunds in full when the doctor was unavailable, even after the start', () => {
-    expect(cancelDecision(consultation({ status: 'doctor_unavailable' }), 'patient', at(HOUR), policy)).toEqual({
+    expect(
+      cancelDecision(consultation({ status: 'doctor_unavailable' }), 'patient', at(HOUR), policy),
+    ).toEqual({
       allowed: true,
       percent: 100,
     });
   });
 
   it('cancels an unpaid hold without a refund', () => {
-    expect(cancelDecision(consultation({ status: 'awaiting_payment' }), 'patient', at(-HOUR), policy)).toEqual({
+    expect(
+      cancelDecision(consultation({ status: 'awaiting_payment' }), 'patient', at(-HOUR), policy),
+    ).toEqual({
       allowed: true,
       percent: 0,
     });
   });
 
   it('lets staff choose the share (clamped to 0–100), default full', () => {
-    expect(cancelDecision(consultation(), 'staff', at(HOUR), policy)).toEqual({ allowed: true, percent: 100 });
+    expect(cancelDecision(consultation(), 'staff', at(HOUR), policy)).toEqual({
+      allowed: true,
+      percent: 100,
+    });
     expect(cancelDecision(consultation({ status: 'in_progress' }), 'staff', at(HOUR), policy, 30)).toEqual({
       allowed: true,
       percent: 30,
@@ -182,7 +218,9 @@ describe('cancelling', () => {
 
   it('cannot cancel what is over', () => {
     for (const status of ['completed', 'cancelled', 'missed', 'expired'] as const)
-      expect(cancelDecision(consultation({ status }), 'staff', at(0), policy)).toMatchObject({ allowed: false });
+      expect(cancelDecision(consultation({ status }), 'staff', at(0), policy)).toMatchObject({
+        allowed: false,
+      });
   });
 
   it('follows the hospital policy when it changes', () => {
@@ -218,9 +256,11 @@ describe('rescheduling', () => {
     const missed = consultation({ status: 'missed' });
     expect(decide(missed, 'patient', 0, at(2 * 24 * HOUR))).toEqual({ allowed: true, counts: true });
     expect(decide(missed, 'patient', 0, at(8 * 24 * HOUR))).toMatchObject({ allowed: false });
-    expect(decide(missed, 'patient', 0, at(HOUR), { ...policy, rescheduleAfterMissed: false })).toMatchObject({
-      allowed: false,
-    });
+    expect(decide(missed, 'patient', 0, at(HOUR), { ...policy, rescheduleAfterMissed: false })).toMatchObject(
+      {
+        allowed: false,
+      },
+    );
     const refunded = consultation({
       status: 'missed',
       refund: { amount: 400, percent: 50, status: 'processed', reason: 'x', requestedAt: at(0) },
@@ -229,7 +269,14 @@ describe('rescheduling', () => {
   });
 
   it('cannot move consultations that are running, unpaid or over', () => {
-    for (const status of ['waiting', 'in_progress', 'awaiting_payment', 'completed', 'cancelled', 'expired'] as const)
+    for (const status of [
+      'waiting',
+      'in_progress',
+      'awaiting_payment',
+      'completed',
+      'cancelled',
+      'expired',
+    ] as const)
       expect(decide(consultation({ status }), 'staff', 0, at(-HOUR))).toMatchObject({ allowed: false });
   });
 });

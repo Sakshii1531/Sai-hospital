@@ -3,7 +3,12 @@ import { AppError } from '../../core/errors.js';
 import { logger } from '../../core/logger.js';
 import { paymentService } from '../payments/index.js';
 import { activityService } from './activity.service.js';
-import { HomeCollectionBookingModel, type BookingStatus, type FailureReason, type HomeCollectionBooking } from './booking.model.js';
+import {
+  HomeCollectionBookingModel,
+  type BookingStatus,
+  type FailureReason,
+  type HomeCollectionBooking,
+} from './booking.model.js';
 import {
   bookingDto,
   BOOKING_POPULATE,
@@ -60,7 +65,8 @@ export const visitService = {
     if (repeat) return repeat;
     const target = VISIT_ORDER.indexOf(input.status);
     const current = VISIT_ORDER.indexOf(b.status);
-    if (current >= target || AFTER_VISIT.includes(b.status)) return bookingDto(b, 'admin', { timeline: true });
+    if (current >= target || AFTER_VISIT.includes(b.status))
+      return bookingDto(b, 'admin', { timeline: true });
     if (current === -1) throw AppError.badRequest('This visit is not active');
 
     const updated = await transition(b._id, VISIT_ORDER.slice(0, target), {
@@ -79,10 +85,14 @@ export const visitService = {
       visibleToPatient: true,
     });
     const tech = technicianOf(b);
-    await notifyPatient(updated, input.status === 'on_the_way' ? 'technician_on_the_way' : 'technician_reached', {
-      technicianName: tech.name,
-      technicianPhone: tech.phone,
-    });
+    await notifyPatient(
+      updated,
+      input.status === 'on_the_way' ? 'technician_on_the_way' : 'technician_reached',
+      {
+        technicianName: tech.name,
+        technicianPhone: tech.phone,
+      },
+    );
     return bookingDto(updated, 'admin', { timeline: true });
   },
 
@@ -124,15 +134,18 @@ export const visitService = {
       throw AppError.badRequest('Mark the technician as on the way or reached first');
     // The hospital asks for the code shown in the patient's app (older bookings have none).
     if ((await homeCollectionSettingsService.get()).collectionOtp && b.collectionOtp) {
-      if (!input.otp) throw AppError.badRequest("Ask the patient for the 4-digit code shown in their app");
+      if (!input.otp) throw AppError.badRequest('Ask the patient for the 4-digit code shown in their app');
       if (input.otp !== b.collectionOtp)
         throw AppError.badRequest("That code doesn't match. Ask the patient to check the code in their app.");
     }
 
-    const pending = await SampleModel.find({ bookingId: b._id, status: 'pending_collection' }).lean<Sample[]>().exec();
+    const pending = await SampleModel.find({ bookingId: b._id, status: 'pending_collection' })
+      .lean<Sample[]>()
+      .exec();
     const byId = new Map(pending.map((s) => [s._id.toString(), s]));
     const unknown = input.samples.filter((s) => !byId.has(s.sampleId));
-    if (unknown.length) throw AppError.badRequest('Some samples are not waiting to be collected; refresh and try again');
+    if (unknown.length)
+      throw AppError.badRequest('Some samples are not waiting to be collected; refresh and try again');
     const given = new Set(input.samples.map((s) => s.sampleId));
     if (pending.some((s) => !given.has(s._id.toString())))
       throw AppError.badRequest('Mark every sample as collected or not collected');
@@ -262,7 +275,10 @@ export const visitService = {
   },
 
   async reload(id: string) {
-    const b = await HomeCollectionBookingModel.findById(id).populate(BOOKING_POPULATE).lean<HomeCollectionBooking>().exec();
+    const b = await HomeCollectionBookingModel.findById(id)
+      .populate(BOOKING_POPULATE)
+      .lean<HomeCollectionBooking>()
+      .exec();
     if (!b) throw AppError.notFound('Booking not found');
     return b;
   },

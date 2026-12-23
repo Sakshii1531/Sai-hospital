@@ -548,7 +548,10 @@ export const membershipService = {
     if (!m) return no('not_found', 'No membership has this number. Check it against your membership card.');
     // Before its status: that is nobody else's business.
     if (m.patientId.toString() !== patientId)
-      return no('mismatch', 'This membership belongs to a different account, so it can’t be used for this booking.');
+      return no(
+        'mismatch',
+        'This membership belongs to a different account, so it can’t be used for this booking.',
+      );
     if (forFamily)
       return no('family', 'Membership benefits cover the account holder only, not family members.');
     const status = displayStatus(m, now);

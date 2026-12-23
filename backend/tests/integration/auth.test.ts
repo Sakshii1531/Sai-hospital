@@ -34,7 +34,9 @@ const app = createApp();
 const MOBILE = '9876543210';
 
 const refreshCookie = (res: request.Response) =>
-  ([] as string[]).concat(res.headers['set-cookie'] ?? []).find((c) => /^refresh_token(_admin)?=[^;]/.test(c));
+  ([] as string[])
+    .concat(res.headers['set-cookie'] ?? [])
+    .find((c) => /^refresh_token(_admin)?=[^;]/.test(c));
 
 const verify = (mobile: string, code: string) =>
   request(app).post('/api/v1/auth/otp/verify').send({ mobile, code });
@@ -59,8 +61,15 @@ async function signInAgain(mobile = MOBILE) {
 
 describe('patient sign-in with mobile OTP', () => {
   it('signs up a new number, reads the profile, refreshes and logs out', async () => {
-    const sent = await request(app).post('/api/v1/auth/otp/request').send({ mobile: '+91 98765-43210' }).expect(200);
-    expect(sent.body.data).toMatchObject({ mobile: '+91 98765 43210', expiresInSeconds: 300, resendInSeconds: 30 });
+    const sent = await request(app)
+      .post('/api/v1/auth/otp/request')
+      .send({ mobile: '+91 98765-43210' })
+      .expect(200);
+    expect(sent.body.data).toMatchObject({
+      mobile: '+91 98765 43210',
+      expiresInSeconds: 300,
+      resendInSeconds: 30,
+    });
     expect(sent.body.data.devCode).toMatch(/^\d{6}$/);
 
     const started = await verify(MOBILE, sent.body.data.devCode).expect(200);
@@ -96,7 +105,10 @@ describe('patient sign-in with mobile OTP', () => {
 
     // The same number, however it is typed, signs straight in next time
     await OtpChallengeModel.deleteMany({ mobile: MOBILE });
-    const resent = await request(app).post('/api/v1/auth/otp/request').send({ mobile: '098765 43210' }).expect(200);
+    const resent = await request(app)
+      .post('/api/v1/auth/otp/request')
+      .send({ mobile: '098765 43210' })
+      .expect(200);
     const again = await verify('+919876543210', resent.body.data.devCode).expect(200);
     expect(again.body.data.status).toBe('signed_in');
     expect(again.body.data.user.id).toBe(created.body.data.user.id);
@@ -106,7 +118,10 @@ describe('patient sign-in with mobile OTP', () => {
   it('requires a name and accepting the terms, records the version, and the sign-up token works once', async () => {
     const code = await requestCode(app, MOBILE);
     const { signupToken } = (await verify(MOBILE, code).expect(200)).body.data;
-    const complete = (body: object) => request(app).post('/api/v1/auth/otp/complete-signup').send({ signupToken, ...body });
+    const complete = (body: object) =>
+      request(app)
+        .post('/api/v1/auth/otp/complete-signup')
+        .send({ signupToken, ...body });
 
     const refused = await complete({ name: 'A', email: 'nope' }).expect(422);
     expect(refused.body.error.details.map((d: { path: string }) => d.path)).toEqual(
@@ -151,7 +166,10 @@ describe('patient sign-in with mobile OTP', () => {
     const wrong = code === '000000' ? '111111' : '000000';
 
     const first = await verify(MOBILE, wrong).expect(400);
-    expect(first.body.error.details[0]).toMatchObject({ path: 'code', message: "That code isn't right. 4 tries left." });
+    expect(first.body.error.details[0]).toMatchObject({
+      path: 'code',
+      message: "That code isn't right. 4 tries left.",
+    });
     for (let i = 0; i < 4; i += 1) await verify(MOBILE, wrong).expect(400);
     const locked = await verify(MOBILE, code).expect(400);
     expect(locked.body.error.message).toMatch(/Too many wrong tries/);
@@ -188,7 +206,10 @@ describe('patient sign-in with mobile OTP', () => {
     for (let i = 0; i < 5; i += 1) {
       await request(app).post('/api/v1/auth/otp/request').send({ mobile: MOBILE }).expect(200);
       // Skip the 30-second wait between sends
-      await OtpChallengeModel.updateMany({ mobile: MOBILE }, { $set: { createdAt: new Date(Date.now() - 60_000) } });
+      await OtpChallengeModel.updateMany(
+        { mobile: MOBILE },
+        { $set: { createdAt: new Date(Date.now() - 60_000) } },
+      );
     }
     const capped = await request(app).post('/api/v1/auth/otp/request').send({ mobile: MOBILE }).expect(429);
     expect(capped.body.error.message).toMatch(/Try again in an hour/);
@@ -203,7 +224,10 @@ describe('patient sign-in with mobile OTP', () => {
       const other = await request(app).post('/api/v1/auth/otp/request').send({ mobile: MOBILE }).expect(503);
       expect(other.body.error.message).toMatch(/can't send sign-in codes/);
       // The test number: no SMS, and the code isn't handed back on production
-      const sent = await request(app).post('/api/v1/auth/otp/request').send({ mobile: '7389961407' }).expect(200);
+      const sent = await request(app)
+        .post('/api/v1/auth/otp/request')
+        .send({ mobile: '7389961407' })
+        .expect(200);
       expect(sent.body.data.devCode).toBeUndefined();
       await verify('7389961407', '000000').expect(400);
       const started = await verify('7389961407', '123456').expect(200);
@@ -211,6 +235,17 @@ describe('patient sign-in with mobile OTP', () => {
     } finally {
       env.APP_ENV = appEnv;
       env.OTP_TEST_NUMBERS.delete('7389961407');
+    }
+  });
+
+  it('keeps the code off the screen on staging: it is only written to the log', async () => {
+    const appEnv = env.APP_ENV;
+    env.APP_ENV = 'staging';
+    try {
+      const sent = await request(app).post('/api/v1/auth/otp/request').send({ mobile: MOBILE }).expect(200);
+      expect(sent.body.data.devCode).toBeUndefined();
+    } finally {
+      env.APP_ENV = appEnv;
     }
   });
 
@@ -237,19 +272,31 @@ describe('patient sign-in with mobile OTP', () => {
     expect(abroad.body.data.user.mobile).toBe(`+1${MOBILE}`);
     expect(abroad.body.data.user.id).not.toBe(india.body.data.user.id);
     expect((await signInAgain(`+1${MOBILE}`)).body.data.user.id).toBe(abroad.body.data.user.id);
-    expect((await signInAgain(`+91 ${MOBILE}`.replace(/\D/g, '').slice(2))).body.data.user.id).toBe(india.body.data.user.id);
+    expect((await signInAgain(`+91 ${MOBILE}`.replace(/\D/g, '').slice(2))).body.data.user.id).toBe(
+      india.body.data.user.id,
+    );
   });
 
   it('accepts 10-digit mobiles with a supported country code only', async () => {
-    const sent = await request(app).post('/api/v1/auth/otp/request').send({ mobile: '+1 415 555 0100' }).expect(200);
+    const sent = await request(app)
+      .post('/api/v1/auth/otp/request')
+      .send({ mobile: '+1 415 555 0100' })
+      .expect(200);
     expect(sent.body.data.mobile).toBe('+1 41555 50100');
-    for (const mobile of ['12345', '5876543210', '+91 5876543210', '+1 415 555 010', '+999 4155550100', 'abcdefghij']) {
+    for (const mobile of [
+      '12345',
+      '5876543210',
+      '+91 5876543210',
+      '+1 415 555 010',
+      '+999 4155550100',
+      'abcdefghij',
+    ]) {
       const res = await request(app).post('/api/v1/auth/otp/request').send({ mobile }).expect(422);
       expect(res.body.error.details[0].path).toBe('mobile');
     }
   });
 
-  it("signs an older patient into their account when the number is their profile phone", async () => {
+  it('signs an older patient into their account when the number is their profile phone', async () => {
     const old = await UserModel.create({
       name: 'Ravi Kumar',
       email: 'ravi@example.com',
@@ -258,7 +305,11 @@ describe('patient sign-in with mobile OTP', () => {
       phone: '+91 98765-43210',
     });
     const res = await signInAgain();
-    expect(res.body.data.user).toMatchObject({ id: old._id.toString(), email: 'ravi@example.com', mobile: MOBILE });
+    expect(res.body.data.user).toMatchObject({
+      id: old._id.toString(),
+      email: 'ravi@example.com',
+      mobile: MOBILE,
+    });
     expect((await UserModel.findById(old._id).lean())?.mobile).toBe(MOBILE);
   });
 
@@ -270,7 +321,10 @@ describe('patient sign-in with mobile OTP', () => {
   });
 
   it('no longer offers email and password sign-up or sign-in for patients', async () => {
-    await request(app).post('/api/v1/auth/register').send({ name: 'A B', email: 'a@b.com', password: 'x' }).expect(404);
+    await request(app)
+      .post('/api/v1/auth/register')
+      .send({ name: 'A B', email: 'a@b.com', password: 'x' })
+      .expect(404);
     await request(app).post('/api/v1/auth/login').send({ email: 'a@b.com', password: 'x' }).expect(404);
   });
 });
@@ -293,7 +347,9 @@ describe('sessions', () => {
     const original = refreshCookie(await signUp())!;
     const otherDevice = refreshCookie(await signInAgain())!;
 
-    const rotated = refreshCookie(await request(app).post('/api/v1/auth/refresh').set('Cookie', original).expect(200))!;
+    const rotated = refreshCookie(
+      await request(app).post('/api/v1/auth/refresh').set('Cookie', original).expect(200),
+    )!;
 
     // Replaying a token rotated a while ago looks like theft...
     await SessionModel.updateMany(
@@ -358,7 +414,11 @@ describe('own profile', () => {
 
     // Another account's email is refused
     await UserModel.create({ name: 'Staff', email: 'desk@example.com', role: 'admin', passwordHash: 'x' });
-    const taken = await request(app).patch('/api/v1/users/me').set(auth).send({ email: 'desk@example.com' }).expect(409);
+    const taken = await request(app)
+      .patch('/api/v1/users/me')
+      .set(auth)
+      .send({ email: 'desk@example.com' })
+      .expect(409);
     expect(taken.body.error.details[0].path).toBe('email');
 
     await request(app).patch('/api/v1/users/me').set(auth).send({ bloodGroup: 'Z+' }).expect(422);
@@ -371,7 +431,12 @@ describe('own profile', () => {
 describe('staff sign-in (admin panel)', () => {
   const STAFF = { email: 'desk@example.com', password: 'password123' };
   const createStaff = async () =>
-    UserModel.create({ name: 'Front Desk', email: STAFF.email, role: 'admin', passwordHash: await hashPassword(STAFF.password) });
+    UserModel.create({
+      name: 'Front Desk',
+      email: STAFF.email,
+      role: 'admin',
+      passwordHash: await hashPassword(STAFF.password),
+    });
   const adminLogin = (body: object) => request(app).post('/api/v1/auth/admin/login').send(body);
 
   it('signs staff in with email and password, without revealing which one was wrong', async () => {
@@ -430,10 +495,15 @@ describe('staff sign-in (admin panel)', () => {
       request(app).post('/api/v1/auth/change-password').set('Authorization', `Bearer ${token}`).send(body);
     const token = thisDevice.body.data.accessToken as string;
 
-    const wrong = await change(token, { currentPassword: 'not-it', newPassword: 'brand-new-pass' }).expect(400);
+    const wrong = await change(token, { currentPassword: 'not-it', newPassword: 'brand-new-pass' }).expect(
+      400,
+    );
     expect(wrong.body.error.details[0].path).toBe('currentPassword');
     await change(token, { currentPassword: STAFF.password, newPassword: STAFF.password }).expect(422);
-    const changed = await change(token, { currentPassword: STAFF.password, newPassword: 'brand-new-pass' }).expect(200);
+    const changed = await change(token, {
+      currentPassword: STAFF.password,
+      newPassword: 'brand-new-pass',
+    }).expect(200);
 
     await request(app).post('/api/v1/auth/refresh').set('Cookie', otherDevice).expect(401);
     await request(app).post('/api/v1/auth/refresh').set('Cookie', refreshCookie(changed)!).expect(200);
@@ -441,7 +511,10 @@ describe('staff sign-in (admin panel)', () => {
     await adminLogin({ ...STAFF, password: 'brand-new-pass' }).expect(200);
 
     const patient = (await signUp()).body.data.accessToken as string;
-    const refused = await change(patient, { currentPassword: 'anything', newPassword: 'brand-new-pass' }).expect(400);
+    const refused = await change(patient, {
+      currentPassword: 'anything',
+      newPassword: 'brand-new-pass',
+    }).expect(400);
     expect(refused.body.error.message).toMatch(/no password/);
   });
 });
@@ -470,9 +543,18 @@ describe('authorization', () => {
   });
 
   it('shows only patients to staff without users.view, whatever role they ask for', async () => {
-    const staff = await UserModel.create({ name: 'Desk', email: 'desk2@example.com', role: 'admin', passwordHash: 'x' });
+    const staff = await UserModel.create({
+      name: 'Desk',
+      email: 'desk2@example.com',
+      role: 'admin',
+      passwordHash: 'x',
+    });
     const patient = await UserModel.create({ name: 'Pat', mobile: '9811111111', role: 'patient' });
-    const token = signAccessToken({ id: staff._id.toString(), role: 'admin', permissions: ['appointments.manage'] });
+    const token = signAccessToken({
+      id: staff._id.toString(),
+      role: 'admin',
+      permissions: ['appointments.manage'],
+    });
     const auth = { Authorization: `Bearer ${token}` };
 
     const all = await request(app).get('/api/v1/users?role=admin').set(auth).expect(200);
@@ -490,7 +572,12 @@ describe('authorization', () => {
 describe('forgot and reset password (staff)', () => {
   const STAFF = { email: 'desk@example.com', password: 'password123' };
   const createStaff = async () =>
-    UserModel.create({ name: 'Front Desk', email: STAFF.email, role: 'admin', passwordHash: await hashPassword(STAFF.password) });
+    UserModel.create({
+      name: 'Front Desk',
+      email: STAFF.email,
+      role: 'admin',
+      passwordHash: await hashPassword(STAFF.password),
+    });
   const resetToken = () => {
     const text = mail.sent.at(-1)?.text ?? '';
     return new URL(text.match(/https?:\/\/\S+/)![0]).searchParams.get('token')!;
@@ -501,7 +588,9 @@ describe('forgot and reset password (staff)', () => {
   it('emails a one-time link that sets a new password and signs out every device', async () => {
     mail.sent.length = 0;
     await createStaff();
-    const oldSession = refreshCookie(await request(app).post('/api/v1/auth/admin/login').send(STAFF).expect(200))!;
+    const oldSession = refreshCookie(
+      await request(app).post('/api/v1/auth/admin/login').send(STAFF).expect(200),
+    )!;
 
     await request(app).post('/api/v1/auth/forgot-password').send({ email: 'DESK@example.com' }).expect(204);
     await flush();
@@ -509,7 +598,10 @@ describe('forgot and reset password (staff)', () => {
     expect(mail.sent[0]!.to).toBe('desk@example.com');
     const token = resetToken();
 
-    await request(app).post('/api/v1/auth/reset-password').send({ token, newPassword: 'brand-new-pass' }).expect(204);
+    await request(app)
+      .post('/api/v1/auth/reset-password')
+      .send({ token, newPassword: 'brand-new-pass' })
+      .expect(204);
 
     await request(app).post('/api/v1/auth/refresh').set('Cookie', oldSession).expect(401);
     await request(app).post('/api/v1/auth/admin/login').send(STAFF).expect(401);
@@ -541,6 +633,9 @@ describe('forgot and reset password (staff)', () => {
     await flush();
     const token = resetToken();
     await UserModel.updateOne({}, { passwordResetExpiresAt: new Date(Date.now() - 1000) });
-    await request(app).post('/api/v1/auth/reset-password').send({ token, newPassword: 'brand-new-pass' }).expect(400);
+    await request(app)
+      .post('/api/v1/auth/reset-password')
+      .send({ token, newPassword: 'brand-new-pass' })
+      .expect(400);
   });
 });

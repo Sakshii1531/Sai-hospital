@@ -97,7 +97,11 @@ function cleanFileName(name: string, extension: string) {
 }
 
 export function iceServers() {
-  const list = (v?: string) => (v ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+  const list = (v?: string) =>
+    (v ?? '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
   const stun = list(env.WEBRTC_STUN_URLS);
   const turn = list(env.WEBRTC_TURN_URLS);
   return [
@@ -169,7 +173,11 @@ const event = (type: string, by: Consultation['events'][number]['by'], note?: st
 });
 
 /** Conditional update: only if the consultation is still in one of `from`. Null if it moved meanwhile. */
-function transition(id: Types.ObjectId | string, from: ConsultationStatus[], update: Record<string, unknown>) {
+function transition(
+  id: Types.ObjectId | string,
+  from: ConsultationStatus[],
+  update: Record<string, unknown>,
+) {
   return ConsultationModel.findOneAndUpdate({ _id: id, status: { $in: from } }, update, {
     returnDocument: 'after',
   })
@@ -190,7 +198,9 @@ async function namesOf(c: Consultation): Promise<Names> {
 function notifyLater(c: Consultation, send: (names: Names) => Promise<void>) {
   return namesOf(c)
     .then(send)
-    .catch((err: unknown) => logger.warn({ err, consultationId: c._id.toString() }, 'Teleconsult notification failed'));
+    .catch((err: unknown) =>
+      logger.warn({ err, consultationId: c._id.toString() }, 'Teleconsult notification failed'),
+    );
 }
 
 // --- Refunds -------------------------------------------------------------------------------
@@ -265,11 +275,16 @@ async function apply(c: Consultation, action: DueAction, policy: TeleconsultPoli
       await appointmentService.expireHold(c.appointmentId.toString(), now);
       const a = await appointmentService.getRecord(c.appointmentId.toString());
       // The payment came in meanwhile: the payment hook confirms it, nothing to expire.
-      if (a.status !== 'cancelled') return (await ConsultationModel.findById(id).lean<Consultation>().exec()) ?? c;
+      if (a.status !== 'cancelled')
+        return (await ConsultationModel.findById(id).lean<Consultation>().exec()) ?? c;
       const expired = await transition(id, ['awaiting_payment'], {
         $set: { status: 'expired' },
         $push: {
-          events: event('expired', 'system', c.paymentFailedAt ? 'Payment failed' : 'Payment not completed in time'),
+          events: event(
+            'expired',
+            'system',
+            c.paymentFailedAt ? 'Payment failed' : 'Payment not completed in time',
+          ),
         },
       });
       if (expired) await notifyLater(expired, (n) => teleconsultNotify.expired(expired, n));
@@ -304,13 +319,20 @@ async function apply(c: Consultation, action: DueAction, policy: TeleconsultPoli
     case 'missed': {
       let missed = await ConsultationModel.findOneAndUpdate(
         { _id: id, status: 'scheduled', patientJoinedAt: { $exists: false } },
-        { $set: { status: 'missed' }, $push: { events: event('missed', 'system', 'The patient did not join') } },
+        {
+          $set: { status: 'missed' },
+          $push: { events: event('missed', 'system', 'The patient did not join') },
+        },
         { returnDocument: 'after' },
       )
         .lean<Consultation>()
         .exec();
       if (!missed) return c;
-      await appointmentService.transitionVideo(c.appointmentId.toString(), ['booked', 'checked_in'], 'no_show');
+      await appointmentService.transitionVideo(
+        c.appointmentId.toString(),
+        ['booked', 'checked_in'],
+        'no_show',
+      );
       missed = await refund(missed, policy.missedRefundPercent, 'Missed consultation (hospital policy)');
       const final = missed;
       await notifyLater(final, (n) => teleconsultNotify.missed(final, n));
@@ -327,8 +349,7 @@ async function reconcile(c: Consultation, policy: TeleconsultPolicy, now = new D
     if (!action) break;
     const next = await apply(current, action, policy, now);
     const unchanged =
-      next.status === current.status &&
-      next.reminderSentAt?.getTime() === current.reminderSentAt?.getTime();
+      next.status === current.status && next.reminderSentAt?.getTime() === current.reminderSentAt?.getTime();
     current = next;
     if (unchanged) break; // nothing changed (another request got there first, or a payment came in)
   }
@@ -368,10 +389,18 @@ interface Related {
 async function loadRelated(list: Consultation[], withHolders: boolean): Promise<Related> {
   const [appointments, holders, prescriptions] = await Promise.all([
     appointmentService.getRecords(list.map((c) => c.appointmentId.toString())),
-    withHolders ? userService.getByIds([...new Set(list.map((c) => c.patientId.toString()))]) : new Map<string, UserDto>(),
-    PrescriptionModel.find({ consultationId: { $in: list.map((c) => c._id) } }, { consultationId: 1 }).lean().exec(),
+    withHolders
+      ? userService.getByIds([...new Set(list.map((c) => c.patientId.toString()))])
+      : new Map<string, UserDto>(),
+    PrescriptionModel.find({ consultationId: { $in: list.map((c) => c._id) } }, { consultationId: 1 })
+      .lean()
+      .exec(),
   ]);
-  return { appointments, holders, prescribed: new Set(prescriptions.map((p) => p.consultationId.toString())) };
+  return {
+    appointments,
+    holders,
+    prescribed: new Set(prescriptions.map((p) => p.consultationId.toString())),
+  };
 }
 
 async function patientDetails(a: Appointment, related?: Related) {
@@ -419,10 +448,11 @@ async function toDto(
     doctor: appointment.doctor,
     startsAt: c.startsAt.toISOString(),
     endsAt: c.endsAt.toISOString(),
-    ...(c.status === 'awaiting_payment' && c.holdExpiresAt && {
-      holdExpiresAt: c.holdExpiresAt.toISOString(),
-      holdSecondsLeft: Math.max(0, Math.ceil((c.holdExpiresAt.getTime() - now.getTime()) / 1000)),
-    }),
+    ...(c.status === 'awaiting_payment' &&
+      c.holdExpiresAt && {
+        holdExpiresAt: c.holdExpiresAt.toISOString(),
+        holdSecondsLeft: Math.max(0, Math.ceil((c.holdExpiresAt.getTime() - now.getTime()) / 1000)),
+      }),
     symptoms: c.symptoms,
     ...(c.concerns && { concerns: c.concerns }),
     attachments: c.attachments.map((f) => ({
@@ -466,7 +496,12 @@ async function toDto(
     ...(staffView && c.doctorNotes && { doctorNotes: c.doctorNotes }),
     events: c.events
       .filter((e) => staffView || PATIENT_EVENTS.has(e.type))
-      .map((e) => ({ at: e.at.toISOString(), type: e.type, by: e.by, ...(staffView && e.note && { note: e.note }) })),
+      .map((e) => ({
+        at: e.at.toISOString(),
+        type: e.type,
+        by: e.by,
+        ...(staffView && e.note && { note: e.note }),
+      })),
     createdAt: c.createdAt.toISOString(),
   };
 }
@@ -493,7 +528,12 @@ async function postSignal(c: Consultation, from: Participant, type: SignalType, 
   return seq;
 }
 
-async function roomState(c: Consultation, who: Participant, after: number, now = new Date()): Promise<RoomStateDto> {
+async function roomState(
+  c: Consultation,
+  who: Participant,
+  after: number,
+  now = new Date(),
+): Promise<RoomStateDto> {
   const signals = await SignalModel.find({ consultationId: c._id, to: who, seq: { $gt: after } })
     .sort({ seq: 1 })
     .limit(200)
@@ -509,7 +549,12 @@ async function roomState(c: Consultation, who: Participant, after: number, now =
     doctorOnline,
     peerOnline: who === 'patient' ? doctorOnline : patientOnline,
     ...(c.startedAt && { startedAt: c.startedAt.toISOString() }),
-    signals: signals.map((s) => ({ seq: s.seq, from: s.from, type: s.type, ...(s.payload && { payload: s.payload }) })),
+    signals: signals.map((s) => ({
+      seq: s.seq,
+      from: s.from,
+      type: s.type,
+      ...(s.payload && { payload: s.payload }),
+    })),
     lastSeq: signals.length ? signals[signals.length - 1]!.seq : after,
   };
 }
@@ -517,7 +562,8 @@ async function roomState(c: Consultation, who: Participant, after: number, now =
 // --- When a payment comes in ---------------------------------------------------------------
 
 /** Whether a payment ever confirmed this consultation. */
-const wasConfirmed = (c: Consultation) => c.events.some((e) => e.type === 'confirmed' || e.type === 'confirmed_late');
+const wasConfirmed = (c: Consultation) =>
+  c.events.some((e) => e.type === 'confirmed' || e.type === 'confirmed_late');
 
 /** Paid for a booking that was released or cancelled: gives the money back in full, once. */
 async function refundLatePayment(c: Consultation) {
@@ -526,12 +572,15 @@ async function refundLatePayment(c: Consultation) {
     { _id: c._id, 'events.type': { $ne: 'late_payment_refunded' } },
     { $push: { events: event('late_payment_refunded', 'system') } },
   ).exec();
-  if (first.modifiedCount) await notifyLater(refunded, (n) => teleconsultNotify.latePaymentRefunded(refunded, n));
+  if (first.modifiedCount)
+    await notifyLater(refunded, (n) => teleconsultNotify.latePaymentRefunded(refunded, n));
 }
 
 /** Can run more than once for a payment (verify, the webhook, and repeated webhooks). */
 async function handleVideoPaid(appointmentId: string, outcome: VideoPaymentOutcome) {
-  const c = await ConsultationModel.findOne({ appointmentId: oid(appointmentId) }).lean<Consultation>().exec();
+  const c = await ConsultationModel.findOne({ appointmentId: oid(appointmentId) })
+    .lean<Consultation>()
+    .exec();
   if (!c) return;
   if (outcome === 'slot_lost') {
     // A repeated webhook for a booking confirmed earlier and cancelled since: the cancellation
@@ -543,7 +592,9 @@ async function handleVideoPaid(appointmentId: string, outcome: VideoPaymentOutco
   const confirmed = await transition(c._id, ['awaiting_payment', 'expired'], {
     $set: { status: 'scheduled', startsAt: a.startsAt, endsAt: a.endsAt },
     $unset: { holdExpiresAt: 1, paymentFailedAt: 1 },
-    $push: { events: event(outcome === 'revived' ? 'confirmed_late' : 'confirmed', 'system', 'Payment verified') },
+    $push: {
+      events: event(outcome === 'revived' ? 'confirmed_late' : 'confirmed', 'system', 'Payment verified'),
+    },
   });
   if (confirmed) {
     await notifyLater(confirmed, (n) => teleconsultNotify.confirmed(confirmed, n));
@@ -576,7 +627,11 @@ onVideoPaymentFailed(async (appointmentId) => {
 // --- Drafts whose time ran out ---------------------------------------------------------------
 
 /** Never paid, and the time to pay is over. With a refund it isn't a draft: money moved. */
-const EXPIRED_DRAFT = { status: 'expired' as const, refund: { $exists: false }, discardedAt: { $exists: false } };
+const EXPIRED_DRAFT = {
+  status: 'expired' as const,
+  refund: { $exists: false },
+  discardedAt: { $exists: false },
+};
 
 /**
  * Puts an expired draft away. A payment that still comes in for it is refunded instead of reviving
@@ -599,7 +654,10 @@ export const teleconsultService = {
   /** The consultations holding these appointments: consultation id by appointment id. */
   async idsByAppointment(appointmentIds: string[]) {
     if (!appointmentIds.length) return new Map<string, string>();
-    const found = await ConsultationModel.find({ appointmentId: { $in: appointmentIds } }, { appointmentId: 1 })
+    const found = await ConsultationModel.find(
+      { appointmentId: { $in: appointmentIds } },
+      { appointmentId: 1 },
+    )
       .lean<Pick<Consultation, '_id' | 'appointmentId'>[]>()
       .exec();
     return new Map(found.map((c) => [c.appointmentId.toString(), c._id.toString()]));
@@ -626,7 +684,11 @@ export const teleconsultService = {
       .exec();
     // "Pick another slot" after the time ran out: this booking takes the old one's place.
     const replaced = input.replacesId
-      ? await ConsultationModel.findOne({ _id: oid(input.replacesId), patientId: oid(actor.id), ...EXPIRED_DRAFT })
+      ? await ConsultationModel.findOne({
+          _id: oid(input.replacesId),
+          patientId: oid(actor.id),
+          ...EXPIRED_DRAFT,
+        })
           .lean<Consultation>()
           .exec()
       : null;
@@ -635,9 +697,14 @@ export const teleconsultService = {
       return toDto(existing, viewer, policy);
     }
 
-    const holds = await ConsultationModel.countDocuments({ patientId: oid(actor.id), status: 'awaiting_payment' }).exec();
+    const holds = await ConsultationModel.countDocuments({
+      patientId: oid(actor.id),
+      status: 'awaiting_payment',
+    }).exec();
     if (holds >= MAX_OPEN_HOLDS)
-      throw AppError.conflict('Pay for or cancel your unpaid video consultation booking before booking another');
+      throw AppError.conflict(
+        'Pay for or cancel your unpaid video consultation booking before booking another',
+      );
 
     const a = await appointmentService.bookVideo(
       {
@@ -743,8 +810,14 @@ export const teleconsultService = {
    * Admin panel. Staff with teleconsult.view see every consultation; a doctor (teleconsult.conduct
    * only) sees their own.
    */
-  async list({ page, limit, status, doctorId, appointmentId, date, refund: refundState }: ListConsultationsQuery, actor: AuthUser) {
-    const [policy, ownDoctor] = await Promise.all([teleconsultSettingsService.policy(), linkedDoctorId(actor)]);
+  async list(
+    { page, limit, status, doctorId, appointmentId, date, refund: refundState }: ListConsultationsQuery,
+    actor: AuthUser,
+  ) {
+    const [policy, ownDoctor] = await Promise.all([
+      teleconsultSettingsService.policy(),
+      linkedDoctorId(actor),
+    ]);
     const seesAll = hasPermissions(actor, ['teleconsult.view']);
     if (!seesAll && !ownDoctor)
       throw AppError.forbidden('Your account is not linked to a doctor: ask an admin to link it');
@@ -790,7 +863,11 @@ export const teleconsultService = {
     if (viewer.kind === 'patient') throw AppError.notFound('Consultation not found');
     const current = await appointmentService.getRecord(c.appointmentId.toString());
     const memberId = current.forPerson?.memberId?.toString();
-    const others = await ConsultationModel.find({ patientId: c.patientId, _id: { $ne: c._id }, startsAt: { $lt: c.startsAt } })
+    const others = await ConsultationModel.find({
+      patientId: c.patientId,
+      _id: { $ne: c._id },
+      startsAt: { $lt: c.startsAt },
+    })
       .sort({ startsAt: -1 })
       .limit(30)
       .lean<Consultation[]>()
@@ -820,7 +897,11 @@ export const teleconsultService = {
 
   // --- Patient files ---------------------------------------------------------------------
 
-  async addAttachment(id: string, file: { buffer: Buffer; originalname: string } | undefined, actor: AuthUser) {
+  async addAttachment(
+    id: string,
+    file: { buffer: Buffer; originalname: string } | undefined,
+    actor: AuthUser,
+  ) {
     if (!file) throw AppError.badRequest('Attach a file');
     const policy = await teleconsultSettingsService.policy();
     const c = await load(id, policy);
@@ -836,7 +917,11 @@ export const teleconsultService = {
     const stored = await storage.save(file.buffer, { folder: 'consultations', extension: kind.extension });
     const updated = await ConsultationModel.findOneAndUpdate(
       // The size check and the push happen together, so two uploads at once can't exceed the limit.
-      { _id: c._id, status: { $in: ATTACHABLE_STATUSES }, [`attachments.${MAX_ATTACHMENTS - 1}`]: { $exists: false } },
+      {
+        _id: c._id,
+        status: { $in: ATTACHABLE_STATUSES },
+        [`attachments.${MAX_ATTACHMENTS - 1}`]: { $exists: false },
+      },
       {
         $push: {
           attachments: {
@@ -903,7 +988,12 @@ export const teleconsultService = {
   },
 
   /** One attempt at joining; null when the consultation changed meanwhile. */
-  async tryJoin(id: string, actor: AuthUser, input: JoinRoomInput, policy: TeleconsultPolicy): Promise<JoinRoomDto | null> {
+  async tryJoin(
+    id: string,
+    actor: AuthUser,
+    input: JoinRoomInput,
+    policy: TeleconsultPolicy,
+  ): Promise<JoinRoomDto | null> {
     const now = new Date();
     const c = await load(id, policy);
     const who = participantOf(await viewerOf(c, actor));
@@ -924,7 +1014,8 @@ export const teleconsultService = {
         ...(next === 'in_progress' && !c.startedAt && { startedAt: now }),
         ...(c.status === 'doctor_unavailable' && next === 'in_progress' && { freeReschedule: false }),
       },
-      ...(c.status === 'doctor_unavailable' && next === 'in_progress' && { $unset: { unavailableReason: 1 } }),
+      ...(c.status === 'doctor_unavailable' &&
+        next === 'in_progress' && { $unset: { unavailableReason: 1 } }),
       $push: { events: event(firstJoin ? 'joined' : 'rejoined', who, device) },
     });
     if (!updated) return null;
@@ -954,7 +1045,9 @@ export const teleconsultService = {
     const otherOnline = isOnline(who === 'patient' ? c.doctorLastSeenAt : c.patientLastSeenAt, now);
     const startsNow =
       otherOnline &&
-      (c.status === 'waiting' || c.status === 'scheduled' || (c.status === 'doctor_unavailable' && who === 'doctor'));
+      (c.status === 'waiting' ||
+        c.status === 'scheduled' ||
+        (c.status === 'doctor_unavailable' && who === 'doctor'));
     const updated =
       (await transition(c._id, [c.status], {
         $set: {
@@ -999,14 +1092,25 @@ export const teleconsultService = {
     if (viewer.kind !== 'doctor') throw AppError.forbidden('Only the consulting doctor can complete it');
     if (c.status === 'completed') throw AppError.conflict('This consultation is already completed');
     if (c.status !== 'in_progress')
-      throw AppError.badRequest('The consultation can be completed once both you and the patient have joined');
+      throw AppError.badRequest(
+        'The consultation can be completed once both you and the patient have joined',
+      );
     const now = new Date();
     const done = await transition(c._id, ['in_progress'], {
-      $set: { status: 'completed', completedAt: now, doctorLastSeenAt: null, ...(notes && { doctorNotes: notes }) },
+      $set: {
+        status: 'completed',
+        completedAt: now,
+        doctorLastSeenAt: null,
+        ...(notes && { doctorNotes: notes }),
+      },
       $push: { events: event('completed', 'doctor') },
     });
     if (!done) throw AppError.conflict('The consultation changed meanwhile, please try again');
-    await appointmentService.transitionVideo(c.appointmentId.toString(), ['booked', 'checked_in'], 'completed');
+    await appointmentService.transitionVideo(
+      c.appointmentId.toString(),
+      ['booked', 'checked_in'],
+      'completed',
+    );
     await postSignal(done, 'doctor', 'hangup');
     const hasPrescription = Boolean(await PrescriptionModel.exists({ consultationId: c._id }));
     await notifyLater(done, (n) => teleconsultNotify.completed(done, n, hasPrescription));
@@ -1047,7 +1151,13 @@ export const teleconsultService = {
 
     const text = reason ?? (by === 'patient' ? 'Cancelled by the patient' : 'Cancelled by the hospital');
     let cancelled = await transition(c._id, [c.status], {
-      $set: { status: 'cancelled', cancelReason: text, cancelledBy: by, patientLastSeenAt: null, doctorLastSeenAt: null },
+      $set: {
+        status: 'cancelled',
+        cancelReason: text,
+        cancelledBy: by,
+        patientLastSeenAt: null,
+        doctorLastSeenAt: null,
+      },
       $push: { events: event('cancelled', by, text) },
     });
     if (!cancelled) throw AppError.conflict('The consultation changed meanwhile, please try again');
@@ -1076,7 +1186,14 @@ export const teleconsultService = {
       throw AppError.forbidden('Only the patient or the hospital can move a consultation');
     const by = viewer.kind === 'patient' ? 'patient' : 'staff';
     const a = await appointmentService.getRecord(c.appointmentId.toString());
-    const decision = rescheduleDecision(c, by, a.rescheduleCount ?? 0, MAX_PATIENT_RESCHEDULES, new Date(), policy);
+    const decision = rescheduleDecision(
+      c,
+      by,
+      a.rescheduleCount ?? 0,
+      MAX_PATIENT_RESCHEDULES,
+      new Date(),
+      policy,
+    );
     if (!decision.allowed) throw AppError.badRequest(decision.reason!);
 
     const from: AppointmentStatus[] = c.status === 'missed' ? ['no_show'] : ['booked', 'checked_in'];

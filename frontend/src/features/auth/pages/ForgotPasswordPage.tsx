@@ -72,8 +72,8 @@ export function ForgotPasswordPage() {
     <>
       <h1 className="text-[1.65rem] font-semibold tracking-tight text-slate-900">Forgot your password?</h1>
       <p className="mt-1.5 mb-7 text-sm leading-relaxed text-slate-500">
-        For hospital staff: enter your work email and we will send you a link to set a new password.
-        Patients don&apos;t need a password: they sign in with a code sent to their mobile.
+        For hospital staff: enter your work email and we will send you a link to set a new password. Patients
+        don&apos;t need a password: they sign in with a code sent to their mobile.
       </p>
       <form onSubmit={onSubmit} noValidate className="space-y-4">
         {formError && <Alert tone="error">{formError}</Alert>}

@@ -2,10 +2,15 @@ import express from 'express';
 import request from 'supertest';
 import { it, vi } from 'vitest';
 
-// The limiters are off in tests; this one is about them.
+// The limiters are off in tests; this one is about them (counted in memory: the Redis store has
+// tests of its own).
 vi.mock('../../src/config/env.js', async (original) => {
   const actual = await original<{ env: object }>();
-  return { ...actual, isTest: false, env: { ...actual.env, RATE_LIMIT_MAX: 2, RATE_LIMIT_USER_MAX: 4 } };
+  return {
+    ...actual,
+    isTest: false,
+    env: { ...actual.env, RATE_LIMIT_MAX: 2, RATE_LIMIT_USER_MAX: 4, REDIS_URL: undefined },
+  };
 });
 
 const { signAccessToken } = await import('../../src/core/auth/jwt.js');

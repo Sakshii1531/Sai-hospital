@@ -10,7 +10,13 @@ import { getErrorMessage, toApiError } from '@/lib/api-error';
 import { titleText } from '@/lib/schemas';
 import type { AdminRole, Permission } from '@/types/api';
 
-import { useCreateRole, useDeleteRole, usePermissionCatalogue, useRoles, useUpdateRole } from '../api/access.api';
+import {
+  useCreateRole,
+  useDeleteRole,
+  usePermissionCatalogue,
+  useRoles,
+  useUpdateRole,
+} from '../api/access.api';
 
 /** Roles staff accounts can have, and which permissions each one grants. */
 export function RolesPage() {
@@ -87,7 +93,13 @@ export function RolesPage() {
       />
       <QueryState query={query} isEmpty={(d) => d.length === 0} empty={<EmptyState title="No roles yet" />}>
         {(roles) => (
-          <DataTable columns={columns} rows={roles} phoneColumns={['Role', 'Permissions']} rowKey={(r) => r.id} minWidth={640} />
+          <DataTable
+            columns={columns}
+            rows={roles}
+            phoneColumns={['Role', 'Permissions']}
+            rowKey={(r) => r.id}
+            minWidth={640}
+          />
         )}
       </QueryState>
 
@@ -165,8 +177,8 @@ function RoleForm({ role, readOnly, onDone }: { role?: AdminRole; readOnly: bool
       )}
       {selected.has(FRONT_DESK) && !role?.isSuperAdmin && (
         <Alert tone="info">
-          Front desk access can&apos;t be combined with other permissions. Each account with this role works at
-          one branch, chosen in Staff accounts.
+          Front desk access can&apos;t be combined with other permissions. Each account with this role works
+          at one branch, chosen in Staff accounts.
         </Alert>
       )}
       <div className="grid gap-4 sm:grid-cols-2">
@@ -220,7 +232,9 @@ function RoleForm({ role, readOnly, onDone }: { role?: AdminRole; readOnly: bool
                             <span>
                               {p.label}
                               {ungrantable && !readOnly && (
-                                <span className="block text-xs text-slate-400">Your role doesn't have this</span>
+                                <span className="block text-xs text-slate-400">
+                                  Your role doesn't have this
+                                </span>
                               )}
                             </span>
                           </label>

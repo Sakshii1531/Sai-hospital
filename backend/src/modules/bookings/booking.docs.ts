@@ -82,7 +82,8 @@ export function registerBookingDocs() {
     method: 'get',
     path: '/bookings/lab-queue/{id}',
     tags,
-    summary: 'One lab order at the sample counter: identity, tests, fasting and preparation, branch and payment (lab_orders.view)',
+    summary:
+      'One lab order at the sample counter: identity, tests, fasting and preparation, branch and payment (lab_orders.view)',
     description:
       'Only what the sample collection needs: no doctor notes, prices or other billing. Orders still waiting for their online payment are not found.',
     security,

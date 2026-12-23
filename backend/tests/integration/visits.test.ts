@@ -321,7 +321,11 @@ describe('finishing a hospital visit', () => {
       }).expect(201)
     ).body.data.id as string;
     await invoice(patient, byPhone).expect(404);
-    await post(admin, '/payments/counter', { purpose: 'appointment', referenceId: byPhone, method: 'cash' }).expect(201);
+    await post(admin, '/payments/counter', {
+      purpose: 'appointment',
+      referenceId: byPhone,
+      method: 'cash',
+    }).expect(201);
     await invoice(patient, byPhone).expect(200);
   });
 

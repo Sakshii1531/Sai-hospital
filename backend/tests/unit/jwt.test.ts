@@ -9,8 +9,8 @@ import {
 
 describe('access tokens', () => {
   it('round-trips the principal', () => {
-    const token = signAccessToken({ id: 'user-1', role: 'doctor', permissions: [] });
-    expect(verifyAccessToken(token)).toEqual({ id: 'user-1', role: 'doctor', permissions: [] });
+    const token = signAccessToken({ id: 'user-1', role: 'admin', permissions: ['payments.view'] });
+    expect(verifyAccessToken(token)).toEqual({ id: 'user-1', role: 'admin', permissions: ['payments.view'] });
   });
 
   it('rejects tampered or malformed tokens', () => {

@@ -9,7 +9,9 @@ import { useRejectSample, useSampleStatus, type RejectionReason, type SampleStat
 import { REJECTION_REASON } from '../status';
 
 /** The next step the lab can take for a sample (mirrors the API). Reports move it to "report generated". */
-const NEXT: Partial<Record<SampleStatus, { status: 'received' | 'processing' | 'processing_completed'; label: string }>> = {
+const NEXT: Partial<
+  Record<SampleStatus, { status: 'received' | 'processing' | 'processing_completed'; label: string }>
+> = {
   collected: { status: 'received', label: 'Receive' },
   received: { status: 'processing', label: 'Start processing' },
   processing: { status: 'processing_completed', label: 'Mark processed' },
@@ -20,7 +22,10 @@ type Sample = { id: string; sampleCode: string; status: SampleStatus; replaced: 
 
 const rejectSchema = z
   .object({ reason: z.string().min(1, 'Choose the reason'), note: z.string().trim().max(300) })
-  .refine((v) => v.reason !== 'other' || v.note.length >= 3, { path: ['note'], message: 'Say what was wrong' });
+  .refine((v) => v.reason !== 'other' || v.note.length >= 3, {
+    path: ['note'],
+    message: 'Say what was wrong',
+  });
 
 function RejectDialog({ sample, onClose }: { sample: Sample; onClose: () => void }) {
   const reject = useRejectSample();
@@ -50,11 +55,19 @@ function RejectDialog({ sample, onClose }: { sample: Sample; onClose: () => void
           error={errors.reason}
           options={Object.entries(REJECTION_REASON).map(([value, label]) => ({ value, label }))}
         />
-        <TextAreaField label={reason === 'other' ? 'Note' : 'Note (optional)'} rows={2} error={errors.note} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} />
+        <TextAreaField
+          label={reason === 'other' ? 'Note' : 'Note (optional)'}
+          rows={2}
+          error={errors.note}
+          maxLength={300}
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+        />
         <Switch checked={recollect} onChange={setRecollect} label="Ask for a new sample (free re-visit)" />
         {!recollect && (
           <p className="text-xs text-slate-500">
-            Without recollection, this sample's tests are dropped from the booking; refund them from the booking page.
+            Without recollection, this sample's tests are dropped from the booking; refund them from the
+            booking page.
           </p>
         )}
         <div className="flex justify-end gap-2">
@@ -79,12 +92,21 @@ export function SampleActions({ sample }: { sample: Sample }) {
   return (
     <div className="flex flex-wrap items-center justify-end gap-1">
       {next && (
-        <Button size="sm" isLoading={move.isPending} onClick={() => move.mutate({ id: sample.id, status: next.status })}>
+        <Button
+          size="sm"
+          isLoading={move.isPending}
+          onClick={() => move.mutate({ id: sample.id, status: next.status })}
+        >
           {next.label}
         </Button>
       )}
       {REJECTABLE.includes(sample.status) && (
-        <Button size="sm" variant="ghost" className="text-red-700 hover:bg-red-50" onClick={() => setRejecting(true)}>
+        <Button
+          size="sm"
+          variant="ghost"
+          className="text-red-700 hover:bg-red-50"
+          onClick={() => setRejecting(true)}
+        >
           Reject
         </Button>
       )}

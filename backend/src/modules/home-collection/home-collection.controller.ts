@@ -77,10 +77,15 @@ export const homeCollectionController = {
     sendSuccess(res, await addressService.listMine(currentUser(req).id));
   },
   async createAddress(req: Request, res: Response) {
-    sendSuccess(res, await addressService.create(currentUser(req).id, req.body as CreateAddressInput), { status: 201 });
+    sendSuccess(res, await addressService.create(currentUser(req).id, req.body as CreateAddressInput), {
+      status: 201,
+    });
   },
   async updateAddress(req: Request, res: Response) {
-    sendSuccess(res, await addressService.update(currentUser(req).id, id(req), req.body as UpdateAddressInput));
+    sendSuccess(
+      res,
+      await addressService.update(currentUser(req).id, id(req), req.body as UpdateAddressInput),
+    );
   },
   async removeAddress(req: Request, res: Response) {
     await addressService.remove(currentUser(req).id, id(req));
@@ -139,13 +144,19 @@ export const homeCollectionController = {
     sendSuccess(res, await bookingService.approve(id(req), currentUser(req)));
   },
   async reject(req: Request, res: Response) {
-    sendSuccess(res, await bookingService.reject(id(req), (req.body as ReasonInput).reason, currentUser(req)));
+    sendSuccess(
+      res,
+      await bookingService.reject(id(req), (req.body as ReasonInput).reason, currentUser(req)),
+    );
   },
   async technicianOptions(req: Request, res: Response) {
     sendSuccess(res, await bookingService.technicianOptions(id(req)));
   },
   async assign(req: Request, res: Response) {
-    sendSuccess(res, await bookingService.assign(id(req), (req.body as AssignInput).technicianId, currentUser(req)));
+    sendSuccess(
+      res,
+      await bookingService.assign(id(req), (req.body as AssignInput).technicianId, currentUser(req)),
+    );
   },
   async manualRefund(req: Request, res: Response) {
     const { amount, reason } = req.body as ManualRefundInput;
@@ -155,7 +166,10 @@ export const homeCollectionController = {
     sendSuccess(res, await homeCollectionSettingsService.toDto(await homeCollectionSettingsService.get()));
   },
   async updateSettings(req: Request, res: Response) {
-    sendSuccess(res, await bookingService.updateSettings(req.body as UpdateHomeCollectionSettingsInput, currentUser(req)));
+    sendSuccess(
+      res,
+      await bookingService.updateSettings(req.body as UpdateHomeCollectionSettingsInput, currentUser(req)),
+    );
   },
   async listTechnicians(req: Request, res: Response) {
     page(res, await technicianService.list(req.query as unknown as ListTechniciansQuery));
@@ -176,12 +190,22 @@ export const homeCollectionController = {
     sendSuccess(res, await refundService.retry(id(req), currentUser(req)));
   },
   async refundProcessed(req: Request, res: Response) {
-    sendSuccess(res, await refundService.markProcessed(id(req), (req.body as { reference: string }).reference, currentUser(req)));
+    sendSuccess(
+      res,
+      await refundService.markProcessed(
+        id(req),
+        (req.body as { reference: string }).reference,
+        currentUser(req),
+      ),
+    );
   },
 
   // the visit (admin records what the technician reports)
   async visitStatus(req: Request, res: Response) {
-    sendSuccess(res, await visitService.updateStatus(id(req), req.body as VisitStatusInput, currentUser(req)));
+    sendSuccess(
+      res,
+      await visitService.updateStatus(id(req), req.body as VisitStatusInput, currentUser(req)),
+    );
   },
   async visitDelay(req: Request, res: Response) {
     sendSuccess(res, await visitService.delay(id(req), req.body as DelayInput, currentUser(req)));
@@ -208,7 +232,9 @@ export const homeCollectionController = {
   },
   async labUploadReport(req: Request, res: Response) {
     const { testIds } = req.body as { testIds: string[] };
-    sendSuccess(res, await labService.uploadReport(id(req), req.file, testIds, currentUser(req)), { status: 201 });
+    sendSuccess(res, await labService.uploadReport(id(req), req.file, testIds, currentUser(req)), {
+      status: 201,
+    });
   },
   async labReportQueue(_req: Request, res: Response) {
     sendSuccess(res, await labService.reportQueue());
@@ -217,6 +243,9 @@ export const homeCollectionController = {
     sendSuccess(res, await labService.approveReport(id(req), currentUser(req)));
   },
   async labRejectReport(req: Request, res: Response) {
-    sendSuccess(res, await labService.rejectReport(id(req), (req.body as { note: string }).note, currentUser(req)));
+    sendSuccess(
+      res,
+      await labService.rejectReport(id(req), (req.body as { note: string }).note, currentUser(req)),
+    );
   },
 };

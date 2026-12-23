@@ -90,8 +90,9 @@ export const labVisitRefundOf = (
     : 0;
 
 /** Reports reach the patient once approved, and once the booking has been paid for. */
-export const reportsLockedFor = (b: Pick<HomeCollectionBooking, 'paymentStatus' | 'paidAmount' | 'pricing'>) =>
-  b.paymentStatus === 'unpaid' && b.pricing.total > 0;
+export const reportsLockedFor = (
+  b: Pick<HomeCollectionBooking, 'paymentStatus' | 'paidAmount' | 'pricing'>,
+) => b.paymentStatus === 'unpaid' && b.pricing.total > 0;
 
 export function toBookingDto(
   b: HomeCollectionBooking,
@@ -122,7 +123,9 @@ export function toBookingDto(
       id: refId(patient),
       name: refName(patient) ?? b.patientDetails.name,
       email: typeof patient === 'object' && 'email' in patient ? (patient.email ?? '') : '',
-      ...(patient && typeof patient === 'object' && 'phone' in patient && patient.phone ? { phone: patient.phone } : {}),
+      ...(patient && typeof patient === 'object' && 'phone' in patient && patient.phone
+        ? { phone: patient.phone }
+        : {}),
     },
     ...(b.forPerson && { forMember: toForMemberDto(b.forPerson) }),
     patientDetails: {
@@ -133,7 +136,7 @@ export function toBookingDto(
       age: ageOf(b.patientDetails, hospitalToday(now)),
     },
     ...(b.intake && { intake: b.intake }),
-    ...({
+    ...{
       address: {
         label: b.address.label,
         houseNo: b.address.houseNo,
@@ -144,7 +147,7 @@ export function toBookingDto(
         pincode: b.address.pincode,
         ...(b.address.landmark && { landmark: b.address.landmark }),
       },
-    }),
+    },
     area: b.areaName,
     branch: toRef(b.branchId as Ref),
     items: b.items.map((i) => ({
@@ -158,7 +161,11 @@ export function toBookingDto(
       turnaroundHours: i.turnaroundHours,
       price: i.price,
       ...(i.includes?.length && {
-        includes: i.includes.map((x) => ({ name: x.name, code: x.code, ...(x.sampleType && { sampleType: x.sampleType }) })),
+        includes: i.includes.map((x) => ({
+          name: x.name,
+          code: x.code,
+          ...(x.sampleType && { sampleType: x.sampleType }),
+        })),
       }),
     })),
     pricing: { ...b.pricing },
@@ -169,7 +176,8 @@ export function toBookingDto(
     paymentStatus: b.paymentStatus,
     paidAmount: b.paidAmount,
     refundedAmount: b.refundedAmount,
-    ...(b.status === 'pending_payment' && b.holdExpiresAt && { holdExpiresAt: b.holdExpiresAt.toISOString() }),
+    ...(b.status === 'pending_payment' &&
+      b.holdExpiresAt && { holdExpiresAt: b.holdExpiresAt.toISOString() }),
     ...(tech &&
       typeof tech === 'object' &&
       'name' in tech && {
@@ -180,9 +188,14 @@ export function toBookingDto(
           employeeCode: tech.employeeCode,
         },
       }),
-    ...(b.delay && BEFORE_ARRIVAL.includes(b.status) && {
-      delay: { etaMinutes: b.delay.etaMinutes, ...(b.delay.note && { note: b.delay.note }), at: b.delay.at.toISOString() },
-    }),
+    ...(b.delay &&
+      BEFORE_ARRIVAL.includes(b.status) && {
+        delay: {
+          etaMinutes: b.delay.etaMinutes,
+          ...(b.delay.note && { note: b.delay.note }),
+          at: b.delay.at.toISOString(),
+        },
+      }),
     isLate: BEFORE_ARRIVAL.includes(b.status) && now > b.endsAt,
     ...(b.collectionCheck && {
       collection: {
@@ -193,7 +206,11 @@ export function toBookingDto(
       },
     }),
     ...(b.failure && {
-      failure: { reason: b.failure.reason, ...(b.failure.note && { note: b.failure.note }), at: b.failure.at.toISOString() },
+      failure: {
+        reason: b.failure.reason,
+        ...(b.failure.note && { note: b.failure.note }),
+        at: b.failure.at.toISOString(),
+      },
     }),
     ...(ctx.view === 'patient' &&
       ctx.settings.collectionOtp &&
@@ -204,7 +221,11 @@ export function toBookingDto(
       labVisitUntil(b, ctx.labValidityDays) && { labVisitUntil: labVisitUntil(b, ctx.labValidityDays) }),
     ...(b.labOrderId && b.labOrderNo && { labOrder: { id: b.labOrderId.toString(), orderNo: b.labOrderNo } }),
     ...(b.cancellation && {
-      cancellation: { reason: b.cancellation.reason, by: b.cancellation.by, at: b.cancellation.at.toISOString() },
+      cancellation: {
+        reason: b.cancellation.reason,
+        by: b.cancellation.by,
+        at: b.cancellation.at.toISOString(),
+      },
     }),
     samples: (ctx.samples ?? []).map(toSampleDto),
     reports: locked ? [] : reports.map((r) => toReportDto(r, { staff })),
@@ -232,7 +253,10 @@ export function toBookingDto(
           ...(dto.note && { note: dto.note }),
           // Patients see which team acted, not staff names.
           ...(dto.actor && {
-            actor: ctx.view === 'patient' ? { name: '', role: dto.actor.role } : { name: dto.actor.name, role: dto.actor.role },
+            actor:
+              ctx.view === 'patient'
+                ? { name: '', role: dto.actor.role }
+                : { name: dto.actor.name, role: dto.actor.role },
           }),
         };
       }),

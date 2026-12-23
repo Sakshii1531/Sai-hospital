@@ -21,7 +21,10 @@ export const mobileFormSchema = z
   });
 export type MobileFormValues = z.infer<typeof mobileFormSchema>;
 
-export const otpCodeSchema = z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code');
+export const otpCodeSchema = z
+  .string()
+  .trim()
+  .regex(/^\d{6}$/, 'Enter the 6-digit code');
 
 /** A new patient after the code: who they are, an optional email, and the terms. */
 export const signupDetailsSchema = z.object({

@@ -20,6 +20,9 @@ export type DeletionCheckDto = z.infer<typeof DeletionCheckSchema>;
 
 export const deleteAccountSchema = z.object({
   /** The code texted by POST /account/delete/code, to confirm it's really the patient. */
-  code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code'),
+  code: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, 'Enter the 6-digit code'),
 });
 export type DeleteAccountInput = z.infer<typeof deleteAccountSchema>;

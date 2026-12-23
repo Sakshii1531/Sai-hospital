@@ -4,3 +4,7 @@ coverage
 package-lock.json
 backend/openapi.json
 frontend/src/types/api.generated.ts
+
+# Playwright output
+frontend/playwright-report
+frontend/test-results

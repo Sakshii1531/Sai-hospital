@@ -17,7 +17,6 @@ import { CollectionReportModel, type CollectionReport } from './report.model.js'
 import { SampleModel, type Sample } from './sample.model.js';
 import { homeCollectionSettingsService } from './settings.service.js';
 import { slotService } from './slot.service.js';
-import { TechnicianModel, type Technician } from './technician.model.js';
 
 export const BOOKING_POPULATE = [
   { path: 'patientId', select: 'name email phone' },
@@ -56,7 +55,13 @@ export const STATUS_LABEL: Record<BookingStatus, string> = {
 };
 
 /** Finished one way or another: nothing more happens. */
-export const CLOSED_STATUSES: BookingStatus[] = ['completed', 'moved_to_lab', 'cancelled', 'rejected', 'expired'];
+export const CLOSED_STATUSES: BookingStatus[] = [
+  'completed',
+  'moved_to_lab',
+  'cancelled',
+  'rejected',
+  'expired',
+];
 
 /** Samples are at (or on the way to) the lab. */
 export const LAB_PHASE: BookingStatus[] = [
@@ -86,7 +91,10 @@ export async function loadBooking(id: string) {
  * Loads a booking for someone, or 404 when it's none of their business: patients see their own,
  * admins all. Returns the view to render.
  */
-export async function loadFor(id: string, actor: AuthUser): Promise<{ booking: HomeCollectionBooking; view: BookingView }> {
+export async function loadFor(
+  id: string,
+  actor: AuthUser,
+): Promise<{ booking: HomeCollectionBooking; view: BookingView }> {
   const booking = await loadBooking(id);
   if (actor.role === 'admin') return { booking, view: 'admin' };
   if (actor.role === 'patient' && refId(booking.patientId) === actor.id) return { booking, view: 'patient' };
@@ -99,7 +107,8 @@ export async function samplesFor(bookingIds: Types.ObjectId[]) {
     .lean<Sample[]>()
     .exec();
   const byBooking = new Map<string, Sample[]>();
-  for (const s of samples) byBooking.set(s.bookingId.toString(), [...(byBooking.get(s.bookingId.toString()) ?? []), s]);
+  for (const s of samples)
+    byBooking.set(s.bookingId.toString(), [...(byBooking.get(s.bookingId.toString()) ?? []), s]);
   return byBooking;
 }
 
@@ -113,7 +122,8 @@ export async function reportsFor(bookingIds: Types.ObjectId[]) {
     .lean<CollectionReport[]>()
     .exec();
   const byBooking = new Map<string, CollectionReport[]>();
-  for (const r of reports) byBooking.set(r.bookingId.toString(), [...(byBooking.get(r.bookingId.toString()) ?? []), r]);
+  for (const r of reports)
+    byBooking.set(r.bookingId.toString(), [...(byBooking.get(r.bookingId.toString()) ?? []), r]);
   return byBooking;
 }
 
@@ -225,7 +235,12 @@ export function sampleGroups(items: Pick<BookingItem, 'testId' | 'name' | 'sampl
 
 export async function createSamples(bookingId: Types.ObjectId, items: BookingItem[]) {
   await SampleModel.insertMany(
-    sampleGroups(items).map((g) => ({ ...g, bookingId, sampleCode: newSampleCode(), status: 'pending_collection' })),
+    sampleGroups(items).map((g) => ({
+      ...g,
+      bookingId,
+      sampleCode: newSampleCode(),
+      status: 'pending_collection',
+    })),
   );
 }
 
@@ -253,7 +268,9 @@ export const cancelOpenSamples = (bookingId: Types.ObjectId) =>
   SampleModel.updateMany({ bookingId, status: 'pending_collection' }, { status: 'cancelled' }).exec();
 
 /** Gives back the window's place, if the booking held one. */
-export async function releaseSlot(b: Pick<HomeCollectionBooking, 'holdsSlot' | 'branchId' | 'date' | 'slotStart'>) {
+export async function releaseSlot(
+  b: Pick<HomeCollectionBooking, 'holdsSlot' | 'branchId' | 'date' | 'slotStart'>,
+) {
   if (b.holdsSlot) await slotService.release(refId(b.branchId), b.date, b.slotStart);
 }
 
@@ -262,14 +279,21 @@ export async function releaseSlot(b: Pick<HomeCollectionBooking, 'holdsSlot' | '
  * availability, so no background timer is needed for correctness.
  */
 export async function expireHolds(now = new Date()) {
-  const stale = await HomeCollectionBookingModel.find({ status: 'pending_payment', holdExpiresAt: { $lt: now } })
+  const stale = await HomeCollectionBookingModel.find({
+    status: 'pending_payment',
+    holdExpiresAt: { $lt: now },
+  })
     .limit(200)
     .lean<HomeCollectionBooking[]>()
     .exec();
   for (const b of stale) {
     const expired = await HomeCollectionBookingModel.findOneAndUpdate(
       { _id: b._id, status: 'pending_payment' },
-      { status: 'expired', holdsSlot: false, cancellation: { reason: 'Payment was not completed in time', by: 'system', at: now } },
+      {
+        status: 'expired',
+        holdsSlot: false,
+        cancellation: { reason: 'Payment was not completed in time', by: 'system', at: now },
+      },
     )
       .lean<HomeCollectionBooking>()
       .exec();
@@ -287,10 +311,6 @@ export async function expireHolds(now = new Date()) {
   }
 }
 
-/** Technicians who work at the branch, for availability and assignment. */
-export const branchTechnicians = (branchId: string) =>
-  TechnicianModel.find({ branchId }).lean<Technician[]>().exec();
-
 /**
  * Once samples are with the lab, the booking's status follows them:
  * a sample to (re)collect → recollection_required; every test reported and approved → completed;
@@ -307,19 +327,29 @@ export async function syncLabStatus(bookingId: Types.ObjectId | string, actor?: 
   const approved = new Set(reports.flatMap((r) => r.testIds.map(String)));
   // A sample the lab rejected without asking for another: its tests won't be reported.
   const dropped = new Set(
-    current.filter((s) => s.status === 'rejected' && !s.rejection?.recollect).flatMap((s) => s.testIds.map(String)),
+    current
+      .filter((s) => s.status === 'rejected' && !s.rejection?.recollect)
+      .flatMap((s) => s.testIds.map(String)),
   );
   const expected = booking.items.map((i) => i.testId.toString()).filter((id) => !dropped.has(id));
   const allApproved = expected.length > 0 && expected.every((id) => approved.has(id));
   const needsSample = current.some(
-    (s) => s.status === 'pending_collection' || s.status === 'not_collected' || (s.status === 'rejected' && s.rejection?.recollect),
+    (s) =>
+      s.status === 'pending_collection' ||
+      s.status === 'not_collected' ||
+      (s.status === 'rejected' && s.rejection?.recollect),
   );
 
   let next: BookingStatus;
   if (allApproved) next = 'completed';
-  else if (needsSample && booking.status !== 'collected' && booking.status !== 'partially_collected') next = 'recollection_required';
+  else if (needsSample && booking.status !== 'collected' && booking.status !== 'partially_collected')
+    next = 'recollection_required';
   else if (approved.size > 0) next = 'partial_report';
-  else if (current.some((s) => ['received', 'processing', 'processing_completed', 'report_generated'].includes(s.status)))
+  else if (
+    current.some((s) =>
+      ['received', 'processing', 'processing_completed', 'report_generated'].includes(s.status),
+    )
+  )
     next = 'processing';
   else if (booking.status === 'collected' || booking.status === 'partially_collected') return booking;
   else next = 'at_lab';

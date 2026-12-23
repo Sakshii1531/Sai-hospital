@@ -16,7 +16,8 @@ export function registerSettingsDocs() {
     method: 'patch',
     path: '/settings',
     tags: ['Settings'],
-    summary: 'Update the hospital name, banner text, contacts and chat availability (admin). Send "" to clear a field.',
+    summary:
+      'Update the hospital name, banner text, contacts and chat availability (admin). Send "" to clear a field.',
     security: [{ [bearerAuth.name]: [] }],
     request: {
       body: {

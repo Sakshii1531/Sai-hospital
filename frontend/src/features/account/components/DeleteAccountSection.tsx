@@ -13,7 +13,10 @@ import type { Schemas } from '@/types/api';
 import { useDeleteAccount, useDeletionCheck, useSendDeletionCode } from '../api';
 
 const schema = z.object({
-  code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code we texted you'),
+  code: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, 'Enter the 6-digit code we texted you'),
   confirm: z.literal(true, { error: 'Tick this box to confirm' }),
 });
 type Values = z.input<typeof schema>;
@@ -158,7 +161,8 @@ function DeleteAccountDialog({ onCancel }: { onCancel: () => void }) {
                 </p>
                 {sent.devCode && (
                   <Alert tone="info" title="Test mode: no SMS is sent">
-                    The code is <span className="font-mono font-semibold tracking-widest">{sent.devCode}</span>.{' '}
+                    The code is{' '}
+                    <span className="font-mono font-semibold tracking-widest">{sent.devCode}</span>.{' '}
                     <button
                       type="button"
                       className="font-semibold underline"
@@ -180,7 +184,9 @@ function DeleteAccountDialog({ onCancel }: { onCancel: () => void }) {
               </div>
             ) : (
               <div className="flex flex-col gap-2 rounded-lg border border-slate-200 p-3 sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-sm text-slate-600">To confirm it&apos;s you, we&apos;ll text a code to your mobile.</p>
+                <p className="text-sm text-slate-600">
+                  To confirm it&apos;s you, we&apos;ll text a code to your mobile.
+                </p>
                 <Button type="button" variant="secondary" isLoading={sendCode.isPending} onClick={textCode}>
                   <MessageSquareText className="size-4" aria-hidden="true" />
                   Text me a code

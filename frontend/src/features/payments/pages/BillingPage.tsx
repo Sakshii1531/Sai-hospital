@@ -89,7 +89,9 @@ export function BillingPage() {
                             {formatDate(p.paidAt ?? p.createdAt, { day: 'numeric', month: 'short' })} ·{' '}
                             {PAYMENT_METHOD_LABEL[p.method]}
                           </p>
-                          {p.receiptNo && <p className="mt-0.5 font-mono text-[11px] text-slate-400">{p.receiptNo}</p>}
+                          {p.receiptNo && (
+                            <p className="mt-0.5 font-mono text-[11px] text-slate-400">{p.receiptNo}</p>
+                          )}
                         </div>
                         <ReceiptButton
                           payment={p}

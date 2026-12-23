@@ -1,4 +1,13 @@
-import { CalendarClock, CircleAlert, FlaskConical, KeyRound, MapPin, Phone, UserRound, XCircle } from 'lucide-react';
+import {
+  CalendarClock,
+  CircleAlert,
+  FlaskConical,
+  KeyRound,
+  MapPin,
+  Phone,
+  UserRound,
+  XCircle,
+} from 'lucide-react';
 import { useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 
@@ -39,8 +48,13 @@ function CollectionCode({ code }: { code: string }) {
         <KeyRound className="size-5" aria-hidden="true" />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="text-xs text-slate-600">Collection code: tell it to the technician only when they take your sample</p>
-        <p className="font-mono text-2xl font-semibold tracking-[0.4em] text-brand-800" aria-label={`Code ${code.split('').join(' ')}`}>
+        <p className="text-xs text-slate-600">
+          Collection code: tell it to the technician only when they take your sample
+        </p>
+        <p
+          className="font-mono text-2xl font-semibold tracking-[0.4em] text-brand-800"
+          aria-label={`Code ${code.split('').join(' ')}`}
+        >
           {code}
         </p>
       </div>
@@ -55,8 +69,7 @@ function Notice({ b, onChoose }: { b: HomeCollection; onChoose: (next: 'reschedu
       return (
         <Alert tone="info" title="Complete your payment">
           Your time is held
-          {b.holdExpiresAt &&
-            ` until ${formatDate(b.holdExpiresAt, { hour: 'numeric', minute: '2-digit' })}`}
+          {b.holdExpiresAt && ` until ${formatDate(b.holdExpiresAt, { hour: 'numeric', minute: '2-digit' })}`}
           . If payment fails you can try again or switch to paying on collection.
         </Alert>
       );
@@ -70,8 +83,8 @@ function Notice({ b, onChoose }: { b: HomeCollection; onChoose: (next: 'reschedu
     case 'reschedule_required':
       return (
         <Alert tone="info" title="Please pick a new time">
-          We can't make the original time (for example a holiday or technician availability). Choose a new slot below,
-          or cancel for a full refund.
+          We can't make the original time (for example a holiday or technician availability). Choose a new
+          slot below, or cancel for a full refund.
         </Alert>
       );
     case 'collection_failed':
@@ -116,7 +129,10 @@ function Notice({ b, onChoose }: { b: HomeCollection; onChoose: (next: 'reschedu
           {b.labOrder && ` (${b.labOrder.orderNo})`}. Show it at reception on your visit day.
           {b.labOrder && (
             <span className="mt-2 block">
-              <Link to={`/my-reports?order=${b.labOrder.id}`} className="font-medium text-brand-700 underline">
+              <Link
+                to={`/my-reports?order=${b.labOrder.id}`}
+                className="font-medium text-brand-700 underline"
+              >
                 Open the lab booking
               </Link>
             </span>
@@ -126,8 +142,8 @@ function Notice({ b, onChoose }: { b: HomeCollection; onChoose: (next: 'reschedu
     case 'recollection_required':
       return (
         <Alert tone="info" title="A new sample is needed">
-          One of your samples could not be tested. A new visit is free of charge: choose a time below or wait for our
-          team to call you.
+          One of your samples could not be tested. A new visit is free of charge: choose a time below or wait
+          for our team to call you.
         </Alert>
       );
     case 'rejected':
@@ -188,7 +204,9 @@ export function HomeCollectionDetailPage() {
                       </span>
                       <div>
                         <p className="font-medium text-slate-900">{b.technician.name}</p>
-                        <p className="text-xs text-slate-500">Your technician · ID {b.technician.employeeCode}</p>
+                        <p className="text-xs text-slate-500">
+                          Your technician · ID {b.technician.employeeCode}
+                        </p>
                       </div>
                     </div>
                     <a
@@ -201,7 +219,8 @@ export function HomeCollectionDetailPage() {
                     {b.delay && (
                       <p className="flex w-full items-center gap-1.5 text-sm text-amber-800">
                         <CalendarClock className="size-4" aria-hidden="true" />
-                        Running about {b.delay.etaMinutes} minutes late{b.delay.note ? ` — ${b.delay.note}` : ''}
+                        Running about {b.delay.etaMinutes} minutes late
+                        {b.delay.note ? ` — ${b.delay.note}` : ''}
                       </p>
                     )}
                   </div>
@@ -213,7 +232,12 @@ export function HomeCollectionDetailPage() {
               </Panel>
 
               <Panel title="Tests & payment" action={<HcPaymentBadge booking={b} />}>
-                <PriceBreakdown items={b.items} pricing={b.pricing} paid={b.paidAmount} refunded={b.refundedAmount} />
+                <PriceBreakdown
+                  items={b.items}
+                  pricing={b.pricing}
+                  paid={b.paidAmount}
+                  refunded={b.refundedAmount}
+                />
                 {b.paymentStatus === 'unpaid' && !CLOSED.includes(b.status) && (
                   <div className="mt-3 flex flex-wrap items-center gap-3">
                     <PayOnlineButton

@@ -10,7 +10,14 @@ import { useCancelLabOrder, useCreateLabOrder } from '@/features/lab-orders';
 import { payPath, useCreateBill } from '@/features/payments';
 import { useBookConsultation } from '@/features/teleconsult';
 
-import { addOnAtHome, addOnCollectedAtHome, addOnDate, chosenAddOn, needsFasting, type BookingDraft } from './draft';
+import {
+  addOnAtHome,
+  addOnCollectedAtHome,
+  addOnDate,
+  chosenAddOn,
+  needsFasting,
+  type BookingDraft,
+} from './draft';
 import type { Intake } from './intake';
 import type { Person } from './person';
 
@@ -82,7 +89,9 @@ export function useSubmitBooking() {
    * Two parts booked one after the other: linked into one booking. Should that fail, both stand on
    * their own (still paid together), so the booking is not lost.
    */
-  const link = async (body: { appointmentId: string } & ({ labOrderId: string } | { homeCollectionId: string })) => {
+  const link = async (
+    body: { appointmentId: string } & ({ labOrderId: string } | { homeCollectionId: string }),
+  ) => {
     try {
       return (await combined.mutateAsync(body)).id;
     } catch {
@@ -113,7 +122,8 @@ export function useSubmitBooking() {
       const fastingWindow = (tests: Pick<BookingDraft, 'tests'>) =>
         needsFasting(tests) ? 'fasting_morning' : 'anytime';
       const extra = chosenAddOn(draft);
-      const labDue = (o: { paymentStatus: string; total: number }) => o.paymentStatus === 'unpaid' && o.total > 0;
+      const labDue = (o: { paymentStatus: string; total: number }) =>
+        o.paymentStatus === 'unpaid' && o.total > 0;
 
       // Paid online, like every booking made here: no cash to the technician.
       const bookCollection = (tests: BookingDraft['tests'], day: string, slotStart: string) =>
@@ -176,7 +186,10 @@ export function useSubmitBooking() {
           .catch(undoCollection(b.id));
         const linked = await link({ appointmentId: a.id, homeCollectionId: b.id });
         return payFor(
-          [{ purpose: 'appointment', referenceId: a.id, due: a.status === 'pending_payment' }, collectionPart(b)],
+          [
+            { purpose: 'appointment', referenceId: a.id, due: a.status === 'pending_payment' },
+            collectionPart(b),
+          ],
           linked ? bookingPath(linked) : home,
         );
       }
@@ -247,7 +260,8 @@ export function useSubmitBooking() {
               ...(draft.replacesId && { replacesId: draft.replacesId }),
             })
             .catch(async (err: unknown) => {
-              if (o) await cancelLabOrder.mutateAsync({ id: o.id, reason: UNDO_REASON }).catch(() => undefined);
+              if (o)
+                await cancelLabOrder.mutateAsync({ id: o.id, reason: UNDO_REASON }).catch(() => undefined);
               throw err;
             });
           const call = `/my-consultations/${c.id}`;
@@ -293,7 +307,10 @@ export function useSubmitBooking() {
             const b = await bookCollection(addOn.tests, addOnDate(draft), addOn.time);
             const v = await visit(b.id).catch(undoCollection(b.id));
             const linked = await link({ appointmentId: v.appointmentId, homeCollectionId: b.id });
-            return payFor([visitPart(v), collectionPart(b)], linked ? bookingPath(linked) : `/my-home-visits/${v.id}`);
+            return payFor(
+              [visitPart(v), collectionPart(b)],
+              linked ? bookingPath(linked) : `/my-home-visits/${v.id}`,
+            );
           }
           // Tests at the hospital lab of the branch chosen.
           const o = await labOrder.mutateAsync({
@@ -374,7 +391,10 @@ export function useSubmitBooking() {
             .catch(undo);
           const linked = await link({ appointmentId: a.id, homeCollectionId: b.id });
           return payFor(
-            [collectionPart(b), { purpose: 'appointment', referenceId: a.id, due: a.status === 'pending_payment' }],
+            [
+              collectionPart(b),
+              { purpose: 'appointment', referenceId: a.id, due: a.status === 'pending_payment' },
+            ],
             linked ? bookingPath(linked) : home,
           );
         }

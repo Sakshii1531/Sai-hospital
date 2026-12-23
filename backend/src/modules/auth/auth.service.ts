@@ -111,8 +111,7 @@ async function issueTokens(
 }
 
 export type VerifyOtpResult =
-  | ({ status: 'signed_in' } & AuthResult)
-  | { status: 'new_user'; signupToken: string; mobile: string };
+  ({ status: 'signed_in' } & AuthResult) | { status: 'new_user'; signupToken: string; mobile: string };
 
 export const authService = {
   /** Patients, step 1: text a sign-in code. The answer is the same whether or not the number has an account. */
@@ -166,7 +165,9 @@ export const authService = {
     const valid = await verifyPassword(input.password, credentials?.passwordHash ?? DUMMY_HASH);
 
     if (credentials?.role === 'patient') {
-      throw AppError.forbidden('This sign-in is for hospital staff. Patients sign in on the website with their mobile number.');
+      throw AppError.forbidden(
+        'This sign-in is for hospital staff. Patients sign in on the website with their mobile number.',
+      );
     }
     if (!credentials || !valid) throw AppError.unauthorized('Invalid email or password');
     if (!credentials.isActive) throw AppError.forbidden('This account has been disabled');
@@ -228,7 +229,9 @@ export const authService = {
     const credentials = await userService.findCredentialsById(userId);
     if (!credentials?.isActive) throw sessionExpired();
     if (!credentials.passwordHash) {
-      throw AppError.badRequest('Patients sign in with a code sent to their mobile, so there is no password to change');
+      throw AppError.badRequest(
+        'Patients sign in with a code sent to their mobile, so there is no password to change',
+      );
     }
     if (!(await verifyPassword(input.currentPassword, credentials.passwordHash))) {
       throw AppError.badRequest('Your current password is not correct', [

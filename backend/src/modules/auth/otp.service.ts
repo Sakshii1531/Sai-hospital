@@ -19,8 +19,7 @@ const hashCode = (mobile: string, purpose: OtpPurpose, code: string) =>
   createHmac('sha256', env.JWT_ACCESS_SECRET).update(`${purpose}:${mobile}:${code}`).digest('hex');
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
 
-const codeError = (message: string) =>
-  AppError.badRequest(message, [{ path: 'code', message }]);
+const codeError = (message: string) => AppError.badRequest(message, [{ path: 'code', message }]);
 
 export interface OtpSent {
   mobile: string;
@@ -46,12 +45,21 @@ export const otpService = {
 
     const wait = recent[0] ? Math.ceil(OTP_RESEND_SECONDS - (now - recent[0].createdAt.getTime()) / 1000) : 0;
     if (wait > 0) {
-      throw new AppError(429, ErrorCode.RATE_LIMITED, `Please wait ${wait} seconds before asking for a new code`, {
-        retryAfterSeconds: wait,
-      });
+      throw new AppError(
+        429,
+        ErrorCode.RATE_LIMITED,
+        `Please wait ${wait} seconds before asking for a new code`,
+        {
+          retryAfterSeconds: wait,
+        },
+      );
     }
     if (recent.length >= MAX_SENDS_PER_HOUR) {
-      throw new AppError(429, ErrorCode.RATE_LIMITED, 'Too many codes asked for this number. Try again in an hour.');
+      throw new AppError(
+        429,
+        ErrorCode.RATE_LIMITED,
+        'Too many codes asked for this number. Try again in an hour.',
+      );
     }
 
     // A configured test number, or every number with MOCK_OTP: a fixed code, and no SMS.
@@ -128,7 +136,10 @@ export const otpService = {
     const token = randomBytes(32).toString('base64url');
     await OtpChallengeModel.updateOne(
       { _id: challengeId },
-      { signupTokenHash: hashToken(token), signupExpiresAt: new Date(Date.now() + SIGNUP_TTL_SECONDS * 1000) },
+      {
+        signupTokenHash: hashToken(token),
+        signupExpiresAt: new Date(Date.now() + SIGNUP_TTL_SECONDS * 1000),
+      },
     ).exec();
     return token;
   },

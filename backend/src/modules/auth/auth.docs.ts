@@ -15,7 +15,8 @@ import {
 export function registerAuthDocs() {
   const AuthResult = registry.register('AuthResult', AuthResultSchema);
   const LoginRequest = registry.register('LoginRequest', loginSchema);
-  const cookieNote = 'Also sets the httpOnly refresh cookie: `refresh_token` for patients, `refresh_token_admin` for staff.';
+  const cookieNote =
+    'Also sets the httpOnly refresh cookie: `refresh_token` for patients, `refresh_token_admin` for staff.';
 
   registry.registerPath({
     method: 'post',

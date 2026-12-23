@@ -113,7 +113,11 @@ export const accountService = {
     for (const o of cancelOrders)
       await labOrderService.applyStatus(o._id.toString(), 'cancelled', CANCEL_REASON);
     for (const c of cancelCollections)
-      await homeCollectionService.cancelForDeletedAccount(c, { id: patientId, role: 'patient', permissions: [] });
+      await homeCollectionService.cancelForDeletedAccount(c, {
+        id: patientId,
+        role: 'patient',
+        permissions: [],
+      });
     await familyService.removeAllFor(patientId);
     // Their reviews carry their name.
     await patientReviewService.removeAllFor(patientId);

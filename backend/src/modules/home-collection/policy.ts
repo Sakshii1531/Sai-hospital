@@ -13,7 +13,11 @@ export const PATIENT_CANCELLABLE: BookingStatus[] = [
 ];
 
 /** Statuses where the patient picks a time because the hospital asked them to (no limits apply). */
-export const NEEDS_NEW_TIME: BookingStatus[] = ['reschedule_required', 'collection_failed', 'recollection_required'];
+export const NEEDS_NEW_TIME: BookingStatus[] = [
+  'reschedule_required',
+  'collection_failed',
+  'recollection_required',
+];
 
 /** Ordinary changes of plan, limited by the cut-off and the number of changes. */
 export const VOLUNTARY_RESCHEDULE: BookingStatus[] = ['confirmed', 'approved', 'assigned'];

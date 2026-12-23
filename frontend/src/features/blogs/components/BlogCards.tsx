@@ -53,9 +53,17 @@ export function BlogCover({ blog, className }: { blog: BlogSummary; className?: 
 /** "By Dr Maria Robinson, MD · Updated on Apr 30, 2026" */
 function Byline({ blog, light = false }: { blog: BlogSummary; light?: boolean }) {
   return (
-    <p className={cn('flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs', light ? 'text-white/85' : 'text-slate-500')}>
+    <p
+      className={cn(
+        'flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs',
+        light ? 'text-white/85' : 'text-slate-500',
+      )}
+    >
       <span className={cn(light && 'font-semibold text-white')}>By {blog.authorName}</span>
-      <span aria-hidden="true" className={cn('size-1 rounded-full', light ? 'bg-white/60' : 'bg-slate-400')} />
+      <span
+        aria-hidden="true"
+        className={cn('size-1 rounded-full', light ? 'bg-white/60' : 'bg-slate-400')}
+      />
       <span>{blogDate(blog)}</span>
     </p>
   );
@@ -72,7 +80,10 @@ export function FeaturedBlogCard({ blog, className }: { blog: BlogSummary; class
       className={cn(cardFrame, 'relative flex min-h-[26rem] flex-col justify-end ring-0', className)}
     >
       <BlogCover blog={blog} className="absolute inset-0 size-full" />
-      <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/40 to-transparent" />
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/40 to-transparent"
+      />
       <div className="relative space-y-3 p-5 sm:p-6">
         <CategoryTag>{blog.category}</CategoryTag>
         <h3 className="text-xl leading-snug font-bold text-white sm:text-2xl">{blog.title}</h3>
@@ -118,7 +129,10 @@ export function BlogCard({ blog, className }: { blog: BlogSummary; className?: s
         <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-slate-600">{blog.excerpt}</p>
         <span className="mt-auto inline-flex items-center gap-1 pt-4 text-sm font-semibold text-brand-700">
           Read more
-          <ChevronRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+          <ChevronRight
+            className="size-4 transition-transform group-hover:translate-x-0.5"
+            aria-hidden="true"
+          />
         </span>
       </div>
     </Link>

@@ -126,7 +126,10 @@ export function AnnouncementsPage() {
         </div>
       ),
     },
-    { header: 'Branch', cell: (a) => <span className="whitespace-nowrap">{a.branch?.name ?? 'All branches'}</span> },
+    {
+      header: 'Branch',
+      cell: (a) => <span className="whitespace-nowrap">{a.branch?.name ?? 'All branches'}</span>,
+    },
     { header: 'Dates', cell: (a) => <span className="whitespace-nowrap">{dates(a)}</span> },
     {
       header: 'Status',
@@ -205,7 +208,8 @@ export function AnnouncementsPage() {
           <DataTable
             columns={columns}
             rows={items}
-            phoneColumns={['Announcement', 'Offer']} rowKey={(a) => a.id}
+            phoneColumns={['Announcement', 'Offer']}
+            rowKey={(a) => a.id}
             minWidth={820}
             dimmed={query.isPlaceholderData || reorder.isPending}
           />
@@ -277,9 +281,7 @@ function ViewDialog({
                 {item.badge}
               </span>
             )}
-            <span className="ml-auto text-xs text-slate-500">
-              {item.isActive ? 'Active' : 'Inactive'}
-            </span>
+            <span className="ml-auto text-xs text-slate-500">{item.isActive ? 'Active' : 'Inactive'}</span>
           </div>
           <div>
             <h3 className="text-base font-semibold text-slate-900">{item.title}</h3>

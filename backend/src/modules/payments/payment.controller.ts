@@ -36,7 +36,9 @@ export const paymentController = {
     });
   },
   async createBill(req: Request, res: Response) {
-    sendSuccess(res, await billService.create(req.body as CreateBillInput, currentUser(req).id), { status: 201 });
+    sendSuccess(res, await billService.create(req.body as CreateBillInput, currentUser(req).id), {
+      status: 201,
+    });
   },
   async payable(req: Request, res: Response) {
     sendSuccess(res, await paymentService.payable(req.query as unknown as PayableQuery, currentUser(req)));

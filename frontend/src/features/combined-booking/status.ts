@@ -48,7 +48,9 @@ export const TESTS_PART: Record<CombinedBooking['testsAt'], string> = {
  * Booked in the app and not paid yet: until when the parts waiting for the payment are held (the
  * first of them), or undefined when nothing is waiting.
  */
-export function heldUntil(b: Pick<CombinedBooking, 'appointment' | 'labOrder' | 'homeVisit' | 'homeCollection'>) {
+export function heldUntil(
+  b: Pick<CombinedBooking, 'appointment' | 'labOrder' | 'homeVisit' | 'homeCollection'>,
+) {
   const a = b.appointment;
   const holds = [
     // A home visit holds the doctor's time itself.

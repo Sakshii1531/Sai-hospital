@@ -74,8 +74,10 @@ export const teleconsultApi = {
     http.delete<Consultation>(`${base}/${id}/attachments/${attachmentId}`),
   attachmentLink: ({ id, attachmentId }: { id: string; attachmentId: string }) =>
     http.get<{ url: string; expiresAt: string }>(`${base}/${id}/attachments/${attachmentId}/link`),
-  join: ({ id, ...body }: { id: string } & Schemas['JoinRoomRequest']) => http.post<JoinRoom>(`${base}/${id}/join`, body),
-  poll: ({ id, after }: { id: string; after: number }) => http.post<RoomState>(`${base}/${id}/poll`, { after }),
+  join: ({ id, ...body }: { id: string } & Schemas['JoinRoomRequest']) =>
+    http.post<JoinRoom>(`${base}/${id}/join`, body),
+  poll: ({ id, after }: { id: string; after: number }) =>
+    http.post<RoomState>(`${base}/${id}/poll`, { after }),
   signal: ({ id, ...body }: { id: string } & Schemas['SendSignalRequest']) =>
     http.post<{ seq: number }>(`${base}/${id}/signals`, body),
   leave: (id: string) => http.post<{ left: boolean }>(`${base}/${id}/leave`),
@@ -95,18 +97,31 @@ export const teleconsultApi = {
   downloadPrescription: (id: string) => downloadFile(`${base}/${id}/prescription.pdf`, 'prescription.pdf'),
   /** Opens the prescription PDF in a new tab, to read. */
   viewPrescription: (id: string) =>
-    viewFile({ title: 'Prescription', fileName: 'prescription.pdf', load: apiFile(`${base}/${id}/prescription.pdf`) }),
+    viewFile({
+      title: 'Prescription',
+      fileName: 'prescription.pdf',
+      load: apiFile(`${base}/${id}/prescription.pdf`),
+    }),
   myPrescriptions: (params: PrescriptionParams) =>
     http.getPage<PrescriptionListItem>('/visits/prescriptions/mine', { params }),
 };
 
 export function useTeleconsultSettings() {
-  return useQuery({ queryKey: teleconsultKeys.settings, queryFn: teleconsultApi.settings, staleTime: 60_000 });
+  return useQuery({
+    queryKey: teleconsultKeys.settings,
+    queryFn: teleconsultApi.settings,
+    staleTime: 60_000,
+  });
 }
 
 /** The doctor the signed-in staff account runs consultations as (null: not linked). */
 export function useMyDoctor({ enabled = true } = {}) {
-  return useQuery({ queryKey: teleconsultKeys.myDoctor, queryFn: teleconsultApi.myDoctor, enabled, staleTime: 30_000 });
+  return useQuery({
+    queryKey: teleconsultKeys.myDoctor,
+    queryFn: teleconsultApi.myDoctor,
+    enabled,
+    staleTime: 30_000,
+  });
 }
 
 export function useMyConsultations(params: MineParams) {
@@ -141,7 +156,11 @@ export function useConsultation(id: string, { refetchInterval = 15_000 } = {}) {
 }
 
 export function usePatientHistory(id: string, { enabled = true } = {}) {
-  return useQuery({ queryKey: teleconsultKeys.history(id), queryFn: () => teleconsultApi.history(id), enabled });
+  return useQuery({
+    queryKey: teleconsultKeys.history(id),
+    queryFn: () => teleconsultApi.history(id),
+    enabled,
+  });
 }
 
 export function usePrescription(id: string, { enabled = true } = {}) {
@@ -197,4 +216,3 @@ export function useOpenAttachment() {
       }),
   });
 }
-

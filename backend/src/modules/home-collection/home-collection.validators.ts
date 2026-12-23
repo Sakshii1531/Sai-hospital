@@ -183,7 +183,9 @@ export const BookingItemSchema = z.object({
   turnaroundHours: z.number().int(),
   price: z.number().int(),
   /** A package: the tests it is made of. */
-  includes: z.array(z.object({ name: z.string(), code: z.string(), sampleType: z.string().optional() })).optional(),
+  includes: z
+    .array(z.object({ name: z.string(), code: z.string(), sampleType: z.string().optional() }))
+    .optional(),
 });
 
 export const QuoteSchema = z.object({
@@ -235,7 +237,9 @@ export const createBookingSchema = z
     paymentMode: z.enum(PAYMENT_MODES),
     notes: z.string().trim().max(500).optional(),
     /** The patient confirmed they read the preparation instructions. */
-    preparationAcknowledged: z.literal(true, { error: 'Please confirm you have read the preparation instructions' }),
+    preparationAcknowledged: z.literal(true, {
+      error: 'Please confirm you have read the preparation instructions',
+    }),
   })
   .refine((v) => Boolean(v.addressId) !== Boolean(v.address), {
     path: ['address'],
@@ -306,14 +310,13 @@ export const BookingSchema = z.object({
   /** The patient: email ("" if none), and their phone when known. */
   patient: z.object({ id: z.string(), name: z.string(), email: z.string(), phone: z.string().optional() }),
   forMember: ForMemberSchema.optional(),
-  patientDetails: z
-    .object({
-      name: z.string(),
-      phone: z.string().optional(),
-      gender: z.enum(['male', 'female', 'other']),
-      dateOfBirth: z.string().optional(),
-      age: z.number().int(),
-    }),
+  patientDetails: z.object({
+    name: z.string(),
+    phone: z.string().optional(),
+    gender: z.enum(['male', 'female', 'other']),
+    dateOfBirth: z.string().optional(),
+    age: z.number().int(),
+  }),
   /** The patient's details as typed on the booking form. */
   intake: IntakeSchema.optional(),
   /** Hidden from laboratory staff. */
@@ -520,10 +523,7 @@ const technicianFields = {
     .regex(/^[A-Z0-9-]{2,20}$/, '2–20 letters, digits or dashes'),
   branchId: objectIdSchema,
   schedule: z.array(workingHoursSchema).max(21),
-  leaves: z
-    .array(leaveSchema)
-    .max(366)
-    .refine(uniqueDates, 'Each leave day can be listed once'),
+  leaves: z.array(leaveSchema).max(366).refine(uniqueDates, 'Each leave day can be listed once'),
 };
 
 export const createTechnicianSchema = z.object({
@@ -653,8 +653,7 @@ export const HomeCollectionSettingsSchema = z.object({
   slots: z.array(z.object({ start: z.string(), end: z.string() })),
   slotCapacity: z.number().int(),
   workingDays: z.array(z.number().int()),
-  holidays: z
-    .array(z.object({ date: z.string(), reason: z.string() })),
+  holidays: z.array(z.object({ date: z.string(), reason: z.string() })),
   maxDaysAhead: z.number().int(),
   minLeadMinutes: z.number().int(),
   paymentHoldMinutes: z.number().int(),
@@ -689,7 +688,6 @@ export const SettingsSavedSchema = z.object({
 });
 
 // ─── The visit (admin records what the technician reports) ────────────────────
-
 
 const occurredAtSchema = z.iso.datetime({ offset: true }).optional();
 
@@ -739,7 +737,11 @@ export const collectSchema = z.object({
   /** Cash-on-collection bookings: how the patient paid the technician. */
   payment: z.object({ method: z.enum(['cash', 'upi', 'card']) }).optional(),
   /** The code shown in the patient's app, when the hospital asks for one. */
-  otp: z.string().trim().regex(/^\d{4}$/, 'Enter the 4-digit code').optional(),
+  otp: z
+    .string()
+    .trim()
+    .regex(/^\d{4}$/, 'Enter the 4-digit code')
+    .optional(),
   note: z.string().trim().max(300).optional(),
 });
 export type CollectInput = z.infer<typeof collectSchema>;
@@ -804,7 +806,14 @@ export const uploadReportFieldsSchema = z.object({
     .string()
     .trim()
     .min(1, 'Choose the tests this report covers')
-    .transform((v) => [...new Set(v.split(',').map((s) => s.trim()).filter(Boolean))])
+    .transform((v) => [
+      ...new Set(
+        v
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean),
+      ),
+    ])
     .pipe(z.array(objectIdSchema).min(1, 'Choose the tests this report covers')),
 });
 

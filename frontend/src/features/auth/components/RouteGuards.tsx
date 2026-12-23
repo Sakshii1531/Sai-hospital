@@ -19,7 +19,9 @@ const isSwitchingPanel = (pathname: string) => panelForPath(pathname) !== active
 /** Finding out who is signed in. Says so when the server can't be reached, instead of spinning silently. */
 function SessionLoader() {
   const unreachable = useAuthStore((s) => s.unreachable);
-  return <PageLoader message={unreachable ? "We can't reach the server right now. Trying again…" : undefined} />;
+  return (
+    <PageLoader message={unreachable ? "We can't reach the server right now. Trying again…" : undefined} />
+  );
 }
 
 interface RequireAuthProps {

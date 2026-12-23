@@ -696,7 +696,12 @@ describe('doctor home visits', () => {
       await call(patient, 'post', '/home-collection/bookings', {
         idempotencyKey: crypto.randomUUID(),
         testIds: [testId],
-        patientDetails: { name: 'Asha Rao', phone: '+91 98765 43210', gender: 'female', dateOfBirth: '1960-05-01' },
+        patientDetails: {
+          name: 'Asha Rao',
+          phone: '+91 98765 43210',
+          gender: 'female',
+          dateOfBirth: '1960-05-01',
+        },
         address,
         date: tomorrow,
         slotStart: '08:00',
@@ -744,9 +749,9 @@ describe('doctor home visits', () => {
     // The collection alone is called off: its own share comes back, the visit stays.
     const home = await call(patient, 'get', `/home-collection/bookings/${collection.id}`).expect(200);
     expect(home.body.data.paidAmount).toBe(collection.pricing.total);
-    await call(patient, 'post', `/home-collection/bookings/${collection.id}/cancel`, { reason: 'Plans changed' }).expect(
-      200,
-    );
+    await call(patient, 'post', `/home-collection/bookings/${collection.id}/cancel`, {
+      reason: 'Plans changed',
+    }).expect(200);
     const after = (await call(patient, 'get', `/bookings/${both.id}`).expect(200)).body.data;
     expect(after.homeCollection.status).toBe('cancelled');
     expect(after.money.refunded + after.money.refundPending).toBeGreaterThan(0);
@@ -781,7 +786,12 @@ describe('doctor home visits', () => {
       await call(patient, 'post', '/home-collection/bookings', {
         idempotencyKey: crypto.randomUUID(),
         testIds: [testId],
-        patientDetails: { name: 'Asha Rao', phone: '+91 98765 43210', gender: 'female', dateOfBirth: '1960-05-01' },
+        patientDetails: {
+          name: 'Asha Rao',
+          phone: '+91 98765 43210',
+          gender: 'female',
+          dateOfBirth: '1960-05-01',
+        },
         address,
         date: tomorrow,
         slotStart: '08:00',
@@ -790,15 +800,18 @@ describe('doctor home visits', () => {
       }).expect(201)
     ).body.data;
     const visit = (
-      await call(patient, 'post', '/appointments', { doctorId: clinicOnlyId, date: tomorrow, time: '10:00' }).expect(
-        201,
-      )
+      await call(patient, 'post', '/appointments', {
+        doctorId: clinicOnlyId,
+        date: tomorrow,
+        time: '10:00',
+      }).expect(201)
     ).body.data;
 
     const both = (
-      await call(patient, 'post', '/bookings', { appointmentId: visit.id, homeCollectionId: collection.id }).expect(
-        201,
-      )
+      await call(patient, 'post', '/bookings', {
+        appointmentId: visit.id,
+        homeCollectionId: collection.id,
+      }).expect(201)
     ).body.data;
     const total = visit.fee + collection.pricing.total;
     expect(both).toMatchObject({
@@ -812,7 +825,9 @@ describe('doctor home visits', () => {
 
     // One online payment for both: the bill takes a home part beside a clinic visit.
     await payBillInApp(app, patient.token, [
-      ...(visit.status === 'pending_payment' ? [{ purpose: 'appointment' as const, referenceId: visit.id }] : []),
+      ...(visit.status === 'pending_payment'
+        ? [{ purpose: 'appointment' as const, referenceId: visit.id }]
+        : []),
       { purpose: 'home_collection', referenceId: collection.id },
     ]);
     const paid = (await call(patient, 'get', `/bookings/${both.id}`).expect(200)).body.data;
@@ -822,9 +837,9 @@ describe('doctor home visits', () => {
     });
 
     // The collection alone is called off: the clinic visit stays.
-    await call(patient, 'post', `/home-collection/bookings/${collection.id}/cancel`, { reason: 'Plans changed' }).expect(
-      200,
-    );
+    await call(patient, 'post', `/home-collection/bookings/${collection.id}/cancel`, {
+      reason: 'Plans changed',
+    }).expect(200);
     const after = (await call(patient, 'get', `/bookings/${both.id}`).expect(200)).body.data;
     expect(after.homeCollection.status).toBe('cancelled');
     expect(after.appointment.status).not.toBe('cancelled');
@@ -834,9 +849,12 @@ describe('doctor home visits', () => {
     const guest = (path: string) => request(app).get(`/api/v1${path}`);
     expect((await guest('/home-visits/config').expect(200)).body.data.enabled).toBe(true);
     const covered = (await guest('/home-visits/serviceability?pincode=411001').expect(200)).body.data;
-    expect(covered).toMatchObject({ serviceable: true, branches: [expect.objectContaining({ id: branchId })] });
-    const slots = (await guest(`/home-visits/availability?doctorId=${doctorId}&date=${tomorrow}`).expect(200)).body
-      .data.slots as { time: string; available: boolean }[];
+    expect(covered).toMatchObject({
+      serviceable: true,
+      branches: [expect.objectContaining({ id: branchId })],
+    });
+    const slots = (await guest(`/home-visits/availability?doctorId=${doctorId}&date=${tomorrow}`).expect(200))
+      .body.data.slots as { time: string; available: boolean }[];
     expect(slots.some((s) => s.available)).toBe(true);
 
     const id = await bookPaid();
@@ -869,7 +887,11 @@ describe('doctor home visits', () => {
     }).expect(200);
 
     const tests = (
-      await call(patient, 'post', '/diagnostics/orders', { branchId, testIds: [testId], date: tomorrow }).expect(201)
+      await call(patient, 'post', '/diagnostics/orders', {
+        branchId,
+        testIds: [testId],
+        date: tomorrow,
+      }).expect(201)
     ).body.data;
     const visit = (
       await book('14:00', {
@@ -885,7 +907,10 @@ describe('doctor home visits', () => {
         leadSessionId: sessionId,
       }).expect(201)
     ).body.data;
-    expect(visit).toMatchObject({ status: 'pending_payment', pricing: { consultationFee: 800, homeVisitFee: 500 } });
+    expect(visit).toMatchObject({
+      status: 'pending_payment',
+      pricing: { consultationFee: 800, homeVisitFee: 500 },
+    });
     const appointment = await AppointmentModel.findById(visit.appointmentId).lean().exec();
     expect(appointment?.intake).toMatchObject({ fatherName: 'Mohan Rao', age: 66 });
     const lead = await LeadModel.findOne({ sessionId }).lean().exec();
@@ -893,7 +918,10 @@ describe('doctor home visits', () => {
 
     // A doctor at home with tests at the hospital lab: one booking, two parts.
     const both = (
-      await call(patient, 'post', '/bookings', { appointmentId: visit.appointmentId, labOrderId: tests.id }).expect(201)
+      await call(patient, 'post', '/bookings', {
+        appointmentId: visit.appointmentId,
+        labOrderId: tests.id,
+      }).expect(201)
     ).body.data;
     expect(both).toMatchObject({ doctorAt: 'home', testsAt: 'lab', money: { total: 1300 + tests.total } });
 

@@ -11,7 +11,8 @@ import { useContinueToBill, type BillItem } from './use-continue-to-bill';
 const createBill = vi.fn();
 vi.mock('@/features/payments', () => ({
   payPath: (purpose: string, id: string) => `/pay/${purpose}/${id}`,
-  useCreateBill: () => useMutation({ mutationFn: (body: unknown) => createBill(body) as Promise<{ id: string }> }),
+  useCreateBill: () =>
+    useMutation({ mutationFn: (body: unknown) => createBill(body) as Promise<{ id: string }> }),
 }));
 
 function Where() {

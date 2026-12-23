@@ -49,7 +49,6 @@ export function useAdminLogin() {
   return useMutation({ mutationFn: authApi.adminLogin, onSuccess: useStartSession() });
 }
 
-
 export function useLogout() {
   const queryClient = useQueryClient();
   const clearSession = useAuthStore((s) => s.clearSession);

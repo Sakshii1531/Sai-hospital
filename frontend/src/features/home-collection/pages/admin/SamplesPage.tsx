@@ -58,7 +58,9 @@ export function SamplesPage() {
     {
       header: 'Collected',
       cell: (s) =>
-        s.collectedAt ? formatDate(s.collectedAt, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '—',
+        s.collectedAt
+          ? formatDate(s.collectedAt, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
+          : '—',
     },
     {
       header: 'Status',
@@ -74,7 +76,12 @@ export function SamplesPage() {
       className: 'text-right',
       cell: (s) => (
         <div className="flex items-center justify-end gap-1">
-          <Button size="sm" variant="ghost" aria-label={`View sample ${s.sampleCode}`} onClick={() => setViewing(s)}>
+          <Button
+            size="sm"
+            variant="ghost"
+            aria-label={`View sample ${s.sampleCode}`}
+            onClick={() => setViewing(s)}
+          >
             <Eye className="size-3.5" aria-hidden="true" />
             View
           </Button>
@@ -96,14 +103,33 @@ export function SamplesPage() {
         }
       />
       <div className="filter-bar flex flex-wrap gap-2">
-        <SearchInput value={get('search')} onChange={(search) => set({ search })} placeholder="Sample code or booking no." maxLength={40} />
-        <FilterSelect label="All statuses" value={get('status')} onChange={(status) => set({ status })} options={SAMPLE_STATUS_OPTIONS} />
+        <SearchInput
+          value={get('search')}
+          onChange={(search) => set({ search })}
+          placeholder="Sample code or booking no."
+          maxLength={40}
+        />
+        <FilterSelect
+          label="All statuses"
+          value={get('status')}
+          onChange={(status) => set({ status })}
+          options={SAMPLE_STATUS_OPTIONS}
+        />
       </div>
       <QueryState query={query} isEmpty={(d) => d.items.length === 0}>
         {({ items, meta }) => (
           <>
-            <DataTable columns={columns} rows={items} phoneColumns={['Patient', 'Status']} rowKey={(s) => s.id} minWidth={1000} dimmed={query.isPlaceholderData} />
-            {meta.totalPages > 1 && <Pagination meta={meta} onPageChange={(p) => set({ page: p })} noun="samples" />}
+            <DataTable
+              columns={columns}
+              rows={items}
+              phoneColumns={['Patient', 'Status']}
+              rowKey={(s) => s.id}
+              minWidth={1000}
+              dimmed={query.isPlaceholderData}
+            />
+            {meta.totalPages > 1 && (
+              <Pagination meta={meta} onPageChange={(p) => set({ page: p })} noun="samples" />
+            )}
           </>
         )}
       </QueryState>

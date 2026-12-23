@@ -65,22 +65,50 @@ export const razorpay = {
     return (await response.json()) as RazorpayOrder;
   },
 
+  /**
+   * The payment attempts made on an order (each failed try, and the one that went through).
+   * https://razorpay.com/docs/api/orders/fetch-payments/
+   */
+  async orderPayments(orderId: string) {
+    const { keyId, secret } = credentials();
+    const response = await fetch(
+      `https://api.razorpay.com/v1/orders/${encodeURIComponent(orderId)}/payments`,
+      {
+        headers: { Authorization: `Basic ${Buffer.from(`${keyId}:${secret}`).toString('base64')}` },
+        signal: AbortSignal.timeout(15_000),
+      },
+    );
+    if (!response.ok) {
+      logger.error({ status: response.status, body: await response.text() }, 'Razorpay order lookup failed');
+      throw new Error(`Razorpay order lookup failed (${response.status})`);
+    }
+    const { items } = (await response.json()) as { items: { id: string; status: string }[] };
+    return items;
+  },
+
   /** Refunds (part of) a captured payment. https://razorpay.com/docs/api/refunds/ */
   async refund(
     paymentId: string,
-    input: { amountPaise: number; notes?: Record<string, string>; /** Asking twice with the same key refunds once. */ idempotencyKey?: string },
+    input: {
+      amountPaise: number;
+      notes?: Record<string, string>;
+      /** Asking twice with the same key refunds once. */ idempotencyKey?: string;
+    },
   ) {
     const { keyId, secret } = credentials();
-    const response = await fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(paymentId)}/refund`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(input.idempotencyKey && { 'X-Refund-Idempotency': input.idempotencyKey }),
-        Authorization: `Basic ${Buffer.from(`${keyId}:${secret}`).toString('base64')}`,
+    const response = await fetch(
+      `https://api.razorpay.com/v1/payments/${encodeURIComponent(paymentId)}/refund`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(input.idempotencyKey && { 'X-Refund-Idempotency': input.idempotencyKey }),
+          Authorization: `Basic ${Buffer.from(`${keyId}:${secret}`).toString('base64')}`,
+        },
+        body: JSON.stringify({ amount: input.amountPaise, notes: input.notes }),
+        signal: AbortSignal.timeout(15_000),
       },
-      body: JSON.stringify({ amount: input.amountPaise, notes: input.notes }),
-      signal: AbortSignal.timeout(15_000),
-    });
+    );
     if (!response.ok) {
       const body = await response.text();
       logger.error({ status: response.status, body }, 'Razorpay refund failed');

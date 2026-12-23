@@ -348,9 +348,8 @@ describe('a doctor visit and lab tests booked together', () => {
           symptoms: 'Fever for 3 days',
         }).expect(201)
       ).body.data;
-      const both = (
-        await book({ appointmentId: video.appointment.id, labOrderId: order.id }).expect(201)
-      ).body.data;
+      const both = (await book({ appointmentId: video.appointment.id, labOrderId: order.id }).expect(201))
+        .body.data;
       expect(both).toMatchObject({
         doctorAt: 'video',
         testsAt: 'lab',
@@ -368,10 +367,11 @@ describe('a doctor visit and lab tests booked together', () => {
       expect(await bookingService.findFor(order.id)).toBeNull();
 
       // Cancelling the call refunds it from the one payment.
-      await call(patient, 'post', `/teleconsult/consultations/${video.id}/cancel`, { reason: 'Better now' }).expect(
-        200,
-      );
-      const call2 = (await call(patient, 'get', `/teleconsult/consultations/${video.id}`).expect(200)).body.data;
+      await call(patient, 'post', `/teleconsult/consultations/${video.id}/cancel`, {
+        reason: 'Better now',
+      }).expect(200);
+      const call2 = (await call(patient, 'get', `/teleconsult/consultations/${video.id}`).expect(200)).body
+        .data;
       expect(call2.refund?.status ?? 'none').not.toBe('failed');
     });
 

@@ -3,7 +3,7 @@
 ## Code style
 
 - **TypeScript strict everywhere**, including `noUncheckedIndexedAccess`. No `any`. Prefer `unknown` + narrowing.
-- **Formatting is not reviewed:** Prettier (root config) formats on commit. ESLint runs per app.
+- **Formatting is not reviewed:** run `npm run format` at the repo root (Prettier) before pushing; CI checks it. ESLint runs per app.
 - `import type` for type-only imports (lint-enforced).
 - Validate at the edges: request input (backend `validate()`), env vars (both apps), forms (frontend). Inside the
   app, trust the types.
@@ -57,7 +57,7 @@ Each bug fix comes with a test that would have caught it.
 | `feat/…`, `fix/…`, `chore/…` | Short-lived work branches from `develop` | n/a        |
 | `hotfix/…`                   | From `main`, merged back to both         | production |
 
-**Commits:** [Conventional Commits](https://www.conventionalcommits.org), enforced by commitlint on `commit-msg`:
+**Commits:** [Conventional Commits](https://www.conventionalcommits.org) are the convention (not enforced):
 
 ```
 feat(backend): add appointment booking endpoint
@@ -71,8 +71,8 @@ Types: `feat`, `fix`, `refactor`, `perf`, `test`, `docs`, `chore`, `ci`, `build`
 **Pull requests:** small and focused, green CI, one approval, squash-merged with a conventional title. Use the PR
 template checklist.
 
-**Hooks** (installed by `npm install` at the repo root): `pre-commit` formats staged files and lints the affected
-app; `commit-msg` checks the message.
+**Before pushing:** `npm run format` at the repo root, and `npm run lint` in the app you changed. There are no git
+hooks; CI runs the same checks.
 
 ## Environments and configuration
 

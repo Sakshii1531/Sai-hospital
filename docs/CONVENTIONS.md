@@ -97,7 +97,13 @@ app; `commit-msg` checks the message.
 - **Backend:** `npm ci && npm run build`, then run two processes from `backend/`: `npm start` (API) and
   `npm run start:worker` (jobs), with a process manager such as PM2 or systemd, or a Node.js host
   (Render, Railway, Azure App Service, ...). Point liveness checks at `/health` and readiness at `/ready`.
-- Behind a load balancer or reverse proxy, set `TRUST_PROXY=1` so rate limiting and logs see the client IP.
+- Production must set `TRUST_PROXY` (the API won't start without it): the number of proxies in front, usually `1`,
+  so rate limiting and logs see the client IP; `0` if there are none.
+- Patient sign-in codes: `SMS_PROVIDER=msg91` with `MSG91_AUTH_KEY`, `MSG91_OTP_TEMPLATE_ID` (a DLT-approved
+  template) and `MSG91_OTP_VARIABLE` (the template's variable for the code). With `log`, no patient can sign in on
+  production.
+- Frontend: put the API's real address in `.env.production` / `.env.staging`, or `VITE_API_URL` where it is built.
+  A build that still has the example address fails.
 - Frontend on a different site from the API: set `COOKIE_SAME_SITE=none` (requires HTTPS) and add the frontend
   origin to `CORS_ORIGINS`.
 - Several API instances: move the rate-limit store to Redis (`rate-limit-redis`).

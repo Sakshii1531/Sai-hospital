@@ -105,7 +105,7 @@ describe('Roles & permissions', () => {
       .send({ signupToken, name: 'Pat', email: 'pat@example.com', acceptTerms: true, role: 'admin' });
     expect(reg.body.data.user.role).toBe('patient');
     expect(reg.body.data.access).toEqual({ role: null, permissions: [] });
-    expect((await signIn('/admin/login', 'pat@example.com')).status).toBe(403);
+    expect((await signIn('/admin/login', 'pat@example.com')).status).toBe(401);
     const patient = reg.body.data.accessToken as string;
     expect((await request(app).get('/api/v1/appointments').set(as(patient))).status).toBe(403);
   });

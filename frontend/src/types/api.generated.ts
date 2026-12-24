@@ -20681,7 +20681,7 @@ export interface components {
             roleId?: string;
             branchId?: string;
             isActive?: boolean;
-            phone?: string;
+            phone?: string | "";
         };
         SetStaffPasswordRequest: {
             password: string;
@@ -20781,8 +20781,8 @@ export interface components {
         };
         CreateDoctorRequest: {
             name: string;
-            email?: string;
-            phone?: string;
+            email?: string | "";
+            phone?: string | "";
             branchId: string;
             departmentId: string;
             qualification: string;
@@ -20813,8 +20813,8 @@ export interface components {
         };
         UpdateDoctorRequest: {
             name?: string;
-            email?: string;
-            phone?: string;
+            email?: string | "";
+            phone?: string | "";
             branchId?: string;
             departmentId?: string;
             qualification?: string;
@@ -20891,7 +20891,7 @@ export interface components {
             description?: string;
             sampleType?: string;
             preparation?: string;
-            fastingHours?: number;
+            fastingHours?: number | null;
             homeCollection?: boolean;
             featured?: boolean;
             turnaroundHours?: number;
@@ -23540,6 +23540,8 @@ export interface components {
         };
         Revenue: {
             total: number;
+            refunded: number;
+            net: number;
             count: number;
             byMethod: {
                 online?: number;
@@ -23639,6 +23641,8 @@ export interface components {
             };
             revenueToday: {
                 total: number;
+                refunded: number;
+                net: number;
                 count: number;
                 byMethod: {
                     online?: number;
@@ -24019,6 +24023,8 @@ export interface components {
             to: string;
             revenue: {
                 total: number;
+                refunded: number;
+                net: number;
                 count: number;
                 byPurpose: {
                     appointment: number;

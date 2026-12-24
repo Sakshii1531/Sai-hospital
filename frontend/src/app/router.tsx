@@ -2,7 +2,6 @@ import { createBrowserRouter, Navigate, type RouteObject } from 'react-router';
 
 import { ComingSoon, RouteError } from '@/components/feedback';
 import { GuestOnly, RequireAuth } from '@/features/auth';
-import { AdminLayout } from '@/layouts/AdminLayout';
 import { AdminPermissionGate } from '@/layouts/AdminPermissionGate';
 import { AuthLayout } from '@/layouts/AuthLayout';
 import { useIsAppMode } from '@/hooks/use-installed-app';
@@ -451,7 +450,8 @@ export const router = createBrowserRouter([
         element: <RequireAuth roles={['admin']} loginPath="/admin/login" />,
         children: [
           {
-            element: <AdminLayout />,
+            // Its own chunk: patients and visitors never load the admin panel's frame.
+            lazy: async () => ({ Component: (await import('@/layouts/AdminLayout')).AdminLayout }),
             children: [
               {
                 // Each page needs its sidebar item's permission (see navigation.ts).
@@ -515,13 +515,13 @@ export const router = createBrowserRouter([
                   {
                     path: '/admin/front-desk',
                     lazy: async () => ({
-                      Component: (await import('@/features/front-desk')).FrontDeskHome,
+                      Component: (await import('@/features/front-desk/pages/FrontDeskPage')).FrontDeskHome,
                     }),
                   },
                   {
                     path: '/admin/front-desk/:branchId',
                     lazy: async () => ({
-                      Component: (await import('@/features/front-desk')).FrontDeskPage,
+                      Component: (await import('@/features/front-desk/pages/FrontDeskPage')).FrontDeskPage,
                     }),
                   },
                   {

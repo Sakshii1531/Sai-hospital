@@ -1261,8 +1261,18 @@
             "type": "boolean"
           },
           "phone": {
-            "type": "string",
-            "pattern": "^\\+?[\\d\\s-]{7,20}$"
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\+?[\\d\\s-]{7,20}$"
+              },
+              {
+                "type": "string",
+                "enum": [
+                  ""
+                ]
+              }
+            ]
           }
         }
       },
@@ -1687,12 +1697,32 @@
             "pattern": "\\p{L}/u"
           },
           "email": {
-            "type": "string",
-            "maxLength": 254
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 254
+              },
+              {
+                "type": "string",
+                "enum": [
+                  ""
+                ]
+              }
+            ]
           },
           "phone": {
-            "type": "string",
-            "pattern": "^\\+?[\\d\\s-]{7,20}$"
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\+?[\\d\\s-]{7,20}$"
+              },
+              {
+                "type": "string",
+                "enum": [
+                  ""
+                ]
+              }
+            ]
           },
           "branchId": {
             "type": "string",
@@ -1720,7 +1750,7 @@
           "consultationFee": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 10000000
+            "maximum": 100000
           },
           "slotMinutes": {
             "type": "integer",
@@ -1831,12 +1861,32 @@
             "pattern": "\\p{L}/u"
           },
           "email": {
-            "type": "string",
-            "maxLength": 254
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 254
+              },
+              {
+                "type": "string",
+                "enum": [
+                  ""
+                ]
+              }
+            ]
           },
           "phone": {
-            "type": "string",
-            "pattern": "^\\+?[\\d\\s-]{7,20}$"
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\+?[\\d\\s-]{7,20}$"
+              },
+              {
+                "type": "string",
+                "enum": [
+                  ""
+                ]
+              }
+            ]
           },
           "branchId": {
             "type": "string",
@@ -1864,7 +1914,7 @@
           "consultationFee": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 10000000
+            "maximum": 100000
           },
           "slotMinutes": {
             "type": "integer",
@@ -2182,7 +2232,10 @@
             "maxLength": 500
           },
           "fastingHours": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "minimum": 0,
             "maximum": 24
           },
@@ -13171,6 +13224,12 @@
           "total": {
             "type": "integer"
           },
+          "refunded": {
+            "type": "integer"
+          },
+          "net": {
+            "type": "integer"
+          },
           "count": {
             "type": "integer"
           },
@@ -13217,6 +13276,8 @@
         },
         "required": [
           "total",
+          "refunded",
+          "net",
           "count",
           "byMethod",
           "byPurpose"
@@ -13574,6 +13635,12 @@
               "total": {
                 "type": "integer"
               },
+              "refunded": {
+                "type": "integer"
+              },
+              "net": {
+                "type": "integer"
+              },
               "count": {
                 "type": "integer"
               },
@@ -13620,6 +13687,8 @@
             },
             "required": [
               "total",
+              "refunded",
+              "net",
               "count",
               "byMethod",
               "byPurpose"
@@ -15319,6 +15388,12 @@
               "total": {
                 "type": "integer"
               },
+              "refunded": {
+                "type": "integer"
+              },
+              "net": {
+                "type": "integer"
+              },
               "count": {
                 "type": "integer"
               },
@@ -15375,6 +15450,8 @@
             },
             "required": [
               "total",
+              "refunded",
+              "net",
               "count",
               "byPurpose",
               "byMethod"

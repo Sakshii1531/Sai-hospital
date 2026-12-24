@@ -494,11 +494,9 @@ function SettingsForm({ initial }: { initial: HomeCollectionSettings }) {
             onChange={(allowOnlinePayment) => patch({ allowOnlinePayment })}
             label="Online payment (UPI, cards, net banking)"
           />
-          <LabelledSwitch
-            checked={s.allowCashOnCollection}
-            onChange={(allowCashOnCollection) => patch({ allowCashOnCollection })}
-            label="Pay on collection (cash / UPI / card to the technician)"
-          />
+          <p className="text-xs text-slate-500">
+            Patients pay in full online when they book. Switched off, they can&apos;t book a home collection.
+          </p>
           <Grid>
             <NumberField
               label="Hold unpaid online bookings (minutes)"

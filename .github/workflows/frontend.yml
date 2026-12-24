@@ -33,5 +33,10 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+      # The committed addresses are examples; here only the build itself is checked.
       - run: npm run build:staging
+        env:
+          ALLOW_PLACEHOLDER_API: 1
       - run: npm run build
+        env:
+          ALLOW_PLACEHOLDER_API: 1

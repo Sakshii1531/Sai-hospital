@@ -17,6 +17,12 @@ import {
 import { pushService } from './push.service.js';
 import type { DeliveriesQuery, InboxDeliveryDto, InboxMessageDto, MyInboxQuery } from './inbox.validators.js';
 
+/** A message still unsent after this long was cut short (the server restarted while sending it). */
+const STUCK_AFTER_MS = 5 * 60_000;
+/** Older than this, a message is no longer news: it is left for staff to send, not sent by itself. */
+const RESEND_WITHIN_MS = 24 * 60 * 60_000;
+const RESEND_BATCH = 50;
+
 export interface NotifyInput {
   userId: string;
   event: string;
@@ -243,6 +249,50 @@ export const inboxService = {
       }),
       meta: buildPaginationMeta({ page, limit }, total),
     };
+  },
+
+  /**
+   * Messages whose sending was cut short: sent now, or marked failed once too old, so staff see them.
+   * Each one is claimed first, so several servers doing this never send it twice.
+   */
+  async resendStuck(now = new Date()) {
+    const before = new Date(now.getTime() - STUCK_AFTER_MS);
+    const stuck = { status: 'pending', at: { $lt: before } } as const;
+    const tooOld = new Date(now.getTime() - RESEND_WITHIN_MS);
+    await InboxModel.updateMany(
+      { createdAt: { $lt: tooOld }, deliveries: { $elemMatch: stuck } },
+      {
+        $set: {
+          'deliveries.$[d].status': 'failed',
+          'deliveries.$[d].error': 'Sending was interrupted',
+          'deliveries.$[d].at': now,
+        },
+      },
+      { arrayFilters: [{ 'd.status': 'pending', 'd.at': { $lt: before } }] },
+    ).exec();
+    const found = await InboxModel.find({ createdAt: { $gte: tooOld }, deliveries: { $elemMatch: stuck } })
+      .select('_id')
+      .sort({ createdAt: 1 })
+      .limit(RESEND_BATCH)
+      .lean<Pick<InboxMessage, '_id'>[]>()
+      .exec();
+    let sent = 0;
+    for (const { _id } of found) {
+      const claimed = await InboxModel.updateOne(
+        { _id, deliveries: { $elemMatch: stuck } },
+        { $set: { 'deliveries.$[d].at': now } },
+        { arrayFilters: [{ 'd.status': 'pending', 'd.at': { $lt: before } }] },
+      ).exec();
+      if (!claimed.modifiedCount) continue;
+      await deliverPending(_id);
+      sent += 1;
+    }
+    return sent;
+  },
+
+  /** Account deleted: the messages about them go. */
+  async removeAllFor(userId: string) {
+    await InboxModel.deleteMany({ userId }).exec();
   },
 
   /** Admin: tries the failed channels of a message again (awaited, so the result is current). */

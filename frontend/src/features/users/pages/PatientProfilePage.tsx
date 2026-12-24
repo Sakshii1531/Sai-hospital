@@ -375,7 +375,7 @@ function Payments({ patientId }: { patientId: string }) {
         </>
       ),
     },
-    { header: 'Status', cell: (p) => <PaymentStatusBadge status={p.status} /> },
+    { header: 'Status', cell: (p) => <PaymentStatusBadge payment={p} /> },
   ];
   return (
     <History

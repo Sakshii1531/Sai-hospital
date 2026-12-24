@@ -36,7 +36,9 @@ export function KpiCards({ kpis, revenueToday }: Pick<AdminOverview, 'kpis' | 'r
     {
       label: 'Received today',
       value: formatCurrency(revenueToday.total),
-      note: `${revenueToday.count} payments`,
+      note: revenueToday.refunded
+        ? `${revenueToday.count} payments · ${formatCurrency(revenueToday.refunded)} refunded`
+        : `${revenueToday.count} payments`,
       to: '/admin/payments',
     },
     {
@@ -48,7 +50,7 @@ export function KpiCards({ kpis, revenueToday }: Pick<AdminOverview, 'kpis' | 'r
     {
       label: 'Received this month',
       value: formatCurrency(kpis.revenueMonth),
-      note: 'Since the 1st',
+      note: 'Since the 1st, after refunds',
       to: '/admin/payments',
     },
     {
@@ -107,6 +109,12 @@ export function RevenueToday({ revenue }: { revenue: AdminOverview['revenueToday
         <span>Total</span>
         <span className="tabular">{formatCurrency(revenue.total)}</span>
       </div>
+      {revenue.refunded > 0 && (
+        <div className="flex items-center justify-between pb-2 text-[13px] text-slate-600">
+          <span>Refunded today</span>
+          <span className="tabular">−{formatCurrency(revenue.refunded)}</span>
+        </div>
+      )}
     </Panel>
   );
 }

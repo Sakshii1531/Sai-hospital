@@ -1,6 +1,6 @@
 import { AppError, ErrorCode } from '../../core/errors.js';
 import { buildPaginationMeta } from '../../core/http/pagination.js';
-import { hospitalDateTime } from '../../core/time/hospital-time.js';
+import { hospitalDateTime, hospitalDayRange, hospitalToday } from '../../core/time/hospital-time.js';
 import { crudRepository, escapeRegex, searchFilter } from '../../infra/crud-repository.js';
 import { imageExtension, storage } from '../../infra/storage.js';
 import { BlogModel, type Blog } from './blog.model.js';
@@ -67,6 +67,17 @@ async function uniqueSlug(base: string, exceptId?: string) {
 /** The article's date: the admin's choice (noon, hospital time), else now on first publishing. */
 const dateOf = (date: string) => hospitalDateTime(date, '12:00');
 
+/**
+ * What visitors see: published, and not dated later than today (one with a date to come appears on
+ * that day).
+ */
+const visible = () => ({
+  isPublished: true,
+  publishedAt: { $not: { $gte: hospitalDayRange(hospitalToday()).end } },
+});
+const isVisible = (b: Blog) =>
+  b.isPublished && !(b.publishedAt && b.publishedAt >= hospitalDayRange(hospitalToday()).end);
+
 /** Checks the upload is a real JPG/PNG/WebP and stores it as a public image. */
 async function saveImage(file: { buffer: Buffer } | undefined) {
   if (!file) throw AppError.badRequest('Attach the cover picture');
@@ -76,10 +87,10 @@ async function saveImage(file: { buffer: Buffer } | undefined) {
 }
 
 export const blogService = {
-  /** Newest first. `isPublished` is already forced to true for visitors by the controller. */
-  async list({ page, limit, search, category, isPublished }: ListBlogsQuery) {
+  /** Newest first. `visibleOnly`: for the website, as visitors see it. */
+  async list({ page, limit, search, category, isPublished }: ListBlogsQuery, { visibleOnly = false } = {}) {
     const filter = {
-      isPublished,
+      ...(visibleOnly ? visible() : { isPublished }),
       ...(category && { category: new RegExp(`^${escapeRegex(category)}$`, 'i') }),
       ...searchFilter(search, ['title', 'excerpt', 'category', 'authorName']),
     };
@@ -90,7 +101,7 @@ export const blogService = {
   /** Categories in use, A to Z (published blogs only, unless `all`). */
   /** Every published article's address and last change, for the sitemap. */
   async publishedPages() {
-    const blogs = await BlogModel.find({ isPublished: true })
+    const blogs = await BlogModel.find(visible())
       .select('slug updatedAt')
       .sort({ publishedAt: -1 })
       .lean<Pick<Blog, 'slug' | 'updatedAt'>[]>()
@@ -99,7 +110,7 @@ export const blogService = {
   },
 
   async categories({ all = false } = {}) {
-    const names = await BlogModel.distinct('category', all ? {} : { isPublished: true }).exec();
+    const names = await BlogModel.distinct('category', all ? {} : visible()).exec();
     return (names as string[]).sort((a, b) => a.localeCompare(b));
   },
 
@@ -108,7 +119,7 @@ export const blogService = {
     const blog = /^[a-f\d]{24}$/i.test(ref)
       ? await repository.findById(ref)
       : await repository.findOne({ slug: ref.toLowerCase() });
-    if (!blog || (publishedOnly && !blog.isPublished)) throw AppError.notFound('Article not found');
+    if (!blog || (publishedOnly && !isVisible(blog))) throw AppError.notFound('Article not found');
     return toBlogDto(blog);
   },
 

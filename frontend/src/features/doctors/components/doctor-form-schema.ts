@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import {
   emailAddress,
-  optionalText,
+  clearableText,
   orEmpty,
   phoneNumber,
   requiredNumber,
@@ -37,17 +37,17 @@ const hours = z
 export const doctorFormSchema = z
   .object({
     name: titleText(2, 100).regex(/^[^\d]*$/, 'A name cannot contain numbers'),
-    email: orEmpty(emailAddress).transform((v) => v || undefined),
-    phone: orEmpty(phoneNumber).transform((v) => v || undefined),
+    email: orEmpty(emailAddress),
+    phone: orEmpty(phoneNumber),
     branchId: z.string().min(1, 'Choose a branch'),
     departmentId: z.string().min(1, 'Choose a department'),
     qualification: titleText(2, 150),
-    specialization: optionalText(150),
+    specialization: clearableText(150),
     experienceYears: requiredNumber(0, 70),
     consultationFee: requiredNumber(0, 100000),
     slotMinutes: requiredNumber(5, 120),
     schedule: hours,
-    bio: optionalText(1000),
+    bio: clearableText(1000),
     /** Takes online video consultations. */
     offersVideo: z.boolean(),
     /** Enabled for house calls: patients can book a home visit with this doctor. */

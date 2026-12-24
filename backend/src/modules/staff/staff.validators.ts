@@ -32,7 +32,8 @@ export const updateStaffSchema = z
     roleId: objectIdSchema,
     branchId: objectIdSchema,
     isActive: z.boolean(),
-    phone: phoneSchema,
+    /** "" clears it. */
+    phone: phoneSchema.or(z.literal('')),
   })
   .partial()
   .refine((v) => Object.keys(v).length > 0, 'Nothing to update');

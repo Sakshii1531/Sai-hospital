@@ -80,10 +80,13 @@ export const nameInput = (typed: string) =>
 export const sentenceInput = (typed: string) =>
   typed.replace(/^\s+/, '').replace(/^\p{Ll}/u, (letter) => letter.toLocaleUpperCase());
 
-/** A mobile number as it is typed: digits only, ten at most; a pasted +91 or 0 in front is dropped. */
+/**
+ * A mobile number as it is typed: digits only, ten at most; a +91 or 0 in front is dropped. While a
+ * +91 number is still being typed its extra digits stay: cut at ten it would be someone else's number.
+ */
 export const mobileInput = (typed: string) => {
-  const digits = typed.replace(/\D/g, '');
-  return (digits.length > 10 ? digits.replace(/^(91|0)(?=\d{10}$)/, '') : digits).slice(0, 10);
+  const digits = typed.replace(/\D/g, '').replace(/^(91|0)(?=\d{10}$)/, '');
+  return digits.slice(0, digits.startsWith('91') && digits.length === 11 ? 11 : 10);
 };
 
 const fullName = personName.transform(nameInput);

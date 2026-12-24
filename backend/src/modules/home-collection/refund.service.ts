@@ -7,7 +7,7 @@ import { AppError } from '../../core/errors.js';
 import { buildPaginationMeta, toSkip } from '../../core/http/pagination.js';
 import { logger } from '../../core/logger.js';
 import { hospitalToday } from '../../core/time/hospital-time.js';
-import { paymentService } from '../payments/index.js';
+import { paymentService, registerRefundSource } from '../payments/index.js';
 import { activityService } from './activity.service.js';
 import { HomeCollectionBookingModel, type HomeCollectionBooking } from './booking.model.js';
 import type { ListRefundsQuery, RefundDto } from './home-collection.validators.js';
@@ -73,6 +73,27 @@ async function syncPaymentStatus(bookingId: Types.ObjectId) {
         : 'paid';
   await HomeCollectionBookingModel.updateOne({ _id: bookingId }, { paymentStatus }).exec();
 }
+
+registerRefundSource(async ({ from, to, branchId }) => {
+  const [row] = await RefundModel.aggregate<{ total: number }>([
+    { $match: { status: 'processed', processedAt: { $gte: from, $lt: to } } },
+    ...(branchId
+      ? [
+          {
+            $lookup: {
+              from: HomeCollectionBookingModel.collection.name,
+              localField: 'bookingId',
+              foreignField: '_id',
+              as: 'booking',
+            },
+          },
+          { $match: { 'booking.branchId': new Types.ObjectId(branchId) } },
+        ]
+      : []),
+    { $group: { _id: null, total: { $sum: '$amount' } } },
+  ]).exec();
+  return row?.total ?? 0;
+});
 
 export const refundService = {
   /**

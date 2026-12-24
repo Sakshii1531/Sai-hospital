@@ -71,6 +71,22 @@ export const otpService = {
       codeHash: hashCode(mobile, purpose, code),
       expiresAt: new Date(now + OTP_TTL_SECONDS * 1000),
     });
+    // Two requests at the same moment both pass the check above: only the first one sends.
+    const other = await OtpChallengeModel.exists({
+      _id: { $lt: challenge._id },
+      mobile,
+      purpose,
+      createdAt: { $gt: new Date(now - OTP_RESEND_SECONDS * 1000) },
+    }).exec();
+    if (other) {
+      await OtpChallengeModel.deleteOne({ _id: challenge._id }).exec();
+      throw new AppError(
+        429,
+        ErrorCode.RATE_LIMITED,
+        `Please wait ${OTP_RESEND_SECONDS} seconds before asking for a new code`,
+        { retryAfterSeconds: OTP_RESEND_SECONDS },
+      );
+    }
     try {
       if (!fixedCode) await sendOtpSms(mobile, code, await settingsService.hospitalName());
     } catch (error) {

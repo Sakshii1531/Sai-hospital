@@ -32,7 +32,9 @@ test('a patient buys a membership', async ({ page }) => {
   const gold = page.getByRole('heading', { name: 'Gold Care' });
   await expect(gold).toBeVisible();
   await expect(page.getByText('₹1,999 / 1 year')).toBeVisible();
-  await page.getByRole('button', { name: 'Buy now' }).click();
+  await page.getByRole('link', { name: 'Join Gold Care' }).click();
+  await expect(page).toHaveURL(/\/membership\/join\//);
+  await page.getByRole('button', { name: 'Pay ₹1,999', exact: true }).click();
   await expect(page).toHaveURL(/\/pay\/gateway\//);
   await page.getByRole('button', { name: 'Pay ₹1,999', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Payment successful' })).toBeVisible();
@@ -45,8 +47,8 @@ test('a patient buys a membership', async ({ page }) => {
     year: 'numeric',
     timeZone: 'Asia/Kolkata',
   }).format(new Date(Date.now() + 365 * 86_400_000));
-  await expect(page.getByText(`Valid until ${until}`)).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Buy now' })).toHaveCount(0);
+  await expect(page.getByText(`– ${until}`)).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Join Gold Care' })).toHaveCount(0);
 });
 
 test('a signed-in patient writes to the hospital and the team replies', async ({
@@ -59,6 +61,9 @@ test('a signed-in patient writes to the hospital and the team replies', async ({
   await page.goto('/contact');
   const form = page.getByRole('region', { name: 'Send us a message' });
   await expect(form).toContainText(`Sending as ${name}.`);
+  await form
+    .getByRole('combobox', { name: 'What is this about?' })
+    .selectOption({ label: 'General enquiry' });
   await form.getByRole('textbox', { name: 'Your message' }).fill('Is the lab open on Sundays?');
   await form.getByRole('button', { name: 'Send message' }).click();
   await expect(form.getByRole('status')).toContainText('Thank you, we have your message');

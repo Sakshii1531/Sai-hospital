@@ -143,7 +143,15 @@ export type DueAction = 'expire' | 'remind' | 'doctor_unavailable' | 'missed';
 
 type DueState = Pick<
   Consultation,
-  'status' | 'startsAt' | 'endsAt' | 'holdExpiresAt' | 'patientJoinedAt' | 'doctorJoinedAt' | 'reminderSentAt'
+  | 'status'
+  | 'startsAt'
+  | 'endsAt'
+  | 'holdExpiresAt'
+  | 'patientJoinedAt'
+  | 'patientLastSeenAt'
+  | 'doctorJoinedAt'
+  | 'doctorLastSeenAt'
+  | 'reminderSentAt'
 >;
 
 /** What the clock says should happen to a consultation now, if anything. */
@@ -157,6 +165,22 @@ export function dueAction(c: DueState, now: Date, policy: TeleconsultPolicy): Du
     // Wait `grace` after the start, and at least `grace` after a late patient arrived.
     const since = Math.max(c.startsAt.getTime(), c.patientJoinedAt?.getTime() ?? 0);
     return t >= since + grace ? 'doctor_unavailable' : null;
+  }
+  // Both came, but never at the same time (the call starts by itself when they are).
+  if (c.status === 'waiting' && c.doctorJoinedAt && !isOnline(c.doctorLastSeenAt, now)) {
+    const since = Math.max(
+      c.startsAt.getTime(),
+      c.patientJoinedAt?.getTime() ?? 0,
+      c.doctorJoinedAt.getTime(),
+      c.doctorLastSeenAt?.getTime() ?? 0,
+    );
+    // The doctor looked in and left; the patient sits waiting.
+    if (isOnline(c.patientLastSeenAt, now)) return t >= since + grace ? 'doctor_unavailable' : null;
+    // Nobody there any more: whoever came last found the other one gone.
+    if (t >= Math.max(since, c.endsAt.getTime()) + grace)
+      return c.doctorJoinedAt.getTime() > (c.patientJoinedAt?.getTime() ?? 0)
+        ? 'missed'
+        : 'doctor_unavailable';
   }
   if (c.status === 'scheduled') {
     if (!c.patientJoinedAt && t >= c.endsAt.getTime() + grace) return 'missed';

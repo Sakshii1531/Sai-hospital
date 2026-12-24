@@ -483,8 +483,9 @@ describe('staff sign-in (admin panel)', () => {
 
   it('turns patients away from the admin sign-in', async () => {
     await signUp(MOBILE, { email: 'asha@example.com' });
-    const res = await adminLogin({ email: 'asha@example.com', password: 'anything1' }).expect(403);
-    expect(res.body.error.message).toMatch(/mobile number/);
+    // The same answer as for an unknown email: it must not tell who is a patient here.
+    const res = await adminLogin({ email: 'asha@example.com', password: 'anything1' }).expect(401);
+    expect(res.body.error.message).toBe('Invalid email or password');
   });
 
   it('changes a staff password and signs out other devices; patients have none to change', async () => {

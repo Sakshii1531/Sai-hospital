@@ -39,6 +39,10 @@ type PolicyBooking = Pick<
 export const hospitalSideFailure = (b: Pick<HomeCollectionBooking, 'status' | 'failure'>) =>
   b.status === 'collection_failed' && !PATIENT_SIDE_FAILURES.includes(b.failure?.reason ?? 'other');
 
+/** The technician went for nothing, for a reason on the patient's side: the home-visit fee is kept. */
+export const missedByPatient = (b: Pick<HomeCollectionBooking, 'failure'>) =>
+  Boolean(b.failure && PATIENT_SIDE_FAILURES.includes(b.failure.reason));
+
 /** The home-visit fee on the bill: the collection charge and the tax on it. */
 export const visitFeeOf = (p: Pick<HomeCollectionBooking['pricing'], 'collectionCharge' | 'taxPercent'>) =>
   p.collectionCharge + Math.round((p.collectionCharge * p.taxPercent) / 100);

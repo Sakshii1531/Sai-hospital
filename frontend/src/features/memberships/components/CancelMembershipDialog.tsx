@@ -40,7 +40,8 @@ function CancelForm({ details: d, onDone }: { details: MembershipDetails; onDone
   const [refund, setRefund] = useState(String(d.suggestedRefund));
   const [reason, setReason] = useState('');
   const [error, setError] = useState<{ refund?: string; reason?: string }>({});
-  const amount = Number(refund);
+  // An empty box is not ₹0: the amount has to be typed.
+  const amount = refund.trim() === '' ? Number.NaN : Number(refund);
   const paidAtCounter = m.soldBy === 'admin';
 
   return (
@@ -145,7 +146,13 @@ function CancelForm({ details: d, onDone }: { details: MembershipDetails; onDone
       <FormActions
         onCancel={onDone}
         isPending={cancel.isPending}
-        submitLabel={amount > 0 ? `Cancel and refund ${formatCurrency(amount)}` : 'Cancel without refund'}
+        submitLabel={
+          amount > 0
+            ? `Cancel and refund ${formatCurrency(amount)}`
+            : amount === 0
+              ? 'Cancel without refund'
+              : 'Cancel membership'
+        }
       />
     </form>
   );

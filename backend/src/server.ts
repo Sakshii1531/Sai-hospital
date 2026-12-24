@@ -9,6 +9,7 @@ import { live } from './infra/live.js';
 import { closeQueues } from './infra/queue.js';
 import { closeRedis } from './infra/redis.js';
 import { ensureBookingIndexes } from './modules/bookings/index.js';
+import { inboxService } from './modules/inbox/index.js';
 import { ensureUserIndexes } from './modules/users/index.js';
 
 await connectDatabase(env.MONGODB_URI);
@@ -30,8 +31,19 @@ const server = createApp().listen(env.PORT, () => {
   logger.info(`API listening on http://localhost:${env.PORT} (${env.APP_ENV})`);
 });
 
+// Emails and phone notifications are sent by this process: those a restart cut short are sent now, and
+// looked for again every few minutes.
+const resendStuck = () =>
+  void inboxService
+    .resendStuck()
+    .then((sent) => sent && logger.info({ sent }, 'Sent notifications that were cut short'))
+    .catch((err: unknown) => logger.error({ err }, 'Could not send notifications that were cut short'));
+resendStuck();
+const resendTimer = setInterval(resendStuck, 5 * 60_000);
+
 // Open live-update streams first: server.close waits for every open connection.
 handleShutdown([
+  () => Promise.resolve(clearInterval(resendTimer)),
   live.close,
   promisify(server.close.bind(server)),
   closeQueues,

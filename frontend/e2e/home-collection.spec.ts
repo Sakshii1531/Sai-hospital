@@ -52,14 +52,17 @@ test('a patient books a home sample collection and pays online', async ({ page }
   await expect(page.getByRole('main')).toContainText('Complete Blood Count');
 });
 
-test('a patient books a home collection to pay the technician in cash', async ({ page }) => {
+test('a home collection is paid online when booking, never in cash to the technician', async ({ page }) => {
   await signUpPatient(page, 'Prakash Joshi');
   await fillWizard(page);
-  await page.getByRole('radio', { name: /Pay on collection/ }).check();
-  await page.getByRole('textbox', { name: /Notes for the technician/ }).fill('Ring the bell twice');
-  await page.getByRole('button', { name: /Confirm|Book/ }).click();
+  const pay = page.getByRole('group', { name: 'How would you like to pay?' });
+  await expect(pay.getByRole('radio', { name: /Pay online now/ })).toBeChecked();
+  await expect(pay.getByRole('radio')).toHaveCount(1);
 
-  await expect(page).not.toHaveURL(/\/pay\//);
+  // The notes go with the booking, which waits for the payment.
+  await page.getByRole('textbox', { name: /Notes for the technician/ }).fill('Ring the bell twice');
+  await page.getByRole('button', { name: 'Continue to payment' }).click();
+  await expect(page.getByRole('button', { name: 'Pay ₹500 now' })).toBeVisible();
   await page.goto('/my-home-collections');
   await expect(page.getByRole('main')).toContainText('Complete Blood Count');
 });

@@ -6,14 +6,14 @@ import { z } from 'zod';
 import { FormActions } from '@/components/data';
 import { Alert, TextAreaField, TextField } from '@/components/ui';
 import { applyServerErrors } from '@/lib/form';
-import { optionalText, titleText } from '@/lib/schemas';
+import { clearableText, titleText } from '@/lib/schemas';
 import type { Department, Schemas } from '@/types/api';
 
 import { useCreateDepartment, useUpdateDepartment } from '../api';
 
 const schema = z.object({
   name: titleText(2, 80),
-  description: optionalText(500),
+  description: clearableText(500),
 }) satisfies z.ZodType<Schemas['CreateDepartmentRequest'], unknown>;
 
 export function DepartmentForm({ department, onDone }: { department?: Department; onDone: () => void }) {

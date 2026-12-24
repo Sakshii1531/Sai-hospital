@@ -253,6 +253,13 @@ export const supportService = {
     return reload(conversation._id);
   },
 
+  /** Account deleted: their conversations go, with the name, phone and email in them. */
+  async removeAllFor(patientId: string) {
+    const ids = await SupportConversationModel.distinct('_id', { patientId }).exec();
+    await SupportMessageModel.deleteMany({ conversationId: { $in: ids } }).exec();
+    await SupportConversationModel.deleteMany({ _id: { $in: ids } }).exec();
+  },
+
   /** Conversations waiting for a staff reply. */
   async unread() {
     const [totals] = await SupportConversationModel.aggregate<{ conversations: number; messages: number }>([

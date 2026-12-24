@@ -46,6 +46,16 @@ function toAppError(err: unknown): AppError {
     return AppError.badRequest('Malformed JSON body');
   }
 
+  // The request itself is at fault: an address that can't be decoded ("/x/%E0"), a body that is too
+  // large, cut off or in an unknown encoding (Express and its body parser say which with a 4xx).
+  if (err instanceof URIError) return AppError.badRequest('Malformed address');
+  if (typeof err === 'object' && err !== null && 'type' in err && 'status' in err) {
+    if (err.status === 413)
+      return new AppError(413, ErrorCode.BAD_REQUEST, 'This is too large to send. Please send less at once.');
+    if (typeof err.status === 'number' && err.status >= 400 && err.status < 500)
+      return AppError.badRequest('The request could not be read');
+  }
+
   return new AppError(500, ErrorCode.INTERNAL_ERROR, 'Something went wrong');
 }
 

@@ -80,14 +80,15 @@ export type DoctorDto = z.infer<typeof DoctorSchema>;
 // { isActive } would also reset unspecified fields. Defaults go on the create schema only.
 const doctorFields = z.object({
   name: titleSchema(2, 100).regex(/^[^\d]*$/, 'A name cannot contain numbers'),
-  email: emailSchema.optional(),
-  phone: phoneSchema.optional(),
+  /** "" clears an optional field when updating. */
+  email: emailSchema.or(z.literal('')).optional(),
+  phone: phoneSchema.or(z.literal('')).optional(),
   branchId: objectIdSchema,
   departmentId: objectIdSchema,
   qualification: titleSchema(2, 150),
   specialization: z.string().trim().max(150).optional(),
   experienceYears: z.number().int().min(0).max(70),
-  consultationFee: amountSchema,
+  consultationFee: amountSchema.max(100_000),
   slotMinutes: z.number().int().min(5).max(120),
   schedule: scheduleSchema,
   bio: z.string().trim().max(1000).optional(),

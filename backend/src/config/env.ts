@@ -99,10 +99,14 @@ const envSchema = z.object({
     .regex(/^(https:\/\/|mailto:)\S+$/, 'Use an https:// address or mailto:name@example.com')
     .default('mailto:no-reply@saihospital.local'),
 
-  // Patient sign-in codes by SMS. Only `log` exists so far: no text is sent; outside production
-  // the code is written to the log and returned to the app, so sign-in can be tested. A real SMS
-  // gateway (MSG91, Twilio…) plugs in here; until then patients can't sign in on production.
-  SMS_PROVIDER: z.enum(['log']).default('log'),
+  // Patient sign-in codes by SMS. `log`: no text is sent; outside production the code is written to
+  // the log and returned to the app, so sign-in can be tested, and on production patients can't sign
+  // in. `msg91`: texted through MSG91 (https://msg91.com), which needs the three below.
+  SMS_PROVIDER: z.enum(['log', 'msg91']).default('log'),
+  MSG91_AUTH_KEY: z.string().min(1).optional(),
+  // The approved (DLT) sign-in code template, and the name of its variable that takes the code.
+  MSG91_OTP_TEMPLATE_ID: z.string().min(1).optional(),
+  MSG91_OTP_VARIABLE: z.string().min(1).default('otp'),
   // Test numbers that sign in with a fixed code and get no SMS, for demos and QA: comma-separated
   // "mobile:code" pairs, e.g. "7389961407:123456". Works in any environment once set, so on
   // production only list numbers the hospital controls.
@@ -173,6 +177,17 @@ const parsed = envSchema
   .refine((e) => e.APP_ENV !== 'production' || !e.RAZORPAY_KEY_ID || Boolean(e.RAZORPAY_WEBHOOK_SECRET), {
     path: ['RAZORPAY_WEBHOOK_SECRET'],
     message: 'With Razorpay keys on production, set RAZORPAY_WEBHOOK_SECRET and register the webhook',
+  })
+  .refine((e) => e.SMS_PROVIDER !== 'msg91' || Boolean(e.MSG91_AUTH_KEY && e.MSG91_OTP_TEMPLATE_ID), {
+    path: ['SMS_PROVIDER'],
+    message: 'With SMS_PROVIDER=msg91, set MSG91_AUTH_KEY and MSG91_OTP_TEMPLATE_ID',
+  })
+  // Behind a proxy with this left at 0, every visitor has the proxy's address: they share one rate
+  // limit, and a few busy ones lock everybody out. Only whoever deploys knows, so they must say.
+  .refine((e) => e.APP_ENV !== 'production' || Boolean(withoutEmpty.TRUST_PROXY), {
+    path: ['TRUST_PROXY'],
+    message:
+      'On production, set TRUST_PROXY to the number of proxies in front of the API (usually 1; 0 if none)',
   })
   .refine((e) => Boolean(e.VAPID_PUBLIC_KEY) === Boolean(e.VAPID_PRIVATE_KEY), {
     path: ['VAPID_PRIVATE_KEY'],

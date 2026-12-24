@@ -211,8 +211,8 @@ const prepaid = (o: LabOrder) => o.paymentStatus === 'paid';
  * Home collection settles the money of orders moved from a home visit (it holds that payment):
  * told when one expires, with the share to refund. Registered by that module (no import cycle).
  */
-type ExpiryHook = (o: LabOrder, refundPercent: number) => Promise<number>;
-let homeCollectionExpiry: ExpiryHook | undefined;
+type HomeCollectionRefundHook = (o: LabOrder, refundPercent: number, reason: string) => Promise<number>;
+let homeCollectionRefund: HomeCollectionRefundHook | undefined;
 
 /**
  * Orders whose patient never came for the sample, not even within the validity days after their
@@ -261,7 +261,12 @@ async function settleExpired(order: LabOrder, refundPercent: number) {
   let refund = 0;
   if (refundPercent > 0) {
     if (order.fromHomeCollection) {
-      refund = homeCollectionExpiry ? await homeCollectionExpiry(order, refundPercent) : 0;
+      refund =
+        (await homeCollectionRefund?.(
+          order,
+          refundPercent,
+          `Lab booking ${order.orderNo} expired unused: ${refundPercent}% refunded`,
+        )) ?? 0;
     } else {
       refund = Math.floor((order.total * refundPercent) / 100);
     }
@@ -318,6 +323,11 @@ async function remindUnused(now = new Date()) {
     date: { $lt: today },
     validUntil: { $gte: today },
     ticketDate: { $ne: today },
+    // Only those whose next reminder is still to be sent, so the limit is never used up by others.
+    $or: [
+      { validUntil: today, 'reminders.lastDayAt': { $exists: false } },
+      { validUntil: { $gt: today }, 'reminders.missedAt': { $exists: false } },
+    ],
   })
     .limit(200)
     .lean<LabOrder[]>()
@@ -572,9 +582,9 @@ export const labOrderService = {
     return { expired, reminded };
   },
 
-  /** Home collection refunds the orders moved from its visits (see ExpiryHook). */
-  onHomeCollectionExpiry(hook: ExpiryHook) {
-    homeCollectionExpiry = hook;
+  /** Home collection refunds the orders moved from its visits, once expired or cancelled. */
+  onHomeCollectionRefund(hook: HomeCollectionRefundHook) {
+    homeCollectionRefund = hook;
   },
 
   /** `grouped`: booked together with a doctor visit, under that booking and with the id it reserved. */
@@ -842,7 +852,7 @@ export const labOrderService = {
 
   /**
    * Only from the status it has now (or one of `from`): two people acting at once can't undo each
-   * other. Cancelling tests booked with a doctor visit gives back what was paid for them.
+   * other. Cancelling gives back what was paid for the tests.
    */
   async applyStatus(id: string, status: LabOrderStatus, reason?: string, from?: LabOrderStatus[]) {
     const order = await load(id);
@@ -860,11 +870,16 @@ export const labOrderService = {
       },
     );
     if (!updated) throw AppError.conflict('This order was changed meanwhile, please try again');
-    if (status === 'cancelled' && (updated.combinedBookingId || updated.paymentStatus === 'unpaid'))
+    // Unpaid too: a payment may just have come in.
+    if (status === 'cancelled') {
       await paymentService.refundExcess('lab_order', id, {
         label: `Lab tests · ${updated.orderNo}`,
         ...(reason && { reason }),
       });
+      // Moved from a home collection: its money is still with that booking.
+      if (updated.fromHomeCollection)
+        await homeCollectionRefund?.(updated, 100, `Lab booking ${updated.orderNo} cancelled`);
+    }
     return toLabOrderDto(await load(id));
   },
 
@@ -980,11 +995,13 @@ export const labOrderService = {
     if (order.status === 'cancelled') throw AppError.badRequest('This order was cancelled');
     if (order.status === 'expired')
       throw AppError.badRequest('This booking expired before the sample was taken');
+    if (order.status === 'pending_payment')
+      throw AppError.badRequest('This booking is not paid yet, so it is not confirmed');
 
     const stored = await storage.save(file.buffer, { folder: 'reports', extension: kind.extension });
     const now = new Date();
     const updated = await LabOrderModel.findOneAndUpdate(
-      { _id: id, status: { $nin: ['cancelled', 'expired'] } },
+      { _id: id, status: { $nin: ['cancelled', 'expired', 'pending_payment'] } },
       {
         $push: {
           reports: {

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { QueryState } from '@/components/feedback';
 import { Alert, Button, PageHeader, Panel, SelectField, Switch, TextField } from '@/components/ui';
 import { useBranchOptions } from '@/features/branches';
+import { useFieldErrors } from '@/hooks/use-field-errors';
 import { getErrorMessage } from '@/lib/api-error';
 
 import {
@@ -13,8 +14,7 @@ import {
   type HomeVisitSettingsInput,
 } from '../../api';
 
-type Area = NonNullable<HomeVisitSettingsInput['areas']>[number];
-type Radius = NonNullable<HomeVisitSettingsInput['radii']>[number];
+import { homeVisitSettingsSchema, type AreaRow, type RadiusRow } from './home-visit-settings-schema';
 
 const NUMBERS: Array<{
   key: keyof HomeVisitSettingsInput & keyof HomeVisitSettings;
@@ -108,28 +108,30 @@ function Form({ saved }: { saved: HomeVisitSettings }) {
   const [numbers, setNumbers] = useState(() =>
     Object.fromEntries(NUMBERS.map(({ key }) => [key, String(saved[key])])),
   );
-  const [areas, setAreas] = useState<Area[]>(
+  const [areas, setAreas] = useState<AreaRow[]>(
     saved.areas.map(({ pincode, area, branchId, fee, isActive }) => ({
       pincode,
       area,
       branchId,
-      fee,
+      fee: fee === null ? '' : String(fee),
       isActive,
     })),
   );
-  const [radii, setRadii] = useState<Radius[]>(saved.radii.map(({ branchId, km }) => ({ branchId, km })));
-  const setArea = (i: number, patch: Partial<Area>) =>
+  const [radii, setRadii] = useState<RadiusRow[]>(
+    saved.radii.map(({ branchId, km }) => ({ branchId, km: String(km) })),
+  );
+  const setArea = (i: number, patch: Partial<AreaRow>) =>
     setAreas((list) => list.map((a, n) => (n === i ? { ...a, ...patch } : a)));
-  const setRadius = (i: number, patch: Partial<Radius>) =>
+  const setRadius = (i: number, patch: Partial<RadiusRow>) =>
     setRadii((list) => list.map((r, n) => (n === i ? { ...r, ...patch } : r)));
 
-  const save = () =>
-    update.mutate({
-      enabled,
-      ...Object.fromEntries(NUMBERS.map(({ key }) => [key, Number(numbers[key])])),
-      areas: areas.map((a) => ({ ...a, pincode: a.pincode.trim(), area: a.area.trim() })),
-      radii,
-    });
+  const { errors, validate } = useFieldErrors(homeVisitSettingsSchema, { numbers, areas, radii });
+  const hasErrors = Object.keys(errors).length > 0;
+  const save = () => {
+    update.reset(); // an earlier "Saved." must not stay above new errors
+    const data = validate();
+    if (data) update.mutate({ enabled, ...data.numbers, areas: data.areas, radii: data.radii });
+  };
 
   return (
     <div className="space-y-4">
@@ -157,7 +159,7 @@ function Form({ saved }: { saved: HomeVisitSettings }) {
             onClick={() =>
               setAreas((list) => [
                 ...list,
-                { pincode: '', area: '', branchId: branches[0]?.value ?? '', fee: null, isActive: true },
+                { pincode: '', area: '', branchId: branches[0]?.value ?? '', fee: '', isActive: true },
               ])
             }
           >
@@ -175,19 +177,28 @@ function Form({ saved }: { saved: HomeVisitSettings }) {
           {areas.map((a, i) => (
             <div
               key={i}
-              className="grid grid-cols-2 items-end gap-2 sm:grid-cols-[7rem_1fr_1fr_7rem_auto_auto]"
+              className="grid grid-cols-2 items-start gap-2 sm:grid-cols-[7rem_1fr_1fr_7rem_auto_auto]"
             >
               <TextField
                 label="PIN code"
                 inputMode="numeric"
                 maxLength={6}
                 value={a.pincode}
+                error={errors[`areas.${i}.pincode`]}
                 onChange={(e) => setArea(i, { pincode: e.target.value.replace(/\D/g, '') })}
               />
-              <TextField label="Area" value={a.area} onChange={(e) => setArea(i, { area: e.target.value })} />
+              <TextField
+                label="Area"
+                maxLength={80}
+                value={a.area}
+                error={errors[`areas.${i}.area`]}
+                onChange={(e) => setArea(i, { area: e.target.value })}
+              />
               <SelectField
                 label="Branch"
+                placeholder="Choose the branch"
                 value={a.branchId}
+                error={errors[`areas.${i}.branchId`]}
                 onChange={(e) => setArea(i, { branchId: e.target.value })}
                 options={branches}
               />
@@ -195,16 +206,13 @@ function Form({ saved }: { saved: HomeVisitSettings }) {
                 label="Area fee (₹)"
                 inputMode="numeric"
                 placeholder="Default"
-                value={a.fee ?? ''}
-                onChange={(e) =>
-                  setArea(i, {
-                    fee: e.target.value === '' ? null : Number(e.target.value.replace(/\D/g, '')),
-                  })
-                }
+                value={a.fee}
+                error={errors[`areas.${i}.fee`]}
+                onChange={(e) => setArea(i, { fee: e.target.value })}
               />
-              <div className="flex h-10 items-center gap-2 text-xs text-slate-600">
+              <div className="flex h-10 items-center gap-2 text-xs text-slate-600 sm:mt-6">
                 <Switch
-                  checked={a.isActive ?? true}
+                  checked={a.isActive}
                   onChange={(isActive) => setArea(i, { isActive })}
                   label={`PIN code ${a.pincode} served`}
                 />
@@ -213,6 +221,7 @@ function Form({ saved }: { saved: HomeVisitSettings }) {
               <Button
                 variant="ghost"
                 size="sm"
+                className="sm:mt-6"
                 aria-label={`Remove ${a.pincode}`}
                 onClick={() => setAreas((list) => list.filter((_, n) => n !== i))}
               >
@@ -229,7 +238,7 @@ function Form({ saved }: { saved: HomeVisitSettings }) {
           <Button
             size="sm"
             variant="secondary"
-            onClick={() => setRadii((list) => [...list, { branchId: branches[0]?.value ?? '', km: 5 }])}
+            onClick={() => setRadii((list) => [...list, { branchId: branches[0]?.value ?? '', km: '5' }])}
           >
             <Plus className="size-4" aria-hidden="true" />
             Add radius
@@ -242,10 +251,12 @@ function Form({ saved }: { saved: HomeVisitSettings }) {
         </p>
         <div className="space-y-2">
           {radii.map((r, i) => (
-            <div key={i} className="grid grid-cols-[1fr_7rem_auto] items-end gap-2">
+            <div key={i} className="grid grid-cols-[1fr_7rem_auto] items-start gap-2">
               <SelectField
                 label="Branch"
+                placeholder="Choose the branch"
                 value={r.branchId}
+                error={errors[`radii.${i}.branchId`]}
                 onChange={(e) => setRadius(i, { branchId: e.target.value })}
                 options={branches}
               />
@@ -253,11 +264,13 @@ function Form({ saved }: { saved: HomeVisitSettings }) {
                 label="Radius (km)"
                 inputMode="decimal"
                 value={r.km}
-                onChange={(e) => setRadius(i, { km: Number(e.target.value) || 0 })}
+                error={errors[`radii.${i}.km`]}
+                onChange={(e) => setRadius(i, { km: e.target.value })}
               />
               <Button
                 variant="ghost"
                 size="sm"
+                className="mt-6"
                 aria-label="Remove radius"
                 onClick={() => setRadii((list) => list.filter((_, n) => n !== i))}
               >
@@ -279,6 +292,7 @@ function Form({ saved }: { saved: HomeVisitSettings }) {
               min={0}
               step={step ?? 1}
               value={numbers[key]}
+              error={errors[`numbers.${key}`]}
               onChange={(e) => setNumbers((n) => ({ ...n, [key]: e.target.value }))}
             />
           ))}
@@ -289,6 +303,7 @@ function Form({ saved }: { saved: HomeVisitSettings }) {
         </p>
       </Panel>
 
+      {hasErrors && <Alert tone="error">Some values need fixing. See the messages under the boxes.</Alert>}
       {update.isError && <Alert tone="error">{getErrorMessage(update.error)}</Alert>}
       {update.isSuccess && <Alert tone="success">Saved.</Alert>}
       <div className="flex justify-end">

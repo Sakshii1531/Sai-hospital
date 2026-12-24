@@ -96,6 +96,9 @@ it('tidies names, text and the mobile number as they are typed', () => {
   expect(mobileInput('98765 43210')).toBe('9876543210');
   expect(mobileInput('+91 98765 43210')).toBe('9876543210');
   expect(mobileInput('98765432109')).toBe('9876543210');
+  // Typed one key at a time, +91 included: never a different ten-digit number on the way out.
+  const typed = [...'+919000418833'].reduce((shown, key) => mobileInput(shown + key), '');
+  expect(typed).toBe('9000418833');
 });
 
 it('takes only a 10-digit Indian mobile, and saves the details tidied', () => {

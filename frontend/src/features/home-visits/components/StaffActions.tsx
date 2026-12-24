@@ -357,6 +357,7 @@ function StaffCancelDialog({ visit: v, onClose }: { visit: HomeVisit; onClose: (
         </p>
         <TextAreaField
           label="Reason (told to the patient)"
+          hint="At least 3 characters"
           rows={2}
           maxLength={300}
           value={reason}
@@ -369,13 +370,9 @@ function StaffCancelDialog({ visit: v, onClose }: { visit: HomeVisit; onClose: (
           </Button>
           <Button
             variant="danger"
+            disabled={reason.trim().length < 3}
             isLoading={cancel.isPending}
-            onClick={() =>
-              cancel.mutate(
-                { id: v.id, ...(reason.trim() && { reason: reason.trim() }) },
-                { onSuccess: onClose },
-              )
-            }
+            onClick={() => cancel.mutate({ id: v.id, reason: reason.trim() }, { onSuccess: onClose })}
           >
             Cancel and refund
           </Button>

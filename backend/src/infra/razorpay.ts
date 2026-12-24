@@ -86,6 +86,51 @@ export const razorpay = {
     return items;
   },
 
+  /** One payment's status: created, authorized, captured, refunded or failed. */
+  async paymentStatus(paymentId: string) {
+    const { keyId, secret } = credentials();
+    const response = await fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(paymentId)}`, {
+      headers: { Authorization: `Basic ${Buffer.from(`${keyId}:${secret}`).toString('base64')}` },
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!response.ok) throw new Error(`Razorpay payment lookup failed (${response.status})`);
+    return ((await response.json()) as { status?: string }).status;
+  },
+
+  /**
+   * Makes sure a payment the bank approved is really taken: accounts without automatic capture
+   * leave it "authorized", and Razorpay returns it to the patient after a few days. False only when
+   * Razorpay says it is not taken; when Razorpay can't be asked, the signature is trusted.
+   * https://razorpay.com/docs/api/payments/capture/
+   */
+  async ensureCaptured(paymentId: string, amountPaise: number): Promise<boolean> {
+    const taken = (status?: string) => status !== 'authorized' && status !== 'failed' && status !== 'created';
+    try {
+      const status = await this.paymentStatus(paymentId);
+      if (status !== 'authorized') return taken(status);
+      const { keyId, secret } = credentials();
+      const response = await fetch(
+        `https://api.razorpay.com/v1/payments/${encodeURIComponent(paymentId)}/capture`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Basic ${Buffer.from(`${keyId}:${secret}`).toString('base64')}`,
+          },
+          body: JSON.stringify({ amount: amountPaise, currency: 'INR' }),
+          signal: AbortSignal.timeout(15_000),
+        },
+      );
+      if (response.ok) return true;
+      logger.error({ status: response.status, body: await response.text() }, 'Razorpay capture failed');
+    } catch (err) {
+      logger.warn({ err, paymentId }, 'Could not check a payment with Razorpay');
+      return true;
+    }
+    // Refused: usually automatic capture got there first.
+    return this.paymentStatus(paymentId).then(taken, () => false);
+  },
+
   /** Refunds (part of) a captured payment. https://razorpay.com/docs/api/refunds/ */
   async refund(
     paymentId: string,

@@ -140,8 +140,21 @@ describe('what the clock decides', () => {
     const late = consultation({ status: 'waiting', patientJoinedAt: at(18 * MIN) });
     expect(dueAction(late, at(20 * MIN), policy)).toBeNull();
     expect(dueAction(late, at(33 * MIN), policy)).toBe('doctor_unavailable');
-    // The doctor joined (and maybe dropped): never "unavailable"
-    expect(dueAction({ ...waiting, doctorJoinedAt: at(1 * MIN) }, at(HOUR), policy)).toBeNull();
+  });
+
+  it('never leaves a patient waiting for ever when the two were never there together', () => {
+    const waiting = consultation({ status: 'waiting', patientJoinedAt: at(2 * MIN) });
+    // The doctor looked in early and left; the patient sits waiting: the grace period, then a way out.
+    const lookedIn = { ...waiting, doctorJoinedAt: at(-5 * MIN) };
+    const sitting = (now: Date) => ({ ...lookedIn, patientLastSeenAt: now });
+    expect(dueAction(sitting(at(16 * MIN)), at(16 * MIN), policy)).toBeNull();
+    expect(dueAction(sitting(at(17 * MIN)), at(17 * MIN), policy)).toBe('doctor_unavailable');
+    // Not while the doctor is in the room (the call starts by itself then).
+    expect(dueAction({ ...sitting(at(HOUR)), doctorLastSeenAt: at(HOUR) }, at(HOUR), policy)).toBeNull();
+    // Both gone: decided once the time is over, by who came last and found nobody.
+    expect(dueAction(lookedIn, at(34 * MIN), policy)).toBeNull();
+    expect(dueAction(lookedIn, at(35 * MIN), policy)).toBe('doctor_unavailable');
+    expect(dueAction({ ...waiting, doctorJoinedAt: at(10 * MIN) }, at(35 * MIN), policy)).toBe('missed');
   });
 
   it('marks the consultation missed when the patient never joined', () => {

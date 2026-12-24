@@ -101,7 +101,7 @@ export function BillingPage() {
                         />
                         <div className="flex shrink-0 flex-col items-end gap-1">
                           <p className="font-semibold text-slate-900">{formatCurrency(p.amount)}</p>
-                          <PaymentStatusBadge status={p.status} />
+                          <PaymentStatusBadge payment={p} />
                           <ReceiptButton payment={p} variant="ghost" label="Invoice" className="sm:hidden" />
                         </div>
                       </li>

@@ -41,7 +41,8 @@ export interface AuthResult {
 }
 
 // Compared against when the email is unknown, so response time doesn't reveal which emails exist.
-const DUMMY_HASH = '$2b$10$XcpVih/GLqHmO3XHodVDMeZgp8odKdjiguyRVcRCUiLTKfu3RsFPK';
+// Made with the same BCRYPT_ROUNDS as real ones, or it would answer faster.
+const dummyHash = hashPassword(randomBytes(16).toString('hex'));
 
 const hashResetToken = (token: string) => createHash('sha256').update(token).digest('hex');
 
@@ -82,6 +83,8 @@ const sessionExpired = () => AppError.unauthorized('Session expired, please log 
 
 /** Signs the account out on every device, where its notifications stop too. */
 async function endAllSessions(userId: string) {
+  // Noted first: a device signed out here that asks again is then just refused, not taken for a thief.
+  await userService.setSessionsEnded(userId);
   await sessionRepository.deleteAllForUser(userId);
   await pushService.forgetUser(userId);
 }
@@ -162,14 +165,15 @@ export const authService = {
   /** The admin panel's sign-in: hospital staff only (active, non-patient accounts). */
   async adminLogin(input: LoginInput, client: ClientContext) {
     const credentials = await userService.findCredentialsByEmail(input.email);
-    const valid = await verifyPassword(input.password, credentials?.passwordHash ?? DUMMY_HASH);
+    const valid = await verifyPassword(input.password, credentials?.passwordHash ?? (await dummyHash));
 
-    if (credentials?.role === 'patient') {
+    // Said only after the right password: anything else would tell which emails have an account.
+    if (!credentials || !valid) throw AppError.unauthorized('Invalid email or password');
+    if (credentials.role === 'patient') {
       throw AppError.forbidden(
         'This sign-in is for hospital staff. Patients sign in on the website with their mobile number.',
       );
     }
-    if (!credentials || !valid) throw AppError.unauthorized('Invalid email or password');
     if (!credentials.isActive) throw AppError.forbidden('This account has been disabled');
 
     return issueTokens(await userService.getById(credentials.id), client);
@@ -182,8 +186,8 @@ export const authService = {
    * 3. The token just exchanged still works for a few seconds: a reload can cut off the answer
    *    that carried the new cookie (REFRESH_GRACE_MS).
    * 4. A valid JWT whose session is gone was used before that: either an attacker or the real
-   *    user holds a stolen copy. Revoke every session of that user. (Unless the token predates a
-   *    password change, which revoked it deliberately.)
+   *    user holds a stolen copy. Revoke every session of that user. (Unless the token is from
+   *    before all sessions were ended on purpose: a password change, "sign out everywhere"...)
    * With a `panel`, the session must belong there (checked first, so a refused one isn't used up).
    */
   async refresh(refreshToken: string | undefined, client: ClientContext, panel?: Panel) {
@@ -199,9 +203,9 @@ export const authService = {
 
     const session = await sessionRepository.consume(claims.jti, claims.userId);
     if (!session) {
-      // Revoked on purpose by a password change (e.g. the user's other device): just refuse it.
-      const changedAt = await userService.passwordChangedAt(claims.userId);
-      if (changedAt && claims.issuedAt * 1000 <= changedAt.getTime()) throw sessionExpired();
+      // Ended on purpose (e.g. the user's other device, signed out from here): just refuse it.
+      const endedAt = await userService.sessionsEndedAt(claims.userId);
+      if (endedAt && claims.issuedAt * 1000 <= endedAt.getTime()) throw sessionExpired();
       await endAllSessions(claims.userId);
       logger.warn(
         { userId: claims.userId, ip: client.ip },

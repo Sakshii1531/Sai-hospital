@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import cors from 'cors';
 import type { Request, RequestHandler } from 'express';
 import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
@@ -47,16 +49,50 @@ export const apiRateLimiter = rateLimit({
   handler: (_req, _res, next) => next(rateLimitError()),
 });
 
-/** Stricter limit for credential endpoints (login/register). */
-export const authRateLimiter = rateLimit({
-  ...rateLimitStore('auth'),
-  windowMs: 15 * 60 * 1000,
-  limit: 20,
-  standardHeaders: 'draft-8',
-  legacyHeaders: false,
-  skip: () => isTest,
-  handler: (_req, _res, next) => next(rateLimitError()),
-});
+/** Tries per account and per connection, in 15 minutes, on the sign-in endpoints. */
+export const AUTH_ACCOUNT_MAX = 20;
+export const AUTH_CONNECTION_MAX = 200;
+
+/** Whose sign-in this is: the signed-in account, else the mobile, email or one-time token given. */
+function accountKey(req: Request) {
+  const connection = clientKey(req);
+  if (connection.startsWith('user:')) return connection;
+  const body = (req.body ?? {}) as Record<string, unknown>;
+  const who = [body.mobile, body.email, body.signupToken, body.token].find((v) => typeof v === 'string');
+  if (!who) return connection;
+  // Digits only for a mobile, so writing it differently doesn't give more tries.
+  const name =
+    who === body.mobile ? String(who).replace(/\D/g, '').slice(-10) : String(who).trim().toLowerCase();
+  return `${connection}:${createHash('sha256').update(name).digest('base64url').slice(0, 22)}`;
+}
+
+/**
+ * Stricter limits for sign-in endpoints: a few tries per account, and a wider one per connection. The
+ * patients and desks of a hospital share one connection, so counting only that would lock everybody
+ * out after a handful of sign-ins; counting only accounts would let one visitor try them all.
+ */
+export const authRateLimiter: RequestHandler[] = [
+  rateLimit({
+    ...rateLimitStore('authConnection'),
+    windowMs: 15 * 60 * 1000,
+    limit: AUTH_CONNECTION_MAX,
+    keyGenerator: (req) => ipKeyGenerator(req.ip ?? ''),
+    standardHeaders: false,
+    legacyHeaders: false,
+    skip: () => isTest,
+    handler: (_req, _res, next) => next(rateLimitError()),
+  }),
+  rateLimit({
+    ...rateLimitStore('auth'),
+    windowMs: 15 * 60 * 1000,
+    limit: AUTH_ACCOUNT_MAX,
+    keyGenerator: accountKey,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    skip: () => isTest,
+    handler: (_req, _res, next) => next(rateLimitError()),
+  }),
+];
 
 /** Checking a member ID from a scanned card: enough for a busy counter, too few to guess IDs. */
 export const memberVerifyRateLimiter = rateLimit({

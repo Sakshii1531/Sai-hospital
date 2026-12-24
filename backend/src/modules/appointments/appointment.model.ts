@@ -96,6 +96,8 @@ export interface Appointment {
    * hospital's validity period). The visit then moves to that day's queue.
    */
   missedSlotAt?: Date;
+  /** When the front desk last undid a check-in: the grace minutes start again from there. */
+  checkInUndoneAt?: Date;
   /** When the front desk called a patient who missed their slot (clears the "call back" list). */
   followedUpAt?: Date;
   /** When the visit was marked missed (by the grace rule, or by the front desk). */
@@ -158,6 +160,7 @@ const appointmentSchema = new Schema<Appointment>(
     originalStartsAt: { type: Date },
     calledAt: { type: Date },
     missedSlotAt: { type: Date },
+    checkInUndoneAt: { type: Date },
     followedUpAt: { type: Date },
     missedAt: { type: Date },
     validUntil: { type: String },

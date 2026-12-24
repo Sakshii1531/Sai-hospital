@@ -82,6 +82,10 @@ export const userRepository = {
     await UserModel.updateOne({ _id: id }, { passwordHash, passwordChangedAt: new Date() }).exec();
   },
 
+  async setSessionsEnded(id: string, at: Date) {
+    await UserModel.updateOne({ _id: id }, { sessionsEndedAt: at }).exec();
+  },
+
   async setPasswordResetToken(id: string, tokenHash: string, expiresAt: Date) {
     await UserModel.updateOne(
       { _id: id },

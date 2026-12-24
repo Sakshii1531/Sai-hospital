@@ -108,7 +108,7 @@ export function PaymentsPage() {
       header: 'Status',
       cell: (p) => (
         <>
-          <PaymentStatusBadge status={p.status} />
+          <PaymentStatusBadge payment={p} />
           <RefundList payment={p} />
         </>
       ),
@@ -156,7 +156,11 @@ export function PaymentsPage() {
         <Stat
           label="Received"
           value={formatCurrency(revenue.data?.total ?? 0)}
-          note={`${revenue.data?.count ?? 0} payments`}
+          note={
+            revenue.data?.refunded
+              ? `${revenue.data.count} payments · ${formatCurrency(revenue.data.refunded)} refunded, ${formatCurrency(revenue.data.net)} kept`
+              : `${revenue.data?.count ?? 0} payments`
+          }
         />
         {(['online', 'cash', 'card', 'upi'] as const).map((m) => (
           <Stat

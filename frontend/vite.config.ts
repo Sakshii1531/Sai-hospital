@@ -74,7 +74,9 @@ function robotsTxt(apiUrl = '/api/v1', siteUrl?: string) {
     'Allow: /',
     'Disallow: /admin',
     'Disallow: /my-',
-    'Disallow: /me',
+    // Only /me itself: "/me" alone would also hide /membership.
+    'Disallow: /me$',
+    'Disallow: /me?',
     'Disallow: /pay/',
     'Disallow: /reset-password',
     'Disallow: /verify/',
@@ -102,10 +104,51 @@ function robots(): Plugin {
   };
 }
 
+/**
+ * Stops a staging or production build that still points at the example address: it would build fine,
+ * then fail on every request. Set the real one in .env.staging / .env.production, or as VITE_API_URL
+ * where the site is built. ALLOW_PLACEHOLDER_API=1 builds anyway (CI, which only checks the build).
+ */
+function realApiUrl(): Plugin {
+  return {
+    name: 'sai-real-api-url',
+    apply: 'build',
+    configResolved(config) {
+      const url = String(config.env.VITE_API_URL ?? '');
+      if (/(^|[/.])example\.(com|org|net)([:/]|$)/.test(url) && process.env.ALLOW_PLACEHOLDER_API !== '1')
+        throw new Error(
+          `VITE_API_URL is still the example address (${url}). Set the API's real address in .env.${config.mode}.`,
+        );
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), tailwindcss(), robots(), pwaServiceWorker(), devPushWorker()],
+  plugins: [react(), tailwindcss(), realApiUrl(), robots(), pwaServiceWorker(), devPushWorker()],
   // The end-to-end tests' dev server keeps its own cache, beside a developer's running one.
   cacheDir: process.env.VITE_CACHE_DIR ?? 'node_modules/.vite',
+  build: {
+    rolldownOptions: {
+      output: {
+        // Libraries change far less often than the app: in files of their own, returning visitors keep
+        // them cached across releases, and browsers fetch them side by side.
+        codeSplitting: {
+          groups: [
+            {
+              name: 'react',
+              test: /node_modules[\\/](react|react-dom|react-router|scheduler)[\\/]/,
+              priority: 2,
+            },
+            {
+              name: 'vendor',
+              test: /node_modules[\\/](@tanstack[\\/](react-query|query-core)|axios|zod|react-hook-form|@hookform|tailwind-merge|zustand)[\\/]/,
+              priority: 1,
+            },
+          ],
+        },
+      },
+    },
+  },
   resolve: {
     alias: { '@': path.resolve(import.meta.dirname, 'src') },
   },

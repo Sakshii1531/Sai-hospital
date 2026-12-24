@@ -275,7 +275,12 @@ export const diagnosticTestService = {
     let extra: Record<string, unknown> = {};
     if (existing.isPackage) {
       // Its tests, branches and home collection must still fit together.
-      if (includedTestIds || input.branchIds || input.homeCollection !== undefined) {
+      if (
+        includedTestIds ||
+        input.branchIds ||
+        input.homeCollection !== undefined ||
+        input.fastingHours === null
+      ) {
         const resolved = await resolvePackage({
           includedTestIds: includedTestIds ?? (existing.includes ?? []).map((i) => i.testId.toString()),
           branchIds: input.branchIds ?? existing.branchIds.map(String),
@@ -286,6 +291,7 @@ export const diagnosticTestService = {
           includes: resolved.includes,
           sampleType: resolved.sampleType,
           ...(input.turnaroundHours === undefined && { turnaroundHours: resolved.turnaroundHours }),
+          ...(input.fastingHours === null && { fastingHours: resolved.fastingHours }),
         };
       }
       // The sample types come from its tests.

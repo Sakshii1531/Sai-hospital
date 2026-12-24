@@ -43,7 +43,8 @@ export async function sendBack(
   notes: Record<string, string> = {},
   key?: string,
 ): Promise<{ provider: 'razorpay' | 'mock' | 'manual'; refundId?: string }> {
-  if (payment.status !== 'paid') throw AppError.badRequest('Payment not found or not paid');
+  if (payment.status !== 'paid' && payment.status !== 'refund_due')
+    throw AppError.badRequest('Payment not found or not paid');
   if (amount <= 0 || amount > payment.amount) throw AppError.badRequest('Invalid refund amount');
   if (payment.method !== 'online' || !payment.razorpayPaymentId) return { provider: 'manual' };
   if (payment.razorpayPaymentId.startsWith('mock_pay_')) {
@@ -100,6 +101,30 @@ async function process(payment: Payment, refund: PaymentRefund) {
 }
 
 export const refunds = {
+  /**
+   * A second payment for something already paid: all of it goes back. The refund is written down in
+   * the same step that settles the payment, so it can never be left owing with nobody told. Returns
+   * false when the payment was settled already.
+   */
+  async whole(payment: Payment, from: Payment['status'][], update: Partial<Payment> = {}) {
+    const now = new Date();
+    const refund: PaymentRefund = {
+      _id: new Types.ObjectId(),
+      purpose: payment.purpose,
+      referenceId: payment.referenceId,
+      amount: payment.amount,
+      label: payment.description,
+      reason: 'Already paid another way',
+      status: 'processing',
+      createdAt: now,
+      triedAt: now,
+    };
+    const due = await paymentRepository.settleAsRefund(payment._id, from, update, refund);
+    if (!due) return false;
+    await process(due, refund);
+    return true;
+  },
+
   /**
    * Gives back whatever was paid for an item above what it is worth now: after it, or one of its
    * tests, was cancelled, and when a payment arrives for something cancelled meanwhile. Safe to call

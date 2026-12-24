@@ -130,28 +130,27 @@ async function markReportedSamples(bookingId: Types.ObjectId) {
 export const labService = {
   /** The lab's worklist: samples by status, searchable by sample code or booking no. */
   async listSamples({ page, limit, status, search, bookingId, branchId }: ListSamplesQuery) {
-    const bookingFilter: Record<string, unknown> = {};
-    if (branchId) bookingFilter.branchId = new Types.ObjectId(branchId);
-    let bookingIds: Types.ObjectId[] | undefined;
-    if (search || branchId) {
-      const pattern = search ? new RegExp(escapeRegex(search), 'i') : undefined;
-      const matches = await HomeCollectionBookingModel.find({
-        ...bookingFilter,
-        ...(pattern && { bookingNo: pattern }),
-      })
-        .select('_id')
-        .limit(500)
-        .lean<Pick<HomeCollectionBooking, '_id'>[]>()
-        .exec();
-      bookingIds = matches.map((b) => b._id);
-    }
+    const idsOf = (filter: Record<string, unknown>) =>
+      HomeCollectionBookingModel.distinct('_id', filter).exec() as Promise<Types.ObjectId[]>;
+    const branch = branchId && { branchId: new Types.ObjectId(branchId) };
     const pattern = search ? new RegExp(escapeRegex(search), 'i') : undefined;
-    const filter: Record<string, unknown> = {
-      ...(status ? { status } : { status: { $nin: ['pending_collection', 'cancelled'] } }),
-      ...(bookingId && { bookingId: new Types.ObjectId(bookingId) }),
-    };
-    if (pattern) filter.$or = [{ sampleCode: pattern }, { bookingId: { $in: bookingIds ?? [] } }];
-    else if (bookingIds) filter.bookingId = { $in: bookingIds };
+    // Every condition applies together: a search never shows another branch's samples.
+    const conditions: Record<string, unknown>[] = [
+      status ? { status } : { status: { $nin: ['pending_collection', 'cancelled'] } },
+      ...(bookingId ? [{ bookingId: new Types.ObjectId(bookingId) }] : []),
+      ...(branch ? [{ bookingId: { $in: await idsOf(branch) } }] : []),
+      ...(pattern
+        ? [
+            {
+              $or: [
+                { sampleCode: pattern },
+                { bookingId: { $in: await idsOf({ ...branch, bookingNo: pattern }) } },
+              ],
+            },
+          ]
+        : []),
+    ];
+    const filter = { $and: conditions };
 
     const [items, total] = await Promise.all([
       SampleModel.find(filter)

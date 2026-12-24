@@ -21,10 +21,8 @@ const valid = {
 };
 
 describe('doctorFormSchema', () => {
-  it('drops empty optional fields from the request', () => {
-    const parsed = doctorFormSchema.parse(valid);
-    expect(parsed.email).toBeUndefined();
-    expect(parsed.bio).toBeUndefined();
+  it('sends empty optional fields, so that emptying one clears what was saved', () => {
+    expect(doctorFormSchema.parse(valid)).toMatchObject({ email: '', specialization: '', bio: '' });
   });
 
   it('unlinks the staff account when none is chosen, and keeps a chosen one', () => {

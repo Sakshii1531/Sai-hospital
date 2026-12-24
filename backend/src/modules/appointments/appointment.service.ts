@@ -15,8 +15,9 @@ import {
   hospitalWeekday,
   toMinutes,
 } from '../../core/time/hospital-time.js';
-import { doctorService } from '../doctors/index.js';
+import { doctorService, onDoctorDeactivated } from '../doctors/index.js';
 import { familyService, toForMemberDto } from '../family/index.js';
+import { notifyStaff } from '../inbox/index.js';
 import type { Intake } from '../intake/index.js';
 import {
   hasBenefit,
@@ -291,12 +292,9 @@ function daysBetween(from: string, to: string) {
 async function computeSlots(doctorId: string, date: string, now = new Date(), noticeMinutes = 0) {
   const doctor = await doctorService.getBookable(doctorId);
   const weekday = hospitalWeekday(date);
-  const [taken, away] = await Promise.all([
-    appointmentRepository.takenSlots(doctorId, date, now),
-    appointmentRepository.homeVisitBlocks(doctorId, date, now),
-  ]);
-  // Away on a home visit, travel included: those clinic slots can't be booked.
-  const blocked = away.map((b) => blockOf(b));
+  // Everything the doctor already has that day, start to end: a visit booked before the slot length
+  // was changed can cover part of two of today's slots. Home visits count with their travel.
+  const blocked = (await appointmentRepository.heldRanges(doctorId, date, now)).map((b) => blockOf(b));
   const clashes = (start: Date) => {
     const from = start.getTime();
     const to = from + doctor.slotMinutes * 60_000;
@@ -320,11 +318,7 @@ async function computeSlots(doctorId: string, date: string, now = new Date(), no
       return {
         time,
         startsAt: startsAt.toISOString(),
-        available:
-          startsAt > now &&
-          startsAt.getTime() >= earliest &&
-          !taken.has(startsAt.getTime()) &&
-          !clashes(startsAt),
+        available: startsAt > now && startsAt.getTime() >= earliest && !clashes(startsAt),
       };
     });
 
@@ -611,6 +605,22 @@ async function createVisit({
   if (announce && created.status === 'booked') await announceBooked(created._id.toString());
   return toAppointmentDto(created, await settingsService.appointmentValidityDays());
 }
+
+// A doctor who stops: nobody can book them any more, but those already booked would come for nothing.
+// Staff decide what each patient wants (another doctor, or a refund), so they are told at once.
+onDoctorDeactivated(async (doctor) => {
+  const upcoming = await appointmentRepository.countUpcoming(doctor.id);
+  if (!upcoming) return;
+  await notifyStaff({
+    permissions: ['appointments.view'],
+    branchId: doctor.branch.id,
+    event: 'staff.doctor_deactivated',
+    title: `${doctor.name} still has ${upcoming} ${upcoming === 1 ? 'booking' : 'bookings'}`,
+    body: `${doctor.name} was switched off and can no longer be booked, but ${upcoming === 1 ? 'one booking is' : `${upcoming} bookings are`} still to come. Call the patients, then move or cancel each one (cancelling refunds what was paid).`,
+    link: `/admin/appointments?doctorId=${doctor.id}`,
+    refId: doctor.id,
+  });
+});
 
 registerMembershipUsage('appointments', async (membershipId) => ({
   label: 'Doctor consultations (hospital, video, home)',
@@ -1250,8 +1260,7 @@ export const appointmentService = {
 
   /**
    * Only from the status it has now (or one of `from`): two people acting at once can't undo each
-   * other. Cancelling gives a membership's free consultation back and, for a visit booked with lab
-   * tests, what was paid for it.
+   * other. Cancelling gives a membership's free consultation back, and what was paid for the visit.
    */
   /** `by`: who cancelled, for the patient's message (`none`: no message). */
   async applyStatus(
@@ -1277,12 +1286,12 @@ export const appointmentService = {
     if (status === 'cancelled') {
       if (before.usedFreeConsultation && before.membershipId)
         await membershipService.releaseFreeConsultation(before.membershipId);
-      // Unpaid too: a payment may just have come in.
-      if (updated.combinedBookingId || updated.paymentStatus === 'unpaid')
-        await paymentService.refundExcess('appointment', id, {
-          label: `Consultation · ${toAppointmentDto(updated).doctor.name}`,
-          ...(reason && { reason }),
-        });
+      // Unpaid too: a payment may just have come in. Video consultations and home visits give no
+      // `worth`: their own modules refund those.
+      await paymentService.refundExcess('appointment', id, {
+        label: `Consultation · ${toAppointmentDto(updated).doctor.name}`,
+        ...(reason && { reason }),
+      });
       // Hospital visits the patient was told about (never a payment hold that just ran out, nor a
       // visit booked with lab tests that never went through).
       const told =

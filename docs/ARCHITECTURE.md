@@ -125,7 +125,8 @@ maps `ZodError` → 422, Mongo duplicate key → 409, cast errors / malformed JS
   one can never be used as the other.
 - **Rotation:** every `/auth/refresh` atomically deletes the session and issues a new refresh token and session.
 - **Reuse detection:** a refresh token with a valid signature whose session is already gone has been used before,
-  so a copy may have been stolen. All of that user's sessions are revoked and they must log in again.
+  so a copy may have been stolen. All of that user's sessions are revoked and they must log in again. A token from
+  before `sessionsEndedAt` (every session ended on purpose) is only refused, so newer sign-ins stay.
 - **Two panels, one browser:** patients and staff have separate refresh cookies (`refresh_token`,
   `refresh_token_admin`). The frontend sends `X-Panel: patient | admin` (from the URL, `lib/panel.ts`) to say which
   session to refresh or end, so both can be signed in side by side.
@@ -181,7 +182,9 @@ Jobs retry 3 times with exponential backoff. The API never runs processors. `wor
 - Online (Razorpay, `infra/razorpay.ts`, no SDK): `POST /payments/checkout` creates a Razorpay order →
   the browser opens Checkout → `POST /payments/verify` checks the HMAC signature and settles. The
   `/payments/webhook` (raw body, signature header) settles payments whose browser never came back.
-  A second payment for an already paid item is kept as `refund_due`.
+  A second payment for an already paid item is kept as `refund_due` and refunded whole by itself. A payment the bank
+  only authorized is captured before it counts (`razorpay.ensureCaptured`). Revenue is reported as received (`total`),
+  `refunded` and `net`; modules with refunds of their own add them through `registerRefundSource`.
 - Counter: `POST /payments/counter` (admin) records cash / card machine / UPI QR, with who took it.
 - Razorpay is optional: without keys, `GET /payments/config` reports `onlineEnabled: false`; the app then
   can't take bookings with something to pay (see below), and the counter takes payment as always.
@@ -282,7 +285,7 @@ money. So the prescription, its 24-hour edit window, the lab-test booking from i
   visit.
 - **Times** (`computeHomeSlots`): one every visit + travel buffer within the home-visit hours; a time is open when
   the visit and its travel either side are clear of the clinic hours and of anything booked, after the minimum
-  notice. Clinic slots likewise avoid a booked home visit and its travel (`homeVisitBlocks`). The unique slot
+  notice. Clinic slots likewise avoid a booked home visit and its travel (`heldRanges`). The unique slot
   index still stops double booking.
 - **Money**: prepaid online only (purpose `home_visit`, held `PREPAY_HOLD_MINUTES`): the consultation (follow-up and
   membership prices apply) plus the home-visit fee: the doctor's own, else the area's, else the default. The invoice

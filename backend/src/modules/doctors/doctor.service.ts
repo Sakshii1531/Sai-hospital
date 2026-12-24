@@ -21,6 +21,14 @@ import type {
 
 type Ref = Types.ObjectId | { _id: Types.ObjectId; name: string };
 
+type DeactivatedListener = (doctor: DoctorDto) => Promise<void>;
+const deactivatedListeners: DeactivatedListener[] = [];
+
+/** Told when a doctor is switched off. The appointments module listens, so doctors never imports it. */
+export function onDoctorDeactivated(listener: DeactivatedListener) {
+  deactivatedListeners.push(listener);
+}
+
 export const toDoctorDto = (d: Doctor): DoctorDto => ({
   id: d._id.toString(),
   name: d.name,
@@ -118,7 +126,10 @@ export const doctorService = {
     });
     const doctor = await doctorRepository.updateById(id, input as unknown as Partial<Doctor>);
     if (!doctor) throw AppError.notFound('Doctor not found');
-    return toDoctorDto(doctor);
+    const dto = toDoctorDto(doctor);
+    if (current.isActive && !doctor.isActive)
+      for (const listener of deactivatedListeners) await listener(dto);
+    return dto;
   },
 
   /** Replaces the doctor's photo; the old file is deleted once the new one is saved. */

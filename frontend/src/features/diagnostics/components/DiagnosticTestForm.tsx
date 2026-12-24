@@ -7,7 +7,7 @@ import { FormActions } from '@/components/data';
 import { Alert, TextAreaField, TextField } from '@/components/ui';
 import { useBranchOptions } from '@/features/branches';
 import { applyServerErrors } from '@/lib/form';
-import { optionalText, requiredNumber, titleText } from '@/lib/schemas';
+import { clearableText, requiredNumber, titleText } from '@/lib/schemas';
 import type { DiagnosticTest } from '@/types/api';
 
 import { useCreateDiagnosticTest, useDiagnosticCategories, useUpdateDiagnosticTest } from '../api';
@@ -21,9 +21,9 @@ const schema = z.object({
     .trim()
     .regex(/^[A-Za-z0-9-]{2,20}$/, '2–20 letters, digits or dashes'),
   category: titleText(2, 60),
-  description: optionalText(1000),
-  sampleType: optionalText(60),
-  preparation: optionalText(500),
+  description: clearableText(1000),
+  sampleType: clearableText(60),
+  preparation: clearableText(500),
   turnaroundHours: requiredNumber(1, 720),
   price: requiredNumber(0, 1000000),
   fastingHours: requiredNumber(0, 24),
@@ -55,7 +55,8 @@ export function DiagnosticTestForm({ test, onDone }: { test?: DiagnosticTest; on
       sampleType: test?.sampleType ?? '',
       preparation: test?.preparation ?? '',
       turnaroundHours: test?.turnaroundHours ?? 24,
-      price: test?.price ?? 0,
+      // Empty, so a new test is never saved as free by mistake.
+      price: test?.price ?? Number.NaN,
       fastingHours: test?.fastingHours ?? 0,
       homeCollection: test?.homeCollection ?? false,
       featured: test?.featured ?? false,

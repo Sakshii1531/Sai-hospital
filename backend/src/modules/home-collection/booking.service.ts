@@ -50,7 +50,13 @@ import {
 } from './booking.store.js';
 import { hospitalDateTime, hospitalToday } from './dates.js';
 import { labVisitRefundOf, labVisitUntil } from './dto.js';
-import { PATIENT_CANCELLABLE, patientPolicy, VOLUNTARY_RESCHEDULE } from './policy.js';
+import {
+  missedByPatient,
+  PATIENT_CANCELLABLE,
+  patientPolicy,
+  visitFeeOf,
+  VOLUNTARY_RESCHEDULE,
+} from './policy.js';
 import { priceBooking } from './pricing.js';
 import { refundService } from './refund.service.js';
 import { SampleModel, type Sample } from './sample.model.js';
@@ -252,23 +258,21 @@ async function releaseUnworkable(tech: Technician, reason: string) {
 }
 
 /**
- * A lab booking moved from a home visit expired unused: the hospital's expiry refund share of the
- * money still held with this booking goes back.
+ * A lab booking moved from a home visit expired unused, or was cancelled: that share of the money
+ * still held with this booking goes back.
  */
-labOrderService.onHomeCollectionExpiry(async (order, percent) => {
+labOrderService.onHomeCollectionRefund(async (order, percent, reason) => {
   const b = order.fromHomeCollection
     ? await HomeCollectionBookingModel.findById(order.fromHomeCollection.id)
         .lean<HomeCollectionBooking>()
         .exec()
     : null;
   if (!b) return 0;
-  const amount = Math.floor((Math.max(b.paidAmount - b.refundedAmount, 0) * percent) / 100);
+  // Cancelling keeps the same fee as cancelling the home visit itself would (see patientPolicy).
+  const kept = order.status === 'cancelled' && missedByPatient(b) ? visitFeeOf(b.pricing) : 0;
+  const amount = Math.floor((Math.max(b.paidAmount - b.refundedAmount - kept, 0) * percent) / 100);
   if (amount <= 0) return 0;
-  await refundService.request(
-    b._id,
-    amount,
-    `Lab booking ${order.orderNo} expired unused: ${percent}% refunded`,
-  );
+  await refundService.request(b._id, amount, reason);
   return amount;
 });
 
@@ -711,6 +715,9 @@ export const bookingService = {
             : 'This booking cannot be rescheduled now',
       );
     }
+    // Never paid online (a holiday used to move those here too): a new time would confirm it unpaid.
+    if (b.paymentMode === 'online' && b.paymentStatus === 'unpaid' && b.pricing.total > 0)
+      throw AppError.badRequest('This booking was never paid. Please cancel it and book again.');
     if (b.holdsSlot && b.date === input.date && b.slotStart === input.slotStart)
       throw AppError.badRequest('That is the current time: pick a different one');
 
@@ -1126,7 +1133,9 @@ export const bookingService = {
 
   /**
    * Saves settings. Bookings on a newly added holiday can't go ahead: they are moved to
-   * "reschedule required" (slot and technician released) and the patient is told.
+   * "reschedule required" (slot and technician released) and the patient is told. One still waiting for
+   * its online payment is cancelled instead: moved, it would be confirmed without ever being paid (a
+   * payment already on its way is refunded).
    */
   async updateSettings(input: UpdateHomeCollectionSettingsInput, actor: AuthUser) {
     const { before, after } = await homeCollectionSettingsService.update(input);
@@ -1138,9 +1147,23 @@ export const bookingService = {
         date: holiday.date,
         status: { $in: ['pending_payment', 'confirmed', 'approved', 'assigned'] },
       })
+        .sort({ createdAt: 1 })
         .lean<HomeCollectionBooking[]>()
         .exec();
       for (const b of affected) {
+        const reason = `hospital holiday${holiday.reason ? ` (${holiday.reason})` : ''}`;
+        if (b.status === 'pending_payment') {
+          await closeBooking(b, 'cancelled', {
+            reason: `The collection day became a ${reason}: please book another day`,
+            by: 'admin',
+            refund: 0,
+            actor,
+          }).catch((err: unknown) => {
+            // Paid or let go at that very moment: it is no longer waiting.
+            if (!(err instanceof AppError)) throw err;
+          });
+          continue;
+        }
         const updated = await HomeCollectionBookingModel.findOneAndUpdate(
           { _id: b._id, status: b.status },
           {
@@ -1151,7 +1174,6 @@ export const bookingService = {
         if (!updated) continue;
         moved += 1;
         await releaseSlot(b);
-        const reason = `hospital holiday${holiday.reason ? ` (${holiday.reason})` : ''}`;
         await activityService.log({
           bookingId: b._id,
           action: 'reschedule_required',

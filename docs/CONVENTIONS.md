@@ -3,7 +3,7 @@
 ## Code style
 
 - **TypeScript strict everywhere**, including `noUncheckedIndexedAccess`. No `any`. Prefer `unknown` + narrowing.
-- **Formatting is not reviewed:** Prettier (root config) formats on commit. ESLint runs per app.
+- **Formatting is not reviewed:** run `npm run format` at the repo root (Prettier) before pushing; CI checks it. ESLint runs per app.
 - `import type` for type-only imports (lint-enforced).
 - Validate at the edges: request input (backend `validate()`), env vars (both apps), forms (frontend). Inside the
   app, trust the types.
@@ -57,7 +57,7 @@ Each bug fix comes with a test that would have caught it.
 | `feat/…`, `fix/…`, `chore/…` | Short-lived work branches from `develop` | n/a        |
 | `hotfix/…`                   | From `main`, merged back to both         | production |
 
-**Commits:** [Conventional Commits](https://www.conventionalcommits.org), enforced by commitlint on `commit-msg`:
+**Commits:** [Conventional Commits](https://www.conventionalcommits.org) are the convention (not enforced):
 
 ```
 feat(backend): add appointment booking endpoint
@@ -71,8 +71,8 @@ Types: `feat`, `fix`, `refactor`, `perf`, `test`, `docs`, `chore`, `ci`, `build`
 **Pull requests:** small and focused, green CI, one approval, squash-merged with a conventional title. Use the PR
 template checklist.
 
-**Hooks** (installed by `npm install` at the repo root): `pre-commit` formats staged files and lints the affected
-app; `commit-msg` checks the message.
+**Before pushing:** `npm run format` at the repo root, and `npm run lint` in the app you changed. There are no git
+hooks; CI runs the same checks.
 
 ## Environments and configuration
 
@@ -97,7 +97,13 @@ app; `commit-msg` checks the message.
 - **Backend:** `npm ci && npm run build`, then run two processes from `backend/`: `npm start` (API) and
   `npm run start:worker` (jobs), with a process manager such as PM2 or systemd, or a Node.js host
   (Render, Railway, Azure App Service, ...). Point liveness checks at `/health` and readiness at `/ready`.
-- Behind a load balancer or reverse proxy, set `TRUST_PROXY=1` so rate limiting and logs see the client IP.
+- Production must set `TRUST_PROXY` (the API won't start without it): the number of proxies in front, usually `1`,
+  so rate limiting and logs see the client IP; `0` if there are none.
+- Patient sign-in codes: `SMS_PROVIDER=msg91` with `MSG91_AUTH_KEY`, `MSG91_OTP_TEMPLATE_ID` (a DLT-approved
+  template) and `MSG91_OTP_VARIABLE` (the template's variable for the code). With `log`, no patient can sign in on
+  production.
+- Frontend: put the API's real address in `.env.production` / `.env.staging`, or `VITE_API_URL` where it is built.
+  A build that still has the example address fails.
 - Frontend on a different site from the API: set `COOKIE_SAME_SITE=none` (requires HTTPS) and add the frontend
   origin to `CORS_ORIGINS`.
 - Several API instances: move the rate-limit store to Redis (`rate-limit-redis`).

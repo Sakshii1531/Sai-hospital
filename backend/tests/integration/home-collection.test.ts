@@ -599,6 +599,37 @@ describe('home sample collection', () => {
     expect(holidaySlots.body.data.closedReason).toMatch(/Festival/);
   });
 
+  it('cancels a booking still waiting for its payment when its day becomes a holiday', async () => {
+    const id = (await book(patient.token, { paymentMode: 'online', date: daysAhead(2) })).body.data.id;
+    const checkout = await request(app)
+      .post('/api/v1/payments/checkout')
+      .set(as(patient.token))
+      .send({ purpose: 'home_collection', referenceId: id });
+    const saved = await settings({ holidays: [{ date: daysAhead(2), reason: 'Festival' }] });
+    expect(saved.body.data.bookingsNeedingReschedule).toBe(0);
+    const get = async () =>
+      (await request(app).get(`/api/v1/home-collection/bookings/${id}`).set(as(patient.token))).body.data;
+    expect(await get()).toMatchObject({ status: 'cancelled', paymentStatus: 'unpaid' });
+    await request(app)
+      .post(`/api/v1/home-collection/bookings/${id}/reschedule`)
+      .set(as(patient.token))
+      .send({ date: daysAhead(3), slotStart: '09:00' })
+      .expect(400);
+
+    // A payment already on its way goes back.
+    const orderId = checkout.body.data.razorpayOrderId as string;
+    await request(app)
+      .post('/api/v1/payments/verify')
+      .set(as(patient.token))
+      .send({
+        razorpayOrderId: orderId,
+        razorpayPaymentId: 'pay_holiday',
+        razorpaySignature: signature(orderId, 'pay_holiday'),
+      })
+      .expect(200);
+    expect(await get()).toMatchObject({ status: 'cancelled', paymentStatus: 'refunded' });
+  });
+
   /** Booked, approved, a technician assigned and at the door. */
   const atTheDoor = async (slotStart = '08:00') => {
     const booking = (await book(patient.token, { slotStart })).body.data;
@@ -701,6 +732,14 @@ describe('home sample collection', () => {
       .set(as(patient.token))
       .send({})
       .expect(400);
+    // It does, and the money goes back, less the fee for the technician's wasted trip (158 of 1208).
+    await request(app)
+      .patch(`/api/v1/diagnostics/orders/${order.id}/status`)
+      .set(as(admin.token))
+      .send({ status: 'cancelled', reason: 'Machine down' })
+      .expect(200);
+    const refunded = await HomeCollectionBookingModel.findById(booking.id).lean();
+    expect(refunded!.refundedAmount).toBe(1050);
 
     // Not paid yet: paid for at the lab, and the home booking can't be paid any more (no paying twice)
     const unpaid = await atTheDoor('09:00');

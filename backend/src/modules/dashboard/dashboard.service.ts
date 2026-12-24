@@ -60,7 +60,7 @@ export const dashboardService = {
         activeDoctors,
         openLabOrders,
         activeMemberships,
-        revenueMonth: revenueMonth.total,
+        revenueMonth: revenueMonth.net,
       },
       revenueToday,
       todayAppointments: todayList.items,

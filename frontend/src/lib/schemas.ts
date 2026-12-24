@@ -13,6 +13,9 @@ export const optionalText = (max: number) =>
     .max(max)
     .transform((value) => value || undefined);
 
+/** Optional text that can be emptied: '' is sent, which clears the saved value. */
+export const clearableText = (max: number) => z.string().trim().max(max);
+
 /**
  * A number whose message for an empty box is `empty`. Passing a plain `error` string instead would
  * also replace the min and max messages, so a value over the limit would say "Required".

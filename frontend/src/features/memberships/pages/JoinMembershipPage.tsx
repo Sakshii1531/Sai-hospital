@@ -1,6 +1,6 @@
 import { ArrowLeft, CalendarCheck, Crown, IdCard, Lock, ShieldCheck, Users } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 
 import { EmptyState, QueryState } from '@/components/feedback';
 import { Alert, Button, buttonStyles, Card } from '@/components/ui';
@@ -72,6 +72,7 @@ export function JoinMembershipPage() {
 function Checkout({ plan, memberships }: { plan: MembershipPlan; memberships: Membership[] }) {
   const { user } = useAuth();
   const config = usePaymentConfig();
+  const navigate = useNavigate();
   const purchase = usePurchaseMembership();
   const pay = usePayOnline();
   const [today] = useState(() => Date.now());
@@ -89,7 +90,13 @@ function Checkout({ plan, memberships }: { plan: MembershipPlan; memberships: Me
   const checkout = () =>
     purchase.mutate(
       { planId: plan.id },
-      { onSuccess: (membership) => pay.mutate({ purpose: 'membership', referenceId: membership.id }) },
+      {
+        onSuccess: (membership) => {
+          // A free plan is active already: there is nothing to pay.
+          if (membership.status !== 'pending') void navigate('/my-membership');
+          else pay.mutate({ purpose: 'membership', referenceId: membership.id });
+        },
+      },
     );
 
   return (

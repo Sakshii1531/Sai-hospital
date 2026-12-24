@@ -159,8 +159,54 @@ export const paymentRepository = {
       .exec();
   },
 
+  /** Marks a payment as one to give back whole, with its refund. Null if it has moved on, or has one. */
+  settleAsRefund(
+    id: Types.ObjectId,
+    from: Payment['status'][],
+    update: Partial<Payment>,
+    refund: PaymentRefund,
+  ) {
+    return PaymentModel.findOneAndUpdate(
+      { _id: id, status: { $in: from }, 'refunds.0': { $exists: false } },
+      { $set: { ...update, status: 'refund_due', refunds: [refund], refundedAmount: refund.amount } },
+      { returnDocument: 'after' },
+    )
+      .lean<Payment>()
+      .exec();
+  },
+
+  /** Second payments received before refunds were sent by themselves: still owed to the patient. */
+  owedWhole(limit: number) {
+    return PaymentModel.find({ status: 'refund_due', 'refunds.0': { $exists: false } })
+      .sort({ paidAt: 1 })
+      .limit(limit)
+      .lean<Payment[]>()
+      .exec();
+  },
+
   setStatus(id: Types.ObjectId, from: Payment['status'][], update: Partial<Payment>) {
     return PaymentModel.updateOne({ _id: id, status: { $in: from } }, update).exec();
+  },
+
+  /**
+   * Money given back in a period, by the day it went back. Second payments returned whole
+   * (`refund_due`) are left out: they were never counted as received.
+   */
+  async refunded(match: { from: Date; to: Date; branchId?: string }) {
+    const back = { $gte: match.from, $lt: match.to };
+    const [row] = await PaymentModel.aggregate<{ total: number }>([
+      {
+        $match: {
+          status: 'paid',
+          refunds: { $elemMatch: { status: 'done', processedAt: back } },
+          ...(match.branchId && { branchId: new Types.ObjectId(match.branchId) }),
+        },
+      },
+      { $unwind: '$refunds' },
+      { $match: { 'refunds.status': 'done', 'refunds.processedAt': back } },
+      { $group: { _id: null, total: { $sum: '$refunds.amount' } } },
+    ]).exec();
+    return row?.total ?? 0;
   },
 
   async revenue(match: { from: Date; to: Date; branchId?: string }) {

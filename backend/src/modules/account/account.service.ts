@@ -6,12 +6,14 @@ import { appointmentService } from '../appointments/index.js';
 import { authService, hashPassword, otpService } from '../auth/index.js';
 import { familyService } from '../family/index.js';
 import { homeCollectionService, patientAddressService } from '../home-collection/index.js';
-import { pushService } from '../inbox/index.js';
+import { inboxService, pushService } from '../inbox/index.js';
 import { labOrderService } from '../lab-orders/index.js';
 import { leadService } from '../leads/index.js';
 import { membershipService } from '../memberships/index.js';
 import { newsletterService } from '../newsletter/index.js';
 import { patientReviewService } from '../reviews/index.js';
+import { supportService } from '../support/index.js';
+import { teleconsultService } from '../teleconsult/index.js';
 import { userService } from '../users/index.js';
 import type { DeleteAccountInput, DeletionCheckDto } from './account.validators.js';
 
@@ -93,7 +95,7 @@ export const accountService = {
   /**
    * Deletes a patient's account at their request (after checking the code texted to them):
    * cancels unpaid visits and lab orders still to come, removes family members and the
-   * newsletter subscription, erases personal details and signs out every device.
+   * newsletter subscription, support chats and messages, erases personal details and signs out every device.
    * Visit, lab and payment records are kept, anonymised, as hospitals must keep them.
    */
   async deleteAccount(patientId: string, { code }: DeleteAccountInput) {
@@ -108,8 +110,11 @@ export const accountService = {
     // Checked last, so a blocked deletion doesn't use up the code.
     await otpService.verify(user.mobile, 'delete_account', code);
 
-    for (const v of cancelVisits)
+    for (const v of cancelVisits) {
       await appointmentService.applyStatus(v._id.toString(), 'cancelled', CANCEL_REASON, undefined, 'none');
+      if (v.mode === 'video')
+        await teleconsultService.closeForDeletedAccount(v._id.toString(), CANCEL_REASON);
+    }
     for (const o of cancelOrders)
       await labOrderService.applyStatus(o._id.toString(), 'cancelled', CANCEL_REASON);
     for (const c of cancelCollections)
@@ -127,6 +132,10 @@ export const accountService = {
     await appointmentService.forgetIntake(patientId);
     await labOrderService.forgetIntake(patientId);
     await homeCollectionService.forgetIntake(patientId);
+
+    // Support chats and messages hold their name, phone and what they were told.
+    await supportService.removeAllFor(patientId);
+    await inboxService.removeAllFor(patientId);
 
     await pushService.forgetUser(patientId);
     const { email } = await userService.anonymize(

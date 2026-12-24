@@ -217,7 +217,12 @@ export const revenueQuerySchema = z
 export type RevenueQuery = z.infer<typeof revenueQuerySchema>;
 
 export const RevenueSchema = z.object({
+  /** Received, before refunds. */
   total: z.number().int(),
+  /** Given back in the same period, whenever it was paid. */
+  refunded: z.number().int(),
+  /** What is left: total - refunded. Below zero when more went back than came in. */
+  net: z.number().int(),
   count: z.number().int(),
   byMethod: z.record(z.enum(PAYMENT_METHODS), z.number().int()),
   byPurpose: z.record(z.enum(PAYMENT_PURPOSES), z.number().int()),

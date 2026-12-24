@@ -120,12 +120,13 @@ test.describe('admin panel', () => {
   test('a receptionist sees only the screens their role allows', async ({ page }) => {
     await signInAdmin(page, STAFF.desk, STAFF.password);
     const nav = page.getByRole('navigation', { name: 'Main' });
-    await expect(nav.getByRole('link', { name: 'Front desk' })).toBeVisible();
+    // Front desk is a menu group with one screen per branch.
+    await expect(nav.getByRole('button', { name: 'Front desk' })).toBeVisible();
     await expect(nav.getByRole('link', { name: 'Departments' })).toHaveCount(0);
     await expect(nav.getByRole('link', { name: 'Users' })).toHaveCount(0);
     // Typing the address of a screen the role cannot use lands on their own screen instead.
     await page.goto('/admin/users');
-    await expect(page).toHaveURL(/\/admin\/front-desk$/);
+    await expect(page).toHaveURL(/\/admin\/front-desk(\/[a-f0-9]+)?$/);
     await expect(page.getByRole('heading', { name: 'Front desk' })).toBeVisible();
   });
 });

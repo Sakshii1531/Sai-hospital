@@ -69,9 +69,10 @@ export function queueStatus(
     };
 
   const myId = me._id.toString();
-  const ahead = day.filter(
-    (a) => isWaiting(a, now) && a.startsAt < me.startsAt && a._id.toString() !== myId,
-  ).length;
+  // The same order as `nextToCall`: priority members who are here go before everyone else.
+  const priority = (a: Appointment) => Boolean(a.priority && a.status === 'checked_in');
+  const before = (a: Appointment) => (priority(a) === priority(me) ? a.startsAt < me.startsAt : priority(a));
+  const ahead = day.filter((a) => isWaiting(a, now) && a._id.toString() !== myId && before(a)).length;
   const slotMs = slotMinutes * 60_000;
   // Whoever is with the doctor has used part of their time already; once over it, they may leave
   // any moment.

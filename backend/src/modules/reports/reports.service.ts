@@ -1,6 +1,7 @@
 import { AppError } from '../../core/errors.js';
 import { hospitalDayRange, hospitalTimeOf, hospitalToday } from '../../core/time/hospital-time.js';
 import { membershipStatus } from '../memberships/index.js';
+import { paymentService } from '../payments/index.js';
 import { toCsv } from './csv.js';
 import { reportsRepository, type Range } from './reports.repository.js';
 import type { ExportDataset, ReportQuery, ReportSummaryDto } from './reports.validators.js';
@@ -48,8 +49,9 @@ const label = (value: string) => value.replaceAll('_', ' ');
 export const reportsService = {
   async summary(query: ReportQuery): Promise<ReportSummaryDto> {
     const r = toRange(query);
-    const [revenue, visits, lab, newPatients] = await Promise.all([
+    const [revenue, refunded, visits, lab, newPatients] = await Promise.all([
       reportsRepository.revenue(r),
+      paymentService.refunded({ from: r.start, to: r.end, branchId: r.branchId }),
       reportsRepository.visits(r),
       reportsRepository.labOrders(r),
       reportsRepository.newPatients(r),
@@ -74,11 +76,15 @@ export const reportsService = {
       'total',
     );
 
+    const received = Object.values(byPurpose).reduce((a, b) => a + b, 0);
+
     return {
       from: r.from,
       to: r.to,
       revenue: {
-        total: Object.values(byPurpose).reduce((a, b) => a + b, 0),
+        total: received,
+        refunded,
+        net: received - refunded,
         // Payments, not items: a combined payment is one payment.
         count: revenue.byMethod.reduce((a, b) => a + b.count, 0),
         byPurpose,

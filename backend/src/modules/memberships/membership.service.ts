@@ -351,10 +351,14 @@ async function loadForStaff(id: string) {
 }
 
 export const membershipService = {
-  /** Patient chooses a plan; they then pay for it through /payments/checkout. */
+  /** Patient chooses a plan; they then pay for it through /payments/checkout (a free one starts at once). */
   async purchase({ planId }: PurchaseMembershipInput, actor: AuthUser) {
     await assertCanBuy(actor.id);
-    return toMembershipDto(await createPending(actor.id, planId, 'patient'));
+    const pending = await createPending(actor.id, planId, 'patient');
+    if (pending.price > 0) return toMembershipDto(pending);
+    // A free plan: nothing to pay, so it starts now.
+    await activate(pending._id.toString());
+    return toMembershipDto((await repository.findById(pending._id.toString()))!);
   },
 
   /** Front desk sells a plan and records the counter payment, which activates it. */

@@ -74,7 +74,7 @@ test('a visitor books a doctor: details, time, code, payment; the hospital sees 
   // Back at the form, with everything kept.
   await expect(page.getByRole('heading', { name: 'Your booking' })).toBeVisible();
   await expect(page.getByRole('main')).toContainText(time);
-  await expect(page.getByRole('list', { name: 'Price' })).toContainText(/Total\s*₹500/);
+  await expect(page.getByRole('list', { name: 'Price' })).toContainText(/Total to pay\s*₹500/);
   await page.getByRole('button', { name: 'Continue to payment' }).click();
   await expect(page.getByText('Choose yes or no')).toBeVisible();
 
@@ -176,12 +176,12 @@ test('a membership number is checked: another’s is refused, their own lowers t
   await expect(number).toHaveValue(myNumber);
   await expect(page.getByText(/membership applied/)).toBeVisible();
   const price = page.getByRole('list', { name: 'Price' });
-  await expect(price).not.toContainText(/Total\s*₹500/);
+  await expect(price).not.toContainText(/Total to pay\s*₹500/);
 
   await number.fill(otherNumber);
   await page.getByRole('button', { name: 'Check', exact: true }).click();
   await expect(page.getByRole('main').getByRole('alert').first()).toBeVisible();
-  await expect(price).toContainText(/Total\s*₹500/);
+  await expect(price).toContainText(/Total to pay\s*₹500/);
   await page.getByRole('button', { name: 'Continue to payment' }).click();
   await expect(page.getByText('Check the membership number, or continue without membership')).toBeVisible();
 
@@ -194,7 +194,8 @@ test('a hospital visit by speciality, for a relative who is added on the way', a
   const { mobile } = await signUpPatient(page, 'Sunil Jadhav');
   await page.goto('/book-appointment');
   await fillPatientDetails(page, { name: 'Kamal Jadhav', mobile });
-  await page.getByRole('combobox', { name: 'Service type' }).selectOption('hospital');
+  await page.getByRole('combobox', { name: 'Service type' }).selectOption('doctor');
+  await page.getByRole('radio', { name: 'Any available doctor' }).check();
   await page.getByRole('combobox', { name: 'Speciality' }).selectOption({ index: 1 });
   await nextStep(page);
   await pickDay(page.getByRole('main'), hospitalDate(1));

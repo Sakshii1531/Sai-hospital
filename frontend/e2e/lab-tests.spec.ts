@@ -44,7 +44,7 @@ test('a patient books lab tests to give the sample at the hospital, and pays', a
   await page.getByRole('button', { name: 'Pay ₹1,000', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Payment successful' })).toBeVisible();
   await expect(page.getByRole('main')).toContainText(/Lab order LAB-\d{6}-[A-F0-9]{6} · 2 tests/);
-  await page.getByRole('link', { name: 'View my reports' }).click();
+  await page.getByRole('link', { name: 'View lab tests' }).click();
   await expect(page.getByRole('heading', { name: 'Lab orders & reports' })).toBeVisible();
   const order = page.getByRole('article').filter({ hasText: 'Complete Blood Count + 1 more' });
   await expect(order.getByRole('list', { name: 'Progress: Ordered' })).toBeVisible();

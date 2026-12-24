@@ -40,6 +40,8 @@ export interface User {
   photo?: UserPhoto;
   /** Sessions issued before this were revoked on purpose by a password change. */
   passwordChangedAt?: Date;
+  /** Sessions issued before this were ended on purpose: signed out everywhere, disabled... */
+  sessionsEndedAt?: Date;
   /** SHA-256 of the emailed reset token (the token itself is never stored), and its expiry. */
   passwordResetTokenHash?: string;
   passwordResetExpiresAt?: Date;
@@ -99,6 +101,7 @@ const userSchema = new Schema<User>(
       required: false,
     },
     passwordChangedAt: { type: Date },
+    sessionsEndedAt: { type: Date },
     passwordResetTokenHash: { type: String, select: false, index: { sparse: true } },
     passwordResetExpiresAt: { type: Date, select: false },
     termsAcceptedAt: { type: Date },

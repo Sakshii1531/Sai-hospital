@@ -485,7 +485,7 @@ function PaymentCard({ appointment: a }: { appointment: Appointment }) {
                   .join(' · ')}
               </p>
             </div>
-            <PaymentStatusBadge status={p.status} />
+            <PaymentStatusBadge payment={p} />
           </div>
           <ReceiptButton payment={p} label="Download invoice" className="mt-2.5 ml-7 items-start" />
         </div>

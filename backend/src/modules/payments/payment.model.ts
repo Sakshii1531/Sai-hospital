@@ -37,7 +37,7 @@ export const COUNTER_METHODS = ['cash', 'card', 'upi'] as const;
  * pending:    Razorpay order created, waiting for the patient to pay
  * paid:       money received
  * failed:     Razorpay reported a failed attempt
- * refund_due: money received but the item was already paid another way: refund it from Razorpay
+ * refund_due: money received but the item was already paid another way: all of it goes back (see `refunds`)
  */
 export const PAYMENT_RECORD_STATUSES = ['pending', 'paid', 'failed', 'refund_due'] as const;
 export type PaymentRecordStatus = (typeof PAYMENT_RECORD_STATUSES)[number];

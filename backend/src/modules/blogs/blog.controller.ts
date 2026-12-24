@@ -9,10 +9,10 @@ import type { BlogRefParams, CreateBlogInput, ListBlogsQuery, UpdateBlogInput } 
 export const blogController = {
   async list(req: Request, res: Response) {
     const query = req.query as unknown as ListBlogsQuery;
-    const { items, meta } = await blogService.list({
-      ...query,
-      isPublished: visibleActiveFilter(req, query.isPublished),
-    });
+    const { items, meta } = await blogService.list(
+      { ...query, isPublished: visibleActiveFilter(req, query.isPublished) },
+      { visibleOnly: !isAdminRequest(req) },
+    );
     sendSuccess(res, items, { meta });
   },
   async categories(req: Request, res: Response) {

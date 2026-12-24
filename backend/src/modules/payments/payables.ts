@@ -133,6 +133,25 @@ export interface PayableHandler {
   invoice?(referenceId: string): Promise<InvoiceDetails | null>;
 }
 
+/** Refunds kept outside the payment itself (video consultations, home collections). */
+export interface RefundRange {
+  from: Date;
+  to: Date;
+  branchId?: string;
+}
+type RefundSource = (range: RefundRange) => Promise<number>;
+const refundSources: RefundSource[] = [];
+
+/** A module that keeps its own refunds tells what it gave back in a period, so revenue can leave it out. */
+export function registerRefundSource(source: RefundSource) {
+  refundSources.push(source);
+}
+
+export async function refundedElsewhere(range: RefundRange) {
+  const amounts = await Promise.all(refundSources.map((source) => source(range)));
+  return amounts.reduce((total, n) => total + n, 0);
+}
+
 const handlers = new Map<PaymentPurpose, PayableHandler>();
 
 export function registerPayable(purpose: PaymentPurpose, handler: PayableHandler) {

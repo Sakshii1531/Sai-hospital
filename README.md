@@ -24,7 +24,7 @@ from the other. They share one thing: the **API contract** (`backend/openapi.jso
 ## Getting started
 
 ```bash
-# 1. Repo tooling (Prettier, commit hooks)
+# 1. Repo tooling (Prettier)
 npm install
 
 # 2. Make sure MongoDB (and Redis, for jobs) are running; set their URLs in backend/.env

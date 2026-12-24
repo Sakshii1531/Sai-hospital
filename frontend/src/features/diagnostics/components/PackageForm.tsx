@@ -9,7 +9,7 @@ import { Alert, TextAreaField, TextField } from '@/components/ui';
 import { useBranchOptions } from '@/features/branches';
 import { applyServerErrors } from '@/lib/form';
 import { formatCurrency } from '@/lib/format';
-import { optionalText, requiredNumber, titleText } from '@/lib/schemas';
+import { clearableText, requiredNumber, titleText } from '@/lib/schemas';
 import type { DiagnosticTest } from '@/types/api';
 
 import { useCreateDiagnosticTest, useDiagnosticTests, useUpdateDiagnosticTest } from '../api';
@@ -22,8 +22,8 @@ const schema = z.object({
     .trim()
     .regex(/^[A-Za-z0-9-]{2,20}$/, '2–20 letters, digits or dashes'),
   category: titleText(2, 60),
-  description: optionalText(1000),
-  preparation: optionalText(500),
+  description: clearableText(1000),
+  preparation: clearableText(500),
   price: requiredNumber(0, 1000000),
   /** "" : the longest fasting among its tests. */
   fastingHours: z.union([z.literal(''), z.coerce.number().int('Whole numbers only').min(0).max(24)]),
@@ -59,7 +59,8 @@ export function PackageForm({ pkg, onDone }: { pkg?: DiagnosticTest; onDone: () 
       category: pkg?.category ?? 'Health packages',
       description: pkg?.description ?? '',
       preparation: pkg?.preparation ?? '',
-      price: pkg?.price ?? 0,
+      // Empty, so a new package is never saved as free by mistake.
+      price: pkg?.price ?? Number.NaN,
       fastingHours: (pkg?.fastingHours ?? '') as number | '',
       homeCollection: pkg?.homeCollection ?? false,
       featured: pkg?.featured ?? false,
@@ -76,7 +77,7 @@ export function PackageForm({ pkg, onDone }: { pkg?: DiagnosticTest; onDone: () 
   const byId = useMemo(() => new Map(all.map((t) => [t.id, t])), [all]);
   const picked = chosen.flatMap((id) => byId.get(id) ?? []);
   const separately = picked.reduce((sum, t) => sum + t.price, 0);
-  const saving = separately - (Number(price) || 0);
+  const saving = Number.isNaN(Number(price)) ? 0 : separately - Number(price);
   const reportIn = picked.length ? Math.max(...picked.map((t) => t.turnaroundHours)) : 0;
   const fastingFromTests = picked.length ? Math.max(...picked.map((t) => t.fastingHours ?? 0)) : 0;
   const sampleTypes = [...new Set(picked.map((t) => t.sampleType || 'Blood'))].join(', ');
@@ -91,9 +92,14 @@ export function PackageForm({ pkg, onDone }: { pkg?: DiagnosticTest; onDone: () 
   const onSubmit = handleSubmit((values) => {
     const onError = (error: unknown) => setFormError(applyServerErrors(error, setError));
     const { fastingHours, ...rest } = values;
-    const data = { ...rest, ...(fastingHours !== '' && { fastingHours }) };
-    if (pkg) update.mutate({ id: pkg.id, data }, { onSuccess: onDone, onError });
-    else create.mutate({ ...data, isPackage: true }, { onSuccess: onDone, onError });
+    if (pkg) {
+      // null: back to the longest fasting among its tests.
+      const data = { ...rest, fastingHours: fastingHours === '' ? null : fastingHours };
+      update.mutate({ id: pkg.id, data }, { onSuccess: onDone, onError });
+    } else {
+      const data = { ...rest, ...(fastingHours !== '' && { fastingHours }), isPackage: true };
+      create.mutate(data, { onSuccess: onDone, onError });
+    }
   });
 
   return (

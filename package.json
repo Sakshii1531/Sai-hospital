@@ -1,18 +1,13 @@
 {
   "name": "sai-hospital",
   "private": true,
-  "description": "Repo-level tooling only (formatting, git hooks). frontend/ and backend/ are independent apps with their own package.json.",
+  "description": "Repo-level tooling only (formatting). frontend/ and backend/ are independent apps with their own package.json.",
   "type": "module",
   "scripts": {
-    "prepare": "husky",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
   "devDependencies": {
-    "@commitlint/cli": "^21.3.0",
-    "@commitlint/config-conventional": "^21.3.0",
-    "husky": "^9.1.7",
-    "lint-staged": "^17.6.3",
     "prettier": "^3.10.2"
   }
 }

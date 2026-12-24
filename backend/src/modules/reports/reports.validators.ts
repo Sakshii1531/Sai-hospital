@@ -36,6 +36,9 @@ export const ReportSummarySchema = z.object({
   /** Money received (paid payments, by payment date). */
   revenue: z.object({
     total: count,
+    /** Given back in the range, and what is left of `total` after it (can be below zero). */
+    refunded: count,
+    net: z.number().int(),
     count,
     byPurpose: byKey(['appointment', 'home_visit', 'lab_order', 'home_collection', 'membership']),
     byMethod: byKey(['online', 'cash', 'card', 'upi']),

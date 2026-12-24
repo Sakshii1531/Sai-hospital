@@ -240,7 +240,8 @@ function StaffForm({
     if (staff) {
       const data = {
         name,
-        ...(phone && { phone }),
+        // "" clears it.
+        phone,
         // Only send a role change: an account's own role can't be changed.
         ...(!isSelf && roleId !== currentRoleId && { roleId }),
         ...(atDesk && branchId !== staff.branchId && { branchId }),

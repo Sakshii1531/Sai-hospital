@@ -3,6 +3,7 @@ export {
   PREPAY_HOLD_MINUTES,
   prepayHoldUntil,
   registerPayable,
+  registerRefundSource,
   retryHoldUntil,
   type PayableHandler,
   type PayableInfo,

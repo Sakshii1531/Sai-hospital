@@ -29,26 +29,19 @@ export const appointmentRepository = {
       .exec();
   },
 
-  /**
-   * A doctor's held home visits on a date, with their travel time: the clinic can't book the
-   * doctor while they are away, and home visits keep apart by the travel time.
-   */
-  homeVisitBlocks(doctorId: string, date: string, now = new Date()) {
-    return AppointmentModel.find(
-      {
-        doctorId,
-        date,
-        mode: 'home_visit',
-        holdsSlot: true,
-        $or: [{ status: { $ne: 'pending_payment' } }, { holdExpiresAt: { $gt: now } }],
-      },
-      { startsAt: 1, endsAt: 1, travelMinutes: 1 },
-    )
-      .lean<Pick<Appointment, '_id' | 'startsAt' | 'endsAt' | 'travelMinutes'>[]>()
-      .exec();
+  /** A doctor's bookings still to come, of any kind. */
+  countUpcoming(doctorId: string, now = new Date()) {
+    return AppointmentModel.countDocuments({
+      doctorId,
+      status: { $in: ['pending_payment', 'booked'] },
+      startsAt: { $gt: now },
+    }).exec();
   },
 
-  /** Every slot held on a date, with its end: home visits are placed around all of them. */
+  /**
+   * Every slot held on a date, with its end (and a home visit's travel): new bookings of any kind are
+   * placed around all of them. A payment hold stops counting once it runs out.
+   */
   heldRanges(doctorId: string, date: string, now = new Date()) {
     return AppointmentModel.find(
       {
@@ -61,22 +54,6 @@ export const appointmentRepository = {
     )
       .lean<Pick<Appointment, '_id' | 'startsAt' | 'endsAt' | 'travelMinutes' | 'mode'>[]>()
       .exec();
-  },
-
-  /** Slots held on a date. A video booking's payment hold stops counting once it runs out. */
-  async takenSlots(doctorId: string, date: string, now = new Date()): Promise<Set<number>> {
-    const rows = await AppointmentModel.find(
-      {
-        doctorId,
-        date,
-        holdsSlot: true,
-        $or: [{ status: { $ne: 'pending_payment' } }, { holdExpiresAt: { $gt: now } }],
-      },
-      { startsAt: 1 },
-    )
-      .lean()
-      .exec();
-    return new Set(rows.map((r) => r.startsAt.getTime()));
   },
 
   /** Puts a booked visit (or one waiting for its payment) under a combined booking, if it isn't under one yet. */
@@ -257,7 +234,14 @@ export const appointmentRepository = {
   /** Hospital visits still booked whose time was `cutoff` or earlier: nobody checked in for them. */
   dueToMiss(scope: Record<string, unknown>, cutoff: Date) {
     return AppointmentModel.find(
-      { ...scope, status: 'booked', mode: CLINIC_ONLY, startsAt: { $lte: cutoff } },
+      {
+        ...scope,
+        status: 'booked',
+        mode: CLINIC_ONLY,
+        startsAt: { $lte: cutoff },
+        // A check-in just undone gets the grace minutes again, to be checked in properly.
+        checkInUndoneAt: { $not: { $gt: cutoff } },
+      },
       { startsAt: 1, date: 1, validUntil: 1 },
     )
       .sort({ startsAt: 1 })
@@ -494,7 +478,7 @@ export const appointmentRepository = {
         calledAt: { $exists: false },
         missedSlotAt: { $exists: false },
       },
-      { $set: { status: 'booked' } },
+      { $set: { status: 'booked', checkInUndoneAt: new Date() } },
       { returnDocument: 'after' },
     )
       .populate(populate)

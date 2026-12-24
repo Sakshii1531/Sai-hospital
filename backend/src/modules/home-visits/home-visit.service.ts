@@ -1388,6 +1388,8 @@ export const homeVisitService = {
       return present(closed, viewer);
     }
     if (!viewer.manage) throw AppError.forbidden('Ask the hospital staff to cancel a home visit');
+    if (!reason || reason.length < 3)
+      throw AppError.badRequest('Give a reason (at least 3 characters): the patient is told');
     if (CLOSED_STATUSES.includes(v.status) || v.status === 'reached')
       throw AppError.badRequest(`A ${v.status.replace(/_/g, ' ')} home visit can't be cancelled`);
     const why = reason ?? 'Cancelled by the hospital';

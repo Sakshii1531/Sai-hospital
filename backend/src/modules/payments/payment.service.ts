@@ -19,7 +19,9 @@ import {
   invoiceDetails,
   loadPayable,
   payableHandler,
+  refundedElsewhere,
   type InvoiceDetails,
+  type RefundRange,
 } from './payables.js';
 import { billService } from './payment.bills.js';
 import {
@@ -428,7 +430,10 @@ export const paymentService = {
     ) {
       throw AppError.badRequest('Payment could not be verified');
     }
-    await this.settleOnline(payment, input.razorpayPaymentId);
+    // The signature also covers a payment the bank only approved. Until it is captured no money is
+    // ours, and it goes back to the patient by itself: it stays open, for `reconcile` to look at.
+    if (await razorpay.ensureCaptured(input.razorpayPaymentId, payment.amount * 100))
+      await this.settleOnline(payment, input.razorpayPaymentId);
     return getDto(payment._id);
   },
 
@@ -448,6 +453,9 @@ export const paymentService = {
 
     if (event.event === 'payment.captured' || event.event === 'order.paid') {
       await this.settleOnline(payment, entity.id);
+    } else if (event.event === 'payment.authorized') {
+      if (await razorpay.ensureCaptured(entity.id, payment.amount * 100))
+        await this.settleOnline(payment, entity.id);
     } else if (event.event === 'payment.failed') {
       await this.failOnline(payment);
     }
@@ -460,6 +468,7 @@ export const paymentService = {
    */
   async reconcile(now = new Date()) {
     const removed = await this.removeAbandoned(now);
+    await this.refundOwed();
     if (!isRazorpayConfigured()) return { checked: 0, settled: 0, removed };
     const open = await PaymentModel.find({
       method: 'online',
@@ -484,8 +493,15 @@ export const paymentService = {
   async settleIfCaptured(payment: Payment): Promise<'settled' | 'nothing' | 'unknown'> {
     try {
       const attempts = await razorpay.orderPayments(payment.razorpayOrderId!);
-      const captured = attempts.find((a) => a.status === 'captured');
+      const captured =
+        attempts.find((a) => a.status === 'captured') ?? attempts.find((a) => a.status === 'authorized');
       if (!captured) return 'nothing';
+      // Approved by the bank but never captured: taken now, or looked at again next time.
+      if (
+        captured.status === 'authorized' &&
+        !(await razorpay.ensureCaptured(captured.id, payment.amount * 100))
+      )
+        return 'unknown';
       await this.settleOnline(payment, captured.id);
       logger.warn(
         { paymentId: payment._id.toString() },
@@ -495,6 +511,15 @@ export const paymentService = {
     } catch (err) {
       logger.error({ err, paymentId: payment._id.toString() }, 'Could not reconcile an online payment');
       return 'unknown';
+    }
+  },
+
+  /** Second payments still owed to the patient with no refund under way (from before these were automatic). */
+  async refundOwed() {
+    for (const payment of await paymentRepository.owedWhole(RECONCILE_BATCH)) {
+      const real = payment.razorpayPaymentId && !payment.razorpayPaymentId.startsWith('mock_pay_');
+      if (real && !isRazorpayConfigured()) continue;
+      await refunds.whole(payment, ['refund_due']);
     }
   },
 
@@ -530,20 +555,20 @@ export const paymentService = {
 
   async settleOnline(payment: Payment, razorpayPaymentId: string) {
     // The item was paid another way while this payment was open (at the counter, or on its own
-    // while it was also in a combined bill): keep the money as a refund rather than paying twice.
+    // while it was also in a combined bill): the money goes back rather than paying twice.
+    const giveBack = async () => {
+      const moved = await refunds.whole(payment, ['pending', 'failed'], {
+        razorpayPaymentId,
+        paidAt: new Date(),
+      });
+      if (!moved) return;
+      await issueInvoiceNo(payment._id);
+      logger.warn({ paymentId: payment._id.toString() }, 'Payment for an item already paid: refunded');
+    };
     const fresh = await PaymentModel.findById(payment._id).lean<Payment>().exec();
     if (fresh?.status === 'pending' || fresh?.status === 'failed') {
       const item = await payableHandler(payment.purpose).describe(payment.referenceId.toString());
-      if (item?.settled) {
-        const moved = await paymentRepository.setStatus(payment._id, ['pending', 'failed'], {
-          status: 'refund_due',
-          razorpayPaymentId,
-          paidAt: new Date(),
-        });
-        if (moved.modifiedCount) await issueInvoiceNo(payment._id);
-        logger.warn({ paymentId: payment._id.toString() }, 'Payment for an item already paid: refund due');
-        return;
-      }
+      if (item?.settled) return giveBack();
     }
     let settledNow: boolean;
     try {
@@ -553,14 +578,7 @@ export const paymentService = {
     } catch (err) {
       if (!isDuplicateKeyError(err)) throw err;
       // Paid twice (e.g. at the counter while the online payment was in progress).
-      const moved = await paymentRepository.setStatus(payment._id, ['pending', 'failed'], {
-        status: 'refund_due',
-        razorpayPaymentId,
-        paidAt: new Date(),
-      });
-      if (moved.modifiedCount) await issueInvoiceNo(payment._id);
-      logger.warn({ paymentId: payment._id.toString() }, 'Duplicate payment received: refund due');
-      return;
+      return giveBack();
     }
     // Runs on every confirmation (verify and webhook); handlers are idempotent.
     const current = await paymentRepository.findById(payment._id.toString());
@@ -659,9 +677,17 @@ export const paymentService = {
     return { items: items.map(toPaymentDto), meta: buildPaginationMeta({ page, limit }, total) };
   },
 
-  /** Money received between two hospital dates (inclusive), by method and purpose. */
-  revenue({ branchId, from, to }: RevenueQuery): Promise<RevenueDto> {
-    return paymentRepository.revenue({ ...instantRange(from, to), branchId });
+  /** Money received and given back between two hospital dates (inclusive), by method and purpose. */
+  async revenue({ branchId, from, to }: RevenueQuery): Promise<RevenueDto> {
+    const range = { ...instantRange(from, to), branchId };
+    const [received, refunded] = await Promise.all([paymentRepository.revenue(range), this.refunded(range)]);
+    return { ...received, refunded, net: received.total - refunded };
+  },
+
+  /** Money given back in a period, for any reason (see `registerRefundSource`). */
+  async refunded(range: RefundRange) {
+    const [own, elsewhere] = await Promise.all([paymentRepository.refunded(range), refundedElsewhere(range)]);
+    return own + elsewhere;
   },
 
   /** The payment that covers an item, on its own or within a combined bill, if any. */

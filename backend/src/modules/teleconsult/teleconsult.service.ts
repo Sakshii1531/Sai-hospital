@@ -18,7 +18,7 @@ import {
   type VideoPaymentOutcome,
 } from '../appointments/index.js';
 import { doctorService } from '../doctors/index.js';
-import { paymentService, retryHoldUntil } from '../payments/index.js';
+import { paymentService, registerRefundSource, retryHoldUntil } from '../payments/index.js';
 import { userService, type UserDto } from '../users/index.js';
 import { teleconsultNotify, type Names } from './notify.js';
 import { teleconsultSettingsService } from './settings.service.js';
@@ -266,6 +266,27 @@ async function refund(c: Consultation, percent: number, reason: string): Promise
   return (await executeRefund(c._id)) ?? claimed;
 }
 
+registerRefundSource(async ({ from, to, branchId }) => {
+  const [row] = await ConsultationModel.aggregate<{ total: number }>([
+    {
+      $match: {
+        'refund.status': 'processed',
+        'refund.processedAt': { $gte: from, $lt: to },
+      },
+    },
+    ...(branchId
+      ? [
+          {
+            $lookup: { from: 'appointments', localField: 'appointmentId', foreignField: '_id', as: 'visit' },
+          },
+          { $match: { 'visit.branchId': new Types.ObjectId(branchId) } },
+        ]
+      : []),
+    { $group: { _id: null, total: { $sum: '$refund.amount' } } },
+  ]).exec();
+  return row?.total ?? 0;
+});
+
 // --- What the clock decides ---------------------------------------------------------------
 
 async function apply(c: Consultation, action: DueAction, policy: TeleconsultPolicy, now: Date) {
@@ -304,7 +325,13 @@ async function apply(c: Consultation, action: DueAction, policy: TeleconsultPoli
     case 'doctor_unavailable': {
       const reason = 'The doctor did not join';
       const updated = await ConsultationModel.findOneAndUpdate(
-        { _id: id, status: 'waiting', doctorJoinedAt: { $exists: false } },
+        {
+          _id: id,
+          status: 'waiting',
+          // Not if the doctor came (back) meanwhile. Null also matches "never set".
+          doctorJoinedAt: c.doctorJoinedAt ?? null,
+          doctorLastSeenAt: c.doctorLastSeenAt ?? null,
+        },
         {
           $set: { status: 'doctor_unavailable', unavailableReason: reason, freeReschedule: true },
           $push: { events: event('doctor_unavailable', 'system', reason) },
@@ -318,10 +345,18 @@ async function apply(c: Consultation, action: DueAction, policy: TeleconsultPoli
     }
     case 'missed': {
       let missed = await ConsultationModel.findOneAndUpdate(
-        { _id: id, status: 'scheduled', patientJoinedAt: { $exists: false } },
+        c.status === 'waiting'
+          ? { _id: id, status: 'waiting', patientLastSeenAt: c.patientLastSeenAt ?? null }
+          : { _id: id, status: 'scheduled', patientJoinedAt: { $exists: false } },
         {
           $set: { status: 'missed' },
-          $push: { events: event('missed', 'system', 'The patient did not join') },
+          $push: {
+            events: event(
+              'missed',
+              'system',
+              c.status === 'waiting' ? 'The patient left before the doctor came' : 'The patient did not join',
+            ),
+          },
         },
         { returnDocument: 'after' },
       )
@@ -1178,6 +1213,20 @@ export const teleconsultService = {
     return toDto(final, viewer, policy);
   },
 
+  /** Account deleted: a consultation still to come is over too (its appointment is cancelled already). */
+  async closeForDeletedAccount(appointmentId: string, reason: string) {
+    await ConsultationModel.updateOne(
+      {
+        appointmentId: oid(appointmentId),
+        status: { $in: ['awaiting_payment', 'scheduled', 'waiting', 'doctor_unavailable'] },
+      },
+      {
+        $set: { status: 'cancelled', cancelReason: reason, cancelledBy: 'patient' },
+        $push: { events: event('cancelled', 'patient', reason) },
+      },
+    ).exec();
+  },
+
   async reschedule(id: string, actor: AuthUser, slot: RescheduleConsultationInput) {
     const policy = await teleconsultSettingsService.policy();
     const c = await load(id, policy);
@@ -1301,7 +1350,6 @@ export const teleconsultService = {
         },
         {
           status: 'waiting',
-          doctorJoinedAt: { $exists: false },
           startsAt: { $lte: new Date(now.getTime() - minutes(policy.graceMinutes)) },
         },
         {

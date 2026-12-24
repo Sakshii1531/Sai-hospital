@@ -13,8 +13,15 @@ export function ItemPaymentBadge({ status }: { status: keyof typeof ITEM_PAYMENT
   );
 }
 
-export function PaymentStatusBadge({ status }: { status: Payment['status'] }) {
-  const { label, tone, icon } = PAYMENT_RECORD_STATUS[status];
+export function PaymentStatusBadge({ payment }: { payment: Pick<Payment, 'status' | 'refunds'> }) {
+  // A second payment for the same thing goes back whole: once it has, nothing is due any more.
+  const returned =
+    payment.status === 'refund_due' &&
+    payment.refunds?.length &&
+    payment.refunds.every((r) => r.status === 'done');
+  const { label, tone, icon } = returned
+    ? ITEM_PAYMENT_STATUS.refunded
+    : PAYMENT_RECORD_STATUS[payment.status];
   return (
     <Badge tone={tone} icon={icon}>
       {label}

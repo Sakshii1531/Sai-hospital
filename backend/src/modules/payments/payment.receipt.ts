@@ -33,7 +33,7 @@ const STATUS_LABEL: Record<PaymentDto['status'], string> = {
 /** A payment with money given back says so next to "paid". */
 function statusLabel(p: PaymentDto) {
   const refunds = p.refunds ?? [];
-  if (p.status !== 'paid' || !refunds.length) return STATUS_LABEL[p.status];
+  if (!hasReceipt(p) || !refunds.length) return STATUS_LABEL[p.status];
   const back = refunds.filter((r) => r.status === 'done').reduce((sum, r) => sum + r.amount, 0);
   return back >= p.amount
     ? 'REFUNDED'
@@ -364,7 +364,9 @@ export function renderReceiptPdf(p: PaymentDto, inv: InvoiceContext): Promise<Bu
 
   if (p.status === 'refund_due') {
     regular(9, '#b45309').text(
-      'This item had already been paid. This payment will be refunded to the original method.',
+      p.refunds?.every((r) => r.status === 'done')
+        ? 'This item had already been paid, so this payment was refunded.'
+        : 'This item had already been paid. This payment will be refunded to the original method.',
       left + PAD,
       y + 8,
       { width: width - 2 * PAD },

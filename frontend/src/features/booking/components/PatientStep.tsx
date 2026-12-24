@@ -104,7 +104,8 @@ export function PatientStep({
             inputMode="numeric"
             autoComplete="tel-national"
             placeholder="10-digit mobile number"
-            maxLength={14}
+            // Room for a pasted "+91 98765 43210".
+            maxLength={20}
             value={p.phone}
             onChange={(e) => set({ phone: mobileInput(e.target.value) })}
             hint="We send the OTP to confirm the booking to this number"

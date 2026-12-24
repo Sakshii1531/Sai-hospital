@@ -170,8 +170,12 @@ function Report({ report: r, dimmed }: { report: ReportSummary; dimmed: boolean 
       <StatGroup className="grid-cols-2 md:grid-cols-3 xl:grid-cols-6">
         <Stat
           label="Revenue"
-          value={formatCurrency(r.revenue.total)}
-          note={`${count(r.revenue.count)} payments`}
+          value={formatCurrency(r.revenue.net)}
+          note={
+            r.revenue.refunded
+              ? `${formatCurrency(r.revenue.total)} received, ${formatCurrency(r.revenue.refunded)} refunded`
+              : `${count(r.revenue.count)} payments`
+          }
         />
         <Stat label="Visits" value={count(r.visits.total)} note={`${count(s.cancelled)} cancelled`} />
         <Stat
@@ -193,14 +197,14 @@ function Report({ report: r, dimmed }: { report: ReportSummary; dimmed: boolean 
       </StatGroup>
 
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-        <Panel title="Revenue per day">
+        <Panel title="Received per day">
           {r.revenue.total === 0 ? (
             <p className="py-10 text-center text-sm text-slate-500">No money received in this period.</p>
           ) : (
             <div className="py-2">
               <ColumnChart
                 data={r.daily.map((d) => ({ date: d.date, value: d.revenue }))}
-                label="Revenue"
+                label="Received"
                 formatValue={formatCurrency}
                 currency
               />
@@ -223,7 +227,7 @@ function Report({ report: r, dimmed }: { report: ReportSummary; dimmed: boolean 
       </div>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
-        <Panel title="Revenue by source">
+        <Panel title="Received by source">
           <div className="py-2">
             <RankedBars
               formatValue={formatCurrency}
@@ -236,7 +240,7 @@ function Report({ report: r, dimmed }: { report: ReportSummary; dimmed: boolean 
             />
           </div>
         </Panel>
-        <Panel title="Revenue by payment method">
+        <Panel title="Received by payment method">
           <div className="py-2">
             <RankedBars
               formatValue={formatCurrency}

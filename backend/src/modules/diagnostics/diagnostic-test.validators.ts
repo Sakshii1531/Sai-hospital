@@ -100,7 +100,11 @@ export type CreateDiagnosticTestInput = z.infer<typeof createDiagnosticTestSchem
 
 export const updateDiagnosticTestSchema = testFieldsSchema
   .partial()
-  .extend({ isActive: z.boolean().optional() })
+  .extend({
+    isActive: z.boolean().optional(),
+    /** null: no time of its own (a package takes the longest of its tests). */
+    fastingHours: testFieldsSchema.shape.fastingHours.nullable(),
+  })
   .refine((v) => Object.keys(v).length > 0, 'Nothing to update');
 export type UpdateDiagnosticTestInput = z.infer<typeof updateDiagnosticTestSchema>;
 

@@ -205,9 +205,16 @@ export const userService = {
     return { email: existing.email };
   },
 
-  async passwordChangedAt(id: string) {
-    return (await userRepository.findById(id))?.passwordChangedAt;
+  /** The last moment every session of the account was ended on purpose, if ever. */
+  async sessionsEndedAt(id: string) {
+    const user = await userRepository.findById(id);
+    const ended = [user?.passwordChangedAt, user?.sessionsEndedAt].flatMap((at) =>
+      at ? [at.getTime()] : [],
+    );
+    return ended.length ? new Date(Math.max(...ended)) : undefined;
   },
+
+  setSessionsEnded: (id: string, at = new Date()) => userRepository.setSessionsEnded(id, at),
 
   countByRole: (role: Role) => userRepository.countByRole(role),
 
